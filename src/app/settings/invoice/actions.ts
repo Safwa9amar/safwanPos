@@ -1,13 +1,26 @@
 "use server";
 
 import prisma from "@/lib/prisma";
+import { getSession } from "@/lib/auth";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
-export async function getCompanyProfile(userId: string) {
+/**
+ * The company details printed on the tenant's receipts and invoices.
+ *
+ * Scoped on the tenant so staff print the shop owner's letterhead, and so the
+ * profile cannot be read or rewritten by passing someone else's id — which is
+ * what the previous `userId` argument allowed.
+ */
+export async function getCompanyProfile() {
+    const session = await getSession();
+    if (!session) {
+        return { error: "You are not signed in." };
+    }
+
     try {
         const profile = await prisma.companyProfile.findUnique({
-            where: { userId },
+            where: { userId: session.tenantId },
         });
         return { profile };
     } catch (error) {
@@ -32,9 +45,10 @@ const ProfileSchema = z.object({
 });
 
 
-export async function upsertCompanyProfile(userId: string, formData: FormData) {
-    if (!userId) {
-        return { error: "User not authenticated." };
+export async function upsertCompanyProfile(formData: FormData) {
+    const session = await getSession();
+    if (!session) {
+        return { error: "You are not signed in." };
     }
 
     const data = Object.fromEntries(formData.entries());
@@ -43,19 +57,19 @@ export async function upsertCompanyProfile(userId: string, formData: FormData) {
     if (!validated.success) {
         return { errors: validated.error.flatten().fieldErrors };
     }
-    
+
     try {
         const profile = await prisma.companyProfile.upsert({
-            where: { userId },
+            where: { userId: session.tenantId },
             update: validated.data,
             create: {
                 ...validated.data,
-                userId: userId,
+                userId: session.tenantId,
             },
         });
         revalidatePath('/settings/invoice');
         return { success: true, profile };
-    } catch (error: any) {
+    } catch (error) {
         console.error("Error upserting company profile:", error);
         return { error: "Failed to save settings." };
     }

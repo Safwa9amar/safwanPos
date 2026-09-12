@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { User } from "@prisma/client";
+import { SafeUser } from "@/types";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { PlusCircle } from "lucide-react";
@@ -10,20 +10,20 @@ import { UserTable } from "./user-table";
 import { UserSheet } from "./user-sheet";
 
 interface UsersPageClientProps {
-  initialUsers: User[];
+  initialUsers: SafeUser[];
 }
 
 export function UsersPageClient({ initialUsers }: UsersPageClientProps) {
   const { t } = useTranslation();
   const [isSheetOpen, setIsSheetOpen] = useState(false);
-  const [editingUser, setEditingUser] = useState<User | null>(null);
+  const [editingUser, setEditingUser] = useState<SafeUser | null>(null);
 
   const handleAddUser = () => {
     setEditingUser(null);
     setIsSheetOpen(true);
   };
 
-  const handleEditUser = (user: User) => {
+  const handleEditUser = (user: SafeUser) => {
     setEditingUser(user);
     setIsSheetOpen(true);
   };

@@ -6,15 +6,27 @@ import { z } from 'zod';
 import crypto from 'crypto';
 import { sendVerificationEmail } from '@/lib/email';
 import { addDays } from 'date-fns';
+import { RATE_LIMITS, checkRateLimits, getClientIp } from '@/lib/rate-limit';
 
 const RegisterSchema = z.object({
-  name: z.string().min(1),
+  name: z.string().min(1).max(200),
   email: z.string().email(),
-  password: z.string().min(6),
+  // 10 is the NIST-recommended floor for a user-chosen secret. The max keeps a
+  // multi-megabyte "password" from turning bcrypt into a CPU denial of service.
+  password: z
+    .string()
+    .min(10, 'Password must be at least 10 characters')
+    .max(200, 'Password must be at most 200 characters'),
 });
 
 export async function POST(req: NextRequest) {
   try {
+    // Unauthenticated and it writes a row plus sends mail — cap it per IP.
+    const limited = checkRateLimits([
+      { key: `register:ip:${getClientIp(req)}`, ...RATE_LIMITS.REGISTER_PER_IP },
+    ]);
+    if (limited) return limited;
+
     const body = await req.json();
     const validated = RegisterSchema.safeParse(body);
 
@@ -58,7 +70,7 @@ export async function POST(req: NextRequest) {
       await sendVerificationEmail(email, emailVerificationToken);
     }
 
-    const { password: _, ...userWithoutPassword } = newUser;
+    const { password: _password, ...userWithoutPassword } = newUser;
 
     const message = isFirstUser 
         ? "Registration successful. Please check your email to verify your account."

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { User } from "@prisma/client";
+import { SafeUser } from "@/types";
 import {
   Table,
   TableBody,
@@ -28,8 +28,8 @@ import { useAuth } from "@/context/auth-context";
 
 
 interface UserTableProps {
-    users: User[], 
-    onEdit: (user: User) => void;
+    users: SafeUser[], 
+    onEdit: (user: SafeUser) => void;
 }
 
 export function UserTable({ users, onEdit }: UserTableProps) {
@@ -38,9 +38,9 @@ export function UserTable({ users, onEdit }: UserTableProps) {
   const { user: currentUser } = useAuth();
   const [isAlertOpen, setIsAlertOpen] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
-  const [selectedUser, setSelectedUser] = useState<User | null>(null);
+  const [selectedUser, setSelectedUser] = useState<SafeUser | null>(null);
 
-  const handleDeleteClick = (user: User) => {
+  const handleDeleteClick = (user: SafeUser) => {
     setSelectedUser(user);
     setIsAlertOpen(true);
   };
@@ -49,7 +49,7 @@ export function UserTable({ users, onEdit }: UserTableProps) {
     if (!selectedUser || !currentUser) return;
 
     setIsDeleting(true);
-    const result = await deleteUser(selectedUser.id, currentUser.id);
+    const result = await deleteUser(selectedUser.id);
     setIsDeleting(false);
 
     if (result.success) {

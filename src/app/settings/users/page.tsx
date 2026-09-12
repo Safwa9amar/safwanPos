@@ -11,7 +11,7 @@ export default async function UsersPage() {
       redirect('/login');
     }
 
-    const { users, error } = await getUsers(userId);
+    const { users, error } = await getUsers();
 
     if (error) {
         return (

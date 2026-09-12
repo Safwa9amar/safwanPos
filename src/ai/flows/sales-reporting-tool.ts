@@ -10,6 +10,8 @@
 
 import {ai} from '@/ai/genkit';
 import {z} from 'zod';
+import {getSession} from '@/lib/auth';
+import {isAiConfigured} from '@/lib/env';
 
 const BusinessReportInputSchema = z.object({
   salesData: z.string().describe('A JSON string containing recent sales data.'),
@@ -24,7 +26,22 @@ const BusinessReportOutputSchema = z.object({
 });
 export type BusinessReportOutput = z.infer<typeof BusinessReportOutputSchema>;
 
+/**
+ * Server action, so it is a publicly reachable endpoint: authorise here rather
+ * than relying on the calling page being behind `AuthGuard`.
+ */
 export async function generateBusinessReport(input: BusinessReportInput): Promise<BusinessReportOutput> {
+  const session = await getSession();
+  if (!session) {
+    throw new Error('You must be signed in to generate a business report.');
+  }
+
+  if (!isAiConfigured) {
+    throw new Error(
+      'AI reporting is unavailable: the server has no GEMINI_API_KEY configured. Ask an administrator to set it.'
+    );
+  }
+
   return businessReportFlow(input);
 }
 

@@ -11,6 +11,9 @@
 import { ai } from '@/ai/genkit';
 import { z } from 'zod';
 import * as cheerio from 'cheerio';
+import { getSession } from '@/lib/auth';
+import { isAiConfigured } from '@/lib/env';
+import { RATE_LIMITS, rateLimit } from '@/lib/rate-limit';
 
 const ProductSearchInputSchema = z.object({
   query: z.string().describe('The user\'s search query for a product or category.'),
@@ -37,7 +40,44 @@ const ProductSearchOutputSchema = z.object({
 });
 export type ProductSearchOutput = z.infer<typeof ProductSearchOutputSchema>;
 
+/**
+ * Searches the web for product ideas and images.
+ *
+ * This is the public entry point and it is a SERVER ACTION — anything on the
+ * internet can POST to it. It must therefore do its own authorisation; being
+ * called from a page behind `AuthGuard` proves nothing, because the action's
+ * endpoint is reachable directly.
+ *
+ * A single call costs one Gemini completion plus 5-20 outbound HTTP fetches to
+ * Google, so an ungated version is both an API-budget drain and a free
+ * scraping proxy running from our IP.
+ */
 export async function findProducts(input: ProductSearchInput): Promise<ProductSearchOutput> {
+  const session = await getSession();
+  if (!session) {
+    throw new Error(
+      'You must be signed in to use product discovery. Please sign in and try again.'
+    );
+  }
+
+  if (!isAiConfigured) {
+    throw new Error(
+      'Product discovery is unavailable: the server has no GEMINI_API_KEY configured. Ask an administrator to set it.'
+    );
+  }
+
+  // Per-user cap on an expensive third-party call. In-process only — see the
+  // caveats at the top of src/lib/rate-limit.ts.
+  const limit = rateLimit(
+    `ai:product-search:user:${session.id}`,
+    RATE_LIMITS.AI_PRODUCT_SEARCH_PER_USER
+  );
+  if (!limit.ok) {
+    throw new Error(
+      `Too many product searches. Please wait ${limit.retryAfterSeconds}s and try again.`
+    );
+  }
+
   return productSearchFlow(input);
 }
 

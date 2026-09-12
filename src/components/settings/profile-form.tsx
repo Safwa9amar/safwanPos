@@ -11,7 +11,7 @@ import { useToast } from "@/hooks/use-toast";
 import { Loader2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { updateProfile } from "@/app/settings/actions";
-import { User } from "@prisma/client";
+import { SafeUser } from "@/types";
 import { useAuth } from "@/context/auth-context";
 
 const ProfileSchema = z.object({
@@ -21,7 +21,7 @@ const ProfileSchema = z.object({
 
 type ProfileFormValues = z.infer<typeof ProfileSchema>;
 
-export function ProfileForm({ user }: { user: User }) {
+export function ProfileForm({ user }: { user: SafeUser }) {
   const { t } = useTranslation();
   const { toast } = useToast();
   const { checkUser } = useAuth();
@@ -37,7 +37,6 @@ export function ProfileForm({ user }: { user: User }) {
 
   const onSubmit = async (data: ProfileFormValues) => {
     const formData = new FormData();
-    formData.append("uid", user.id);
     formData.append("name", data.name);
     
     const result = await updateProfile(formData);

@@ -4,7 +4,7 @@
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
-import { User } from "@prisma/client";
+import { SafeUser } from "@/types";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -35,17 +35,17 @@ const UserFormSchema = z.object({
     path: ["confirmPassword"],
 }).refine(data => {
     if (data.password && data.password.length > 0) {
-        return data.password.length >= 6;
+        return data.password.length >= 10;
     }
     return true;
 }, {
-    message: "Password must be at least 6 characters",
+    message: "Password must be at least 10 characters",
     path: ["password"],
 });
 
 type UserFormValues = z.infer<typeof UserFormSchema>;
 
-export function UserForm({ user, onFinished }: { user: User | null, onFinished: () => void }) {
+export function UserForm({ user, onFinished }: { user: SafeUser | null, onFinished: () => void }) {
   const { t } = useTranslation();
   const { toast } = useToast();
   const { user: adminUser } = useAuth();
@@ -68,8 +68,7 @@ export function UserForm({ user, onFinished }: { user: User | null, onFinished: 
     if (!adminUser) return toast({ variant: 'destructive', title: 'Authentication error' });
 
     const formData = new FormData();
-    
-    formData.append('adminId', adminUser.id);
+
     if (data.id) formData.append('id', data.id);
     formData.append('name', data.name);
     formData.append('email', data.email);

@@ -37,9 +37,25 @@ export function InvoiceSettingsForm({ initialProfile }: { initialProfile: Compan
   const { toast } = useToast();
   const { user } = useAuth();
   
+  // Every column on `CompanyProfile` is nullable, but the form fields are
+  // `string | undefined`. Coerce nulls to "" so react-hook-form receives
+  // controlled values rather than nulls.
   const form = useForm<FormValues>({
     resolver: zodResolver(ProfileSchema),
-    defaultValues: initialProfile || {},
+    defaultValues: {
+      name: initialProfile?.name ?? "",
+      logoUrl: initialProfile?.logoUrl ?? "",
+      address: initialProfile?.address ?? "",
+      phone: initialProfile?.phone ?? "",
+      email: initialProfile?.email ?? "",
+      website: initialProfile?.website ?? "",
+      taxId1Label: initialProfile?.taxId1Label ?? "",
+      taxId1Value: initialProfile?.taxId1Value ?? "",
+      taxId2Label: initialProfile?.taxId2Label ?? "",
+      taxId2Value: initialProfile?.taxId2Value ?? "",
+      invoiceTitle: initialProfile?.invoiceTitle ?? "",
+      invoiceFooter: initialProfile?.invoiceFooter ?? "",
+    },
   });
 
   const { formState, register, handleSubmit } = form;
@@ -56,7 +72,7 @@ export function InvoiceSettingsForm({ initialProfile }: { initialProfile: Compan
       }
     });
 
-    const result = await upsertCompanyProfile(user.id, formData);
+    const result = await upsertCompanyProfile(formData);
 
     if (result.success) {
       toast({

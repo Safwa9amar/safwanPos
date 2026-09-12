@@ -5,6 +5,7 @@ import { z } from 'zod';
 import crypto from 'crypto';
 import { sendPasswordResetEmail } from '@/lib/email';
 import { addHours } from 'date-fns';
+import { RATE_LIMITS, checkRateLimits, getClientIp } from '@/lib/rate-limit';
 
 const RequestSchema = z.object({
   email: z.string().email(),
@@ -12,6 +13,17 @@ const RequestSchema = z.object({
 
 export async function POST(req: NextRequest) {
   try {
+    // This route is unauthenticated and, for a real address, both writes to the
+    // database and sends an email. Without a limit it is a mail bomb aimed at
+    // any user of the app, paid for by our SMTP reputation.
+    const ipLimited = checkRateLimits([
+      {
+        key: `request-password-reset:ip:${getClientIp(req)}`,
+        ...RATE_LIMITS.PASSWORD_RESET_PER_IP,
+      },
+    ]);
+    if (ipLimited) return ipLimited;
+
     const body = await req.json();
     const validated = RequestSchema.safeParse(body);
 
@@ -20,6 +32,17 @@ export async function POST(req: NextRequest) {
     }
 
     const { email } = validated.data;
+
+    // Per-address limit, so a botnet cannot flood one victim's inbox from many
+    // IPs. Checked before the lookup so the 429 does not itself reveal whether
+    // the address is registered.
+    const emailLimited = checkRateLimits([
+      {
+        key: `request-password-reset:email:${email.trim().toLowerCase()}`,
+        ...RATE_LIMITS.PASSWORD_RESET_PER_EMAIL,
+      },
+    ]);
+    if (emailLimited) return emailLimited;
     const user = await prisma.user.findUnique({ where: { email } });
 
     if (!user) {

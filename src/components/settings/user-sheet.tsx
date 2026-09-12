@@ -1,6 +1,6 @@
 "use client";
 
-import { User } from "@prisma/client";
+import { SafeUser } from "@/types";
 import {
   Sheet,
   SheetContent,
@@ -15,7 +15,7 @@ import { ScrollArea } from "../ui/scroll-area";
 interface UserSheetProps {
   isOpen: boolean;
   onOpenChange: (open: boolean) => void;
-  user: User | null;
+  user: SafeUser | null;
 }
 
 export function UserSheet({ isOpen, onOpenChange, user }: UserSheetProps) {

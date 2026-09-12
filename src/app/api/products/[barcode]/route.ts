@@ -5,7 +5,7 @@ import { getUserIdFromRequest } from '@/lib/server-auth';
 
 export async function GET(
   request: Request,
-  { params }: { params: { barcode: string } }
+  { params }: { params: Promise<{ barcode: string }> }
 ) {
   try {
     const userId = await getUserIdFromRequest();
@@ -13,7 +13,8 @@ export async function GET(
         return new NextResponse('Unauthorized', { status: 401 });
     }
       
-    const { barcode } = params;
+    // Next 15: route params are a Promise and must be awaited.
+    const { barcode } = await params;
 
     const barcodeEntry = await prisma.barcode.findUnique({
       where: {

@@ -2,6 +2,24 @@
 import { NextRequest, NextResponse } from 'next/server';
 import * as jose from 'jose';
 
+/**
+ * The signing key, resolved once at module load.
+ *
+ * This must never fall back to an empty key: `new TextEncoder().encode(undefined)`
+ * returns a zero-byte array, and HMAC verification with a zero-byte key accepts
+ * any token an attacker signs themselves — including `{ role: 'ADMIN' }`. Failing
+ * to boot is the correct response to a missing secret.
+ */
+const JWT_SECRET = process.env.JWT_SECRET;
+
+if (!JWT_SECRET || JWT_SECRET.length < 32) {
+  throw new Error(
+    'JWT_SECRET is missing or shorter than 32 characters. Generate one with: openssl rand -base64 48'
+  );
+}
+
+const encodedSecret = new TextEncoder().encode(JWT_SECRET);
+
 type UserRole = "ADMIN" | "CASHIER" | "PHONE_REPAIR";
 type SubscriptionStatus = "TRIAL" | "ACTIVE" | "INACTIVE" | "CANCELED";
 
@@ -30,7 +48,7 @@ export async function middleware(request: NextRequest) {
   if (isAuthPage) {
     if (token) {
       try {
-        await jose.jwtVerify(token, new TextEncoder().encode(process.env.JWT_SECRET as string));
+        await jose.jwtVerify(token, encodedSecret);
         // If token is valid, redirect authenticated user away from auth pages
         return NextResponse.redirect(new URL('/home', request.url));
       } catch (error) {
@@ -51,7 +69,7 @@ export async function middleware(request: NextRequest) {
     }
 
     try {
-      const { payload } = await jose.jwtVerify(token, new TextEncoder().encode(process.env.JWT_SECRET as string));
+      const { payload } = await jose.jwtVerify(token, encodedSecret);
       const userRole = payload.role as UserRole;
       
       const matchedRoute = protectedRoutes.find(route => pathname.startsWith(route.path));

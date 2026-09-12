@@ -71,10 +71,11 @@ export async function sendVerificationEmail(email: string, token: string) {
 
   try {
     await transporter.sendMail(mailOptions);
-    console.log('Verification email sent to:', email);
   } catch (error) {
     console.error('Error sending verification email:', error);
-    throw new Error('Could not send verification email.');
+    // Keep the SMTP failure attached, otherwise the real reason (bad
+    // credentials, refused connection) is lost before it reaches the logs.
+    throw new Error('Could not send verification email.', { cause: error });
   }
 }
 
@@ -99,9 +100,8 @@ export async function sendPasswordResetEmail(email: string, token: string) {
 
   try {
     await transporter.sendMail(mailOptions);
-    console.log('Password reset email sent to:', email);
   } catch (error) {
     console.error('Error sending password reset email:', error);
-    throw new Error('Could not send password reset email.');
+    throw new Error('Could not send password reset email.', { cause: error });
   }
 }

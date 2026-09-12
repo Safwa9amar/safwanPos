@@ -75,3 +75,16 @@ export interface DirectPurchaseItem extends PrismaDirectPurchaseItem {
 export interface DirectPurchase extends PrismaDirectPurchase {
     items: DirectPurchaseItem[];
 }
+
+/**
+ * A user as it is safe to send to the browser.
+ *
+ * `password` (a bcrypt hash) and the verification / reset tokens are stripped.
+ * Components that display or edit users should take this, never the raw Prisma
+ * `User`, so that requiring the password hash in a prop type can never again be
+ * the reason a query returns it.
+ */
+export type SafeUser = Omit<
+  PrismaUser,
+  "password" | "emailVerificationToken" | "passwordResetToken" | "passwordResetTokenExpires"
+>;

@@ -1,17 +1,17 @@
 import { AuthGuard } from "@/components/auth-guard";
 import { MainLayout } from "@/components/main-layout";
 import { InvoiceSettingsClient } from "@/components/settings/invoice/invoice-settings-client";
-import { getCompanyProfile, upsertCompanyProfile } from "@/app/settings/invoice/actions";
-import { getUserIdFromRequest } from "@/lib/server-auth";
+import { getCompanyProfile } from "@/app/settings/invoice/actions";
+import { getSession } from "@/lib/auth";
 import { redirect } from "next/navigation";
 
 export default async function InvoiceSettingsPage() {
-    const userId = await getUserIdFromRequest();
-    if (!userId) {
+    const session = await getSession();
+    if (!session) {
         redirect('/login');
     }
 
-    const { profile, error } = await getCompanyProfile(userId);
+    const { profile, error } = await getCompanyProfile();
 
     if (error) {
         return (
@@ -22,11 +22,11 @@ export default async function InvoiceSettingsPage() {
             </AuthGuard>
         );
     }
-    
+
     return (
         <AuthGuard>
             <MainLayout>
-                <InvoiceSettingsClient initialProfile={profile} />
+                <InvoiceSettingsClient initialProfile={profile ?? null} />
             </MainLayout>
         </AuthGuard>
     );

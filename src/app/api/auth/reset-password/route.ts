@@ -3,14 +3,26 @@ import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
 import { z } from 'zod';
 import bcrypt from 'bcryptjs';
+import { RATE_LIMITS, checkRateLimits, getClientIp } from '@/lib/rate-limit';
 
 const ResetSchema = z.object({
-  token: z.string().min(1),
-  password: z.string().min(6, 'Password must be at least 6 characters'),
+  token: z.string().min(1).max(500),
+  password: z
+    .string()
+    .min(10, 'Password must be at least 10 characters')
+    .max(200, 'Password must be at most 200 characters'),
 });
 
 export async function POST(req: NextRequest) {
   try {
+    const limited = checkRateLimits([
+      {
+        key: `reset-password:ip:${getClientIp(req)}`,
+        ...RATE_LIMITS.TOKEN_REDEEM_PER_IP,
+      },
+    ]);
+    if (limited) return limited;
+
     const body = await req.json();
     const validated = ResetSchema.safeParse(body);
 
