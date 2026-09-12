@@ -176,6 +176,27 @@ src/
 
 ---
 
+## Data corrections needed after this change
+
+Two fixes changed how existing rows should be read. The code is correct now;
+the historical data is not, and neither can be repaired automatically because
+the right answer depends on what actually happened in the shop.
+
+- **Supplier balances are overstated.** Purchase orders used to charge the
+  supplier the full order value the moment the order was placed, and receiving
+  stock never adjusted it — so an order of 100 units of which 30 arrived still
+  owed for all 100. Suppliers are now charged for what actually arrives. At the
+  time of the change one supplier's balance was overstated by **7,124**, against
+  a total owed of 9,800. Reconcile each supplier against their delivered goods
+  and set the balance to the true figure before relying on the purchases pages.
+
+- **Credit sales before this change recorded no debt.** A blank deposit box sent
+  `undefined`, which the server read as "paid in full", so the sale was stored as
+  settled and the customer's balance never moved. Both credit sales in the
+  database show `amountPaid` equal to the full sale value and a customer balance
+  of zero. If either customer genuinely still owes money, correct their balance
+  by hand; new credit sales record the debt correctly.
+
 ## Known gaps / follow-ups
 
 These are known, deliberate, and not yet done. Roughly in order of how much
@@ -196,9 +217,6 @@ they will hurt.
   by the instance count and resets on every deploy and cold start. A shared
   store — Redis / Upstash, or the platform's own edge rate limiting — is the
   production answer. The call sites do not need to change.
-- **`next.config.ts` still sets `typescript.ignoreBuildErrors` and
-  `eslint.ignoreDuringBuilds`.** Both must go to `false` once the outstanding
-  type errors are cleared; CI already runs typecheck and lint independently.
 - **`next/image` remote hosts are an explicit allowlist.** Product image URLs
   are free-text user input, so an image pasted from a host that is not in
   `next.config.ts` will not render. Add hosts there as needed — and read the
