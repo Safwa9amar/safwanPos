@@ -12,7 +12,9 @@
     "typecheck": "tsc --noEmit",
     "postinstall": "prisma generate",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "db:push": "prisma db push",
+    "db:seed": "node prisma/seed.mjs"
   },
   "dependencies": {
     "@genkit-ai/google-genai": "^1.20.0",

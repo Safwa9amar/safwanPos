@@ -114,9 +114,28 @@ export async function POST(req: NextRequest) {
       ...(rememberMe ? { maxAge: 60 * 60 * 24 * 7 } : {}), // 7 days if rememberMe is true
     });
 
-    const { password: _password, ...userWithoutPassword } = user;
-
-    return NextResponse.json({ user: userWithoutPassword });
+    /*
+     * Return an explicit allowlist, not "everything except the password".
+     *
+     * The spread form also handed the browser `passwordResetToken` and
+     * `emailVerificationToken`. Those are account-recovery credentials: any
+     * log, proxy or browser extension that captured a login response captured
+     * a working password-reset link with it.
+     */
+    return NextResponse.json({
+      user: {
+        id: user.id,
+        name: user.name,
+        email: user.email,
+        role: user.role,
+        emailVerified: user.emailVerified,
+        createdAt: user.createdAt,
+        updatedAt: user.updatedAt,
+        createdById: user.createdById,
+        subscriptionStatus: user.subscriptionStatus,
+        trialEndsAt: user.trialEndsAt,
+      },
+    });
   } catch (error) {
     console.error('[LOGIN_POST]', error);
     return NextResponse.json({ error: 'Internal Server Error' }, { status: 500 });

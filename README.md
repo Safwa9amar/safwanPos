@@ -176,6 +176,50 @@ src/
 
 ---
 
+## Running locally against your own database
+
+The Vercel project uses **one database for Production, Preview and Development**,
+so `vercel env pull` gives you production credentials and `npm run dev` would
+read and write live shop data. Use a local database instead.
+
+```bash
+# 1. Create the databases (MySQL running locally)
+mysql -u root -p -e "CREATE DATABASE safwanpos_local; CREATE DATABASE safwanpos_local_shadow;"
+
+# 2. Point local development at them. Next.js loads .env.development.local
+#    ahead of .env.local in `next dev`, so this overrides the pulled values.
+cat > .env.development.local <<'ENV'
+DATABASE_URL="mysql://root:root@127.0.0.1:3306/safwanpos_local"
+SHADOW_DATABASE_URL="mysql://root:root@127.0.0.1:3306/safwanpos_local_shadow"
+JWT_SECRET="local-development-only-secret-do-not-use-anywhere-else-32plus"
+NEXT_PUBLIC_SITE_URL="http://localhost:3000"
+ENV
+
+# 3. Create the tables and fill them with demo data
+npm run db:push
+npm run db:seed
+
+# 4. Start the app
+npm run dev
+```
+
+`prisma/seed.mjs` refuses to run unless `DATABASE_URL` points at localhost, so it
+cannot be aimed at the shared database by accident. It is destructive: it clears
+every table before seeding.
+
+### Demo accounts
+
+All four use the password `PosTest!2026`.
+
+| Email | Role | What it is for |
+| --- | --- | --- |
+| `admin@local.test` | ADMIN | Owns the shop and its data. Full access except `/repairs`. |
+| `cashier@local.test` | CASHIER | Staff of the same shop. Should see the owner's catalogue, and be blocked from reports, stats and settings. |
+| `repair@local.test` | PHONE_REPAIR | Staff of the same shop, and the only role that can open `/repairs`. |
+| `other-shop@local.test` | ADMIN | A separate shop. Must never see any of the data above — this is the account to test tenant isolation with. |
+
+Delete `.env.development.local` to go back to the shared database.
+
 ## Data corrections needed after this change
 
 Two fixes changed how existing rows should be read. The code is correct now;
