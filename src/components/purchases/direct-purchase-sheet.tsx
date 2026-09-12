@@ -10,7 +10,6 @@ import { useToast } from "@/hooks/use-toast";
 import { createDirectPurchase } from "@/app/purchases/actions";
 import { DirectPurchaseForm, POItem } from "./direct-purchase-form";
 import { Loader2 } from "lucide-react";
-import { useAuth } from "@/context/auth-context";
 import { Input } from "../ui/input";
 import { Label } from "../ui/label";
 import { Textarea } from "../ui/textarea";
@@ -24,15 +23,12 @@ interface DirectPurchaseSheetProps {
 export function DirectPurchaseSheet({ isOpen, onOpenChange, products }: DirectPurchaseSheetProps) {
     const { t } = useTranslation();
     const { toast } = useToast();
-    const { user } = useAuth();
     const [items, setItems] = useState<POItem[]>([]);
     const [storeName, setStoreName] = useState('');
     const [notes, setNotes] = useState('');
     const [isSaving, setIsSaving] = useState(false);
 
     const handleSave = async () => {
-        if (!user) return toast({ variant: 'destructive', title: 'Authentication Error' });
-
         if (items.length === 0) {
             toast({
                 variant: 'destructive',
@@ -44,7 +40,6 @@ export function DirectPurchaseSheet({ isOpen, onOpenChange, products }: DirectPu
 
         setIsSaving(true);
         const result = await createDirectPurchase(
-            user.id,
             items.map(i => ({ productId: i.productId, quantity: Number(i.quantity), costPrice: Number(i.costPrice), updateProduct: i.updateProduct })),
             storeName,
             notes,

@@ -8,22 +8,14 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
 import { createPurchaseOrder } from "@/app/suppliers/actions";
-import { PurchaseOrderForm } from "./purchase-order-form";
+import { PurchaseOrderForm, type POItem } from "./purchase-order-form";
 import { Loader2, FilePlus2 } from "lucide-react";
-import { useAuth } from "@/context/auth-context";
 import { Input } from "../ui/input";
 import { Label } from "../ui/label";
 import { Textarea } from "../ui/textarea";
 import { useRouter } from "next/navigation";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../ui/select";
 import { ProductWithCategoryAndBarcodes } from "@/types";
-
-export type POItem = {
-    productId: string;
-    name: string;
-    quantity: number | string;
-    costPrice: number | string;
-};
 
 type DraftPO = {
     supplierId: string;
@@ -43,7 +35,6 @@ export function NewPurchaseOrderClient({ suppliers, products }: { suppliers: Sup
     const { t } = useTranslation();
     const { toast } = useToast();
     const router = useRouter();
-    const { user } = useAuth();
 
     const [selectedSupplierId, setSelectedSupplierId] = useState<string>('');
     const [items, setItems] = useState<POItem[]>([]);
@@ -96,7 +87,6 @@ export function NewPurchaseOrderClient({ suppliers, products }: { suppliers: Sup
     }, [items, expectedDate, notes, selectedSupplierId, getStorageKey]);
 
     const handleSaveOrder = async () => {
-        if (!user) return toast({ variant: 'destructive', title: 'Authentication Error' });
         if (!selectedSupplierId) return toast({ variant: 'destructive', title: 'Supplier not selected' });
 
         if (items.length === 0) {
@@ -111,7 +101,6 @@ export function NewPurchaseOrderClient({ suppliers, products }: { suppliers: Sup
         setIsSaving(true);
 
         const formData = new FormData();
-        formData.append('userId', user.id);
         formData.append('supplierId', selectedSupplierId);
         formData.append('items', JSON.stringify(items.map(i => ({...i, quantity: Number(i.quantity), costPrice: Number(i.costPrice)}))));
         if (expectedDate) formData.append('expectedDeliveryDate', expectedDate.toISOString());

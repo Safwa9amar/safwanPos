@@ -38,13 +38,39 @@ type StatsData = {
   error?: string;
 };
 
-const dateRanges = {
-    'today': { name: 'Today', from: startOfDay(new Date()), to: endOfDay(new Date()) },
-    '7d': { name: 'Last 7 days', from: subDays(startOfDay(new Date()), 6), to: endOfDay(new Date()) },
-    '30d': { name: 'Last 30 days', from: subDays(startOfDay(new Date()), 29), to: endOfDay(new Date()) },
-    'this-month': { name: 'This Month', from: startOfMonth(new Date()), to: endOfMonth(new Date()) },
-    'this-year': { name: 'This Year', from: startOfYear(new Date()), to: endOfYear(new Date()) },
+type RangeKey = 'today' | '7d' | '30d' | 'this-month' | 'this-year';
+
+/** Labels for the picker. These never change, so they can live at module scope. */
+const RANGE_LABELS: Record<RangeKey, string> = {
+    'today': 'Today',
+    '7d': 'Last 7 days',
+    '30d': 'Last 30 days',
+    'this-month': 'This Month',
+    'this-year': 'This Year',
 };
+
+/**
+ * The actual date bounds, computed *when asked*.
+ *
+ * These used to be built once at module scope, so a terminal left open
+ * overnight kept reporting yesterday as "Today" until the tab was reloaded.
+ */
+function dateRangeFor(key: RangeKey): { from: Date; to: Date } {
+    const now = new Date();
+    switch (key) {
+        case 'today':
+            return { from: startOfDay(now), to: endOfDay(now) };
+        case '30d':
+            return { from: subDays(startOfDay(now), 29), to: endOfDay(now) };
+        case 'this-month':
+            return { from: startOfMonth(now), to: endOfMonth(now) };
+        case 'this-year':
+            return { from: startOfYear(now), to: endOfYear(now) };
+        case '7d':
+        default:
+            return { from: subDays(startOfDay(now), 6), to: endOfDay(now) };
+    }
+}
 
 export function StatsPageClient() {
   const { t } = useTranslation();
@@ -52,14 +78,14 @@ export function StatsPageClient() {
   const { formatCurrency } = useCurrency();
   const [stats, setStats] = useState<StatsData | null>(null);
   const [isLoading, setIsLoading] = useState(true);
-  const [selectedRange, setSelectedRange] = useState<string>('7d');
+  const [selectedRange, setSelectedRange] = useState<RangeKey>('7d');
 
   useEffect(() => {
     if (user) {
-        const fetchStats = async (rangeKey: string) => {
+        const fetchStats = async (rangeKey: RangeKey) => {
             setIsLoading(true);
-            const range = dateRanges[rangeKey as keyof typeof dateRanges];
-            const data = await getStatsData(user.id, range);
+            // Resolved here, not at module scope, so "Today" follows the clock.
+            const data = await getStatsData(dateRangeFor(rangeKey));
             setStats(data);
             setIsLoading(false);
         };
@@ -115,7 +141,10 @@ export function StatsPageClient() {
   }
 
   const salesTickFormatter = (value: string) => {
-    const date = new Date(value);
+    // The buckets are local calendar days ("yyyy-MM-dd"). A bare date string is
+    // parsed as UTC midnight, which renders the previous day west of Greenwich,
+    // so pin it to local midnight instead.
+    const date = new Date(`${value}T00:00:00`);
     const rangeKey = selectedRange;
     if (rangeKey === 'this-year') return date.toLocaleDateString('en-US', { month: 'short' });
     if (rangeKey === '30d' || rangeKey === 'this-month') return date.toLocaleDateString('en-US', { day: 'numeric' });
@@ -131,12 +160,12 @@ export function StatsPageClient() {
           <CardDescription>View sales and purchasing statistics for different periods.</CardDescription>
         </CardHeader>
         <div className="flex items-center gap-2">
-            <Select value={selectedRange} onValueChange={setSelectedRange} disabled={isLoading}>
+            <Select value={selectedRange} onValueChange={(value) => setSelectedRange(value as RangeKey)} disabled={isLoading}>
                 <SelectTrigger className="w-[180px]">
                     <SelectValue placeholder="Select date range" />
                 </SelectTrigger>
                 <SelectContent>
-                    {Object.entries(dateRanges).map(([key, {name}]) => (
+                    {Object.entries(RANGE_LABELS).map(([key, name]) => (
                         <SelectItem key={key} value={key}>{name}</SelectItem>
                     ))}
                 </SelectContent>

@@ -23,7 +23,6 @@ import { useTranslation } from "react-i18next";
 import { useToast } from "@/hooks/use-toast";
 import { deleteSupplier } from "@/app/suppliers/actions";
 import { DeleteProductAlert } from "../inventory/delete-product-alert";
-import { useAuth } from "@/context/auth-context";
 import Image from "next/image";
 import { Badge } from "../ui/badge";
 
@@ -36,7 +35,6 @@ interface SupplierTableProps {
 export function SupplierTable({ suppliers, onEdit, onView }: SupplierTableProps) {
   const { t } = useTranslation("translation");
   const { toast } = useToast();
-  const { user } = useAuth();
   const [isAlertOpen, setIsAlertOpen] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
   const [selectedSupplier, setSelectedSupplier] = useState<Supplier | null>(null);
@@ -47,10 +45,10 @@ export function SupplierTable({ suppliers, onEdit, onView }: SupplierTableProps)
   };
 
   const handleConfirmDelete = async () => {
-    if (!selectedSupplier || !user) return;
+    if (!selectedSupplier) return;
 
     setIsDeleting(true);
-    const result = await deleteSupplier(selectedSupplier.id, user.id);
+    const result = await deleteSupplier(selectedSupplier.id);
     setIsDeleting(false);
 
     if (result.success) {

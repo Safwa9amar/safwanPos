@@ -4,16 +4,16 @@ import { CategoriesPageClient } from "@/components/inventory/categories-page-cli
 import { MainLayout } from "@/components/main-layout";
 import { getCategories } from "../actions";
 import { redirect } from "next/navigation";
-import { getUserIdFromRequest } from "@/lib/server-auth";
+import { getSession } from "@/lib/auth";
 
 
 export default async function CategoriesPage() {
-  const userId = await getUserIdFromRequest();
-  if (!userId) {
+  const session = await getSession();
+  if (!session) {
     redirect('/login');
   }
 
-  const { categories, error } = await getCategories(userId);
+  const { categories, error } = await getCategories();
 
   if (error) {
     return (

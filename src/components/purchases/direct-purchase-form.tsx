@@ -40,7 +40,9 @@ export function DirectPurchaseForm({ products, items, setItems }: DirectPurchase
                 productId: product.id,
                 name: product.name,
                 quantity: 1,
-                costPrice: product.costPrice || 0,
+                // Products do not carry a cost column; the operator types the
+                // cost actually paid for this purchase.
+                costPrice: 0,
                 updateProduct: false
             }]);
         }

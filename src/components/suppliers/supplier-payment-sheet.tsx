@@ -22,7 +22,6 @@ import { useToast } from "@/hooks/use-toast";
 import { upsertSupplierPayment, deleteSupplierPayment } from "@/app/suppliers/actions";
 import { Loader2, Trash2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import { useAuth } from "@/context/auth-context";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "../ui/alert-dialog";
 
 const PaymentSchema = z.object({
@@ -43,7 +42,6 @@ interface SupplierPaymentSheetProps {
 export function SupplierPaymentSheet({ isOpen, onOpenChange, supplier, payment = null }: SupplierPaymentSheetProps) {
     const { t } = useTranslation();
     const { toast } = useToast();
-    const { user } = useAuth();
     
     const form = useForm<PaymentFormValues>({
         resolver: zodResolver(PaymentSchema),
@@ -55,23 +53,21 @@ export function SupplierPaymentSheet({ isOpen, onOpenChange, supplier, payment =
 
     useEffect(() => {
         if(isOpen) {
-            reset(payment || { amount: supplier.balance > 0 ? supplier.balance : undefined, notes: "" });
+            reset(
+                payment
+                    ? { id: payment.id, amount: payment.amount, notes: payment.notes ?? "" }
+                    : { amount: supplier.balance > 0 ? supplier.balance : undefined, notes: "" }
+            );
         }
     }, [isOpen, payment, supplier, reset]);
 
 
     const onSubmit = async (data: PaymentFormValues) => {
-        if (!user) {
-            toast({ variant: "destructive", title: "Authentication Error" });
-            return;
-        }
-        
         const formData = new FormData();
         if (payment?.id) formData.append('id', payment.id);
         formData.append('supplierId', supplier.id);
         formData.append('amount', data.amount.toString());
         if (data.notes) formData.append('notes', data.notes);
-        formData.append('userId', user.id);
         
         const result = await upsertSupplierPayment(formData);
         
@@ -84,9 +80,9 @@ export function SupplierPaymentSheet({ isOpen, onOpenChange, supplier, payment =
     };
     
     const handleDelete = async () => {
-        if (!payment || !user) return;
+        if (!payment) return;
         setIsDeleting(true);
-        const result = await deleteSupplierPayment(payment.id, user.id);
+        const result = await deleteSupplierPayment(payment.id);
         setIsDeleting(false);
 
         if (result.success) {

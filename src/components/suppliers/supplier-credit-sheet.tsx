@@ -22,7 +22,6 @@ import { useToast } from "@/hooks/use-toast";
 import { upsertSupplierCredit, deleteSupplierCredit } from "@/app/suppliers/actions";
 import { Loader2, Trash2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import { useAuth } from "@/context/auth-context";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "../ui/alert-dialog";
 
 const CreditSchema = z.object({
@@ -43,7 +42,6 @@ interface SupplierCreditSheetProps {
 export function SupplierCreditSheet({ isOpen, onOpenChange, supplier, credit = null }: SupplierCreditSheetProps) {
     const { t } = useTranslation();
     const { toast } = useToast();
-    const { user } = useAuth();
     
     const form = useForm<CreditFormValues>({
         resolver: zodResolver(CreditSchema),
@@ -61,17 +59,11 @@ export function SupplierCreditSheet({ isOpen, onOpenChange, supplier, credit = n
     }, [isOpen, credit, reset]);
 
     const onSubmit = async (data: CreditFormValues) => {
-        if (!user) {
-            toast({ variant: "destructive", title: "Authentication Error" });
-            return;
-        }
-
         const formData = new FormData();
         if(credit?.id) formData.append('id', credit.id);
         formData.append('supplierId', supplier.id);
         formData.append('amount', data.amount.toString());
         formData.append('reason', data.reason);
-        formData.append('userId', user.id);
         
         const result = await upsertSupplierCredit(formData);
         
@@ -84,9 +76,9 @@ export function SupplierCreditSheet({ isOpen, onOpenChange, supplier, credit = n
     };
 
     const handleDelete = async () => {
-        if (!credit || !user) return;
+        if (!credit) return;
         setIsDeleting(true);
-        const result = await deleteSupplierCredit(credit.id, user.id);
+        const result = await deleteSupplierCredit(credit.id);
         setIsDeleting(false);
 
         if (result.success) {

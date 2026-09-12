@@ -70,7 +70,6 @@ export function ProductDiscoveryClient({ categories }: { categories: Category[] 
         toast({ title: 'Creating new category...', description: `Adding "${product.category}" to your categories.`});
         const formData = new FormData();
         formData.append('name', product.category);
-        formData.append('userId', user.id);
         const result = await upsertCategory(formData);
 
         if (result.success && result.category) {

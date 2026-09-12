@@ -2,19 +2,20 @@
 import { AuthGuard } from "@/components/auth-guard";
 import { MainLayout } from "@/components/main-layout";
 import { HomePageClient } from "@/components/home/home-page-client";
-import { getUserIdFromRequest } from "@/lib/server-auth";
+import { getSession } from "@/lib/auth";
 import { redirect } from "next/navigation";
 import { getStatsData } from "../stats/actions";
 import { startOfDay, endOfDay } from "date-fns";
 
 export default async function HomePage() {
-  const userId = await getUserIdFromRequest();
-  if (!userId) {
+  const session = await getSession();
+  if (!session) {
     redirect('/login');
   }
 
-  const todayRange = { from: startOfDay(new Date()), to: endOfDay(new Date()) };
-  const todayStats = await getStatsData(userId, todayRange);
+  const now = new Date();
+  const todayRange = { from: startOfDay(now), to: endOfDay(now) };
+  const todayStats = await getStatsData(todayRange);
 
   return (
     <AuthGuard>

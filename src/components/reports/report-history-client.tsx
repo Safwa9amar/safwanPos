@@ -32,7 +32,7 @@ export function ReportHistoryClient() {
     if (user) {
       const fetchReports = async () => {
         setIsLoading(true);
-        const { reports: fetchedReports, error } = await getReportHistory(user.id);
+        const { reports: fetchedReports, error } = await getReportHistory();
         if (fetchedReports) setReports(fetchedReports);
         if (error) toast({ variant: "destructive", title: "Error", description: error });
         setIsLoading(false);
@@ -54,7 +54,7 @@ export function ReportHistoryClient() {
   const handleConfirmDelete = async () => {
     if (!reportToDelete || !user) return;
     setIsDeleting(true);
-    const result = await deleteReport(reportToDelete.id, user.id);
+    const result = await deleteReport(reportToDelete.id);
     setIsDeleting(false);
     if (result.success) {
       setReports(prev => prev.filter(r => r.id !== reportToDelete.id));
@@ -112,7 +112,7 @@ export function ReportHistoryClient() {
           <DialogContent className="max-w-4xl h-[90vh]">
               <DialogHeader>
                   <DialogTitle>{selectedReport?.title}</DialogTitle>
-                  <DialogDescription>{format(new Date(selectedReport?.createdAt || Date.now()), "PPPP p")}</DialogDescription>
+                  <DialogDescription>{selectedReport ? format(new Date(selectedReport.createdAt), "PPPP p") : null}</DialogDescription>
               </DialogHeader>
               <ScrollArea className="h-full">
                 <div 

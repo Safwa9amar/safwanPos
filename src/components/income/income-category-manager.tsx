@@ -55,8 +55,7 @@ export function IncomeCategoryManager({ initialCategories }: { initialCategories
         const formData = new FormData();
         if (data.id) formData.append('id', data.id);
         formData.append('name', data.name);
-        formData.append('userId', user.id);
-        
+                
         const result = await upsertIncomeCategory(formData);
 
         if (result.success) {
@@ -81,7 +80,7 @@ export function IncomeCategoryManager({ initialCategories }: { initialCategories
     const handleConfirmDelete = async () => {
         if (!selectedCategory || !user) return;
         setIsDeleting(true);
-        const result = await deleteIncomeCategory(selectedCategory.id, user.id);
+        const result = await deleteIncomeCategory(selectedCategory.id);
         setIsDeleting(false);
         if (result.success) {
             toast({ title: "Category Deleted" });

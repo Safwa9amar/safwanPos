@@ -6,7 +6,6 @@ import { useTranslation } from "react-i18next";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "../ui/card";
 import { Button } from '../ui/button';
 import { useCurrency } from '@/hooks/use-currency';
-import { useAuth } from '@/context/auth-context';
 import { ShoppingCart, MoreVertical, Trash2 } from 'lucide-react';
 import { format } from 'date-fns';
 import { DirectPurchase } from '@/types';
@@ -27,7 +26,6 @@ interface PurchasesListProps {
 
 export function PurchasesList({ purchases }: PurchasesListProps) {
     const { t } = useTranslation();
-    const { user } = useAuth();
     const { toast } = useToast();
     const { formatCurrency } = useCurrency();
     const [isAlertOpen, setIsAlertOpen] = useState(false);
@@ -40,10 +38,10 @@ export function PurchasesList({ purchases }: PurchasesListProps) {
     };
 
     const handleConfirmDelete = async () => {
-        if (!selectedPurchase || !user) return;
+        if (!selectedPurchase) return;
 
         setIsDeleting(true);
-        const result = await deleteDirectPurchase(selectedPurchase.id, user.id);
+        const result = await deleteDirectPurchase(selectedPurchase.id);
         setIsDeleting(false);
 
         if (result.success) {

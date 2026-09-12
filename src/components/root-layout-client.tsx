@@ -1,9 +1,25 @@
-
 "use client";
 
-import { useLanguage } from "@/context/language-context";
 import React, { useEffect } from "react";
 
+import { AuthProvider } from "@/context/auth-context";
+import { CurrencyProvider } from "@/context/currency-context";
+import { LanguageProvider, useLanguage } from "@/context/language-context";
+import { NavigationProvider } from "@/context/navigation-context";
+import { SoundProvider } from "@/context/sound-context";
+import { ThemeProvider } from "@/context/theme-context";
+import { Background } from "@/components/background";
+import { ProductExpirationNotifier } from "@/components/product-expiration-notifier";
+import { Toaster } from "@/components/ui/toaster";
+
+/**
+ * Keeps `<html lang/dir>` and the body font in sync AFTER hydration.
+ *
+ * The initial values are rendered by the server from the `language` cookie
+ * (see `src/app/layout.tsx`), so Arabic no longer paints left-to-right and
+ * then flips. This effect only handles the case where the user switches
+ * language at runtime.
+ */
 export const AppWithDirection = ({
   children,
 }: Readonly<{
@@ -12,7 +28,6 @@ export const AppWithDirection = ({
   const { language, dir } = useLanguage();
 
   useEffect(() => {
-    console.log("klsjadkljklj",dir)
     document.documentElement.lang = language;
     document.documentElement.dir = dir;
     const bodyClass = language === "ar" ? "font-cairo" : "font-inter";
@@ -21,3 +36,76 @@ export const AppWithDirection = ({
 
   return <>{children}</>;
 };
+
+/**
+ * Works around Radix leaving `pointer-events: none` on `<body>`.
+ *
+ * DECISION: KEPT DELIBERATELY. `@radix-ui/react-dismissable-layer` (1.1.11,
+ * pulled in by the Dialog/Sheet/Select primitives in use here) still sets
+ * `document.body.style.pointerEvents = "none"` while a modal layer is open and
+ * restores it from a single module-level variable on unmount. That is the same
+ * mechanism that produces the well-known "body stuck at pointer-events: none
+ * after a dialog closes" reports, and it has not changed in this version, so
+ * the bug this hack was written for cannot be shown to be gone. Removing it
+ * risks a dead sidebar in production for no benefit.
+ *
+ * The cost of keeping it: it also defeats Radix's *intended* behaviour of
+ * blocking clicks outside an open modal. If that matters, the right fix is to
+ * scope the reset to "no Radix layer is currently mounted" rather than to
+ * remove this outright.
+ */
+function useRadixPointerEventsWorkaround() {
+  useEffect(() => {
+    const observer = new MutationObserver((mutations) => {
+      mutations.forEach((mutation) => {
+        if (
+          mutation.type === "attributes" &&
+          mutation.attributeName === "style"
+        ) {
+          const body = document.body;
+          if (body.style.pointerEvents === "none") {
+            body.style.pointerEvents = "auto";
+          }
+        }
+      });
+    });
+
+    observer.observe(document.body, { attributes: true });
+
+    return () => observer.disconnect();
+  }, []);
+}
+
+/**
+ * Every client-side context the app needs, in one component, so that
+ * `src/app/layout.tsx` can stay a server component and emit `lang`/`dir` in
+ * the initial HTML.
+ */
+export function Providers({
+  children,
+}: Readonly<{
+  children: React.ReactNode;
+}>) {
+  useRadixPointerEventsWorkaround();
+
+  return (
+    <LanguageProvider>
+      <ThemeProvider>
+        <AppWithDirection>
+          <NavigationProvider>
+            <CurrencyProvider>
+              <AuthProvider>
+                <SoundProvider>
+                  <ProductExpirationNotifier />
+                  <Background />
+                  {children}
+                  <Toaster />
+                </SoundProvider>
+              </AuthProvider>
+            </CurrencyProvider>
+          </NavigationProvider>
+        </AppWithDirection>
+      </ThemeProvider>
+    </LanguageProvider>
+  );
+}

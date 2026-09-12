@@ -49,7 +49,7 @@ export function RepairJobTable({ jobs, onEdit }: RepairJobTableProps) {
     if (!selectedJob || !user) return;
 
     setIsDeleting(true);
-    const result = await deleteRepairJob(selectedJob.id, user.id);
+    const result = await deleteRepairJob(selectedJob.id);
     setIsDeleting(false);
 
     if (result.success) {

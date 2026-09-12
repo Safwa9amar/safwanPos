@@ -3,15 +3,15 @@ import { MainLayout } from "@/components/main-layout";
 import { ProductDiscoveryClient } from "@/components/product-discovery/product-discovery-client";
 import { getCategories } from "@/app/inventory/actions";
 import { redirect } from "next/navigation";
-import { getUserIdFromRequest } from "@/lib/server-auth";
+import { getSession } from "@/lib/auth";
 
 export default async function ProductDiscoveryPage() {
-  const userId = await getUserIdFromRequest();
-  if (!userId) {
+  const session = await getSession();
+  if (!session) {
     redirect('/login');
   }
 
-  const { categories, error } = await getCategories(userId);
+  const { categories, error } = await getCategories();
 
   if (error) {
     return (

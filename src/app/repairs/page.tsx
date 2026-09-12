@@ -4,16 +4,16 @@ import { MainLayout } from "@/components/main-layout";
 import { getRepairJobs } from "./actions";
 import { RepairsPageClient } from "@/components/repairs/repairs-page-client";
 import { redirect } from "next/navigation";
-import { getUserIdFromRequest } from "@/lib/server-auth";
+import { getSession } from "@/lib/auth";
 
 
 export default async function RepairsPage() {
-  const userId = await getUserIdFromRequest();
-  if (!userId) {
+  const session = await getSession();
+  if (!session) {
     redirect('/login');
   }
 
-  const { jobs, error } = await getRepairJobs(userId);
+  const { jobs, error } = await getRepairJobs();
 
   if (error) {
     return (

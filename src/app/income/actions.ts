@@ -2,29 +2,45 @@
 "use server";
 
 import prisma from "@/lib/prisma";
+import { getSession } from "@/lib/auth";
+import { toMoney } from "@/lib/money";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { getUserIdFromRequest } from "@/lib/server-auth";
 
 // --- Income Entry Actions ---
 
+/**
+ * `userId` is deliberately absent: it is resolved from the session rather than
+ * accepted from the browser.
+ */
 const IncomeEntrySchema = z.object({
   id: z.string().optional(),
   details: z.string().min(1, "Details are required"),
   amount: z.coerce.number().positive("Amount must be a positive number"),
   entryDate: z.coerce.date(),
   categoryId: z.string().min(1, "Category is required"),
-  userId: z.string().min(1),
 });
 
-export async function getIncomeEntries(userId: string) {
-  if (!userId) return { error: "User not authenticated" };
+/**
+ * Lists the tenant's income entries.
+ *
+ * The Prisma relation is called `IncomeCategory`; the UI expects `category`.
+ * The rename happens here so the query and the component type agree.
+ */
+export async function getIncomeEntries() {
+  const session = await getSession();
+  if (!session) return { error: "You are not signed in." };
+
   try {
-    const entries = await prisma.capitalEntry.findMany({
-      where: { userId },
+    const rows = await prisma.capitalEntry.findMany({
+      where: { userId: session.tenantId },
       orderBy: { entryDate: "desc" },
       include: { IncomeCategory: true },
     });
+    const entries = rows.map(({ IncomeCategory, ...entry }) => ({
+      ...entry,
+      category: IncomeCategory,
+    }));
     return { entries };
   } catch (error) {
     console.error("Failed to fetch income entries:", error);
@@ -33,11 +49,14 @@ export async function getIncomeEntries(userId: string) {
 }
 
 export async function upsertIncomeEntry(formData: FormData) {
-  const userId = await getUserIdFromRequest();
-  if (!userId) return { error: "User not authenticated." };
-  
+  const session = await getSession();
+  if (!session) return { error: "You are not signed in." };
+  // Scope on the tenant, not the individual: a cashier's entries belong to the
+  // shop owner's books, and `getUserIdFromRequest` returned the individual id.
+  const tenantId = session.tenantId;
+
   const values = Object.fromEntries(formData.entries());
-  const validatedFields = IncomeEntrySchema.safeParse({ ...values, userId });
+  const validatedFields = IncomeEntrySchema.safeParse(values);
 
   if (!validatedFields.success) {
     return {
@@ -45,17 +64,34 @@ export async function upsertIncomeEntry(formData: FormData) {
     };
   }
 
-  const { id, categoryId, ...data } = validatedFields.data;
-  const dataToSave = { ...data, IncomeCategoryId: categoryId };
-
+  const { id, categoryId, amount, ...data } = validatedFields.data;
 
   try {
     if (id) {
-        const existingEntry = await prisma.capitalEntry.findFirst({ where: { id, userId }});
+        const existingEntry = await prisma.capitalEntry.findFirst({
+          where: { id, userId: tenantId },
+          select: { id: true },
+        });
         if (!existingEntry) {
             return { error: "Entry not found or access denied." };
         }
     }
+
+    const category = await prisma.incomeCategory.findFirst({
+      where: { id: categoryId, userId: tenantId },
+      select: { id: true },
+    });
+    if (!category) {
+      return { errors: { categoryId: ["Category not found or access denied."] } };
+    }
+
+    const dataToSave = {
+      ...data,
+      amount: toMoney(amount),
+      IncomeCategoryId: categoryId,
+      userId: tenantId,
+    };
+
     await prisma.capitalEntry.upsert({
       where: { id: id || "" },
       update: dataToSave,
@@ -71,14 +107,13 @@ export async function upsertIncomeEntry(formData: FormData) {
 
 
 export async function deleteIncomeEntry(id: string) {
-    const userId = await getUserIdFromRequest();
-    if (!userId) {
-        return { error: "User not authenticated." };
-    }
+    const session = await getSession();
+    if (!session) return { error: "You are not signed in." };
 
     try {
         const entry = await prisma.capitalEntry.findFirst({
-            where: { id, userId }
+            where: { id, userId: session.tenantId },
+            select: { id: true },
         });
 
         if (!entry) {
@@ -86,7 +121,7 @@ export async function deleteIncomeEntry(id: string) {
         }
 
         await prisma.capitalEntry.delete({
-            where: { id }
+            where: { id: entry.id }
         });
         revalidatePath("/income");
         return { success: true };
@@ -102,14 +137,15 @@ export async function deleteIncomeEntry(id: string) {
 const IncomeCategorySchema = z.object({
   id: z.string().optional(),
   name: z.string().min(1, "Category name is required"),
-  userId: z.string().min(1),
 });
 
-export async function getIncomeCategories(userId: string) {
-    if (!userId) return { error: "User not authenticated" };
+export async function getIncomeCategories() {
+    const session = await getSession();
+    if (!session) return { error: "You are not signed in." };
+
     try {
         const categories = await prisma.incomeCategory.findMany({
-            where: { userId },
+            where: { userId: session.tenantId },
             orderBy: { name: 'asc' },
         });
         return { categories };
@@ -120,6 +156,10 @@ export async function getIncomeCategories(userId: string) {
 }
 
 export async function upsertIncomeCategory(formData: FormData) {
+    const session = await getSession();
+    if (!session) return { message: "You are not signed in." };
+    const tenantId = session.tenantId;
+
     const values = Object.fromEntries(formData.entries());
     const validatedFields = IncomeCategorySchema.safeParse(values);
 
@@ -127,30 +167,33 @@ export async function upsertIncomeCategory(formData: FormData) {
         return { errors: validatedFields.error.flatten().fieldErrors };
     }
 
-    const { id, name, userId } = validatedFields.data;
-    if (!userId) return { message: "Authentication error." };
+    const { id, name } = validatedFields.data;
 
     try {
         const existingCategory = await prisma.incomeCategory.findFirst({
-            where: { 
+            where: {
                 name,
-                userId, 
+                userId: tenantId,
                 NOT: { id: id || undefined }
-            }
+            },
+            select: { id: true },
         });
 
         if (existingCategory) {
             return { errors: { name: ["A category with this name already exists."] }};
         }
-        
+
         if (id) {
-            const categoryToUpdate = await prisma.incomeCategory.findFirst({ where: { id, userId }});
+            const categoryToUpdate = await prisma.incomeCategory.findFirst({
+              where: { id, userId: tenantId },
+              select: { id: true },
+            });
             if (!categoryToUpdate) return { message: "Category not found or access denied." };
         }
 
         await prisma.incomeCategory.upsert({
             where: { id: id || '' },
-            create: { name, userId },
+            create: { name, userId: tenantId },
             update: { name }
         });
         revalidatePath('/income');
@@ -161,19 +204,29 @@ export async function upsertIncomeCategory(formData: FormData) {
     }
 }
 
-export async function deleteIncomeCategory(categoryId: string, userId: string) {
-    if (!userId) return { error: "User not authenticated" };
+export async function deleteIncomeCategory(categoryId: string) {
+    const session = await getSession();
+    if (!session) return { error: "You are not signed in." };
+
     try {
-        const categoryToDelete = await prisma.incomeCategory.findFirst({ where: { id: categoryId, userId }});
+        const categoryToDelete = await prisma.incomeCategory.findFirst({
+          where: { id: categoryId, userId: session.tenantId },
+          select: { id: true },
+        });
         if (!categoryToDelete) return { error: "Category not found or access denied." };
 
         await prisma.incomeCategory.delete({
-            where: { id: categoryId }
+            where: { id: categoryToDelete.id }
         });
         revalidatePath('/income');
         return { success: true };
-    } catch (error: any) {
-        if (error.code === 'P2003') {
+    } catch (error: unknown) {
+        if (
+          typeof error === "object" &&
+          error !== null &&
+          "code" in error &&
+          (error as { code?: string }).code === 'P2003'
+        ) {
              return { error: 'Cannot delete category with existing income entries.' };
         }
         console.error(error);

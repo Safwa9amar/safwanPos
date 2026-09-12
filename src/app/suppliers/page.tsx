@@ -4,16 +4,16 @@ import { MainLayout } from "@/components/main-layout";
 import { getSuppliers } from "./actions";
 import { SuppliersPageClient } from "@/components/suppliers/suppliers-page-client";
 import { redirect } from "next/navigation";
-import { getUserIdFromRequest } from "@/lib/server-auth";
+import { getSession } from "@/lib/auth";
 
 
 export default async function SuppliersPage() {
-  const userId = await getUserIdFromRequest();
-  if (!userId) {
+  const session = await getSession();
+  if (!session) {
     redirect('/login');
   }
 
-  const { suppliers, error } = await getSuppliers(userId);
+  const { suppliers, error } = await getSuppliers();
 
   if (error) {
     return (

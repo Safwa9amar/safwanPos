@@ -25,7 +25,6 @@ import { deleteCustomer } from "@/app/customers/actions";
 import { DeleteProductAlert } from "../inventory/delete-product-alert";
 import { useCurrency } from "@/hooks/use-currency";
 import { cn } from "@/lib/utils";
-import { useAuth } from "@/context/auth-context";
 
 interface CustomerTableProps {
     customers: Customer[], 
@@ -36,7 +35,6 @@ interface CustomerTableProps {
 export function CustomerTable({ customers, onEdit, onView }: CustomerTableProps) {
   const { t } = useTranslation("translation");
   const { toast } = useToast();
-  const { user } = useAuth();
   const { formatCurrency } = useCurrency();
   const [isAlertOpen, setIsAlertOpen] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
@@ -48,10 +46,10 @@ export function CustomerTable({ customers, onEdit, onView }: CustomerTableProps)
   };
 
   const handleConfirmDelete = async () => {
-    if (!selectedCustomer || !user) return;
+    if (!selectedCustomer) return;
 
     setIsDeleting(true);
-    const result = await deleteCustomer(selectedCustomer.id, user.id);
+    const result = await deleteCustomer(selectedCustomer.id);
     setIsDeleting(false);
 
     if (result.success) {

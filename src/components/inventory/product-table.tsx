@@ -29,7 +29,6 @@ import { Badge } from "../ui/badge";
 import Image from "next/image";
 import { useCurrency } from "@/hooks/use-currency";
 import { BarcodeLabelDialog } from "./barcode-label-dialog";
-import { useAuth } from "@/context/auth-context";
 import { format, differenceInDays } from "date-fns";
 import { Checkbox } from "../ui/checkbox";
 
@@ -46,7 +45,6 @@ interface ProductTableProps {
 export function ProductTable({ products, onEdit, lastElementRef, selectedProductIds, onSelectChange, onSelectAll }: ProductTableProps) {
   const { t } = useTranslation("translation");
   const { toast } = useToast();
-  const { user } = useAuth();
   const { formatCurrency } = useCurrency();
   const [isAlertOpen, setIsAlertOpen] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
@@ -63,10 +61,10 @@ export function ProductTable({ products, onEdit, lastElementRef, selectedProduct
   };
 
   const handleConfirmDelete = async () => {
-    if (!selectedProduct || !user) return;
+    if (!selectedProduct) return;
 
     setIsDeleting(true);
-    const result = await deleteProduct(selectedProduct.id, user.id);
+    const result = await deleteProduct(selectedProduct.id);
     setIsDeleting(false);
 
     if (result.success) {
@@ -209,7 +207,15 @@ export function ProductTable({ products, onEdit, lastElementRef, selectedProduct
       />
       {/* The barcode dialog expects the first barcode for printing */}
       <BarcodeLabelDialog 
-        product={productToPrint ? { ...productToPrint, barcode: productToPrint.barcodes[0]?.code } : null}
+        product={
+          productToPrint
+            ? {
+                name: productToPrint.name,
+                price: productToPrint.price,
+                barcode: productToPrint.barcodes[0]?.code ?? "",
+              }
+            : null
+        }
         onOpenChange={(isOpen) => !isOpen && setProductToPrint(null)}
       />
     </>

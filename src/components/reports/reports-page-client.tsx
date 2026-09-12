@@ -24,16 +24,18 @@ export function ReportsPageClient() {
         setIsLoading(true);
         setReport(null);
         try {
-            const result = await getBusinessReport(user.id, language);
-            if (result.error) {
+            const result = await getBusinessReport(language);
+            // The action returns either a summary or an error, never both, so
+            // narrow on the property rather than reading both off the union.
+            if ('error' in result) {
                 throw new Error(result.error);
             }
-            setReport(result.summary);
-        } catch (error: any) {
+            setReport(result.summary ?? null);
+        } catch (error) {
             toast({
                 variant: 'destructive',
                 title: t('reports.generationFailedTitle'),
-                description: error.message,
+                description: error instanceof Error ? error.message : String(error),
             });
         } finally {
             setIsLoading(false);

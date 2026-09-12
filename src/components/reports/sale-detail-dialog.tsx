@@ -13,6 +13,7 @@ import {
 import { Button } from "../ui/button";
 import { useTranslation } from "@/hooks/use-translation";
 import { useCurrency } from "@/hooks/use-currency";
+import { roundMoney } from "@/lib/money";
 import { Separator } from "../ui/separator";
 import { format } from "date-fns";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableFooter } from "../ui/table";
@@ -24,8 +25,17 @@ import 'jspdf-autotable';
 import { cairoFont } from '@/lib/cairo-font';
 import type { UserOptions } from 'jspdf-autotable';
 
+/**
+ * `jspdf-autotable` bolts itself onto the jsPDF prototype, so the plugin's
+ * members have to be declared. It reports the bottom of the last table it drew
+ * as `doc.lastAutoTable` in v3 and as `doc.autoTable.previous` in v2; both are
+ * typed optional so the caller can fall back rather than crash.
+ */
 interface jsPDFWithAutoTable extends jsPDF {
-  autoTable: (options: UserOptions) => jsPDF;
+  autoTable: ((options: UserOptions) => jsPDF) & {
+    previous?: { finalY: number };
+  };
+  lastAutoTable?: { finalY: number };
 }
 
 interface SaleDetailDialogProps {
@@ -40,6 +50,9 @@ export function SaleDetailDialog({ isOpen, onOpenChange, sale }: SaleDetailDialo
 
   const handlePrint = () => {
     if (!sale) return;
+    // `totalAmount` is the pre-discount subtotal; the sale-level discount lives
+    // in its own column. Everything the customer sees must be net of it.
+    const netTotal = roundMoney(sale.totalAmount - sale.discount);
     const doc = new jsPDF() as jsPDFWithAutoTable;
     
     doc.addFileToVFS('Cairo-Regular-normal.ttf', cairoFont);
@@ -67,14 +80,24 @@ export function SaleDetailDialog({ isOpen, onOpenChange, sale }: SaleDetailDialo
         styles: { font: 'Cairo-Regular', fontStyle: 'normal' },
     });
     
-    let finalY = doc.autoTable.previous.finalY;
-    doc.text(`${t('pos.total')}: ${formatCurrency(sale.totalAmount)}`, 14, finalY + 10);
-    doc.text(`${t('pos.amountPaid')}: ${formatCurrency(sale.amountPaid)}`, 14, finalY + 20);
+    const finalY = doc.lastAutoTable?.finalY ?? doc.autoTable.previous?.finalY ?? 50;
+    if (sale.discount > 0) {
+        doc.text(`${t('pos.subtotal')}: ${formatCurrency(sale.totalAmount)}`, 14, finalY + 10);
+        doc.text(`${t('receipt.discount')}: -${formatCurrency(sale.discount)}`, 14, finalY + 20);
+        doc.text(`${t('pos.total')}: ${formatCurrency(netTotal)}`, 14, finalY + 30);
+        doc.text(`${t('pos.amountPaid')}: ${formatCurrency(sale.amountPaid)}`, 14, finalY + 40);
+    } else {
+        doc.text(`${t('pos.total')}: ${formatCurrency(netTotal)}`, 14, finalY + 10);
+        doc.text(`${t('pos.amountPaid')}: ${formatCurrency(sale.amountPaid)}`, 14, finalY + 20);
+    }
 
     doc.save(`Sale-${sale.id.substring(0,8)}.pdf`);
   };
 
   if (!sale) return null;
+
+  const netTotal = roundMoney(sale.totalAmount - sale.discount);
+  const balanceDue = roundMoney(netTotal - sale.amountPaid);
   
   const getStatusVariant = (status: string) => {
     switch (status) {
@@ -129,9 +152,21 @@ export function SaleDetailDialog({ isOpen, onOpenChange, sale }: SaleDetailDialo
             <Separator />
             <Table>
                 <TableFooter>
+                    {sale.discount > 0 && (
+                        <>
+                            <TableRow>
+                                <TableCell colSpan={3} className="text-right font-semibold">{t('pos.subtotal')}</TableCell>
+                                <TableCell className="text-right font-semibold">{formatCurrency(sale.totalAmount)}</TableCell>
+                            </TableRow>
+                            <TableRow>
+                                <TableCell colSpan={3} className="text-right font-semibold">{t('receipt.discount')}</TableCell>
+                                <TableCell className="text-right font-semibold">-{formatCurrency(sale.discount)}</TableCell>
+                            </TableRow>
+                        </>
+                    )}
                     <TableRow>
                         <TableCell colSpan={3} className="text-right font-bold text-lg">{t('pos.total')}</TableCell>
-                        <TableCell className="text-right font-bold text-lg">{formatCurrency(sale.totalAmount)}</TableCell>
+                        <TableCell className="text-right font-bold text-lg">{formatCurrency(netTotal)}</TableCell>
                     </TableRow>
                         <TableRow>
                         <TableCell colSpan={3} className="text-right font-semibold">{t('pos.amountPaid')}</TableCell>
@@ -139,7 +174,7 @@ export function SaleDetailDialog({ isOpen, onOpenChange, sale }: SaleDetailDialo
                     </TableRow>
                         <TableRow>
                         <TableCell colSpan={3} className="text-right font-semibold">{t('customers.balance')}</TableCell>
-                        <TableCell className="text-right font-semibold">{formatCurrency(sale.totalAmount - sale.amountPaid)}</TableCell>
+                        <TableCell className="text-right font-semibold">{formatCurrency(balanceDue)}</TableCell>
                     </TableRow>
                 </TableFooter>
             </Table>

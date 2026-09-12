@@ -4,19 +4,19 @@ import { MainLayout } from "@/components/main-layout";
 import { getExpenses, getExpenseCategories } from "./actions";
 import { ExpensesPageClient } from "@/components/expenses/expenses-page-client";
 import { redirect } from "next/navigation";
-import { getUserIdFromRequest } from "@/lib/server-auth";
+import { getSession } from "@/lib/auth";
 
 export default async function ExpensesPage() {
-  const userId = await getUserIdFromRequest();
-  if (!userId) {
+  const session = await getSession();
+  if (!session) {
     redirect('/login');
   }
 
   const [expensesResult, categoriesResult] = await Promise.all([
-    getExpenses(userId),
-    getExpenseCategories(userId),
+    getExpenses(),
+    getExpenseCategories(),
   ]);
-  
+
   const error = expensesResult.error || categoriesResult.error;
 
   if (error) {

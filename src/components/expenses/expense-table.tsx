@@ -53,7 +53,7 @@ export function ExpenseTable({ expenses, onEdit }: ExpenseTableProps) {
   const handleConfirmDelete = async () => {
     if (!selectedExpense || !user) return;
     setIsDeleting(true);
-    const result = await deleteExpense(selectedExpense.id, user.id);
+    const result = await deleteExpense(selectedExpense.id);
     setIsDeleting(false);
     if (result.success) {
       toast({ title: t('expenses.deleteSuccess') });

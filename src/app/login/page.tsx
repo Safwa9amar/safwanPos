@@ -28,24 +28,34 @@ import { useAuth } from "@/context/auth-context";
 import { getNavigationPreference } from "@/context/navigation-context";
 import { Checkbox } from "@/components/ui/checkbox";
 
+// Sign-in deliberately only requires a non-empty password. The policy floor
+// (10 characters) belongs on the forms that SET a password; enforcing it here
+// would lock out every account created before the policy was raised, and it
+// would leak the policy to anyone probing the form. This mirrors the server
+// schema in src/app/api/auth/login/route.ts.
 const loginSchema = z.object({
   email: z.string().email({ message: "Invalid email address" }),
   password: z
     .string()
-    .min(6, { message: "Password must be at least 6 characters" }),
+    .min(1, { message: "Password is required" })
+    .max(200, { message: "Password must be at most 200 characters" }),
   rememberMe: z.boolean().optional(),
 });
 
+// Must stay in step with the server schema in
+// src/app/api/auth/register/route.ts — the server is the one that counts.
 const registerSchema = z
   .object({
-    name: z.string().min(1, { message: "Name is required" }),
+    name: z.string().min(1, { message: "Name is required" }).max(200),
     email: z.string().email({ message: "Invalid email address" }),
     password: z
       .string()
-      .min(6, { message: "Password must be at least 6 characters" }),
+      .min(10, { message: "Password must be at least 10 characters" })
+      .max(200, { message: "Password must be at most 200 characters" }),
     confirmPassword: z
       .string()
-      .min(6, { message: "Password must be at least 6 characters" }),
+      .min(10, { message: "Password must be at least 10 characters" })
+      .max(200, { message: "Password must be at most 200 characters" }),
   })
   .refine((data) => data.password === data.confirmPassword, {
     message: "Passwords don't match",

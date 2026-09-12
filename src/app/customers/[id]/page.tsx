@@ -4,17 +4,23 @@ import { MainLayout } from "@/components/main-layout";
 import { getCustomerById } from "../actions";
 import { CustomerDetailPageClient } from "@/components/customers/customer-detail-page-client";
 import { redirect } from "next/navigation";
-import { getUserIdFromRequest } from "@/lib/server-auth";
+import { getSession } from "@/lib/auth";
 
 
-export default async function CustomerDetailPage({ params }: { params: { id: string } }) {
-  const userId = await getUserIdFromRequest();
-  
-  if (!userId) {
+export default async function CustomerDetailPage({
+  params,
+}: {
+  // Next.js 15 hands route params to the page as a promise.
+  params: Promise<{ id: string }>;
+}) {
+  const session = await getSession();
+
+  if (!session) {
     redirect('/login');
   }
 
-  const { customer, error } = await getCustomerById(params.id, userId);
+  const { id } = await params;
+  const { customer, error } = await getCustomerById(id);
 
   return (
     <AuthGuard>

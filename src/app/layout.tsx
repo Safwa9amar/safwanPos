@@ -1,72 +1,61 @@
-
-"use client";
-
 import "./globals.css";
-import { AuthProvider } from "@/context/auth-context";
-import { Toaster } from "@/components/ui/toaster";
-import { LanguageProvider } from "@/context/language-context";
-import React, { useEffect } from "react";
-import { ThemeProvider } from "@/context/theme-context";
-import { CurrencyProvider } from "@/context/currency-context";
-import { AppWithDirection } from "@/components/root-layout-client";
-import { NavigationProvider } from "@/context/navigation-context";
-import { Background } from "@/components/background";
-import { SoundProvider } from "@/context/sound-context";
-import type { Metadata } from 'next';
-import { ProductExpirationNotifier } from "@/components/product-expiration-notifier";
 
-export default function RootLayout({
+import type { Metadata, Viewport } from "next";
+import { cookies } from "next/headers";
+import React from "react";
+
+import { Providers } from "@/components/root-layout-client";
+
+export const metadata: Metadata = {
+  title: {
+    default: "SafwanPOS",
+    template: "%s · SafwanPOS",
+  },
+  description:
+    "A minimalist, fully functional Point-of-Sale (POS) system for small retail shops — sales, inventory, customers, suppliers and reporting.",
+  applicationName: "SafwanPOS",
+  icons: { icon: "/favicon.ico" },
+};
+
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+};
+
+/**
+ * The language cookie written by `LanguageProvider`.
+ *
+ * Reading it here is what lets the server emit the correct `lang` and `dir` in
+ * the very first byte of HTML. Before this, the layout hardcoded
+ * `<html lang="en">` and a `useEffect` flipped the direction after hydration,
+ * so an Arabic user watched the whole UI mirror itself on every page load.
+ */
+const LANGUAGE_COOKIE = "language";
+
+type Language = "en" | "ar";
+
+async function getLanguage(): Promise<Language> {
+  // `cookies()` returns a Promise in Next 15.
+  const value = (await cookies()).get(LANGUAGE_COOKIE)?.value;
+  return value === "ar" ? "ar" : "en";
+}
+
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const lang = await getLanguage();
+  const dir = lang === "ar" ? "rtl" : "ltr";
+  const fontClass = lang === "ar" ? "font-cairo" : "font-inter";
 
-  useEffect(() => {
-    // This observer fixes an issue where Radix UI modals (Dialog, Sheet)
-    // add 'pointer-events: none;' to the body, making the sidebar unclickable.
-    const observer = new MutationObserver((mutations) => {
-      mutations.forEach((mutation) => {
-        if (mutation.type === 'attributes' && mutation.attributeName === 'style') {
-          const body = document.body;
-          if (body.style.pointerEvents === 'none') {
-            body.style.pointerEvents = 'auto';
-          }
-        }
-      });
-    });
-
-    observer.observe(document.body, {
-      attributes: true,
-    });
-
-    return () => observer.disconnect();
-  }, []);
-  
   return (
-    <html lang="en" suppressHydrationWarning>
-      <head>
-          <title>SafwanPOS</title>
-          <meta name="description" content="A minimalist, fully functional Point-of-Sale (POS) system." />
-      </head>
-      <body>
-          <LanguageProvider>
-            <ThemeProvider>
-                <AppWithDirection>
-                  <NavigationProvider>
-                    <CurrencyProvider>
-                        <AuthProvider>
-                          <SoundProvider>
-                            <ProductExpirationNotifier />
-                            <Background />
-                            {children}
-                            <Toaster />
-                          </SoundProvider>
-                        </AuthProvider>
-                    </CurrencyProvider>
-                  </NavigationProvider>
-                </AppWithDirection>
-            </ThemeProvider>
-          </LanguageProvider>
+    // `suppressHydrationWarning`: ThemeProvider writes the theme class onto
+    // <html> on mount, and AppWithDirection may correct lang/dir if the user
+    // changed language in a tab that never wrote the cookie.
+    <html lang={lang} dir={dir} suppressHydrationWarning>
+      <body className={`h-full ${fontClass}`} suppressHydrationWarning>
+        <Providers>{children}</Providers>
       </body>
     </html>
   );

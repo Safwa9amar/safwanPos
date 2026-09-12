@@ -22,6 +22,7 @@ import { useAuth } from "@/context/auth-context";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, DropdownMenuSeparator } from "../ui/dropdown-menu";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "../ui/alert-dialog";
 import { useToast } from "@/hooks/use-toast";
+import { roundMoney } from "@/lib/money";
 
 export function SalesHistoryClient({ initialSales }: { initialSales: SaleWithItemsAndCustomer[] }) {
   const { t } = useTranslation();
@@ -44,7 +45,7 @@ export function SalesHistoryClient({ initialSales }: { initialSales: SaleWithIte
     if (user) {
       const fetchSales = async () => {
         setIsLoading(true);
-        const { sales: fetchedSales, error } = await getSalesHistory(user.id, { 
+        const { sales: fetchedSales, error } = await getSalesHistory({ 
           dateFrom: date?.from, 
           dateTo: date?.to 
         });
@@ -82,7 +83,7 @@ export function SalesHistoryClient({ initialSales }: { initialSales: SaleWithIte
   const handleConfirmDelete = async () => {
       if (!saleToDelete || !user) return;
       setIsDeleting(true);
-      const result = await deleteSale(saleToDelete.id, user.id);
+      const result = await deleteSale(saleToDelete.id);
       setIsDeleting(false);
       if (result.success) {
           toast({ title: "Sale Deleted", description: `Sale #${saleToDelete.id.substring(0, 8)} has been deleted.` });
@@ -183,7 +184,9 @@ export function SalesHistoryClient({ initialSales }: { initialSales: SaleWithIte
                   <TableCell>
                     <Badge variant={getStatusVariant(sale.paymentType)}>{sale.paymentType}</Badge>
                   </TableCell>
-                  <TableCell className="text-right font-medium">{formatCurrency(sale.totalAmount)}</TableCell>
+                  {/* `totalAmount` is the pre-discount subtotal; what the shop
+                      actually took is net of the sale-level discount. */}
+                  <TableCell className="text-right font-medium">{formatCurrency(roundMoney(sale.totalAmount - sale.discount))}</TableCell>
                   <TableCell className="text-right">
                     <DropdownMenu>
                       <DropdownMenuTrigger asChild>

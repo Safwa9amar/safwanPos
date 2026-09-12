@@ -18,7 +18,6 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { ImportDialog } from "./import-dialog";
 import { DeleteProductAlert } from "./delete-product-alert";
 import { deleteMultipleProducts } from "@/app/inventory/actions";
-import { useAuth } from "@/context/auth-context";
 import { useToast } from "@/hooks/use-toast";
 
 type SortOption = 'name-asc' | 'name-desc' | 'price-asc' | 'price-desc' | 'stock-asc' | 'stock-desc';
@@ -29,7 +28,6 @@ const SUBSEQUENT_INFINITE_LOAD = 25;
 export function InventoryPageClient({ initialProducts, categories }: { initialProducts: ProductWithCategoryAndBarcodes[], categories: Category[] }) {
   const { t } = useTranslation();
   const router = useRouter();
-  const { user } = useAuth();
   const { toast } = useToast();
   const [isSheetOpen, setIsSheetOpen] = useState(false);
   const [editingProduct, setEditingProduct] = useState<ProductWithCategoryAndBarcodes | null>(null);
@@ -78,7 +76,7 @@ export function InventoryPageClient({ initialProducts, categories }: { initialPr
   }
 
   const filteredAndSortedProducts = useMemo(() => {
-    let filtered = initialProducts.filter(product => {
+    const filtered = initialProducts.filter(product => {
         const matchesCategory = filterCategory === 'all' || product.categoryId === filterCategory;
         const lowerCaseSearchTerm = searchTerm.toLowerCase();
         const matchesSearch = product.name.toLowerCase().includes(lowerCaseSearchTerm) || product.barcodes.some(b => b.code.toLowerCase().includes(lowerCaseSearchTerm));
@@ -182,9 +180,9 @@ export function InventoryPageClient({ initialProducts, categories }: { initialPr
   };
   
   const handleConfirmMultiDelete = async () => {
-    if (!user || selectedProductIds.length === 0) return;
+    if (selectedProductIds.length === 0) return;
     setIsDeleting(true);
-    const result = await deleteMultipleProducts(selectedProductIds, user.id);
+    const result = await deleteMultipleProducts(selectedProductIds);
     setIsDeleting(false);
 
     if (result.success) {

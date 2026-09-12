@@ -13,7 +13,6 @@ import { addProduct, updateProduct } from "@/app/inventory/actions";
 import { CalendarIcon, Loader2, PlusCircle, Trash2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { useAuth } from "@/context/auth-context";
 import { ProductWithCategoryAndBarcodes } from "@/types";
 import { useEffect } from "react";
 
@@ -48,15 +47,15 @@ interface ProductFormProps {
     product: ProductWithCategoryAndBarcodes | null;
     categories: Category[];
     onFinished: () => void;
-    initialData?: Partial<ProductWithCategoryAndBarcodes>;
+    /** Pre-filled values from AI product discovery; `null` means "none". */
+    initialData?: Partial<ProductWithCategoryAndBarcodes> | null;
 }
 
 export function ProductForm({ product, categories, onFinished, initialData }: ProductFormProps) {
   const { t } = useTranslation("translation");
   const { toast } = useToast();
-  const { user } = useAuth();
 
-  const getDefaultValues = () => {
+  const getDefaultValues = (): ProductFormValues => {
     if (product) { // Editing existing product
         return {
             id: product.id,
@@ -79,7 +78,7 @@ export function ProductForm({ product, categories, onFinished, initialData }: Pr
             price: 0,
             stock: 0,
             categoryId: initialData.categoryId || "__none__",
-            unit: "EACH",
+            unit: "EACH" as const,
             productionDate: null,
             expiryDate: null,
         }
@@ -91,7 +90,7 @@ export function ProductForm({ product, categories, onFinished, initialData }: Pr
         price: 0,
         stock: 0,
         categoryId: "__none__",
-        unit: "EACH",
+        unit: "EACH" as const,
         image: "",
         productionDate: null,
         expiryDate: null,
@@ -130,15 +129,11 @@ export function ProductForm({ product, categories, onFinished, initialData }: Pr
   });
 
   const onSubmit = async (data: ProductFormValues & { costPrice: number }) => {
-    if (!user) {
-        toast({ variant: "destructive", title: "Authentication Error" });
-        return;
-    }
     const formData = new FormData();
     const { barcodes, costPrice, ...restOfData } = data;
     
     // Append barcodes as an array
-    barcodes.forEach((barcode, index) => {
+    barcodes.forEach((barcode) => {
         formData.append(`barcodes[]`, barcode.value);
     });
     
@@ -153,7 +148,6 @@ export function ProductForm({ product, categories, onFinished, initialData }: Pr
             formData.append(key, value instanceof Date ? value.toISOString() : String(value));
         }
     });
-    formData.append('userId', user.id);
 
     const action = product ? updateProduct : addProduct;
     const result = await action(formData);

@@ -16,7 +16,6 @@ import { Label } from '../ui/label';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../ui/table';
 import { useTranslation } from 'react-i18next';
 import { Loader2 } from 'lucide-react';
-import { useAuth } from '@/context/auth-context';
 import { useToast } from '@/hooks/use-toast';
 import { PurchaseOrderWithItems } from './purchase-order-list';
 import { receivePurchaseOrderItems } from '@/app/suppliers/actions';
@@ -36,7 +35,6 @@ type ReceivedItem = {
 
 export function ReceiveStockDialog({ isOpen, onOpenChange, purchaseOrder }: ReceiveStockDialogProps) {
   const { t } = useTranslation();
-  const { user } = useAuth();
   const { toast } = useToast();
   const [receivedItems, setReceivedItems] = useState<ReceivedItem[]>([]);
   const [isLoading, setIsLoading] = useState(false);
@@ -59,7 +57,7 @@ export function ReceiveStockDialog({ isOpen, onOpenChange, purchaseOrder }: Rece
   };
   
   const handleSave = async () => {
-    if (!user || !purchaseOrder) return;
+    if (!purchaseOrder) return;
 
     setIsLoading(true);
 
@@ -67,7 +65,7 @@ export function ReceiveStockDialog({ isOpen, onOpenChange, purchaseOrder }: Rece
         .map(item => ({ ...item, receivedNow: Number(item.receivedNow) }))
         .filter(item => !isNaN(item.receivedNow) && item.receivedNow > 0);
 
-    const result = await receivePurchaseOrderItems(user.id, purchaseOrder.id, itemsToReceive);
+    const result = await receivePurchaseOrderItems(purchaseOrder.id, itemsToReceive);
 
     setIsLoading(false);
 

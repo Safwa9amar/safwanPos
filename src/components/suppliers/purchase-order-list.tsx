@@ -9,7 +9,6 @@ import { Badge } from "../ui/badge";
 import { useToast } from "@/hooks/use-toast";
 import { Button } from '../ui/button';
 import { useCurrency } from '@/hooks/use-currency';
-import { useAuth } from '@/context/auth-context';
 import { Truck, HandCoins, DollarSign, Printer, MoreVertical, Pencil, Trash2 } from 'lucide-react';
 import { ReceiveStockDialog } from './receive-stock-dialog';
 import { format } from 'date-fns';
@@ -36,7 +35,6 @@ interface PurchaseOrderListProps {
 
 export function PurchaseOrderList({ purchaseOrders, onEditPayment, onEditCredit }: PurchaseOrderListProps) {
     const { t } = useTranslation();
-    const { user } = useAuth();
     const router = useRouter();
     const { toast } = useToast();
     const { formatCurrency } = useCurrency();
@@ -47,7 +45,7 @@ export function PurchaseOrderList({ purchaseOrders, onEditPayment, onEditCredit 
     
     const printRef = useRef(null);
     const handlePrint = useReactToPrint({
-      content: () => printRef.current,
+      contentRef: printRef,
     });
 
 
@@ -57,10 +55,10 @@ export function PurchaseOrderList({ purchaseOrders, onEditPayment, onEditCredit 
     };
 
     const handleConfirmDelete = async () => {
-        if (!selectedPo || !user) return;
+        if (!selectedPo) return;
 
         setIsDeleting(true);
-        const result = await deletePurchaseOrder(selectedPo.id, user.id);
+        const result = await deletePurchaseOrder(selectedPo.id);
         setIsDeleting(false);
 
         if (result.success) {
@@ -133,7 +131,7 @@ export function PurchaseOrderList({ purchaseOrders, onEditPayment, onEditCredit 
                                     <DropdownMenuContent>
                                         {entry.type === 'purchase' && (
                                             <>
-                                                <DropdownMenuItem onSelect={handlePrint}>
+                                                <DropdownMenuItem onSelect={() => handlePrint()}>
                                                     <Printer className="mr-2 h-4 w-4" /> {t('actions.print')}
                                                 </DropdownMenuItem>
                                                 <DropdownMenuItem 

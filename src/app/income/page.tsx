@@ -1,21 +1,21 @@
 
 import { AuthGuard } from "@/components/auth-guard";
 import { MainLayout } from "@/components/main-layout";
-import { getUserIdFromRequest } from "@/lib/server-auth";
+import { getSession } from "@/lib/auth";
 import { redirect } from "next/navigation";
 import { getIncomeEntries, getIncomeCategories } from "./actions";
 import { IncomePageClient } from "@/components/income/income-page-client";
 
 
 export default async function IncomePage() {
-  const userId = await getUserIdFromRequest();
-  if (!userId) {
+  const session = await getSession();
+  if (!session) {
     redirect('/login');
   }
 
   const [entriesResult, categoriesResult] = await Promise.all([
-    getIncomeEntries(userId),
-    getIncomeCategories(userId),
+    getIncomeEntries(),
+    getIncomeCategories(),
   ]);
 
   const error = entriesResult.error || categoriesResult.error;

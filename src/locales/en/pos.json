@@ -1,4 +1,3 @@
-
 {
     "pos.currentSale": "Current Sale",
     "pos.cartEmpty": "Your cart is empty",
@@ -26,6 +25,9 @@
     "pos.saleCompletedDescription": "Sale has been recorded.",
     "pos.saleFailedTitle": "Sale Failed",
     "pos.amountPaid": "Amount Paid",
+    "pos.amountTendered": "Amount Tendered",
+    "pos.changeDue": "Change Due",
+    "pos.depositPaid": "Deposit Paid Now",
     "pos.cardFullAmount": "The full amount will be charged to the card.",
     "pos.customerRequiredTitle": "Customer Required",
     "pos.customerRequiredDescription": "Please select a customer for a credit sale.",
@@ -43,5 +45,17 @@
     "cart.cannotAddMore": "Cannot add more {{productName}}.",
     "cart.isOutOfStock": "{{productName}} is out of stock.",
     "cart.stockLimitReachedTitle": "Stock limit reached",
-    "cart.stockLimitReachedDescription": "Only {{stock}} of {{itemName}} available."
+    "cart.stockLimitReachedDescription": "Only {{stock}} of {{itemName}} available.",
+    "receipt.soldBy": "Sold by",
+    "receipt.customer": "Customer",
+    "receipt.tel": "Tel",
+    "receipt.email": "Email",
+    "receipt.item": "Item",
+    "receipt.qty": "Qty",
+    "receipt.price": "Price",
+    "receipt.downloadPdfButton": "Download PDF",
+    "pos.outOfStock": "Out of Stock",
+    "pos.inStock": "{{count}} in stock",
+    "pos.noProductsFound": "No products found",
+    "pos.noProductsFoundHint": "Try a different search term or category."
 }

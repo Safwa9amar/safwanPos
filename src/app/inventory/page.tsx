@@ -4,18 +4,20 @@ import { InventoryPageClient } from "@/components/inventory/inventory-page-clien
 import { MainLayout } from "@/components/main-layout";
 import { getProducts, getCategories } from "./actions";
 import { redirect } from "next/navigation";
-import { getUserIdFromRequest } from "@/lib/server-auth";
+import { getSession } from "@/lib/auth";
 import { ProductWithCategoryAndBarcodes } from "@/types";
 
 export default async function InventoryPage() {
-  const userId = await getUserIdFromRequest();
-  if (!userId) {
+  // The actions below resolve the tenant from the session themselves; this is
+  // only here so a signed-out visitor lands on /login instead of an error box.
+  const session = await getSession();
+  if (!session) {
     redirect('/login');
   }
 
   const [productsResult, categoriesResult] = await Promise.all([
-    getProducts(userId),
-    getCategories(userId),
+    getProducts(),
+    getCategories(),
   ]);
 
   const error = productsResult.error || categoriesResult.error;

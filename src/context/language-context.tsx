@@ -1,9 +1,8 @@
 "use client";
 
-import React, { createContext, useContext, useEffect, useState, ReactNode, Suspense } from 'react';
+import React, { createContext, useContext, useEffect, useState, ReactNode } from 'react';
 import { I18nextProvider, useTranslation as useI18nextTranslation } from 'react-i18next';
 import i18n from '@/lib/i18n';
-import { useTheme } from './theme-context';
 
 // --- Language Context ---
 type Language = 'en' | 'ar';
@@ -25,25 +24,63 @@ export const useLanguage = () => {
   return context;
 };
 
+/**
+ * Mirrored into a cookie as well as localStorage.
+ *
+ * `src/app/layout.tsx` reads this cookie on the server so the initial HTML
+ * carries the right `lang`/`dir`. localStorage is invisible to the server, so
+ * on its own it can only ever fix the direction after hydration — which is the
+ * flash of left-to-right Arabic this cookie exists to remove.
+ */
+const LANGUAGE_STORAGE_KEY = 'language';
+const LANGUAGE_COOKIE = 'language';
+const ONE_YEAR_SECONDS = 60 * 60 * 24 * 365;
+
+function writeLanguageCookie(lang: Language) {
+  if (typeof document === 'undefined') return;
+  // Not httpOnly on purpose: it is a display preference, not a credential, and
+  // the client is the one that knows about the change.
+  document.cookie = `${LANGUAGE_COOKIE}=${lang}; path=/; max-age=${ONE_YEAR_SECONDS}; samesite=lax`;
+}
+
+function readLanguageCookie(): Language | null {
+  if (typeof document === 'undefined') return null;
+  const match = document.cookie.match(
+    new RegExp(`(?:^|; )${LANGUAGE_COOKIE}=([^;]*)`)
+  );
+  const value = match?.[1];
+  return value === 'ar' || value === 'en' ? value : null;
+}
+
 // --- Language Provider Component ---
 export const LanguageProvider = ({ children }: { children: ReactNode }) => {
-  const { i18n: i18nInstance } = useI18nextTranslation();
-  const [isClient, setIsClient] = useState(false);
+  useI18nextTranslation();
   const [language, setLanguageState] = useState<Language>(i18n.language as Language || 'en');
 
   useEffect(() => {
-    setIsClient(true);
-    const storedLanguage = localStorage.getItem('language') as Language;
-    if (storedLanguage && i18n.language !== storedLanguage) {
-        i18n.changeLanguage(storedLanguage);
+    const storedLanguage = localStorage.getItem(LANGUAGE_STORAGE_KEY) as Language | null;
+    const effective: Language =
+      storedLanguage === 'ar' || storedLanguage === 'en'
+        ? storedLanguage
+        : (i18n.language as Language) || 'en';
+
+    if (i18n.language !== effective) {
+      i18n.changeLanguage(effective);
+    }
+
+    // Backfill the cookie for users who picked a language before it existed,
+    // so their *next* page load is server-rendered in the right direction.
+    if (readLanguageCookie() !== effective) {
+      writeLanguageCookie(effective);
     }
   }, []);
 
   const handleSetLanguage = (lang: Language) => {
     i18n.changeLanguage(lang);
-    localStorage.setItem('language', lang);
+    localStorage.setItem(LANGUAGE_STORAGE_KEY, lang);
+    writeLanguageCookie(lang);
   };
-  
+
   useEffect(() => {
     const handleLanguageChanged = (lng: string) => {
         setLanguageState(lng as Language);
@@ -54,7 +91,7 @@ export const LanguageProvider = ({ children }: { children: ReactNode }) => {
     };
   }, []);
 
-  const dir = (language === 'ar') ? 'rtl' : 'ltr';
+  const dir: Direction = (language === 'ar') ? 'rtl' : 'ltr';
 
   const contextValue = { language, setLanguage: handleSetLanguage, dir };
 

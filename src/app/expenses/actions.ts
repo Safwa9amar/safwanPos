@@ -2,25 +2,32 @@
 "use server";
 
 import prisma from "@/lib/prisma";
+import { getSession } from "@/lib/auth";
+import { toMoney } from "@/lib/money";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
 // --- Expense Actions ---
 
+/**
+ * `userId` is deliberately absent: it is resolved from the session. Accepting
+ * it from the form let any caller write into another shop's books.
+ */
 const ExpenseSchema = z.object({
   id: z.string().optional(),
   description: z.string().min(1, "Description is required"),
   amount: z.coerce.number().positive("Amount must be a positive number"),
   expenseDate: z.coerce.date(),
   categoryId: z.string().min(1, "Category is required"),
-  userId: z.string().min(1),
 });
 
-export async function getExpenses(userId: string) {
-  if (!userId) return { error: "User not authenticated" };
+export async function getExpenses() {
+  const session = await getSession();
+  if (!session) return { error: "You are not signed in." };
+
   try {
     const expenses = await prisma.expense.findMany({
-      where: { userId },
+      where: { userId: session.tenantId },
       orderBy: { expenseDate: "desc" },
       include: { category: true },
     });
@@ -32,6 +39,10 @@ export async function getExpenses(userId: string) {
 }
 
 export async function upsertExpense(formData: FormData) {
+  const session = await getSession();
+  if (!session) return { error: "You are not signed in." };
+  const tenantId = session.tenantId;
+
   const values = Object.fromEntries(formData.entries());
   const validatedFields = ExpenseSchema.safeParse(values);
 
@@ -41,24 +52,34 @@ export async function upsertExpense(formData: FormData) {
     };
   }
 
-  const { id, userId, ...data } = validatedFields.data;
-  
-  if (!userId) {
-    return { error: "Authentication error." };
-  }
+  const { id, amount, categoryId, ...rest } = validatedFields.data;
+  const data = { ...rest, categoryId, amount: toMoney(amount) };
 
   try {
     if (id) {
-        const existingExpense = await prisma.expense.findFirst({ where: { id, userId }});
+        const existingExpense = await prisma.expense.findFirst({
+          where: { id, userId: tenantId },
+          select: { id: true },
+        });
         if (!existingExpense) {
             return { error: "Expense not found or access denied."};
         }
     }
 
+    // The category must be one of this tenant's, or an expense could be filed
+    // under a category belonging to another shop.
+    const category = await prisma.expenseCategory.findFirst({
+      where: { id: categoryId, userId: tenantId },
+      select: { id: true },
+    });
+    if (!category) {
+      return { errors: { categoryId: ["Category not found or access denied."] } };
+    }
+
     await prisma.expense.upsert({
       where: { id: id || "" },
       update: data,
-      create: { ...data, userId },
+      create: { ...data, userId: tenantId },
     });
     revalidatePath("/expenses");
     return { success: true };
@@ -68,20 +89,30 @@ export async function upsertExpense(formData: FormData) {
   }
 }
 
-export async function deleteExpense(expenseId: string, userId: string) {
-    if (!userId) return { error: "User not authenticated" };
-    try {
-        const user = await prisma.user.findUnique({ where: { id: userId } });
-        if (!user || user.role !== 'ADMIN') {
-            return { error: "You are not authorized to perform this action." };
-        }
+/**
+ * Deletes one of the tenant's expenses.
+ *
+ * The ADMIN check now reads the role off the session. It used to look the role
+ * up from the caller-supplied id, so an attacker simply passed an admin's id
+ * and the check passed for anybody.
+ */
+export async function deleteExpense(expenseId: string) {
+    const session = await getSession();
+    if (!session) return { error: "You are not signed in." };
+    if (session.role !== 'ADMIN') {
+        return { error: "You are not authorized to perform this action." };
+    }
 
-        const existingExpense = await prisma.expense.findFirst({ where: { id: expenseId, userId }});
+    try {
+        const existingExpense = await prisma.expense.findFirst({
+          where: { id: expenseId, userId: session.tenantId },
+          select: { id: true },
+        });
         if (!existingExpense) {
             return { error: "Expense not found or access denied."};
         }
 
-        await prisma.expense.delete({ where: { id: expenseId }});
+        await prisma.expense.delete({ where: { id: existingExpense.id }});
         revalidatePath('/expenses');
         return { success: true };
     } catch (error) {
@@ -96,14 +127,15 @@ export async function deleteExpense(expenseId: string, userId: string) {
 const ExpenseCategorySchema = z.object({
   id: z.string().optional(),
   name: z.string().min(1, "Category name is required"),
-  userId: z.string().min(1),
 });
 
-export async function getExpenseCategories(userId: string) {
-    if (!userId) return { error: "User not authenticated" };
+export async function getExpenseCategories() {
+    const session = await getSession();
+    if (!session) return { error: "You are not signed in." };
+
     try {
         const categories = await prisma.expenseCategory.findMany({
-            where: { userId },
+            where: { userId: session.tenantId },
             orderBy: { name: 'asc' },
         });
         return { categories };
@@ -114,6 +146,10 @@ export async function getExpenseCategories(userId: string) {
 }
 
 export async function upsertExpenseCategory(formData: FormData) {
+    const session = await getSession();
+    if (!session) return { message: "You are not signed in." };
+    const tenantId = session.tenantId;
+
     const values = Object.fromEntries(formData.entries());
     const validatedFields = ExpenseCategorySchema.safeParse(values);
 
@@ -121,30 +157,33 @@ export async function upsertExpenseCategory(formData: FormData) {
         return { errors: validatedFields.error.flatten().fieldErrors };
     }
 
-    const { id, name, userId } = validatedFields.data;
-    if (!userId) return { message: "Authentication error." };
+    const { id, name } = validatedFields.data;
 
     try {
         const existingCategory = await prisma.expenseCategory.findFirst({
-            where: { 
+            where: {
                 name,
-                userId, 
+                userId: tenantId,
                 NOT: { id: id || undefined }
-            }
+            },
+            select: { id: true },
         });
 
         if (existingCategory) {
             return { errors: { name: ["A category with this name already exists."] }};
         }
-        
+
         if (id) {
-            const categoryToUpdate = await prisma.expenseCategory.findFirst({ where: { id, userId }});
+            const categoryToUpdate = await prisma.expenseCategory.findFirst({
+              where: { id, userId: tenantId },
+              select: { id: true },
+            });
             if (!categoryToUpdate) return { message: "Category not found or access denied." };
         }
 
         await prisma.expenseCategory.upsert({
             where: { id: id || '' },
-            create: { name, userId },
+            create: { name, userId: tenantId },
             update: { name }
         });
         revalidatePath('/expenses');
@@ -155,19 +194,29 @@ export async function upsertExpenseCategory(formData: FormData) {
     }
 }
 
-export async function deleteExpenseCategory(categoryId: string, userId: string) {
-    if (!userId) return { error: "User not authenticated" };
+export async function deleteExpenseCategory(categoryId: string) {
+    const session = await getSession();
+    if (!session) return { error: "You are not signed in." };
+
     try {
-        const categoryToDelete = await prisma.expenseCategory.findFirst({ where: { id: categoryId, userId }});
+        const categoryToDelete = await prisma.expenseCategory.findFirst({
+          where: { id: categoryId, userId: session.tenantId },
+          select: { id: true },
+        });
         if (!categoryToDelete) return { error: "Category not found or access denied." };
 
         await prisma.expenseCategory.delete({
-            where: { id: categoryId }
+            where: { id: categoryToDelete.id }
         });
         revalidatePath('/expenses');
         return { success: true };
-    } catch (error: any) {
-        if (error.code === 'P2003') {
+    } catch (error: unknown) {
+        if (
+          typeof error === "object" &&
+          error !== null &&
+          "code" in error &&
+          (error as { code?: string }).code === 'P2003'
+        ) {
              return { error: 'Cannot delete category with existing expenses.' };
         }
         console.error(error);

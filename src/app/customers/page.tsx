@@ -4,15 +4,15 @@ import { MainLayout } from "@/components/main-layout";
 import { getCustomers } from "./actions";
 import { CustomersPageClient } from "@/components/customers/customers-page-client";
 import { redirect } from "next/navigation";
-import { getUserIdFromRequest } from "@/lib/server-auth";
+import { getSession } from "@/lib/auth";
 
 export default async function CustomersPage() {
-  const userId = await getUserIdFromRequest();
-  if (!userId) {
+  const session = await getSession();
+  if (!session) {
     redirect('/login');
   }
 
-  const { customers, totalDebt, error } = await getCustomers(userId);
+  const { customers, totalDebt, error } = await getCustomers();
 
   if (error) {
     return (

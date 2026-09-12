@@ -18,7 +18,11 @@ import { Loader2, XCircle } from "lucide-react";
 import { useTranslation } from "@/hooks/use-translation";
 
 const resetPasswordSchema = z.object({
-  password: z.string().min(6, { message: "Password must be at least 6 characters" }),
+  // Mirrors the server schema in src/app/api/auth/reset-password/route.ts.
+  password: z
+    .string()
+    .min(10, { message: "Password must be at least 10 characters" })
+    .max(200, { message: "Password must be at most 200 characters" }),
   confirmPassword: z.string()
 }).refine(data => data.password === data.confirmPassword, {
   message: "Passwords do not match",

@@ -13,7 +13,6 @@ import { upsertSupplier } from "@/app/suppliers/actions";
 import { Loader2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Textarea } from "../ui/textarea";
-import { useAuth } from "@/context/auth-context";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../ui/select";
 
 const SupplierSchema = z.object({
@@ -55,12 +54,26 @@ const formatDateForInput = (date: Date | null | undefined): string => {
 export function SupplierForm({ supplier, onFinished }: { supplier: Supplier | null, onFinished: () => void }) {
   const { t } = useTranslation("translation");
   const { toast } = useToast();
-  const { user } = useAuth();
   
   const form = useForm<SupplierFormValues>({
     resolver: zodResolver(SupplierSchema),
+    // Built field by field: a Prisma `Supplier` carries nullable columns and
+    // extra fields (balance, userId, timestamps) that the form schema does not.
     defaultValues: supplier ? {
-        ...supplier,
+        id: supplier.id,
+        name: supplier.name,
+        contactName: supplier.contactName ?? "",
+        email: supplier.email ?? "",
+        phone: supplier.phone,
+        address: supplier.address ?? "",
+        taxId: supplier.taxId ?? "",
+        category: supplier.category ?? "",
+        paymentTerms: supplier.paymentTerms ?? "",
+        deliverySchedule: supplier.deliverySchedule ?? "",
+        communicationChannel: supplier.communicationChannel ?? "",
+        status: supplier.status,
+        logoUrl: supplier.logoUrl ?? "",
+        notes: supplier.notes ?? "",
         contractStartDate: supplier.contractStartDate ? new Date(supplier.contractStartDate) : null,
         contractEndDate: supplier.contractEndDate ? new Date(supplier.contractEndDate) : null,
         monthlySupplyQuota: supplier.monthlySupplyQuota ?? undefined,
@@ -89,11 +102,7 @@ export function SupplierForm({ supplier, onFinished }: { supplier: Supplier | nu
   const { formState, register, handleSubmit, setValue, watch } = form;
 
   const onSubmit = async (data: SupplierFormValues) => {
-    if (!user) return toast({ variant: "destructive", title: "Authentication Error" });
-
     const formData = new FormData();
-    formData.append("userId", user.id); 
-
     Object.entries(data).forEach(([key, value]) => {
       if (value instanceof Date) {
         formData.append(key, value.toISOString());

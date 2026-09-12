@@ -19,7 +19,8 @@ interface ProductSheetProps {
   onOpenChange: (open: boolean) => void;
   product: ProductWithCategoryAndBarcodes | null;
   categories: Category[];
-  initialData?: Partial<ProductWithCategoryAndBarcodes>;
+  /** Pre-filled values from AI product discovery; `null` means "none". */
+  initialData?: Partial<ProductWithCategoryAndBarcodes> | null;
 }
 
 export function ProductSheet({ isOpen, onOpenChange, product, categories, initialData }: ProductSheetProps) {

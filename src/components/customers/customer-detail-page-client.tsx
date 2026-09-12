@@ -10,6 +10,7 @@ import { CustomerSheet } from "./customer-sheet";
 import { CustomerWithDetails } from "@/types";
 import { Separator } from "../ui/separator";
 import { useCurrency } from "@/hooks/use-currency";
+import { roundMoney } from "@/lib/money";
 import { Badge } from "../ui/badge";
 import { PaymentSheet } from "./payment-sheet";
 import { cn } from "@/lib/utils";
@@ -118,8 +119,20 @@ export function CustomerDetailPageClient({ initialCustomer }: { initialCustomer:
                                         ))}
                                     </div>
                                 </CardContent>
-                                <CardFooter className="flex justify-end font-bold text-lg">
-                                    {t('pos.total')}: {formatCurrency(entry.data.totalAmount)}
+                                <CardFooter className="flex flex-col items-end gap-1">
+                                    {entry.data.discount > 0 && (
+                                        <div className="text-sm text-muted-foreground">
+                                            {t('receipt.discount')}: -{formatCurrency(entry.data.discount)}
+                                        </div>
+                                    )}
+                                    {/*
+                                      * `totalAmount` is stored BEFORE the discount, so showing it
+                                      * raw overstated every discounted sale on this page and
+                                      * disagreed with the customer's actual balance.
+                                      */}
+                                    <div className="font-bold text-lg">
+                                        {t('pos.total')}: {formatCurrency(roundMoney(entry.data.totalAmount - entry.data.discount))}
+                                    </div>
                                 </CardFooter>
                                 </>
                            )}

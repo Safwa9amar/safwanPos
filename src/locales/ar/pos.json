@@ -1,4 +1,3 @@
-
 {
     "pos.currentSale": "البيع الحالي",
     "pos.cartEmpty": "عربة التسوق فارغة",
@@ -26,6 +25,9 @@
     "pos.saleCompletedDescription": "تم تسجيل البيع رقم",
     "pos.saleFailedTitle": "فشل البيع",
     "pos.amountPaid": "المبلغ المدفوع",
+    "pos.amountTendered": "المبلغ المدفوع",
+    "pos.changeDue": "الباقي",
+    "pos.depositPaid": "الدفعة المقدمة",
     "pos.cardFullAmount": "سيتم خصم المبلغ كاملاً من البطاقة.",
     "pos.customerRequiredTitle": "العميل مطلوب",
     "pos.customerRequiredDescription": "الرجاء تحديد عميل للبيع الآجل.",
@@ -43,5 +45,17 @@
     "cart.cannotAddMore": "لا يمكن إضافة المزيد من {{productName}}.",
     "cart.isOutOfStock": "{{productName}} نفد من المخزون.",
     "cart.stockLimitReachedTitle": "تم الوصول إلى حد المخزون",
-    "cart.stockLimitReachedDescription": "متوفر فقط {{stock}} من {{itemName}}."
+    "cart.stockLimitReachedDescription": "متوفر فقط {{stock}} من {{itemName}}.",
+    "receipt.soldBy": "البائع",
+    "receipt.customer": "الزبون",
+    "receipt.tel": "الهاتف",
+    "receipt.email": "البريد الإلكتروني",
+    "receipt.item": "الصنف",
+    "receipt.qty": "الكمية",
+    "receipt.price": "السعر",
+    "receipt.downloadPdfButton": "تحميل PDF",
+    "pos.outOfStock": "نفد المخزون",
+    "pos.inStock": "{{count}} في المخزون",
+    "pos.noProductsFound": "لم يتم العثور على منتجات",
+    "pos.noProductsFoundHint": "جرّب كلمة بحث أو فئة أخرى."
 }

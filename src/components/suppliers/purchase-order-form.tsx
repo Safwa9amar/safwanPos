@@ -13,10 +13,16 @@ import {
 } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableFooter } from "@/components/ui/table";
 import { Input } from "@/components/ui/input";
-import { POItem } from "./purchase-order-sheet";
 import { useCurrency } from "@/hooks/use-currency";
 import { Button } from "../ui/button";
 import { Trash2 } from "lucide-react";
+
+export type POItem = {
+    productId: string;
+    name: string;
+    quantity: number | string;
+    costPrice: number | string;
+};
 
 interface PurchaseOrderFormProps {
     products: Product[];

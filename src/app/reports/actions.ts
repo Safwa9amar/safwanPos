@@ -3,20 +3,51 @@
 
 import { generateBusinessReport } from "@/ai/flows/sales-reporting-tool";
 import prisma from "@/lib/prisma";
+import { getSession } from "@/lib/auth";
+import { roundMoney } from "@/lib/money";
 import { endOfDay, startOfDay, subDays } from "date-fns";
 import { revalidatePath } from "next/cache";
 
-export async function getBusinessReport(userId: string, language: string) {
-    if (!userId) return { error: "User not authenticated" };
+/**
+ * The amount a sale is actually worth.
+ *
+ * `Sale.totalAmount` is the sum of the line items *before* the sale-level
+ * discount, which is kept in its own column. Treating `totalAmount` as revenue
+ * overstates takings by exactly the discount given, so every consumer must
+ * subtract it.
+ */
+function netSaleAmount(sale: { totalAmount: number; discount: number }): number {
+    return roundMoney(sale.totalAmount - sale.discount);
+}
+
+/**
+ * Generates an AI business report over the tenant's last 30 days.
+ *
+ * The tenant is resolved from the session. It used to be a function argument,
+ * and since a Server Action is a public HTTP endpoint any caller could pass
+ * another shop's id and have the model summarise their books back to them.
+ */
+export async function getBusinessReport(language: string) {
+    const session = await getSession();
+    if (!session) return { error: "You are not signed in." };
+    const tenantId = session.tenantId;
+
     try {
         const thirtyDaysAgo = subDays(new Date(), 30);
 
         const sales = await prisma.sale.findMany({
-            where: { userId, saleDate: { gte: thirtyDaysAgo } },
-            include: {
+            where: { userId: tenantId, saleDate: { gte: thirtyDaysAgo } },
+            select: {
+                id: true,
+                saleDate: true,
+                totalAmount: true,
+                discount: true,
                 items: {
-                    include: {
-                        product: true,
+                    select: {
+                        productId: true,
+                        quantity: true,
+                        price: true,
+                        product: { select: { name: true, stock: true } },
                     },
                 },
             },
@@ -24,14 +55,16 @@ export async function getBusinessReport(userId: string, language: string) {
                 saleDate: 'desc',
             },
         });
-        
+
         const expenses = await prisma.expense.findMany({
-             where: { userId, expenseDate: { gte: thirtyDaysAgo } },
+             where: { userId: tenantId, expenseDate: { gte: thirtyDaysAgo } },
+             select: { description: true, amount: true, expenseDate: true },
              orderBy: { expenseDate: 'desc' }
         });
 
         const purchaseOrders = await prisma.purchaseOrder.findMany({
-             where: { userId, orderDate: { gte: thirtyDaysAgo } },
+             where: { userId: tenantId, orderDate: { gte: thirtyDaysAgo } },
+             select: { id: true, orderDate: true, totalCost: true, status: true },
              orderBy: { orderDate: 'desc' }
         });
 
@@ -43,7 +76,10 @@ export async function getBusinessReport(userId: string, language: string) {
         const salesDataForAI = sales.map(sale => ({
             saleId: sale.id,
             date: sale.saleDate,
-            total: sale.totalAmount,
+            // Net of the sale-level discount, so the model reasons about money
+            // the shop actually took.
+            total: netSaleAmount(sale),
+            discount: sale.discount,
             items: sale.items.map(item => ({
                 productId: item.productId,
                 productName: item.product.name,
@@ -52,7 +88,7 @@ export async function getBusinessReport(userId: string, language: string) {
                 currentStock: item.product.stock,
             })),
         }));
-        
+
         const expensesDataForAI = expenses.map(e => ({
             description: e.description,
             amount: e.amount,
@@ -80,7 +116,7 @@ export async function getBusinessReport(userId: string, language: string) {
                 data: {
                     title: reportTitle,
                     content: report.summary,
-                    userId: userId,
+                    userId: tenantId,
                 }
             });
             revalidatePath('/reports/ai-history');
@@ -88,19 +124,22 @@ export async function getBusinessReport(userId: string, language: string) {
 
         return report;
 
-    } catch (error: any) {
+    } catch (error) {
         console.error("Failed to generate business report:", error);
-        return { error: "Failed to generate business report. " + error.message };
+        return { error: "Failed to generate business report." };
     }
 }
 
-export async function getSalesHistory(userId: string, options: { dateFrom?: Date; dateTo?: Date; } = {}) {
-    if (!userId) return { error: "User not authenticated" };
+/** Lists the signed-in tenant's sales, optionally narrowed to a date range. */
+export async function getSalesHistory(options: { dateFrom?: Date; dateTo?: Date; } = {}) {
+    const session = await getSession();
+    if (!session) return { error: "You are not signed in." };
+
     const { dateFrom, dateTo } = options;
     try {
         const sales = await prisma.sale.findMany({
             where: {
-                userId,
+                userId: session.tenantId,
                 saleDate: {
                     gte: dateFrom ? startOfDay(dateFrom) : undefined,
                     lte: dateTo ? endOfDay(dateTo) : undefined,
@@ -127,11 +166,14 @@ export async function getSalesHistory(userId: string, options: { dateFrom?: Date
     }
 }
 
-export async function getReportHistory(userId: string) {
-    if (!userId) return { error: "User not authenticated" };
+/** Lists the saved AI reports belonging to the signed-in tenant. */
+export async function getReportHistory() {
+    const session = await getSession();
+    if (!session) return { error: "You are not signed in." };
+
     try {
         const reports = await prisma.report.findMany({
-            where: { userId },
+            where: { userId: session.tenantId },
             orderBy: { createdAt: 'desc' },
         });
         return { reports };
@@ -141,11 +183,15 @@ export async function getReportHistory(userId: string) {
     }
 }
 
-export async function deleteReport(reportId: string, userId: string) {
-    if (!userId) return { error: "User not authenticated" };
+/** Deletes one saved AI report belonging to the signed-in tenant. */
+export async function deleteReport(reportId: string) {
+    const session = await getSession();
+    if (!session) return { error: "You are not signed in." };
+
     try {
         const report = await prisma.report.findFirst({
-            where: { id: reportId, userId }
+            where: { id: reportId, userId: session.tenantId },
+            select: { id: true },
         });
 
         if (!report) {
@@ -153,29 +199,47 @@ export async function deleteReport(reportId: string, userId: string) {
         }
 
         await prisma.report.delete({
-            where: { id: reportId }
+            where: { id: report.id }
         });
         revalidatePath('/reports/ai-history');
         return { success: true };
-    } catch (error: any) {
+    } catch (error) {
         console.error("Failed to delete report:", error);
         return { error: "Failed to delete report." };
     }
 }
 
 
-export async function deleteSale(saleId: string, userId: string) {
-    if (!userId) return { error: "User not authenticated" };
+/**
+ * Deletes a sale, restoring stock and reversing any credit it created.
+ *
+ * Two things used to be wrong here:
+ *  - the tenant id and the id the ADMIN check was read from both came from the
+ *    caller, so anyone could delete any shop's sales by passing an admin's id;
+ *  - the customer credit reversal used `totalAmount - amountPaid` while the
+ *    sale had booked the debt as `(totalAmount - discount) - amountPaid`, so
+ *    deleting a discounted credit sale handed the customer the discount as a
+ *    phantom credit.
+ */
+export async function deleteSale(saleId: string) {
+    const session = await getSession();
+    if (!session) return { error: "You are not signed in." };
+    if (session.role !== 'ADMIN') {
+        return { error: "You are not authorized to perform this action." };
+    }
 
     try {
-        const user = await prisma.user.findUnique({ where: { id: userId } });
-        if (!user || user.role !== 'ADMIN') {
-            return { error: "You are not authorized to perform this action." };
-        }
-
         const sale = await prisma.sale.findFirst({
-            where: { id: saleId, userId: userId },
-            include: { items: true, customer: true }
+            where: { id: saleId, userId: session.tenantId },
+            select: {
+                id: true,
+                totalAmount: true,
+                discount: true,
+                amountPaid: true,
+                paymentType: true,
+                customerId: true,
+                items: { select: { productId: true, quantity: true } },
+            },
         });
 
         if (!sale) {
@@ -191,17 +255,21 @@ export async function deleteSale(saleId: string, userId: string) {
                 });
             }
 
-            // If it was a credit sale, reverse the customer balance change
+            // If it was a credit sale, reverse the customer balance change.
+            // The sale only incremented the balance when the debt was positive,
+            // so only decrement in the same case, and use the same net figure.
             if (sale.paymentType === 'CREDIT' && sale.customerId) {
-                const debt = sale.totalAmount - sale.amountPaid;
-                await tx.customer.update({
-                    where: { id: sale.customerId },
-                    data: { balance: { decrement: debt } }
-                });
+                const debt = roundMoney(netSaleAmount(sale) - sale.amountPaid);
+                if (debt > 0) {
+                    await tx.customer.update({
+                        where: { id: sale.customerId },
+                        data: { balance: { decrement: debt } }
+                    });
+                }
             }
-            
+
             // Delete the sale itself
-            await tx.sale.delete({ where: { id: saleId } });
+            await tx.sale.delete({ where: { id: sale.id } });
         });
 
         revalidatePath('/reports/history');
@@ -211,8 +279,8 @@ export async function deleteSale(saleId: string, userId: string) {
 
         return { success: true };
 
-    } catch (error: any) {
+    } catch (error) {
         console.error("Error deleting sale:", error);
-        return { error: "Failed to delete sale. " + error.message };
+        return { error: "Failed to delete sale." };
     }
 }

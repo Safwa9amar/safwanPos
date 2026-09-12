@@ -5,18 +5,18 @@ import { getProducts } from "@/app/inventory/actions";
 import { getDirectPurchases } from "./actions";
 import { PurchasesPageClient } from "@/components/purchases/purchases-page-client";
 import { redirect } from "next/navigation";
-import { getUserIdFromRequest } from "@/lib/server-auth";
+import { getSession } from "@/lib/auth";
 import { ProductWithCategoryAndBarcodes } from "@/types";
 
 export default async function PurchasesPage() {
-  const userId = await getUserIdFromRequest();
-  if (!userId) {
+  const session = await getSession();
+  if (!session) {
     redirect('/login');
   }
 
   const [purchasesRes, productsRes] = await Promise.all([
-    getDirectPurchases(userId),
-    getProducts(userId)
+    getDirectPurchases(),
+    getProducts()
   ]);
   
   const error = purchasesRes.error || productsRes.error;

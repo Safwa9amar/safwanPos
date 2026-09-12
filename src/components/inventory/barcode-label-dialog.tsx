@@ -17,12 +17,20 @@ import { useReactToPrint } from "react-to-print";
 import { useTranslation } from "react-i18next";
 import { Printer } from "lucide-react";
 
+/**
+ * Just the fields the label renders. `barcode` is not a column on `Product`
+ * (a product has many `Barcode` rows), so the caller picks the one to print.
+ */
+export type PrintableProduct = Pick<Product, "name" | "price"> & {
+  barcode: string;
+};
+
 interface BarcodeLabelDialogProps {
-  product: Product | null;
+  product: PrintableProduct | null;
   onOpenChange: (open: boolean) => void;
 }
 
-function BarcodeLabel({ product }: { product: Product }) {
+function BarcodeLabel({ product }: { product: PrintableProduct }) {
   const { formatCurrency } = useCurrency();
   if (!product) return null;
 
@@ -40,7 +48,7 @@ export function BarcodeLabelDialog({ product, onOpenChange }: BarcodeLabelDialog
   const labelRef = useRef<HTMLDivElement>(null);
 
   const handlePrint = useReactToPrint({
-    content: () => labelRef.current,
+    contentRef: labelRef,
     pageStyle: `@page { size: auto; margin: 5mm; } @media print { body { -webkit-print-color-adjust: exact; } }`,
   });
 
@@ -59,7 +67,7 @@ export function BarcodeLabelDialog({ product, onOpenChange }: BarcodeLabelDialog
           <Button variant="outline" onClick={() => onOpenChange(false)}>
             {t("history.close")}
           </Button>
-          <Button onClick={handlePrint}>
+          <Button onClick={() => handlePrint()}>
             <Printer className="mr-2 h-4 w-4" />
             {t("receipt.printButton")}
           </Button>

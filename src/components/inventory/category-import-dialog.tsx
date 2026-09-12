@@ -2,7 +2,6 @@
 "use client";
 
 import { useState } from "react";
-import { useAuth } from "@/context/auth-context";
 import { useToast } from "@/hooks/use-toast";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
@@ -22,7 +21,6 @@ interface ImportDialogProps {
 type ImportStatus = 'idle' | 'parsing' | 'uploading' | 'completed' | 'error';
 
 export function CategoryImportDialog({ isOpen, onOpenChange }: ImportDialogProps) {
-  const { user } = useAuth();
   const { toast } = useToast();
   const [file, setFile] = useState<File | null>(null);
   const [status, setStatus] = useState<ImportStatus>('idle');
@@ -48,14 +46,14 @@ export function CategoryImportDialog({ isOpen, onOpenChange }: ImportDialogProps
   };
 
   const handleImport = async () => {
-    if (!file || !user) {
+    if (!file) {
         toast({
             variant: "destructive",
             title: "Import Failed",
-            description: "User not authenticated.",
+            description: "Choose a file to import first.",
         });
         setStatus('error');
-        setErrorDetails([{row: 0, error: 'User not authenticated.'}]);
+        setErrorDetails([{row: 0, error: 'No file selected.'}]);
         return;
     }
     
@@ -63,9 +61,9 @@ export function CategoryImportDialog({ isOpen, onOpenChange }: ImportDialogProps
     setErrorDetails([]);
     setProcessedCount(0);
 
-    const processData = async (data: any[]) => {
+    const processData = async (data: unknown[]) => {
         setStatus('uploading');
-        const result = await importCategories(user.id, data);
+        const result = await importCategories(data);
         if (result.success) {
             setStatus('completed');
             setProcessedCount(result.processed);

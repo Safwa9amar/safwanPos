@@ -18,7 +18,6 @@ import { upsertCategory, deleteCategory } from "@/app/inventory/actions";
 import { useToast } from "@/hooks/use-toast";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "../ui/alert-dialog";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger, DialogClose } from "../ui/dialog";
-import { useAuth } from "@/context/auth-context";
 import { CategoryImportDialog } from "./category-import-dialog";
 
 const CategorySchema = z.object({
@@ -31,7 +30,6 @@ type CategoryFormValues = z.infer<typeof CategorySchema>;
 export function CategoriesPageClient({ initialCategories }: { initialCategories: Category[] }) {
     const { t } = useTranslation();
     const { toast } = useToast();
-    const { user } = useAuth();
     const [isSheetOpen, setIsSheetOpen] = useState(false);
     const [isImportOpen, setIsImportOpen] = useState(false);
     const [editingCategory, setEditingCategory] = useState<Category | null>(null);
@@ -52,12 +50,9 @@ export function CategoriesPageClient({ initialCategories }: { initialCategories:
     };
 
     const onSubmit = async (data: CategoryFormValues) => {
-        if (!user) return toast({ variant: 'destructive', title: 'Authentication Error' });
-
         const formData = new FormData();
         if (data.id) formData.append('id', data.id);
         formData.append('name', data.name);
-        formData.append('userId', user.id);
         
         const result = await upsertCategory(formData);
 
@@ -81,9 +76,9 @@ export function CategoriesPageClient({ initialCategories }: { initialCategories:
     };
 
     const handleConfirmDelete = async () => {
-        if (!selectedCategory || !user) return;
+        if (!selectedCategory) return;
         setIsDeleting(true);
-        const result = await deleteCategory(selectedCategory.id, user.id);
+        const result = await deleteCategory(selectedCategory.id);
         setIsDeleting(false);
         if (result.success) {
             toast({ title: "Category Deleted" });

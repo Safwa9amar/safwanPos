@@ -5,18 +5,25 @@ import { getSupplierById } from "../actions";
 import { SupplierDetailPageClient } from "@/components/suppliers/supplier-detail-page-client";
 import { getProducts } from "@/app/inventory/actions";
 import { redirect } from "next/navigation";
-import { getUserIdFromRequest } from "@/lib/server-auth";
+import { getSession } from "@/lib/auth";
 import { ProductWithCategoryAndBarcodes } from "@/types";
 
-export default async function SupplierDetailPage({ params }: { params: { id: string } }) {
-  const userId = await getUserIdFromRequest();
-  if (!userId) {
+// Next 15 passes route params as a promise.
+export default async function SupplierDetailPage({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}) {
+  const session = await getSession();
+  if (!session) {
     redirect('/login');
   }
 
+  const { id } = await params;
+
   const [supplierRes, productsRes] = await Promise.all([
-    getSupplierById(params.id, userId),
-    getProducts(userId)
+    getSupplierById(id),
+    getProducts()
   ]);
 
   const error = supplierRes.error || productsRes.error;

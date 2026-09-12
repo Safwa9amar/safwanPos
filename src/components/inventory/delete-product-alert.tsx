@@ -28,7 +28,7 @@ export function DeleteProductAlert({
   isDeleting,
   itemCount = 1,
 }: DeleteProductAlertProps) {
-  const { t } = useTranslation("translation");
+  const { t } = useTranslation();
   
   const title = itemCount > 1 
     ? `Delete ${itemCount} products?` 

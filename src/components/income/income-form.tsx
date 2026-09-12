@@ -46,7 +46,7 @@ export function IncomeForm({ entry, categories, onFinished }: { entry: CapitalEn
       details: entry?.details || "",
       amount: entry?.amount || undefined,
       entryDate: entry ? new Date(entry.entryDate) : new Date(),
-      categoryId: entry?.categoryId || "",
+      categoryId: entry?.IncomeCategoryId || "",
     },
   });
 

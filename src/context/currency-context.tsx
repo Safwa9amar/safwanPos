@@ -28,7 +28,7 @@ export const useCurrency = () => {
     // For DZD, we can customize it to show 'DA' and place it correctly
     if(context.currency === 'DZD') {
         const formatter = new Intl.NumberFormat('fr-DZ', { ...defaultOptions, ...options, currency: 'DZD' });
-        // Intl may format as "1 234,56 DZD". We can replace DZD with DA if needed.
+        // Intl may format as "1 234,56 DZD". We can replace DZD with DA if needed.
         return formatter.format(value).replace('DZD', 'DA');
     }
 
