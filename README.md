@@ -1,5 +1,214 @@
-# Firebase Studio
+# SafwanPOS
 
-This is a NextJS starter in Firebase Studio.
+A multi-tenant Point-of-Sale system for small retail shops and repair businesses.
+One deployment serves many shops: the owner who registers becomes a tenant, and
+every cashier or technician they create reads and writes that tenant's data.
 
-To get started, take a look at src/app/page.tsx.
+The app covers the full shop workflow — selling at the till, inventory and
+barcodes, customers and their balances, suppliers and purchase orders, repair
+jobs, expenses and other income, and reporting on top of all of it. The UI is
+bilingual **English / Arabic** with full right-to-left support.
+
+---
+
+## Stack
+
+| Area | Choice |
+| --- | --- |
+| Framework | Next.js 15 (App Router, React Server Components, server actions) |
+| Language | TypeScript, `strict` |
+| UI | React 18, Tailwind CSS, [shadcn/ui](https://ui.shadcn.com) on Radix primitives, `lucide-react` icons |
+| Data | Prisma 5 against MySQL |
+| Auth | Own implementation — bcrypt password hashes, a signed JWT in an `httpOnly` cookie, `src/middleware.ts` guarding routes |
+| i18n | `i18next` + `react-i18next`, JSON resources in `src/locales/{en,ar}` |
+| AI | Genkit + Google Gemini — business reports and product discovery (optional) |
+| Email | Nodemailer over SMTP — email verification and password reset |
+| Charts / PDF / CSV | Recharts, jsPDF + autotable, PapaParse |
+
+---
+
+## Prerequisites
+
+- **Node.js 20** or newer (CI pins 20)
+- **npm** (the repo ships a `package-lock.json`; use `npm ci` for reproducible installs)
+- **A MySQL 8 database** you can point `DATABASE_URL` at
+- Optional: an SMTP account (verification + reset mail) and a **Google Gemini
+  API key** (AI features). Both degrade gracefully when absent.
+
+---
+
+## Getting started
+
+```bash
+git clone <this-repo> && cd safwanPos
+npm ci
+
+cp .env.example .env      # then fill it in — see below
+npx prisma migrate dev    # creates the schema and generates the client
+
+npm run dev               # http://localhost:3000
+```
+
+The **first account ever registered** becomes the system's `ADMIN` and is the
+only one that has to verify its email; every user that admin creates afterwards
+is auto-verified and scoped to the admin's tenant.
+
+### `.env`
+
+`.env.example` is the canonical list. Copy it and fill in the values.
+`src/lib/env.ts` validates the environment at import time and fails the boot
+with a readable message rather than letting a missing variable turn into a
+confusing runtime bug later.
+
+| Variable | Required | Notes |
+| --- | --- | --- |
+| `DATABASE_URL` | yes | MySQL connection string |
+| `SHADOW_DATABASE_URL` | for `migrate dev` | A second, empty database Prisma uses to diff migrations |
+| `JWT_SECRET` | yes | **At least 32 characters.** Generate with `openssl rand -base64 48` |
+| `NEXT_PUBLIC_SITE_URL` | yes | Public base URL; used to build links in outgoing email |
+| `SMTP_HOST` / `SMTP_PORT` / `SMTP_USER` / `SMTP_PASSWORD` / `EMAIL_FROM` | production | Without these, verification and reset mail cannot be sent |
+| `GEMINI_API_KEY` | optional | AI report and product discovery are disabled without it |
+
+Never commit `.env`.
+
+### Database migrations
+
+```bash
+npx prisma migrate dev --name describe_your_change   # development
+npx prisma migrate deploy                            # production / CI
+npx prisma studio                                    # browse the data
+```
+
+The schema is **split across files** in `prisma/schema/` (`user.prisma`,
+`product.prisma`, `sale.prisma`, `purchase.prisma`, `customer.prisma`,
+`supplier.prisma`, `finance.prisma`, `enums.prisma`, …) rather than living in a
+single `schema.prisma`. `prisma generate` runs automatically on `postinstall`
+and again as part of `npm run build`.
+
+---
+
+## npm scripts
+
+| Script | What it does |
+| --- | --- |
+| `npm run dev` | Next dev server with Turbopack |
+| `npm run build` | `prisma generate` then a production `next build` |
+| `npm start` | Serve the production build |
+| `npm run typecheck` | `tsc --noEmit` |
+| `npm run lint` | `eslint .` using the flat config in `eslint.config.mjs` |
+| `npm run genkit:dev` | Genkit dev UI for the AI flows |
+| `npm run genkit:watch` | Same, reloading on change |
+
+CI (`.github/workflows/ci.yml`) runs install → typecheck → lint → build on every
+push and pull request, on Node 20, with throwaway `DATABASE_URL` / `JWT_SECRET`
+values so `prisma generate` and the env validation pass without secrets.
+
+---
+
+## English / Arabic and RTL conventions
+
+- Translations live in `src/locales/en/*.json` and `src/locales/ar/*.json`,
+  namespaced by feature (`pos`, `inventory`, `reports`, …) and merged into one
+  flat resource bundle in `src/lib/i18n.ts`. **Add every new key to both
+  languages** — a missing Arabic key falls back to the raw key, not to English.
+- Read strings with the `useTranslation` hook from `src/hooks/use-translation`.
+- The chosen language is stored in `localStorage` **and mirrored into a
+  `language` cookie**. The cookie is what `src/app/layout.tsx` reads on the
+  server to emit `<html lang dir>` in the first byte of HTML, so Arabic renders
+  right-to-left immediately instead of flipping after hydration. If you add
+  another place that changes the language, write the cookie there too.
+- Direction is carried by the `dir` attribute. In Tailwind, prefer **logical
+  properties** — `ms-*`/`me-*`, `ps-*`/`pe-*`, `start-*`/`end-*`, `text-start`
+  — over `ml-*`/`mr-*`/`left-*`/`right-*`, so a component mirrors for free.
+- Arabic uses the `font-cairo` family, English `font-inter`; the root layout
+  picks the right one server-side.
+
+---
+
+## Project layout
+
+```
+prisma/
+  schema/                Prisma models, split by domain
+  migrations/            Generated SQL migrations
+src/
+  app/                   App Router. One folder per feature area:
+    api/auth/*           Login, logout, register, verify-email,
+                         request-password-reset, reset-password
+    api/products/*       Barcode lookup
+    pos/ inventory/      The till, and stock + barcodes
+    customers/ suppliers/ purchases/ repairs/
+    expenses/ income/ reports/ stats/ billing/ settings/ home/
+    login/ forgot-password/ reset-password/ verify-email/
+    layout.tsx           Server component — emits lang/dir, exports metadata
+    error.tsx            Route-level error boundary (with a reset button)
+    global-error.tsx     Last-resort boundary; replaces the root layout
+    not-found.tsx        404
+  components/
+    ui/                  Vendored shadcn/ui primitives — do not hand-edit
+    <feature>/           Feature components, mirroring src/app
+    root-layout-client.tsx  All client providers, in one wrapper
+  context/               React contexts: auth, language, theme, currency,
+                         navigation, sound
+  hooks/                 Shared hooks (use-translation, use-toast, …)
+  lib/
+    auth.ts              getSession / requireSession / requireTenantId
+    env.ts               Validated environment; isEmailConfigured, isAiConfigured
+    prisma.ts            Prisma client singleton
+    rate-limit.ts        In-process sliding-window rate limiter
+    server-auth.ts       Request-scoped auth helpers
+    money.ts i18n.ts email.ts utils.ts
+  ai/flows/              Genkit flows (business report, product discovery)
+  locales/{en,ar}/       Translation resources
+  types/                 Shared TypeScript types
+  middleware.ts          Route protection
+```
+
+### Two rules worth knowing before you write a query
+
+1. **Scope on `tenantId`, never on the user's own `id`.** `getSession()` in
+   `src/lib/auth.ts` returns both; `tenantId` is the owning account. Scoping on
+   `id` turns every cashier account into an isolated silo that cannot see the
+   shop's own products or sales.
+2. **Server actions are public endpoints.** A page being behind `AuthGuard`
+   proves nothing about who can POST to the action it imports. Every server
+   action and route handler authorises for itself.
+
+---
+
+## Known gaps / follow-ups
+
+These are known, deliberate, and not yet done. Roughly in order of how much
+they will hurt.
+
+- **Money is stored as `Float`.** Every price, cost, total and balance column in
+  `prisma/schema/` is a double. Binary floating point cannot represent `0.10`
+  exactly, so totals drift by fractions of a cent and then by cents once they
+  are summed over a day's sales — in a system whose entire job is counting
+  money. These should become `Decimal(12, 2)` via a migration, with the
+  application code moved onto a decimal type at the same time.
+- **`emailVerificationToken` has no expiry.** Unlike password reset, which has
+  `passwordResetTokenExpires` and a one-hour window, a verification link stays
+  valid forever until it is used. Needs a schema migration to add an expiry
+  column plus a check in `src/app/api/auth/verify-email/route.ts`.
+- **Rate limiting is in-process only.** `src/lib/rate-limit.ts` keeps its
+  counters in a single Node process's memory, so the effective limit multiplies
+  by the instance count and resets on every deploy and cold start. A shared
+  store — Redis / Upstash, or the platform's own edge rate limiting — is the
+  production answer. The call sites do not need to change.
+- **`next.config.ts` still sets `typescript.ignoreBuildErrors` and
+  `eslint.ignoreDuringBuilds`.** Both must go to `false` once the outstanding
+  type errors are cleared; CI already runs typecheck and lint independently.
+- **`next/image` remote hosts are an explicit allowlist.** Product image URLs
+  are free-text user input, so an image pasted from a host that is not in
+  `next.config.ts` will not render. Add hosts there as needed — and read the
+  comment above the list before adding a wildcard.
+- **Test coverage is close to zero.** A couple of unit tests sit under
+  `src/lib/__tests__/`; nothing else is covered. The highest-value targets are
+  the money maths, the tenant-scoping rules above, and the auth routes (the
+  timing-equalised login path in particular deserves a regression test).
+- **Notification permission is never requested.** The expiry notifier
+  (`src/components/product-expiration-notifier.tsx`) no longer prompts on page
+  load, but nothing yet calls
+  `requestExpirationNotificationPermission()` from a user gesture. It needs a
+  toggle in Settings.

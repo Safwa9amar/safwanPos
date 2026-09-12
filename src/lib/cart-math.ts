@@ -1,0 +1,72 @@
+import type { PaymentType } from "@prisma/client";
+
+import { roundMoney, toMoney } from "@/lib/money";
+
+export interface CartTotals {
+  subtotal: number;
+  totalItems: number;
+  totalAmount: number;
+}
+
+interface PricedLine {
+  price: number;
+  quantity: number;
+}
+
+/**
+ * Totals a basket, rounding each line before summing so weighted-goods lines
+ * (0.35 kg at 249.99) cannot leave residue in the sale total.
+ */
+export function calculateCartTotals(items: PricedLine[]): CartTotals {
+  const subtotal = roundMoney(
+    items.reduce((sum, item) => sum + roundMoney(item.price * item.quantity), 0)
+  );
+  const totalItems = items.reduce((sum, item) => sum + item.quantity, 0);
+  return { subtotal, totalItems, totalAmount: subtotal };
+}
+
+/** Clamps a discount into `[0, total]` so it can never invert the sale. */
+export function clampDiscount(discount: unknown, totalAmount: number): number {
+  return Math.min(toMoney(discount, 0), roundMoney(totalAmount));
+}
+
+/**
+ * Decides how much of a sale the customer has actually paid.
+ *
+ * This is the arithmetic that used to live inline in the checkout dialog, where
+ * it was wrong in a way that silently destroyed money:
+ *
+ *   - For a CREDIT sale the deposit box is normally left blank, which parses to
+ *     `NaN`. `NaN` and `0` are both falsy, so `amount || undefined` sent
+ *     `undefined`, and the server read a missing amount as "paid in full". The
+ *     customer's debt was never recorded and their balance never moved.
+ *
+ *   - For CASH the figure typed is the banknote TENDERED, not the amount owed.
+ *     Storing it made every cash sale overstate takings by the change given.
+ *
+ * So: a credit sale defaults to paying nothing and is capped at the sale value;
+ * cash and card settle in full, with any excess returned as change.
+ */
+export function resolveAmountPaid(
+  paymentType: PaymentType,
+  enteredAmount: unknown,
+  finalAmount: number
+): { amountPaid: number; change: number; debt: number } {
+  const total = roundMoney(finalAmount);
+
+  if (paymentType === "CREDIT") {
+    const deposit = Math.min(toMoney(enteredAmount, 0), total);
+    return {
+      amountPaid: deposit,
+      change: 0,
+      debt: roundMoney(total - deposit),
+    };
+  }
+
+  const tendered = toMoney(enteredAmount, total);
+  return {
+    amountPaid: total,
+    change: Math.max(0, roundMoney(tendered - total)),
+    debt: 0,
+  };
+}

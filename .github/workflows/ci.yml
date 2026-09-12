@@ -1,0 +1,54 @@
+name: CI
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+
+# A new push to the same branch cancels the run already in flight.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: Typecheck, lint, test and build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    env:
+      # `prisma generate` (which runs on postinstall and again in `npm run
+      # build`) needs a DATABASE_URL to parse the datasource, and src/lib/env.ts
+      # validates the environment at import time during the build. Neither one
+      # connects to anything, so throwaway values are enough — and no real
+      # secret is needed to run CI on a fork or a PR.
+      DATABASE_URL: "mysql://ci:ci@localhost:3306/safwanpos_ci"
+      # Must be >= 32 characters to satisfy the schema in src/lib/env.ts.
+      JWT_SECRET: "ci-only-placeholder-secret-not-used-anywhere-real"
+      NEXT_PUBLIC_SITE_URL: "http://localhost:3000"
+      NEXT_TELEMETRY_DISABLED: "1"
+
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "npm"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Test
+        run: npm test
+
+      - name: Build
+        run: npm run build
