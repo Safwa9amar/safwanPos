@@ -2,6 +2,7 @@
 "use client";
 
 import { useState, useCallback, useMemo, useEffect } from 'react';
+import { calculateCartTotals } from '@/lib/cart-math';
 import { CartItem } from '@/types';
 import { Product } from '@prisma/client';
 import { useToast } from "@/hooks/use-toast";
@@ -22,37 +23,43 @@ const createEmptyCart = (): Cart => ({
   totalAmount: 0,
 });
 
-const calculateCartTotals = (items: CartItem[]): Partial<Cart> => {
-  const subtotal = items.reduce((sum, item) => sum + item.price * item.quantity, 0);
-  const totalItems = items.reduce((sum, item) => sum + item.quantity, 0);
-  return { subtotal, totalItems, totalAmount: subtotal };
+/** The shape persisted to `localStorage` between sessions. */
+type MultiCartState = {
+  carts: Cart[];
+  activeCartIndex: number;
 };
 
-const getInitialState = () => {
+const emptyState = (): MultiCartState => ({
+  carts: [createEmptyCart()],
+  activeCartIndex: 0,
+});
+
+const getInitialState = (): MultiCartState => {
     if (typeof window === 'undefined') {
-        return { carts: [createEmptyCart()], activeCartIndex: 0 };
+        return emptyState();
     }
     try {
         const storedState = localStorage.getItem('multiCartState');
         if (storedState) {
-            const parsedState = JSON.parse(storedState);
-            // Basic validation to ensure we don't crash on malformed data
+            // `JSON.parse` is `any`; the checks below are what make it a
+            // `MultiCartState`, so the cast happens after they pass.
+            const parsedState = JSON.parse(storedState) as Partial<MultiCartState>;
             if (Array.isArray(parsedState.carts) && typeof parsedState.activeCartIndex === 'number') {
                 if (parsedState.carts.length === 0) {
-                     return { carts: [createEmptyCart()], activeCartIndex: 0 };
+                     return emptyState();
                 }
-                return parsedState;
+                return parsedState as MultiCartState;
             }
         }
     } catch (error) {
         console.error("Error reading from localStorage", error);
     }
-    return { carts: [createEmptyCart()], activeCartIndex: 0 };
+    return emptyState();
 };
 
 
 export const useMultiCart = () => {
-  const [state, setState] = useState(getInitialState);
+  const [state, setState] = useState<MultiCartState>(getInitialState);
   const { toast } = useToast();
   const { t } = useTranslation("translation");
   const { playScanBeep } = useSound();
@@ -67,14 +74,14 @@ export const useMultiCart = () => {
     }
   }, [state]);
 
-  const updateCart = (index: number, newItems: CartItem[]) => {
+  const updateCart = useCallback((index: number, newItems: CartItem[]) => {
     setState(prevState => {
         const newCarts = [...prevState.carts];
         const newTotals = calculateCartTotals(newItems);
         newCarts[index] = { ...newCarts[index], items: newItems, ...newTotals };
         return { ...prevState, carts: newCarts };
     })
-  };
+  }, []);
 
   const addItem = useCallback((product: Product, quantity = 1) => {
     const activeCartItems = carts[activeCartIndex].items;
@@ -114,23 +121,31 @@ export const useMultiCart = () => {
   }, [carts, activeCartIndex, toast, t, playScanBeep]);
 
   const updateQuantity = useCallback((productId: string, quantity: number) => {
-    const activeCartItems = carts[activeCartIndex].items;
-    let newItems;
-    if (quantity <= 0) {
-      newItems = activeCartItems.filter((item) => item.productId !== productId);
-    } else {
-      newItems = activeCartItems.map((item) =>
-        item.productId === productId ? { ...item, quantity } : item
-      );
-    }
-    updateCart(activeCartIndex, newItems);
-  }, [carts, activeCartIndex]);
+    setState(prevState => {
+      const index = prevState.activeCartIndex;
+      const activeCartItems = prevState.carts[index].items;
+      const newItems = quantity <= 0
+        ? activeCartItems.filter((item) => item.productId !== productId)
+        : activeCartItems.map((item) =>
+            item.productId === productId ? { ...item, quantity } : item
+          );
+      const newCarts = [...prevState.carts];
+      newCarts[index] = { ...newCarts[index], items: newItems, ...calculateCartTotals(newItems) };
+      return { ...prevState, carts: newCarts };
+    });
+  }, []);
 
   const removeItem = useCallback((productId: string) => {
-    const activeCartItems = carts[activeCartIndex].items;
-    const newItems = activeCartItems.filter((item) => item.productId !== productId);
-    updateCart(activeCartIndex, newItems);
-  }, [carts, activeCartIndex]);
+    setState(prevState => {
+      const index = prevState.activeCartIndex;
+      const newItems = prevState.carts[index].items.filter(
+        (item) => item.productId !== productId
+      );
+      const newCarts = [...prevState.carts];
+      newCarts[index] = { ...newCarts[index], items: newItems, ...calculateCartTotals(newItems) };
+      return { ...prevState, carts: newCarts };
+    });
+  }, []);
 
   const clearCart = useCallback(() => {
     // When a sale is completed, we replace the active cart with an empty one.
@@ -184,17 +199,34 @@ export const useMultiCart = () => {
     return carts[activeCartIndex] || createEmptyCart();
   }, [carts, activeCartIndex]);
 
-  return {
-    carts,
-    activeCartIndex,
-    activeCart,
-    addItem,
-    updateQuantity,
-    removeItem,
-    clearCart,
-    addCart,
-    removeCart,
-    switchCart,
-    switchToOrAddCart,
-  };
+  // Memoised so consumers that depend on the whole cart object (the POS page's
+  // keyboard listener, for one) do not re-run on every render.
+  return useMemo(
+    () => ({
+      carts,
+      activeCartIndex,
+      activeCart,
+      addItem,
+      updateQuantity,
+      removeItem,
+      clearCart,
+      addCart,
+      removeCart,
+      switchCart,
+      switchToOrAddCart,
+    }),
+    [
+      carts,
+      activeCartIndex,
+      activeCart,
+      addItem,
+      updateQuantity,
+      removeItem,
+      clearCart,
+      addCart,
+      removeCart,
+      switchCart,
+      switchToOrAddCart,
+    ]
+  );
 };

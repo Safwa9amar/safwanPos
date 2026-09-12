@@ -5,18 +5,20 @@ import { PosPageClient } from "@/components/pos/pos-page-client";
 import { getProducts, getCategories } from "@/app/inventory/actions";
 import { getCustomers } from "@/app/customers/actions";
 import { redirect } from "next/navigation";
-import { getUserIdFromRequest } from "@/lib/server-auth";
+import { getSession } from "@/lib/auth";
 
 export default async function PosPage() {
-  const userId = await getUserIdFromRequest();
-  if (!userId) {
+  const session = await getSession();
+  if (!session) {
     redirect('/login');
   }
-  
+
+  // Each action resolves the tenant from the session itself; no id is passed
+  // from here, and none can be passed from the browser.
   const [productsRes, categoriesRes, customersRes] = await Promise.all([
-    getProducts(userId),
-    getCategories(userId),
-    getCustomers(userId),
+    getProducts(),
+    getCategories(),
+    getCustomers(),
   ]);
   
   const error = productsRes.error || categoriesRes.error || customersRes.error;

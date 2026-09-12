@@ -21,12 +21,17 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '.
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { WeightInputDialog } from './weight-input-dialog';
 import { useAuth } from '@/context/auth-context';
+import { useCurrency } from '@/hooks/use-currency';
 
-export function PosPageClient({ initialProducts, categories, customers }: { initialProducts: ProductWithCategory[], categories: Category[], customers: Customer[] }) {
+/** A catalogue product as the POS page receives it, with its barcodes. */
+type PosProduct = ProductWithCategory & { barcodes?: { code: string }[] };
+
+export function PosPageClient({ initialProducts, categories, customers }: { initialProducts: PosProduct[], categories: Category[], customers: Customer[] }) {
   const { user } = useAuth();
   const cart = useMultiCart();
   const { toast } = useToast();
   const { t } = useTranslation("translation");
+  const { formatCurrency } = useCurrency();
   const [barcode, setBarcode] = useState('');
   const [isSearching, setIsSearching] = useState(false);
   const [isCompleting, setIsCompleting] = useState(false);
@@ -46,26 +51,57 @@ export function PosPageClient({ initialProducts, categories, customers }: { init
     }, 0);
   }, []);
 
+  /**
+   * Barcode lookup table built from the catalogue already in memory.
+   *
+   * Most scans resolve here with no network round-trip at all; the API is only
+   * consulted for a code this page has not been given (a product added from
+   * another terminal since the page loaded).
+   */
+  const productsByBarcode = useMemo(() => {
+    const index = new Map<string, PosProduct>();
+    for (const product of initialProducts) {
+      for (const entry of product.barcodes ?? []) {
+        if (entry?.code) index.set(entry.code, product);
+      }
+    }
+    return index;
+  }, [initialProducts]);
+
+  const acceptProduct = useCallback((product: Product) => {
+    if (product.unit !== 'EACH') {
+      setSelectedProductForWeight(product);
+      setIsWeightModalOpen(true);
+    } else {
+      cart.addItem(product);
+      focusBarcode();
+    }
+  }, [cart, focusBarcode]);
+
   const handleBarcodeScan = useCallback(async () => {
-    if (!barcode || !user) return;
+    const scanned = barcode.trim();
+    if (!scanned || !user) return;
+
+    // Clear immediately so the next scan in a burst starts on an empty field.
+    // The input is never disabled: a hardware scanner emits a whole barcode as
+    // a keystroke burst, and disabling the field mid-burst silently swallowed
+    // the leading characters of the following scan.
+    setBarcode('');
+
+    const known = productsByBarcode.get(scanned);
+    if (known) {
+      acceptProduct(known);
+      return;
+    }
+
     setIsSearching(true);
     try {
-      const response = await fetch(`/api/products/${barcode}`);
+      const response = await fetch(`/api/products/${encodeURIComponent(scanned)}`);
       if (!response.ok) {
         throw new Error(t('pos.productNotFound'));
       }
-      const product: Product = await response.json();
-      
-      if (product.unit !== 'EACH') {
-          setSelectedProductForWeight(product);
-          setIsWeightModalOpen(true);
-      } else {
-          cart.addItem(product);
-          focusBarcode();
-      }
-      setBarcode('');
-
-    } catch (error) {
+      acceptProduct(await response.json() as Product);
+    } catch {
       toast({
         variant: "destructive",
         title: t('pos.scanError'),
@@ -75,7 +111,7 @@ export function PosPageClient({ initialProducts, categories, customers }: { init
     } finally {
       setIsSearching(false);
     }
-  }, [barcode, cart, toast, t, user, focusBarcode]);
+  }, [barcode, user, productsByBarcode, acceptProduct, toast, t, focusBarcode]);
 
   const handleAddToCart = (product: Product) => {
     if (product.unit === 'EACH') {
@@ -117,24 +153,38 @@ export function PosPageClient({ initialProducts, categories, customers }: { init
 
     setIsCompleting(true);
     try {
-      const result = await completeSale(user.id, cart.activeCart.items, paymentType, customerId, amountPaid, discount);
+      // Only ids and quantities are sent. Prices are authoritative on the
+      // server, so a cart parked in localStorage cannot complete at a stale
+      // price.
+      const result = await completeSale({
+        items: cart.activeCart.items.map((item) => ({
+          productId: item.productId,
+          quantity: item.quantity,
+        })),
+        paymentType,
+        customerId,
+        amountPaid,
+        discount,
+      });
+
       if (result.success && result.sale) {
-        // @ts-ignore
-        setLastSale(result.sale);
+        setLastSale(result.sale as unknown as Sale);
         setShowReceipt(true);
         cart.clearCart();
         toast({
           title: t('pos.saleCompletedTitle'),
-          description: `${t('pos.saleCompletedDescription')} #${result.sale.id.substring(0,8)}`,
+          description: result.change > 0
+            ? `${t('pos.changeDue')}: ${formatCurrency(result.change)}`
+            : `${t('pos.saleCompletedDescription')} #${result.sale.id.substring(0,8)}`,
         });
       } else {
-        throw new Error(result.error || "An unknown error occurred.");
+        throw new Error(("error" in result && result.error) || "An unknown error occurred.");
       }
-    } catch (error: any) {
+    } catch (error) {
       toast({
         variant: "destructive",
         title: t('pos.saleFailedTitle'),
-        description: error.message,
+        description: error instanceof Error ? error.message : String(error),
       });
     } finally {
       setIsCompleting(false);
@@ -155,14 +205,19 @@ export function PosPageClient({ initialProducts, categories, customers }: { init
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
-      // F1-F9 to switch carts
-      if (event.key.startsWith('F') && !isNaN(Number(event.key.substring(1)))) {
-        const keyNumber = parseInt(event.key.substring(1), 10);
-        if (keyNumber >= 1 && keyNumber <= 9) {
-          event.preventDefault();
-          const targetCartIndex = keyNumber - 1;
-          cart.switchToOrAddCart(targetCartIndex);
-        }
+      // F1-F9 switch carts. Guarded so they do not fire while the cashier is
+      // typing: a barcode scanner's keystroke burst must reach the input
+      // untouched, and F-keys inside a text field used to hijack the cart.
+      const target = event.target as HTMLElement | null;
+      const isTyping =
+        target instanceof HTMLInputElement ||
+        target instanceof HTMLTextAreaElement ||
+        target?.isContentEditable === true;
+
+      const match = /^F([1-9])$/.exec(event.key);
+      if (match && !isTyping) {
+        event.preventDefault();
+        cart.switchToOrAddCart(Number(match[1]) - 1);
       }
     };
 
@@ -197,7 +252,9 @@ export function PosPageClient({ initialProducts, categories, customers }: { init
                   placeholder={t('pos.scanPlaceholder')}
                   value={barcode}
                   onChange={(e) => setBarcode(e.target.value)}
-                  disabled={isSearching}
+                  autoComplete="off"
+                  autoFocus
+                  aria-label={t('pos.scanPlaceholder')}
                 />
                 <Button type="submit" disabled={isSearching || !barcode} className="min-w-[100px]">
                   {isSearching ? <Loader2 className="h-4 w-4 animate-spin"/> : <Scan className="mr-2 h-4 w-4" />}

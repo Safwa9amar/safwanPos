@@ -4,6 +4,7 @@
 
 import { useState } from 'react';
 import { useMultiCart } from '@/hooks/use-multi-cart';
+import { clampDiscount, resolveAmountPaid } from '@/lib/cart-math';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -46,18 +47,18 @@ export function CompleteSaleDialog({ onConfirm, cart, isCompleting, customers }:
   const [discount, setDiscount] = useState<number | string>('');
   const [selectedCustomer, setSelectedCustomer] = useState<Customer | null>(null);
 
-  const discountValue = Number(discount) || 0;
+  // Clamped so a mistyped discount cannot produce a negative total.
+  const discountValue = clampDiscount(discount, activeCart.totalAmount);
   const totalAfterDiscount = activeCart.totalAmount - discountValue;
 
-  const handleConfirm = () => {
-    const paidAmountNumber = typeof amountPaid === 'string' ? parseFloat(amountPaid) : amountPaid;
-    
-    // For cash/card, if no amount is entered, assume full payment after discount
-    const finalAmountPaid = (paymentType === 'CASH' || paymentType === 'CARD') && (paidAmountNumber === undefined || isNaN(paidAmountNumber) || paidAmountNumber === 0)
-        ? totalAfterDiscount
-        : paidAmountNumber;
+  // Same arithmetic the server will apply, so the preview cannot disagree with
+  // what is actually recorded.
+  const payment = resolveAmountPaid(paymentType, amountPaid, totalAfterDiscount);
+  const changeDue = paymentType === 'CASH' ? payment.change : 0;
 
-    onConfirm(paymentType, selectedCustomer?.id, finalAmountPaid || undefined, discountValue);
+  const handleConfirm = (event?: React.FormEvent) => {
+    event?.preventDefault();
+    onConfirm(paymentType, selectedCustomer?.id, payment.amountPaid, discountValue);
   };
 
   const handleOpenChange = (isOpen: boolean) => {
@@ -71,7 +72,7 @@ export function CompleteSaleDialog({ onConfirm, cart, isCompleting, customers }:
     setOpen(isOpen);
   }
 
-  const debt = selectedCustomer ? totalAfterDiscount - (Number(amountPaid) || 0) : 0;
+  const debt = selectedCustomer ? payment.debt : 0;
   const newBalance = selectedCustomer ? selectedCustomer.balance + debt : 0;
 
   return (
@@ -109,6 +110,7 @@ export function CompleteSaleDialog({ onConfirm, cart, isCompleting, customers }:
           </div>
         </DialogHeader>
         
+        <form onSubmit={handleConfirm}>
         <Tabs value={paymentType} onValueChange={(value) => setPaymentType(value as PaymentType)} className="w-full">
             <TabsList className="grid w-full grid-cols-3">
                 <TabsTrigger value="CASH"><Banknote className="mr-2 h-4 w-4"/>{t('pos.payment.cash')}</TabsTrigger>
@@ -116,8 +118,14 @@ export function CompleteSaleDialog({ onConfirm, cart, isCompleting, customers }:
                 <TabsTrigger value="CREDIT"><User className="mr-2 h-4 w-4"/>{t('pos.payment.credit')}</TabsTrigger>
             </TabsList>
             <TabsContent value="CASH" className="space-y-4 pt-4">
-                <Label htmlFor="cash-paid">{t('pos.amountPaid')}</Label>
-                <Input id="cash-paid" type="number" placeholder={formatCurrency(totalAfterDiscount)} value={amountPaid} onChange={e => setAmountPaid(e.target.value)} />
+                <Label htmlFor="cash-paid">{t('pos.amountTendered')}</Label>
+                <Input id="cash-paid" type="number" inputMode="decimal" min="0" step="0.01" autoFocus placeholder={formatCurrency(totalAfterDiscount)} value={amountPaid} onChange={e => setAmountPaid(e.target.value)} />
+                {changeDue > 0 && (
+                  <div className="flex justify-between items-center rounded-md bg-muted px-3 py-2 text-lg">
+                    <span className="text-muted-foreground">{t('pos.changeDue')}</span>
+                    <span className="font-bold tabular-nums">{formatCurrency(changeDue)}</span>
+                  </div>
+                )}
             </TabsContent>
             <TabsContent value="CARD" className="pt-4">
                  <p className="text-sm text-muted-foreground">{t('pos.cardFullAmount')}</p>
@@ -158,8 +166,8 @@ export function CompleteSaleDialog({ onConfirm, cart, isCompleting, customers }:
                  {selectedCustomer && (
                      <>
                         <div className="space-y-2">
-                            <Label htmlFor="credit-paid">{t('pos.amountPaid')}</Label>
-                            <Input id="credit-paid" type="number" placeholder="0.00" value={amountPaid} onChange={e => setAmountPaid(e.target.value)} />
+                            <Label htmlFor="credit-paid">{t('pos.depositPaid')}</Label>
+                            <Input id="credit-paid" type="number" inputMode="decimal" min="0" step="0.01" placeholder="0.00" value={amountPaid} onChange={e => setAmountPaid(e.target.value)} />
                         </div>
                         <div className="text-sm space-y-1 rounded-md border p-2">
                             <div className="flex justify-between">
@@ -181,12 +189,13 @@ export function CompleteSaleDialog({ onConfirm, cart, isCompleting, customers }:
         </Tabs>
 
         <DialogFooter>
-          <Button variant="outline" onClick={() => handleOpenChange(false)} disabled={isCompleting}>{t('pos.cancelButton')}</Button>
-          <Button onClick={handleConfirm} disabled={isCompleting || (paymentType === 'CREDIT' && !selectedCustomer)}>
+          <Button type="button" variant="outline" onClick={() => handleOpenChange(false)} disabled={isCompleting}>{t('pos.cancelButton')}</Button>
+          <Button type="submit" disabled={isCompleting || (paymentType === 'CREDIT' && !selectedCustomer)}>
             {isCompleting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
             {t('pos.confirmAndPrintButton')}
           </Button>
         </DialogFooter>
+        </form>
       </DialogContent>
     </Dialog>
   );
