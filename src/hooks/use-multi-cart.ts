@@ -8,6 +8,7 @@ import { Product } from '@prisma/client';
 import { useToast } from "@/hooks/use-toast";
 import { useTranslation } from 'react-i18next';
 import { useSound } from '@/context/sound-context';
+import { playSound } from '@/lib/sounds';
 
 type Cart = {
   items: CartItem[];
@@ -99,6 +100,7 @@ export const useMultiCart = () => {
       } else {
         toast({
           variant: "destructive",
+          sound: "warning",
           title: t('cart.outOfStockTitle'),
           description: t('cart.cannotAddMore', { productName: product.name }),
         });
@@ -110,6 +112,7 @@ export const useMultiCart = () => {
       } else {
         toast({
           variant: "destructive",
+          sound: "warning",
           title: t('cart.outOfStockTitle'),
           description: t('cart.isOutOfStock', { productName: product.name }),
         });
@@ -121,6 +124,7 @@ export const useMultiCart = () => {
   }, [carts, activeCartIndex, toast, t, playScanBeep]);
 
   const updateQuantity = useCallback((productId: string, quantity: number) => {
+    if (quantity <= 0) playSound('delete');
     setState(prevState => {
       const index = prevState.activeCartIndex;
       const activeCartItems = prevState.carts[index].items;
@@ -136,6 +140,7 @@ export const useMultiCart = () => {
   }, []);
 
   const removeItem = useCallback((productId: string) => {
+    playSound('delete');
     setState(prevState => {
       const index = prevState.activeCartIndex;
       const newItems = prevState.carts[index].items.filter(

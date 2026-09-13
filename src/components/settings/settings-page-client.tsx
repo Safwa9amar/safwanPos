@@ -14,9 +14,12 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { useTranslation } from '@/hooks/use-translation';
-import { Languages, Milestone, Users, Palette, LayoutGrid, Sidebar, Image as ImageIcon, CheckCircle } from 'lucide-react';
+import { Languages, Milestone, Users, Palette, LayoutGrid, Sidebar, Image as ImageIcon, CheckCircle, Volume2, VolumeX } from 'lucide-react';
 import Link from 'next/link';
 import { useNavigation, type NavigationStyle } from '@/context/navigation-context';
+import { useSound } from '@/context/sound-context';
+import { Switch } from '@/components/ui/switch';
+import { Slider } from '@/components/ui/slider';
 import { Input } from '../ui/input';
 import { cn } from '@/lib/utils';
 
@@ -69,6 +72,7 @@ export function SettingsPageClient() {
     const { language, setLanguage } = useLanguage();
     const { theme, setTheme, backgroundImage, setBackgroundImage } = useTheme();
     const { currency, setCurrency } = useCurrency();
+    const { soundEnabled, setSoundEnabled, volume, setVolume } = useSound();
     const { navigationStyle, setNavigationStyle } = useNavigation();
     const { t } = useTranslation();
 
@@ -191,6 +195,43 @@ export function SettingsPageClient() {
                             <SelectItem value="DZD">DZD (DA)</SelectItem>
                           </SelectContent>
                         </Select>
+                    </div>
+                    <div className="rounded-lg border p-4 space-y-4">
+                        <div className="flex items-center justify-between">
+                            <div className="space-y-0.5">
+                                <Label htmlFor="sound-enabled" className="text-base flex items-center">
+                                    {soundEnabled
+                                        ? <Volume2 className="mr-2 h-5 w-5" />
+                                        : <VolumeX className="mr-2 h-5 w-5" />}
+                                    {t('settings.sound')}
+                                </Label>
+                                <p className="text-sm text-muted-foreground">
+                                    {t('settings.soundDescription')}
+                                </p>
+                            </div>
+                            <Switch
+                                id="sound-enabled"
+                                checked={soundEnabled}
+                                onCheckedChange={setSoundEnabled}
+                            />
+                        </div>
+                        {soundEnabled && (
+                            <div className="space-y-2">
+                                <Label htmlFor="sound-volume" className="text-sm text-muted-foreground">
+                                    {t('settings.soundVolume')}
+                                </Label>
+                                {/* Each change previews the beep, so the level is chosen by ear. */}
+                                <Slider
+                                    id="sound-volume"
+                                    min={0}
+                                    max={100}
+                                    step={10}
+                                    value={[Math.round(volume * 100)]}
+                                    onValueChange={([next]) => setVolume(next / 100)}
+                                    aria-label={t('settings.soundVolume')}
+                                />
+                            </div>
+                        )}
                     </div>
                     <Link href="/settings/users" className="flex items-center justify-between rounded-lg border p-4 hover:bg-accent transition-colors">
                         <div className="space-y-0.5">

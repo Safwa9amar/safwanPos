@@ -104,6 +104,7 @@ export function PosPageClient({ initialProducts, categories, customers }: { init
     } catch {
       toast({
         variant: "destructive",
+        sound: "warning",
         title: t('pos.scanError'),
         description: t('pos.productNotFound'),
       });
@@ -172,6 +173,7 @@ export function PosPageClient({ initialProducts, categories, customers }: { init
         setShowReceipt(true);
         cart.clearCart();
         toast({
+          sound: 'cash',
           title: t('pos.saleCompletedTitle'),
           description: result.change > 0
             ? `${t('pos.changeDue')}: ${formatCurrency(result.change)}`

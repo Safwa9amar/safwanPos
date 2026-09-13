@@ -7,6 +7,7 @@ import type {
   ToastActionElement,
   ToastProps,
 } from "@/components/ui/toast"
+import { playSound, type SoundName } from "@/lib/sounds"
 
 const TOAST_LIMIT = 1
 const TOAST_REMOVE_DELAY = 1000000
@@ -140,10 +141,31 @@ function dispatch(action: Action) {
   })
 }
 
-type Toast = Omit<ToasterToast, "id">
+type Toast = Omit<ToasterToast, "id"> & {
+  /**
+   * Overrides the sound played for this toast, or `null` to stay silent.
+   * Leave unset and the sound is chosen from the variant.
+   */
+  sound?: SoundName | null
+}
 
-function toast({ ...props }: Toast) {
+/*
+ * Nearly every operation in this app ends in a toast, so the dispatcher is the
+ * one place where audio feedback can be added once and apply everywhere —
+ * saving a product, deleting a supplier, completing a sale, a failed import.
+ * Callers that want a different sound pass `sound`; the point of sale passes
+ * its own for scanning and cash.
+ */
+function soundForToast({ sound, variant }: Toast): SoundName | null {
+  if (sound !== undefined) return sound
+  return variant === "destructive" ? "error" : "success"
+}
+
+function toast({ sound, ...props }: Toast) {
   const id = genId()
+
+  const soundName = soundForToast({ sound, ...props })
+  if (soundName) playSound(soundName)
 
   const update = (props: ToasterToast) =>
     dispatch({

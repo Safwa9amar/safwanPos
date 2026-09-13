@@ -10,5 +10,8 @@
     "settings.currency": "Currency",
     "settings.currencyDescription": "Set your preferred currency for financial values.",
     "settings.userManagement": "User Management",
-    "settings.userManagementDescription": "Manage staff accounts and permissions."
+    "settings.userManagementDescription": "Manage staff accounts and permissions.",
+    "settings.sound": "Sound Effects",
+    "settings.soundDescription": "Play a sound when a scan, sale or other operation completes.",
+    "settings.soundVolume": "Volume"
 }

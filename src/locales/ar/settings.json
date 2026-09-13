@@ -10,5 +10,8 @@
     "settings.currency": "العملة",
     "settings.currencyDescription": "اختر عملتك المفضلة للقيم المالية.",
     "settings.userManagement": "إدارة المستخدمين",
-    "settings.userManagementDescription": "إدارة حسابات الموظفين وأذوناتهم."
+    "settings.userManagementDescription": "إدارة حسابات الموظفين وأذوناتهم.",
+    "settings.sound": "المؤثرات الصوتية",
+    "settings.soundDescription": "تشغيل صوت عند إتمام المسح أو البيع أو أي عملية أخرى.",
+    "settings.soundVolume": "مستوى الصوت"
 }

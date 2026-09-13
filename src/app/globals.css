@@ -122,20 +122,102 @@
   }
 }
 
+/*
+ * Receipt paper.
+ *
+ * Applied on screen as well as in print, deliberately: the Print button
+ * measures the rendered receipt to work out how much roll to feed, so the
+ * preview has to be laid out at the same width and type size as the paper or
+ * the measurement is wrong and every receipt over-feeds. It also means the
+ * preview is an honest picture of what comes out of the printer.
+ */
+.receipt-paper {
+  font-size: 11px;
+  line-height: 1.35;
+}
+.receipt-paper .text-2xl {
+  font-size: 15px;
+  line-height: 1.2;
+}
+.receipt-paper .text-lg {
+  font-size: 13px;
+}
+.receipt-paper .text-sm,
+.receipt-paper .text-base {
+  font-size: 11px;
+}
+.receipt-paper .text-xs {
+  font-size: 10px;
+}
+
 @media print {
+  /*
+   * Print only the marked region.
+   *
+   * Note there is deliberately no `@page` rule here. Two different things
+   * print through `.printable-area` — the sales receipt and the barcode label
+   * sheet — and they need different paper. Each injects its own page size when
+   * it prints; see `applyPageSize` in src/components/pos/receipt.tsx.
+   */
+  html,
+  body {
+    margin: 0 !important;
+    padding: 0 !important;
+    background: #fff !important;
+  }
+
   body * {
     visibility: hidden;
   }
-  .printable-area, .printable-area * {
+
+  .printable-area,
+  .printable-area * {
     visibility: visible;
   }
+
   .printable-area {
     position: absolute;
     left: 0;
     top: 0;
-    width: 100%;
-    height: 100%;
+    /* Fill the paper. `max-width` has to go too, or the Tailwind cap wins. */
+    width: 100% !important;
+    max-width: none !important;
+    height: auto !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
   }
+
+  /*
+   * Thermal printers are monochrome and browsers omit backgrounds unless the
+   * user ticks "Print backgrounds", so muted greys print faint and the red
+   * discount line prints pale. Force plain black on white.
+   */
+  .printable-area,
+  .printable-area * {
+    color: #000 !important;
+    background: transparent !important;
+    box-shadow: none !important;
+    text-shadow: none !important;
+  }
+
+  /*
+   * Separators are 1px elements coloured by a BACKGROUND, so the rule above
+   * erases them and "Print backgrounds" would drop them anyway. Redraw them as
+   * borders, which always print.
+   */
+  .printable-area .bg-border {
+    height: 0 !important;
+    border-top: 1px solid #000 !important;
+  }
+
+  /* Keep a line item and its price together on one physical line. */
+  .printable-area .flex {
+    break-inside: avoid;
+  }
+
   .no-print {
     display: none !important;
   }
