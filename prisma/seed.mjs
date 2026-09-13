@@ -109,6 +109,9 @@ for (const [name, price, cost, stock, unit, categoryId, code] of products) {
   const p = await prisma.product.create({
     data: {
       name, price, stock, unit, categoryId, userId: owner.id,
+      // Dish Soap (5) and Bleach (0) sit at or below this, so the low-stock and
+      // out-of-stock states are both visible in the seeded shop.
+      minStock: 10,
       barcodes: { create: { code, userId: owner.id } },
       priceHistory: {
         create: { price: cost, userId: owner.id, purchaseDate: new Date(Date.now() - 30 * 864e5) },
@@ -123,11 +126,19 @@ await prisma.product.create({
           categoryId: rivalCat.id, userId: rival.id },
 });
 
+// One customer with a credit ceiling and one without, so the limit guard in
+// `completeSale` can be exercised both ways.
 const walkIn = await prisma.customer.create({
-  data: { name: 'Karim Benali', phone: '+213 661 11 22 33', userId: owner.id, balance: 0 },
+  data: {
+    name: 'Karim Benali', phone: '+213 661 11 22 33', userId: owner.id,
+    balance: 0, creditLimit: 5000,
+  },
 });
 await prisma.customer.create({
-  data: { name: 'Fatima Zohra', phone: '+213 770 44 55 66', userId: owner.id, balance: 0 },
+  data: {
+    name: 'Fatima Zohra', phone: '+213 770 44 55 66', userId: owner.id,
+    balance: 0, creditLimit: null,
+  },
 });
 
 const supplier = await prisma.supplier.create({

@@ -1,23 +1,23 @@
 model Supplier {
-  id                    String        @id @default(cuid())
-  name                  String
-  contactName           String?
-  email                 String?
-  phone                 String
-  address               String?
-  taxId                 String?
-  balance               Float         @default(0)
-  category              String?
-  paymentTerms          String?
-  deliverySchedule      String?
-  communicationChannel  String?
-  status                SupplierStatus @default(ACTIVE)
-  logoUrl               String?
-  contractStartDate     DateTime?
-  contractEndDate       DateTime?
-  monthlySupplyQuota    Float?
-  qualityRating         Int?
-  notes                 String?
+  id                   String         @id @default(cuid())
+  name                 String
+  contactName          String?
+  email                String?
+  phone                String
+  address              String?
+  taxId                String?
+  balance              Float          @default(0)
+  category             String?
+  paymentTerms         String?
+  deliverySchedule     String?
+  communicationChannel String?
+  status               SupplierStatus @default(ACTIVE)
+  logoUrl              String?
+  contractStartDate    DateTime?
+  contractEndDate      DateTime?
+  monthlySupplyQuota   Float?
+  qualityRating        Int?
+  notes                String?
 
   purchaseOrders PurchaseOrder[]
   payments       SupplierPayment[]

@@ -3,10 +3,10 @@ model Expense {
   description String
   amount      Float
   expenseDate DateTime
-  
-  category    ExpenseCategory @relation(fields: [categoryId], references: [id])
-  categoryId  String
-  
+
+  category   ExpenseCategory @relation(fields: [categoryId], references: [id])
+  categoryId String
+
   userId String
   user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
 
@@ -15,37 +15,37 @@ model Expense {
 }
 
 model ExpenseCategory {
-  id      String    @id @default(cuid())
-  name    String
-  
+  id   String @id @default(cuid())
+  name String
+
   expenses Expense[]
 
   userId String
   user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
-  
+
   @@unique([name, userId])
   @@index([userId])
 }
 
 model CapitalEntry {
-  id        String   @id @default(cuid())
-  userId    String
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  details   String
-  amount    Float
-  entryDate DateTime
+  id               String         @id @default(cuid())
+  userId           String
+  user             User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  details          String
+  amount           Float
+  entryDate        DateTime
   IncomeCategory   IncomeCategory @relation(fields: [IncomeCategoryId], references: [id])
   IncomeCategoryId String
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  createdAt        DateTime       @default(now())
+  updatedAt        DateTime       @updatedAt
 }
 
 model IncomeCategory {
-  id        String    @id @default(cuid())
-  name      String
-  userId    String
-  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
-  entries   CapitalEntry[]
+  id      String         @id @default(cuid())
+  name    String
+  userId  String
+  user    User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  entries CapitalEntry[]
 
   @@unique([name, userId])
 }

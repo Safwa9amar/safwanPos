@@ -1,20 +1,25 @@
 model Customer {
-  id      String  @id @default(cuid())
-  name    String
-  phone   String?
-  email   String? @unique
-  address String?
-  balance Float   @default(0)
+  id          String  @id @default(cuid())
+  name        String
+  phone       String?
+  email       String?
+  address     String?
+  balance     Float   @default(0)
+  /// Maximum the customer may owe. Null means no limit.
+  creditLimit Float?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
   userId String
   user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
-  sales   Sale[]
-  
+  sales  Sale[]
+
   payments Payment[]
 
+  /// Scoped to the shop, not global: two shops must be able to have a customer
+  /// with the same email address.
+  @@unique([email, userId])
   @@index([userId])
 }
 
@@ -26,9 +31,13 @@ model Payment {
   paymentDate DateTime @default(now())
   notes       String?
 
-  userId String
-  user   User   @relation(fields: [userId], references: [id], onDelete: Restrict) // No cascade delete, keep payment history
+  userId    String
+  user      User    @relation(fields: [userId], references: [id], onDelete: Restrict) // No cascade delete, keep payment history
+  /// The individual who took the money, for till accountability.
+  cashierId String?
+  cashier   User?   @relation("PaymentCashier", fields: [cashierId], references: [id], onDelete: SetNull)
 
   @@index([customerId])
   @@index([userId])
+  @@index([cashierId])
 }

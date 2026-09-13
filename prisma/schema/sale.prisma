@@ -1,32 +1,39 @@
 model Sale {
   id          String      @id @default(cuid())
+  /// The shop that owns this sale. Every data query scopes on this.
   userId      String
   user        User        @relation(fields: [userId], references: [id], onDelete: Restrict)
+  /// The individual who rang the sale up. Null for sales recorded before
+  /// cashier attribution existed, and when the owner sells themselves the two
+  /// ids are the same. Never use this for scoping — only for accountability.
+  cashierId   String?
+  cashier     User?       @relation("SaleCashier", fields: [cashierId], references: [id], onDelete: SetNull)
   totalAmount Float
   discount    Float       @default(0)
   paymentType PaymentType
   saleDate    DateTime    @default(now())
-  
-  items       SaleItem[]
-  
-  customerId  String?
-  customer    Customer?   @relation(fields: [customerId], references: [id], onDelete: SetNull)
-  amountPaid  Float
-  
+
+  items SaleItem[]
+
+  customerId String?
+  customer   Customer? @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  amountPaid Float
+
   @@index([userId])
   @@index([customerId])
+  @@index([cashierId])
 }
 
 model SaleItem {
-  id        String   @id @default(cuid())
+  id        String  @id @default(cuid())
   saleId    String
-  sale      Sale     @relation(fields: [saleId], references: [id], onDelete: Cascade)
+  sale      Sale    @relation(fields: [saleId], references: [id], onDelete: Cascade)
   productId String
-  product   Product  @relation(fields: [productId], references: [id], onDelete: Restrict)
+  product   Product @relation(fields: [productId], references: [id], onDelete: Restrict)
   quantity  Float
   price     Float
-  discount  Float @default(0)
-  
+  discount  Float   @default(0)
+
   @@index([saleId])
   @@index([productId])
 }

@@ -3,9 +3,9 @@ model Report {
   title     String
   content   String   @db.Text
   createdAt DateTime @default(now())
-  
-  userId    String
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId])
 }
@@ -24,7 +24,7 @@ model RepairJob {
   boxNumber       Int?
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
-  
+
   userId String
   user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
 
