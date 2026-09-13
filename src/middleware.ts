@@ -23,7 +23,20 @@ const encodedSecret = new TextEncoder().encode(JWT_SECRET);
 type UserRole = "ADMIN" | "CASHIER" | "PHONE_REPAIR";
 type SubscriptionStatus = "TRIAL" | "ACTIVE" | "INACTIVE" | "CANCELED";
 
+/*
+ * Route gates, matched by prefix in array order, so a more specific path must
+ * be listed BEFORE the prefix it extends (see `/settings/profile`).
+ *
+ * Note these are UX only. A Server Action is dispatched by action id and never
+ * passes through this file, so anything privileged must also assert the role
+ * server-side — see `requireRole` in src/lib/auth.ts.
+ */
 const protectedRoutes: { path: string, roles: UserRole[] }[] = [
+    // Everyone may manage their own name and password. This has to precede the
+    // `/settings` entry below, which is otherwise a matching prefix — without
+    // it a cashier could not change their own password, even though the sidebar
+    // offered them the link.
+    { path: '/settings/profile', roles: ['ADMIN', 'CASHIER', 'PHONE_REPAIR'] },
     { path: '/inventory', roles: ['ADMIN', 'CASHIER',"PHONE_REPAIR"] },
     { path: '/product-discovery', roles: ['ADMIN', 'CASHIER', "PHONE_REPAIR"] },
     { path: '/pos', roles: ['ADMIN', 'CASHIER', "PHONE_REPAIR"] },
@@ -32,7 +45,7 @@ const protectedRoutes: { path: string, roles: UserRole[] }[] = [
     { path: '/customers', roles: ['ADMIN', 'CASHIER', 'PHONE_REPAIR'] },
     { path: '/suppliers', roles: ['ADMIN', 'CASHIER', 'PHONE_REPAIR'] },
     { path: '/purchases', roles: ['ADMIN', 'CASHIER', 'PHONE_REPAIR'] },
-    { path: '/repairs', roles: ['PHONE_REPAIR'] },
+    { path: '/repairs', roles: ['ADMIN', 'PHONE_REPAIR'] },
     { path: '/expenses', roles: ['ADMIN', "PHONE_REPAIR"] },
     { path: '/settings', roles: ['ADMIN',"PHONE_REPAIR"] },
     { path: '/billing', roles: ['ADMIN', 'CASHIER', 'PHONE_REPAIR'] },

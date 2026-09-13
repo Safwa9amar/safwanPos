@@ -88,14 +88,36 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    /*
+     * The subscription belongs to the SHOP, not to the person signing in.
+     *
+     * Putting the individual's own status in the token broke this in both
+     * directions. Staff accounts are created with the schema defaults — status
+     * TRIAL and a null `trialEndsAt` — and the paywall only treats a trial as
+     * expired when that date exists and has passed, so a cashier was never
+     * paywalled at all: an owner whose own trial had lapsed could simply log in
+     * as one of their staff and carry on against the same data. And in the
+     * other direction, a paid-up owner's staff would have been blocked the
+     * moment their own placeholder trial was given a date.
+     *
+     * Resolving the owner here fixes both, and keeps the middleware — which
+     * runs on the edge and cannot reach the database — working unchanged.
+     */
+    const tenantOwner = user.createdById
+      ? await prisma.user.findUnique({
+          where: { id: user.createdById },
+          select: { subscriptionStatus: true, trialEndsAt: true },
+        })
+      : user;
+
     const token = jwt.sign(
       {
         userId: user.id,
         role: user.role,
         name: user.name,
         email: user.email,
-        subscriptionStatus: user.subscriptionStatus,
-        trialEndsAt: user.trialEndsAt?.toISOString(),
+        subscriptionStatus: tenantOwner?.subscriptionStatus ?? user.subscriptionStatus,
+        trialEndsAt: (tenantOwner?.trialEndsAt ?? user.trialEndsAt)?.toISOString(),
       },
       env.JWT_SECRET,
       { expiresIn: '7d' }

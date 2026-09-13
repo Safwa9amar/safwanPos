@@ -5,6 +5,7 @@ import type { UserRole } from "@prisma/client";
 
 import prisma from "@/lib/prisma";
 import { env } from "@/lib/env";
+import { isSubscriptionActive } from "@/lib/subscription";
 
 /**
  * The authenticated caller, resolved on the server from the `token` cookie.
@@ -23,6 +24,15 @@ export interface SessionUser {
   role: UserRole;
   email: string;
   name: string | null;
+  /**
+   * Whether the SHOP's subscription is currently in good standing.
+   *
+   * Resolved from the tenant owner, never from the individual: staff accounts
+   * carry the schema defaults (TRIAL with no end date) and would otherwise
+   * always read as valid, which is exactly how the paywall came to be
+   * bypassable by logging in as one's own cashier.
+   */
+  subscriptionActive: boolean;
 }
 
 interface TokenPayload {
@@ -78,10 +88,18 @@ export const getSession = cache(async (): Promise<SessionUser | null> => {
       name: true,
       role: true,
       createdById: true,
+      subscriptionStatus: true,
+      trialEndsAt: true,
+      // The owner pays for the shop, so their status governs every staff member.
+      createdBy: {
+        select: { subscriptionStatus: true, trialEndsAt: true },
+      },
     },
   });
 
   if (!user) return null;
+
+  const owner = user.createdBy ?? user;
 
   return {
     id: user.id,
@@ -89,6 +107,10 @@ export const getSession = cache(async (): Promise<SessionUser | null> => {
     role: user.role,
     email: user.email,
     name: user.name,
+    subscriptionActive: isSubscriptionActive(
+      owner.subscriptionStatus,
+      owner.trialEndsAt
+    ),
   };
 });
 
@@ -107,6 +129,26 @@ export async function requireSession(): Promise<SessionUser> {
  */
 export async function requireTenantId(): Promise<string> {
   return (await requireSession()).tenantId;
+}
+
+/**
+ * Asserts the shop's subscription is in good standing.
+ *
+ * The paywall was previously a middleware redirect and nothing else, but a
+ * Server Action is dispatched by action id and never passes through the
+ * middleware, and `/api/**` is excluded from its matcher outright. So an
+ * expired shop could still drive the whole app over those two channels. Call
+ * this from anything that records new business.
+ */
+export async function requireActiveSubscription(): Promise<SessionUser> {
+  const session = await requireSession();
+  if (!session.subscriptionActive) {
+    throw new AuthError(
+      "This shop's subscription has ended. Renew it to continue.",
+      403
+    );
+  }
+  return session;
 }
 
 /** Asserts the caller holds one of `roles`, and returns the session. */

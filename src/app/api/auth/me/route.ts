@@ -28,6 +28,11 @@ export async function GET() {
         updatedAt: true,
         subscriptionStatus: true,
         trialEndsAt: true,
+        createdById: true,
+        // The shop owner's subscription is the one that governs staff.
+        createdBy: {
+          select: { subscriptionStatus: true, trialEndsAt: true },
+        },
       }
     });
 
@@ -35,7 +40,21 @@ export async function GET() {
       return NextResponse.json({ error: 'User not found' }, { status: 404 });
     }
 
-    return NextResponse.json({ user });
+    /*
+     * Report the SHOP's subscription, not the individual's.
+     *
+     * Staff rows carry the schema defaults (TRIAL, no end date), so showing
+     * their own values told a cashier the shop was on an endless trial while
+     * the owner's had actually lapsed.
+     */
+    const { createdBy, ...rest } = user;
+    return NextResponse.json({
+      user: {
+        ...rest,
+        subscriptionStatus: createdBy?.subscriptionStatus ?? user.subscriptionStatus,
+        trialEndsAt: createdBy?.trialEndsAt ?? user.trialEndsAt,
+      },
+    });
   } catch (error) {
     console.error('[ME_GET]', error);
     // This could be an expired token
