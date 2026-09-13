@@ -7,8 +7,9 @@ import { Card, CardContent, CardFooter, CardHeader } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge";
 import { useCurrency } from "@/hooks/use-currency";
 import { useTranslation } from "react-i18next";
-import { Package, Weight } from "lucide-react";
+import { AlertTriangle, Package, Weight } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { getStockLevel } from "@/app/inventory/stock-level";
 
 interface ProductCardProps {
     product: Product;
@@ -18,7 +19,11 @@ interface ProductCardProps {
 function ProductCardComponent({ product, onProductSelect }: ProductCardProps) {
     const { formatCurrency } = useCurrency();
     const { t } = useTranslation("translation");
-    const isOutOfStock = product.stock <= 0;
+    const stockLevel = getStockLevel(product);
+    const isOutOfStock = stockLevel === 'out';
+    // Still sellable, but the shop should reorder — a different badge from
+    // "out of stock", and the tile stays enabled.
+    const isLowStock = stockLevel === 'low';
     const isWeighted = product.unit !== 'EACH';
 
     return (
@@ -61,6 +66,15 @@ function ProductCardComponent({ product, onProductSelect }: ProductCardProps) {
                     {isOutOfStock && (
                         <Badge variant="destructive" className="absolute top-2 right-2">
                             {t('pos.outOfStock')}
+                        </Badge>
+                    )}
+                    {isLowStock && (
+                        <Badge
+                            variant="outline"
+                            className="absolute top-2 right-2 gap-1 border-amber-500 bg-amber-500/90 text-white"
+                        >
+                            <AlertTriangle className="h-3 w-3" />
+                            {t('pos.lowStock')}
                         </Badge>
                     )}
                     {isWeighted && !isOutOfStock && (

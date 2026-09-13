@@ -22,6 +22,7 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/comp
 import { WeightInputDialog } from './weight-input-dialog';
 import { useAuth } from '@/context/auth-context';
 import { useCurrency } from '@/hooks/use-currency';
+import { shortId } from '@/lib/short-id';
 
 /** A catalogue product as the POS page receives it, with its barcodes. */
 type PosProduct = ProductWithCategory & { barcodes?: { code: string }[] };
@@ -177,7 +178,7 @@ export function PosPageClient({ initialProducts, categories, customers }: { init
           title: t('pos.saleCompletedTitle'),
           description: result.change > 0
             ? `${t('pos.changeDue')}: ${formatCurrency(result.change)}`
-            : `${t('pos.saleCompletedDescription')} #${result.sale.id.substring(0,8)}`,
+            : `${t('pos.saleCompletedDescription')} #${shortId(result.sale.id)}`,
         });
       } else {
         throw new Error(("error" in result && result.error) || "An unknown error occurred.");

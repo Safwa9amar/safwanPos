@@ -41,5 +41,12 @@
     "customers.createSuccessTitle": "تمت إضافة العميل",
     "customers.updateSuccessTitle": "تم تحديث العميل",
     "customers.saveSuccessDescription": "تم حفظ {{name}}.",
-    "customers.saveFailedTitle": "خطأ في حفظ العميل"
+    "customers.saveFailedTitle": "خطأ في حفظ العميل",
+    "customers.creditLimit": "حد الائتمان",
+    "customers.creditLimitPlaceholder": "بلا حد",
+    "customers.creditLimitHint": "اتركه فارغاً لعدم وجود حد. أدخل 0 لمنع الشراء بالدين نهائياً.",
+    "customers.noCreditLimit": "بلا حد",
+    "customers.creditRemaining": "يتبقى {{amount}} من الائتمان المتاح",
+    "customers.creditLimitExceeded": "ستصل مديونية {{name}} إلى {{newBalance}} بهذه الفاتورة، وهو ما يتجاوز حد الائتمان البالغ {{limit}}.",
+    "customers.recordedBy": "سجلها"
 }

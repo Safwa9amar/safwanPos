@@ -5,6 +5,7 @@
 import { useState } from 'react';
 import { useMultiCart } from '@/hooks/use-multi-cart';
 import { clampDiscount, resolveAmountPaid } from '@/lib/cart-math';
+import { roundMoney } from '@/lib/money';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -15,7 +16,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from '@/components/ui/dialog';
-import { CreditCard, Loader2, Banknote, User, Percent } from 'lucide-react';
+import { CreditCard, Loader2, Banknote, User, Percent, AlertTriangle } from 'lucide-react';
 import { useTranslation } from '@/hooks/use-translation';
 import { useCurrency } from '@/hooks/use-currency';
 import { Customer } from '@prisma/client';
@@ -73,7 +74,23 @@ export function CompleteSaleDialog({ onConfirm, cart, isCompleting, customers }:
   }
 
   const debt = selectedCustomer ? payment.debt : 0;
-  const newBalance = selectedCustomer ? selectedCustomer.balance + debt : 0;
+  const newBalance = selectedCustomer ? roundMoney(roundMoney(selectedCustomer.balance) + debt) : 0;
+
+  /*
+   * The same ceiling the server enforces, previewed here.
+   *
+   * A null `creditLimit` means no ceiling; 0 means no credit at all, so the
+   * two cannot be collapsed with `||`. Rounding both sides to the cent keeps a
+   * sale that lands exactly on the limit from being rejected by float residue,
+   * and matches `completeSale` so the dialog can never disagree with it.
+   */
+  const creditLimit = selectedCustomer?.creditLimit ?? null;
+  const exceedsCreditLimit =
+    paymentType === 'CREDIT' &&
+    selectedCustomer !== null &&
+    creditLimit !== null &&
+    debt > 0 &&
+    newBalance > roundMoney(creditLimit);
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
@@ -180,9 +197,27 @@ export function CompleteSaleDialog({ onConfirm, cart, isCompleting, customers }:
                             </div>
                             <div className="flex justify-between font-bold">
                                 <span>{t('customers.newBalance')}</span>
-                                <span>{formatCurrency(newBalance)}</span>
+                                <span className={exceedsCreditLimit ? 'text-destructive' : undefined}>{formatCurrency(newBalance)}</span>
                             </div>
+                            {creditLimit !== null && (
+                                <div className="flex justify-between">
+                                    <span className="text-muted-foreground">{t('customers.creditLimit')}</span>
+                                    <span>{formatCurrency(creditLimit)}</span>
+                                </div>
+                            )}
                         </div>
+                        {exceedsCreditLimit && creditLimit !== null && (
+                            <div className="flex gap-2 rounded-md border border-destructive/50 bg-destructive/10 p-2 text-sm text-destructive">
+                                <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" />
+                                <p>
+                                    {t('customers.creditLimitExceeded', {
+                                        name: selectedCustomer.name,
+                                        newBalance: formatCurrency(newBalance),
+                                        limit: formatCurrency(creditLimit),
+                                    })}
+                                </p>
+                            </div>
+                        )}
                      </>
                  )}
             </TabsContent>
@@ -190,7 +225,7 @@ export function CompleteSaleDialog({ onConfirm, cart, isCompleting, customers }:
 
         <DialogFooter>
           <Button type="button" variant="outline" onClick={() => handleOpenChange(false)} disabled={isCompleting}>{t('pos.cancelButton')}</Button>
-          <Button type="submit" disabled={isCompleting || (paymentType === 'CREDIT' && !selectedCustomer)}>
+          <Button type="submit" disabled={isCompleting || (paymentType === 'CREDIT' && !selectedCustomer) || exceedsCreditLimit}>
             {isCompleting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
             {t('pos.confirmAndPrintButton')}
           </Button>

@@ -20,6 +20,11 @@ const CustomerSchema = z.object({
   phone: z.string().optional(),
   email: z.string().email("Invalid email address").optional().or(z.literal('')),
   address: z.string().optional(),
+  // Kept as a string: the field is submitted through `FormData`, and an empty
+  // box has to stay empty (meaning "no limit") rather than becoming 0, which
+  // would mean "no credit allowed". The server schema does the numeric
+  // validation and reports back through `result.errors`.
+  creditLimit: z.string().optional(),
 });
 
 type CustomerFormValues = z.infer<typeof CustomerSchema>;
@@ -37,12 +42,17 @@ export function CustomerForm({ customer, onFinished }: { customer: Customer | nu
           phone: customer.phone ?? "",
           email: customer.email ?? "",
           address: customer.address ?? "",
+          creditLimit:
+            customer.creditLimit === null || customer.creditLimit === undefined
+              ? ""
+              : String(customer.creditLimit),
         }
       : {
           name: "",
           phone: "",
           email: "",
           address: "",
+          creditLimit: "",
         },
   });
 
@@ -101,6 +111,12 @@ export function CustomerForm({ customer, onFinished }: { customer: Customer | nu
         <Label htmlFor="address">{t("customers.address")}</Label>
         <Textarea id="address" {...register("address")} />
         {formState.errors.address && <p className="text-sm text-destructive">{formState.errors.address.message}</p>}
+      </div>
+      <div className="space-y-2">
+        <Label htmlFor="creditLimit">{t("customers.creditLimit")}</Label>
+        <Input id="creditLimit" type="number" inputMode="decimal" min="0" step="0.01" placeholder={t("customers.creditLimitPlaceholder")} {...register("creditLimit")} />
+        <p className="text-xs text-muted-foreground">{t("customers.creditLimitHint")}</p>
+        {formState.errors.creditLimit && <p className="text-sm text-destructive">{formState.errors.creditLimit.message}</p>}
       </div>
       <Button type="submit" disabled={formState.isSubmitting} className="w-full">
         {formState.isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}

@@ -42,6 +42,15 @@ export interface Sale extends PrismaSale {
     items: SaleItem[];
     user: { name: string | null; companyProfile: CompanyProfile | null; };
     customer: { name: string | null; phone: string | null } | null;
+    /**
+     * The staff member who rang the sale up, when one was recorded.
+     *
+     * `user` is the tenant that owns the row — the shop — so it names the owner
+     * on every sale, including ones a cashier made. Optional because sales
+     * predating cashier attribution have no `cashierId`, and because not every
+     * query selects the relation.
+     */
+    cashier?: { name: string | null } | null;
 }
 
 export type Supplier = PrismaSupplier;
@@ -64,9 +73,14 @@ export interface SupplierWithDetails extends Supplier {
 export type Customer = PrismaCustomer;
 export type Payment = PrismaPayment;
 
+/** A payment together with the staff member who recorded it, when known. */
+export interface PaymentWithCashier extends PrismaPayment {
+    cashier?: { name: string | null } | null;
+}
+
 export interface CustomerWithDetails extends Customer {
     sales: SaleWithItemsAndCustomer[];
-    payments: Payment[];
+    payments: PaymentWithCashier[];
 }
 
 export interface DirectPurchaseItem extends PrismaDirectPurchaseItem {

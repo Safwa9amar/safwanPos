@@ -11,17 +11,9 @@ import { Sale } from "@/types";
 import { useCurrency } from "@/hooks/use-currency";
 import { useCallback, useRef, useState } from 'react';
 import { useReactToPrint } from 'react-to-print';
+import { applyReceiptPageSize, clearReceiptPageSize, RECEIPT_WIDTH_MM } from '@/lib/receipt-print';
+import { shortId } from '@/lib/short-id';
 
-/** Width of the paper roll a point of sale prints on. */
-const RECEIPT_WIDTH_MM = 80;
-const PAGE_MARGIN_MM = 4;
-/** CSS reference pixel is 1/96in, so 1px = 25.4/96 mm. */
-const MM_PER_PX = 25.4 / 96;
-/** Guards against sub-pixel rounding clipping the last line. */
-const PAGE_HEIGHT_SLACK_MM = 2;
-/** Used only if the receipt cannot be measured. */
-const FALLBACK_HEIGHT_MM = 200;
-const PAGE_STYLE_ID = 'receipt-page-size';
 
 type ReceiptProps = {
   sale: Sale;
@@ -35,6 +27,16 @@ export function Receipt({ sale, onDone }: ReceiptProps) {
   const [isExporting, setIsExporting] = useState(false);
 
   const companyProfile = sale.user?.companyProfile;
+  /*
+   * Who sold it.
+   *
+   * `sale.user` is the TENANT — the account that owns the shop's data — so it
+   * is the owner's name on every sale, whoever was at the till. The cashier
+   * relation carries the individual. It is null for sales made before cashier
+   * attribution existed, and for the owner's own sales, where falling back to
+   * the shop's name is the right answer anyway.
+   */
+  const soldBy = sale.cashier?.name || sale.user?.name || 'N/A';
   const finalTotal = sale.totalAmount - sale.discount;
   const balance = finalTotal - sale.amountPaid;
 
@@ -59,38 +61,13 @@ export function Receipt({ sale, onDone }: ReceiptProps) {
    * printing, which works because the preview is laid out at the paper's real
    * width (see RECEIPT_WIDTH_MM below).
    */
-  const applyPageSize = useCallback(() => {
-    const node = receiptRef.current;
-    /*
-     * `scrollHeight` already includes the preview's own 4mm padding on each
-     * side. Print drops that padding and the @page margin takes its place, so
-     * the two cancel: the page height is the measured height plus a little
-     * slack for sub-pixel rounding. Adding the margins again here would feed an
-     * extra 8mm of blank roll on every receipt.
-     */
-    const heightMm = node
-      ? Math.ceil(node.scrollHeight * MM_PER_PX) + PAGE_HEIGHT_SLACK_MM
-      : FALLBACK_HEIGHT_MM;
 
-    let styleEl = document.getElementById(PAGE_STYLE_ID) as HTMLStyleElement | null;
-    if (!styleEl) {
-      styleEl = document.createElement('style');
-      styleEl.id = PAGE_STYLE_ID;
-      document.head.appendChild(styleEl);
-    }
-    styleEl.textContent =
-      `@page { size: ${RECEIPT_WIDTH_MM}mm ${heightMm}mm; margin: ${PAGE_MARGIN_MM}mm; }`;
-  }, []);
-
-  const clearPageSize = useCallback(() => {
-    document.getElementById(PAGE_STYLE_ID)?.remove();
-  }, []);
 
   const handlePrint = useReactToPrint({
     contentRef: receiptRef,
-    documentTitle: `Receipt-${sale.id.substring(0, 8)}`,
-    onBeforePrint: async () => { applyPageSize(); },
-    onAfterPrint: () => clearPageSize(),
+    documentTitle: `Receipt-${shortId(sale.id)}`,
+    onBeforePrint: async () => { applyReceiptPageSize(receiptRef.current); },
+    onAfterPrint: () => clearReceiptPageSize(),
   });
 
   /** Downloads the receipt as a PDF, as a deliberate, separate action. */
@@ -133,10 +110,10 @@ export function Receipt({ sale, onDone }: ReceiptProps) {
       currentY += 10;
 
       doc.setFontSize(8);
-      doc.text(`${t('receipt.saleId')}: #${sale.id.substring(0,8)}`, 14, currentY);
+      doc.text(`${t('receipt.saleId')}: #${shortId(sale.id)}`, 14, currentY);
       doc.text(`${t('receipt.date')}: ${new Date(sale.saleDate).toLocaleString()}`, pageWidth - 14, currentY, { align: 'right' });
       currentY += 5;
-      doc.text(`${t('receipt.soldBy')}: ${sale.user?.name || 'N/A'}`, 14, currentY);
+      doc.text(`${t('receipt.soldBy')}: ${soldBy}`, 14, currentY);
       currentY += 5;
       if (sale.customer) {
         doc.text(`${t('receipt.customer')}: ${sale.customer.name}`, 14, currentY);
@@ -182,7 +159,7 @@ export function Receipt({ sale, onDone }: ReceiptProps) {
       doc.setFontSize(8);
       doc.text(companyProfile?.invoiceFooter || t('receipt.thankYou'), pageCenter, currentY, { align: 'center' });
 
-      doc.save(`Receipt-Sale-${sale.id.substring(0,8)}.pdf`);
+      doc.save(`Receipt-Sale-${shortId(sale.id)}.pdf`);
     } catch (error) {
       console.error('Failed to build the receipt PDF:', error);
     } finally {
@@ -226,7 +203,7 @@ export function Receipt({ sale, onDone }: ReceiptProps) {
                 <div className="text-xs text-muted-foreground my-2 space-y-0.5">
                     <div className="flex justify-between gap-2">
                         <span>{t('receipt.saleId')}</span>
-                        <span>#{sale.id.substring(0,8)}</span>
+                        <span>#{shortId(sale.id)}</span>
                     </div>
                     <div className="flex justify-between gap-2">
                         <span>{t('receipt.date')}</span>
@@ -234,7 +211,7 @@ export function Receipt({ sale, onDone }: ReceiptProps) {
                     </div>
                 </div>
                  <div className="text-xs text-muted-foreground mb-4">
-                    <p>{t('receipt.soldBy')}: {sale.user?.name || 'N/A'}</p>
+                    <p>{t('receipt.soldBy')}: {soldBy}</p>
                     {sale.customer && <p>{t('receipt.customer')}: {sale.customer.name}</p>}
                 </div>
                 <Separator />

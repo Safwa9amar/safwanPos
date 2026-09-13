@@ -42,6 +42,20 @@ export async function completeSale(input: CompleteSaleInput) {
     return { success: false as const, error: "You are not signed in." };
   }
 
+  /*
+   * The paywall has to be enforced here too, not only in the middleware.
+   *
+   * A Server Action is dispatched by action id and never passes through
+   * middleware, so an expired shop could keep ringing up sales indefinitely
+   * while every page redirected to /billing.
+   */
+  if (!session.subscriptionActive) {
+    return {
+      success: false as const,
+      error: "This shop's subscription has ended. Renew it to continue selling.",
+    };
+  }
+
   const parsed = CompleteSaleSchema.safeParse(input);
   if (!parsed.success) {
     return {
@@ -126,14 +140,37 @@ export async function completeSale(input: CompleteSaleInput) {
         throw new SaleError("A credit sale needs a customer.");
       }
 
-      let customer: { id: string } | null = null;
+      let customer: {
+        id: string;
+        balance: number;
+        creditLimit: number | null;
+      } | null = null;
       if (paymentType === "CREDIT" && customerId) {
         customer = await tx.customer.findFirst({
           where: { id: customerId, userId: tenantId },
-          select: { id: true },
+          select: { id: true, balance: true, creditLimit: true },
         });
         if (!customer) {
           throw new SaleError("Customer not found.");
+        }
+
+        /*
+         * Credit ceiling.
+         *
+         * `balance` is what the customer already owes; `debt` is what this sale
+         * would add. A null `creditLimit` means "no ceiling" — distinct from a
+         * limit of 0, which means the customer may not take credit at all.
+         * Both sides are rounded to the cent first so that float residue in the
+         * running balance cannot reject a sale that lands exactly on the limit.
+         */
+        if (customer.creditLimit !== null && debt > 0) {
+          const limit = roundMoney(customer.creditLimit);
+          const newBalance = roundMoney(roundMoney(customer.balance) + debt);
+          if (newBalance > limit) {
+            throw new SaleError(
+              `This sale would take the customer's balance to ${newBalance.toFixed(2)}, over their credit limit of ${limit.toFixed(2)}.`
+            );
+          }
         }
       }
 
@@ -166,7 +203,11 @@ export async function completeSale(input: CompleteSaleInput) {
 
       const created = await tx.sale.create({
         data: {
+          // `userId` is the owning tenant — it scopes the row to the shop.
+          // `cashierId` is the individual who rang the sale up, so a receipt
+          // can name the person at the till rather than the shop's owner.
           userId: tenantId,
+          cashierId: session.id,
           totalAmount,
           discount: appliedDiscount,
           paymentType,
@@ -207,6 +248,7 @@ export async function completeSale(input: CompleteSaleInput) {
           include: { product: { select: { name: true, unit: true } } },
         },
         user: { select: { name: true, companyProfile: true } },
+        cashier: { select: { name: true } },
         customer: { select: { name: true, phone: true } },
       },
     });

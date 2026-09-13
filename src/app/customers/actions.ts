@@ -14,12 +14,44 @@ import { roundMoney } from "@/lib/money";
  * another tenant's book simply by posting a different id. The owning tenant is
  * now taken from the session on every call.
  */
+/**
+ * The customer's credit ceiling.
+ *
+ * `FormData` only carries strings, so the raw value is normalised first:
+ * a missing field is left `undefined` (Prisma then skips the column on an
+ * update), while an empty box becomes `null`, which means "no limit". A limit
+ * of `0` is a different thing entirely — it means the customer may not take
+ * credit at all — so the two must never collapse into one another.
+ */
+const CreditLimitSchema = z.preprocess(
+  (value) => {
+    if (value === undefined) return undefined;
+    if (value === null) return null;
+    if (typeof value === "string") {
+      const trimmed = value.trim();
+      if (trimmed === "") return null;
+      const parsed = Number(trimmed);
+      // A non-numeric string is passed through unchanged so that zod reports
+      // "expected number" rather than silently becoming NaN.
+      return Number.isNaN(parsed) ? value : parsed;
+    }
+    return value;
+  },
+  z
+    .number()
+    .nonnegative("Credit limit cannot be negative")
+    .finite("Credit limit must be a number")
+    .nullable()
+    .optional()
+);
+
 const CustomerSchema = z.object({
   id: z.string().optional(),
   name: z.string().min(1, "Name is required"),
   phone: z.string().optional(),
   email: z.string().email("Invalid email").optional().or(z.literal('')),
   address: z.string().optional(),
+  creditLimit: CreditLimitSchema,
 });
 
 export async function getCustomers() {
@@ -78,6 +110,11 @@ export async function getCustomerById(id: string) {
                   orderBy: { saleDate: 'desc' }
                 },
                 payments: {
+                  // Who took the money, so the history can name the cashier
+                  // rather than implying the owner received every payment.
+                  include: {
+                    cashier: { select: { name: true } }
+                  },
                   orderBy: { paymentDate: 'desc' }
                 }
             }
@@ -105,6 +142,9 @@ export async function upsertCustomer(formData: FormData) {
   }
 
   const { id, ...data } = validatedFields.data;
+  if (typeof data.creditLimit === "number") {
+    data.creditLimit = roundMoney(data.creditLimit);
+  }
 
   try {
     if (id) {
@@ -196,7 +236,10 @@ export async function addPayment(formData: FormData) {
                     customerId,
                     amount,
                     notes,
-                    userId: tenantId
+                    // `userId` scopes the row to the shop; `cashierId` records
+                    // the individual who actually took the payment.
+                    userId: tenantId,
+                    cashierId: session.id
                 }
             });
 

@@ -41,5 +41,12 @@
     "customers.createSuccessTitle": "Customer Added",
     "customers.updateSuccessTitle": "Customer Updated",
     "customers.saveSuccessDescription": "{{name}} has been saved.",
-    "customers.saveFailedTitle": "Error Saving Customer"
+    "customers.saveFailedTitle": "Error Saving Customer",
+    "customers.creditLimit": "Credit Limit",
+    "customers.creditLimitPlaceholder": "No limit",
+    "customers.creditLimitHint": "Leave empty for no limit. Enter 0 to allow no credit at all.",
+    "customers.noCreditLimit": "No limit",
+    "customers.creditRemaining": "{{amount}} of credit still available",
+    "customers.creditLimitExceeded": "This sale would take {{name}} to {{newBalance}}, over their credit limit of {{limit}}.",
+    "customers.recordedBy": "Recorded by"
 }

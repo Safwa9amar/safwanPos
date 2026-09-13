@@ -17,6 +17,7 @@ import { cn } from "@/lib/utils";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ScrollArea } from "../ui/scroll-area";
 import { format } from "date-fns";
+import { shortId } from "@/lib/short-id";
 
 export function CustomerDetailPageClient({ initialCustomer }: { initialCustomer: CustomerWithDetails }) {
   const { t } = useTranslation();
@@ -75,6 +76,21 @@ export function CustomerDetailPageClient({ initialCustomer }: { initialCustomer:
                 <p className="text-xs text-muted-foreground">
                     {customer.balance > 0 ? t('customers.amountDue') : t('customers.paidInFull')}
                 </p>
+                {/* A null limit means no ceiling; 0 means no credit at all, so
+                    the two must read differently. */}
+                <p className="text-sm mt-3">
+                    <span className="font-semibold">{t('customers.creditLimit')}: </span>
+                    {customer.creditLimit === null
+                        ? t('customers.noCreditLimit')
+                        : formatCurrency(customer.creditLimit)}
+                </p>
+                {customer.creditLimit !== null && (
+                    <p className="text-xs text-muted-foreground">
+                        {t('customers.creditRemaining', {
+                            amount: formatCurrency(Math.max(0, roundMoney(customer.creditLimit - customer.balance))),
+                        })}
+                    </p>
+                )}
             </CardContent>
             <CardFooter>
                  <Button className="w-full" onClick={() => setIsPaymentSheetOpen(true)}>
@@ -103,7 +119,7 @@ export function CustomerDetailPageClient({ initialCustomer }: { initialCustomer:
                                 <CardHeader>
                                     <div className="flex justify-between items-center">
                                         <CardTitle className="text-lg flex items-center gap-2">
-                                            <Receipt /> {t('customers.sale')} #{entry.data.id.substring(0,8)}
+                                            <Receipt /> {t('customers.sale')} #{shortId(entry.data.id)}
                                         </CardTitle>
                                         <Badge variant={getStatusVariant(entry.data.paymentType)}>{entry.data.paymentType}</Badge>
                                     </div>
@@ -145,6 +161,11 @@ export function CustomerDetailPageClient({ initialCustomer }: { initialCustomer:
                                         <span className="font-bold text-green-600 text-lg">{formatCurrency(entry.data.amount)}</span>
                                     </div>
                                     <CardDescription>{format(new Date(entry.date), "PPP p")}</CardDescription>
+                                     {entry.data.cashier?.name && (
+                                        <p className="text-sm text-muted-foreground pt-2">
+                                            {t('customers.recordedBy')}: {entry.data.cashier.name}
+                                        </p>
+                                     )}
                                      {entry.data.notes && <p className="text-sm text-muted-foreground pt-2">Notes: {entry.data.notes}</p>}
                                 </CardHeader>
                            )}
