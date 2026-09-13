@@ -55,6 +55,7 @@
     "receipt.price": "السعر",
     "receipt.downloadPdfButton": "تحميل PDF",
     "pos.outOfStock": "نفد المخزون",
+    "pos.lowStock": "مخزون منخفض",
     "pos.inStock": "{{count}} في المخزون",
     "pos.noProductsFound": "لم يتم العثور على منتجات",
     "pos.noProductsFoundHint": "جرّب كلمة بحث أو فئة أخرى."

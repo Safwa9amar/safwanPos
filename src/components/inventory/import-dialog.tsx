@@ -134,9 +134,11 @@ export function ImportDialog({ isOpen, onOpenChange }: ImportDialogProps) {
               <p className="font-semibold mt-2">Optional columns:</p>
               <ul className="list-disc pl-4">
                 <li>costPrice (number)</li>
+                <li>minStock (number; 0 turns the low stock alert off, omit the column to keep the current level)</li>
                 <li>unit (EACH, KG, G, L, ML)</li>
                 <li>image (URL string)</li>
               </ul>
+              <p className="mt-2">An exported file uses exactly these columns, so you can export, edit and import it back.</p>
             </div>
           </div>
         )}

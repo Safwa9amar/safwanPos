@@ -25,6 +25,7 @@ const ProductSchema = z.object({
   barcodes: z.array(z.object({ value: z.string().min(1, "Barcode cannot be empty") })).min(1, "At least one barcode is required"),
   price: z.coerce.number().min(0, "Price cannot be negative"),
   stock: z.coerce.number().min(0, "Stock cannot be negative"),
+  minStock: z.coerce.number().min(0, "Low stock alert cannot be negative"),
   categoryId: z.string().optional().nullable(),
   unit: z.enum(units),
   image: z.string().url("Must be a valid URL").optional().or(z.literal('')),
@@ -63,6 +64,7 @@ export function ProductForm({ product, categories, onFinished, initialData }: Pr
             barcodes: product.barcodes?.map(b => ({ value: b.code })) || [{ value: "" }],
             price: product.price || 0,
             stock: product.stock || 0,
+            minStock: product.minStock ?? 0,
             categoryId: product.categoryId || "__none__",
             unit: (product.unit as ProductFormValues['unit']) || "EACH",
             image: product.image || "",
@@ -77,6 +79,7 @@ export function ProductForm({ product, categories, onFinished, initialData }: Pr
             barcodes: [{ value: "" }],
             price: 0,
             stock: 0,
+            minStock: 0,
             categoryId: initialData.categoryId || "__none__",
             unit: "EACH" as const,
             productionDate: null,
@@ -89,6 +92,7 @@ export function ProductForm({ product, categories, onFinished, initialData }: Pr
         barcodes: [{ value: "" }],
         price: 0,
         stock: 0,
+        minStock: 0,
         categoryId: "__none__",
         unit: "EACH" as const,
         image: "",
@@ -112,6 +116,7 @@ export function ProductForm({ product, categories, onFinished, initialData }: Pr
         price: 0,
         costPrice: 0,
         stock: 0,
+        minStock: 0,
         categoryId: initialData.categoryId || "__none__",
         unit: "EACH",
         productionDate: null,
@@ -214,11 +219,24 @@ export function ProductForm({ product, categories, onFinished, initialData }: Pr
         </div>
       </div>
       
-       <div className="grid grid-cols-2 gap-4">
+       <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
           <div className="space-y-2">
               <Label htmlFor="stock">{t("inventory.stock")}</Label>
               <Input id="stock" type="number" step={watch('unit') === 'EACH' ? '1' : '0.001'} {...register("stock")} />
               {formState.errors.stock && <p className="text-sm text-destructive">{formState.errors.stock.message}</p>}
+          </div>
+          <div className="space-y-2">
+              <Label htmlFor="minStock">{t("inventory.minStock")}</Label>
+              <Input
+                id="minStock"
+                type="number"
+                min="0"
+                step={watch('unit') === 'EACH' ? '1' : '0.001'}
+                aria-describedby="minStock-help"
+                {...register("minStock")}
+              />
+              <p id="minStock-help" className="text-xs text-muted-foreground">{t("inventory.minStockHelp")}</p>
+              {formState.errors.minStock && <p className="text-sm text-destructive">{formState.errors.minStock.message}</p>}
           </div>
           <div className="space-y-2">
              <Label htmlFor="unit">{t('inventory.unit')}</Label>

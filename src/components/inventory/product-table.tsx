@@ -19,10 +19,11 @@ import {
   DropdownMenuSeparator
 } from "@/components/ui/dropdown-menu";
 import { Button } from "@/components/ui/button";
-import { MoreHorizontal, Pencil, Trash2, Printer } from "lucide-react";
+import { MoreHorizontal, Pencil, Trash2, Printer, AlertTriangle } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { DeleteProductAlert } from "./delete-product-alert";
 import { deleteProduct } from "@/app/inventory/actions";
+import { getStockLevel } from "@/app/inventory/stock-level";
 import { useToast } from "@/hooks/use-toast";
 import { ProductWithCategoryAndBarcodes } from "@/types";
 import { Badge } from "../ui/badge";
@@ -105,6 +106,31 @@ export function ProductTable({ products, onEdit, lastElementRef, selectedProduct
     return <span>{format(new Date(expiryDate), "PP")}</span>;
   };
   
+  /**
+   * Out of stock and low stock are deliberately not the same badge: one means
+   * the shop cannot sell the item at all, the other means it still can but
+   * should reorder. Colour alone would not carry that, so the wording differs
+   * too.
+   */
+  const getStockBadge = (product: ProductWithCategoryAndBarcodes) => {
+    const level = getStockLevel(product);
+    if (level === "out") {
+      return <Badge variant="destructive">{t("inventory.outOfStock")}</Badge>;
+    }
+    if (level === "low") {
+      return (
+        <Badge
+          variant="outline"
+          className="gap-1 border-amber-500 bg-amber-500/10 text-amber-700 dark:text-amber-400"
+        >
+          <AlertTriangle className="h-3 w-3" />
+          {t("inventory.lowStock")}
+        </Badge>
+      );
+    }
+    return null;
+  };
+
   const areAllOnPageSelected = products.length > 0 && selectedProductIds.length === products.length;
 
   return (
@@ -169,7 +195,12 @@ export function ProductTable({ products, onEdit, lastElementRef, selectedProduct
                 {getExpiryBadge(product.expiryDate)}
               </TableCell>
               <TableCell className="text-right">{formatCurrency(product.price)}</TableCell>
-              <TableCell className="text-right">{product.stock} {t(`units.${product.unit}`)}</TableCell>
+              <TableCell className="text-right">
+                <div className="flex items-center justify-end gap-2">
+                  {getStockBadge(product)}
+                  <span>{product.stock} {t(`units.${product.unit}`)}</span>
+                </div>
+              </TableCell>
               <TableCell className="text-right">
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>

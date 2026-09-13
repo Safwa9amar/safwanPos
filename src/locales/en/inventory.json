@@ -7,6 +7,14 @@
     "inventory.price": "Sale Price",
     "inventory.costPrice": "Cost Price",
     "inventory.stock": "Stock",
+    "inventory.minStock": "Low stock alert at",
+    "inventory.minStockHelp": "0 turns the alert off.",
+    "inventory.lowStock": "Low stock",
+    "inventory.outOfStock": "Out of stock",
+    "inventory.stockStatus": "Stock status",
+    "inventory.stockLevel.all": "All stock levels",
+    "inventory.stockLevel.low": "Low stock only",
+    "inventory.stockLevel.out": "Out of stock only",
     "inventory.actions": "Actions",
     "inventory.edit": "Edit",
     "inventory.delete": "Delete",
@@ -50,5 +58,8 @@
     "units.KG": "kg",
     "units.G": "g",
     "units.L": "L",
-    "units.ML": "ml"
+    "units.ML": "ml",
+    "inventory.exportFailed": "Export failed",
+    "inventory.lowStockCount_one": "{{count}} product is low on stock",
+    "inventory.lowStockCount_other": "{{count}} products are low on stock"
 }

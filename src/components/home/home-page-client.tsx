@@ -8,7 +8,8 @@ import { useTranslation } from '@/hooks/use-translation';
 import { 
     CreditCard, FileText, Package, BarChart, Truck, Users, Wrench, 
     History, Landmark, Bot, Telescope, Star, Search, HomeIcon, 
-    Banknote, PackagePlus, LayoutGrid, ShoppingBag, DollarSign, TrendingUp, ShoppingCart
+    Banknote, PackagePlus, LayoutGrid, ShoppingBag, DollarSign, TrendingUp, ShoppingCart,
+    AlertTriangle
 } from "lucide-react";
 import Link from 'next/link';
 import { useAuth } from '@/context/auth-context';
@@ -98,7 +99,20 @@ type TodayStats = {
   totalProfit: number;
 }
 
-export function HomePageClient({ todayStats }: { todayStats?: TodayStats }) {
+type HomePageClientProps = {
+  todayStats?: TodayStats;
+  /**
+   * Products at or below their low-stock alert level.
+   *
+   * Optional because the launchpad page does not load the product catalogue —
+   * it only fetches today's sales stats — so the card is rendered as soon as a
+   * caller has the number and stays out of the way until then. The inventory
+   * page shows the same count over the data it already has.
+   */
+  lowStockCount?: number;
+};
+
+export function HomePageClient({ todayStats, lowStockCount }: HomePageClientProps) {
   const { t } = useTranslation();
   const { user } = useAuth();
   const { formatCurrency } = useCurrency();
@@ -157,7 +171,7 @@ export function HomePageClient({ todayStats }: { todayStats?: TodayStats }) {
                 <Link href="/stats">Show more</Link>
               </Button>
             </div>
-            <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+            <div className={cn("grid gap-4 md:grid-cols-2", lowStockCount === undefined ? "lg:grid-cols-4" : "lg:grid-cols-5")}>
                  <Card>
                     <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
                         <CardTitle className="text-sm font-medium">{t('stats.totalRevenue')}</CardTitle>
@@ -196,6 +210,20 @@ export function HomePageClient({ todayStats }: { todayStats?: TodayStats }) {
                         <div className="text-2xl font-bold">+{todayStats.totalItemsSold}</div>
                     </CardContent>
                 </Card>
+                {lowStockCount !== undefined && (
+                  <Link href="/inventory" className="rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                    <Card className="h-full transition-all hover:border-primary hover:shadow-lg">
+                        <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                            <CardTitle className="text-sm font-medium">{t('home.lowStock')}</CardTitle>
+                            <AlertTriangle className={cn("h-4 w-4", lowStockCount > 0 ? "text-amber-600 dark:text-amber-400" : "text-muted-foreground")} />
+                        </CardHeader>
+                        <CardContent>
+                            <div className={cn("text-2xl font-bold", lowStockCount > 0 && "text-amber-600 dark:text-amber-400")}>{lowStockCount}</div>
+                            <p className="text-xs text-muted-foreground">{t('home.lowStockDescription')}</p>
+                        </CardContent>
+                    </Card>
+                  </Link>
+                )}
             </div>
         </div>
       )}

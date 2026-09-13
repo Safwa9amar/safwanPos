@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { PlusCircle, Folder, Search, Upload, Download, Trash2 } from "lucide-react";
+import { PlusCircle, Folder, Search, Upload, Download, Trash2, AlertTriangle } from "lucide-react";
 import { ProductTable } from "./product-table";
 import { ProductSheet } from "./product-sheet";
 import { useTranslation } from "@/hooks/use-translation";
@@ -17,10 +17,15 @@ import { Pagination, PaginationContent, PaginationItem, PaginationLink, Paginati
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "../ui/dropdown-menu";
 import { ImportDialog } from "./import-dialog";
 import { DeleteProductAlert } from "./delete-product-alert";
-import { deleteMultipleProducts } from "@/app/inventory/actions";
+import { deleteMultipleProducts, getProductsForExport } from "@/app/inventory/actions";
+import { exportRowsToCsv } from "@/app/inventory/product-csv";
+import { countLowStock, getStockLevel } from "@/app/inventory/stock-level";
 import { useToast } from "@/hooks/use-toast";
 
 type SortOption = 'name-asc' | 'name-desc' | 'price-asc' | 'price-desc' | 'stock-asc' | 'stock-desc';
+
+/** Narrows the table to products that need attention. */
+type StockFilter = 'all' | 'low' | 'out';
 
 const INITIAL_INFINITE_LOAD = 50;
 const SUBSEQUENT_INFINITE_LOAD = 25;
@@ -34,6 +39,7 @@ export function InventoryPageClient({ initialProducts, categories }: { initialPr
   
   const [searchTerm, setSearchTerm] = useState('');
   const [filterCategory, setFilterCategory] = useState('all');
+  const [stockFilter, setStockFilter] = useState<StockFilter>('all');
   const [sortBy, setSortBy] = useState<SortOption>('name-asc');
   
   const [selectedProductIds, setSelectedProductIds] = useState<string[]>([]);
@@ -80,7 +86,8 @@ export function InventoryPageClient({ initialProducts, categories }: { initialPr
         const matchesCategory = filterCategory === 'all' || product.categoryId === filterCategory;
         const lowerCaseSearchTerm = searchTerm.toLowerCase();
         const matchesSearch = product.name.toLowerCase().includes(lowerCaseSearchTerm) || product.barcodes.some(b => b.code.toLowerCase().includes(lowerCaseSearchTerm));
-        return matchesCategory && matchesSearch;
+        const matchesStock = stockFilter === 'all' || getStockLevel(product) === stockFilter;
+        return matchesCategory && matchesSearch && matchesStock;
     });
 
     return filtered.sort((a, b) => {
@@ -102,14 +109,21 @@ export function InventoryPageClient({ initialProducts, categories }: { initialPr
         }
     });
 
-  }, [initialProducts, searchTerm, filterCategory, sortBy]);
+  }, [initialProducts, searchTerm, filterCategory, stockFilter, sortBy]);
+
+  /**
+   * Counted over the whole catalogue, not the current page or filter: the point
+   * of the badge is to tell a shop what it has run low on before it is asked
+   * for the item at the till.
+   */
+  const lowStockCount = useMemo(() => countLowStock(initialProducts), [initialProducts]);
 
   // Reset to first page whenever filters change
   useEffect(() => {
     setCurrentPage(1);
     setVisibleCount(INITIAL_INFINITE_LOAD);
     setSelectedProductIds([]); // Clear selection on filter change
-  }, [searchTerm, filterCategory, sortBy, itemsPerPage]);
+  }, [searchTerm, filterCategory, stockFilter, sortBy, itemsPerPage]);
 
   const paginatedProducts = useMemo(() => {
     if (itemsPerPage === 'all') {
@@ -146,23 +160,57 @@ export function InventoryPageClient({ initialProducts, categories }: { initialPr
     a.remove();
   };
   
-  const handleExportJSON = () => {
-    downloadFile(
-      JSON.stringify(filteredAndSortedProducts, null, 2),
-      "products.json",
-      "application/json"
+  /*
+   * Both exports emit the same flattened row that the importer accepts, so a
+   * file can be exported, edited in a spreadsheet and imported straight back.
+   * They used to dump raw product rows, whose `barcode` and `costPrice` live on
+   * related tables and so came out blank — and a blank barcode is exactly what
+   * the importer rejects.
+   */
+
+  /*
+   * The export is built on the server.
+   *
+   * Cost prices are not in the product payload this page receives — they must
+   * not be, because the same query feeds the point-of-sale screen that every
+   * cashier uses. The ids currently on screen are sent across so the file
+   * honours the active filter and sort.
+   */
+  const [isExporting, setIsExporting] = useState(false);
+
+  const buildExportRows = async () => {
+    const result = await getProductsForExport(
+      filteredAndSortedProducts.map((product) => product.id)
     );
+    if ("error" in result || !result.rows) {
+      toast({
+        variant: "destructive",
+        title: t("inventory.exportFailed"),
+        description: "error" in result ? result.error : undefined,
+      });
+      return null;
+    }
+    return result.rows;
   };
-  
-  const handleExportCSV = () => {
-    const headers = ["name", "barcode", "price", "costPrice", "stock", "unit", "image"];
-    const csvContent = [
-      headers.join(","),
-      ...filteredAndSortedProducts.map(p =>
-        headers.map(header => `"${(p as any)[header] || ''}"`).join(",")
-      ),
-    ].join("\n");
-    downloadFile(csvContent, "products.csv", "text/csv");
+
+  const handleExportJSON = async () => {
+    setIsExporting(true);
+    try {
+      const rows = await buildExportRows();
+      if (rows) downloadFile(JSON.stringify(rows, null, 2), "products.json", "application/json");
+    } finally {
+      setIsExporting(false);
+    }
+  };
+
+  const handleExportCSV = async () => {
+    setIsExporting(true);
+    try {
+      const rows = await buildExportRows();
+      if (rows) downloadFile(exportRowsToCsv(rows), "products.csv", "text/csv");
+    } finally {
+      setIsExporting(false);
+    }
   };
 
   const handleSelectProduct = (productId: string, checked: boolean) => {
@@ -243,6 +291,20 @@ export function InventoryPageClient({ initialProducts, categories }: { initialPr
           </div>
         </CardHeader>
         <CardContent>
+            {lowStockCount > 0 && (
+              /*
+               * Doubles as the shortcut into the filter: the count is only
+               * useful if it is one click away from the list it describes.
+               */
+              <button
+                type="button"
+                onClick={() => setStockFilter('low')}
+                className="mb-4 flex w-full items-center gap-2 rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-left text-sm font-medium text-amber-700 transition-colors hover:bg-amber-500/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:text-amber-400 md:w-auto"
+              >
+                <AlertTriangle className="h-4 w-4 shrink-0" />
+                <span>{t('inventory.lowStockCount', { count: lowStockCount })}</span>
+              </button>
+            )}
             <div className="flex flex-col md:flex-row gap-4 mb-4">
                 <div className="relative flex-grow">
                     <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
@@ -253,7 +315,7 @@ export function InventoryPageClient({ initialProducts, categories }: { initialPr
                         onChange={(e) => setSearchTerm(e.target.value)}
                     />
                 </div>
-                <div className="flex gap-4">
+                <div className="flex flex-wrap gap-4">
                     <Select value={filterCategory} onValueChange={setFilterCategory}>
                         <SelectTrigger className="w-full md:w-[180px]">
                             <SelectValue placeholder={t('inventory.filterByCategory')} />
@@ -264,6 +326,16 @@ export function InventoryPageClient({ initialProducts, categories }: { initialPr
                             {categories.map(cat => (
                                 <SelectItem key={cat.id} value={cat.id}>{cat.name}</SelectItem>
                             ))}
+                        </SelectContent>
+                    </Select>
+                    <Select value={stockFilter} onValueChange={(value) => setStockFilter(value as StockFilter)}>
+                        <SelectTrigger className="w-full md:w-[190px]" aria-label={t('inventory.stockStatus')}>
+                            <SelectValue placeholder={t('inventory.stockStatus')} />
+                        </SelectTrigger>
+                        <SelectContent>
+                            <SelectItem value="all">{t('inventory.stockLevel.all')}</SelectItem>
+                            <SelectItem value="low">{t('inventory.stockLevel.low')}</SelectItem>
+                            <SelectItem value="out">{t('inventory.stockLevel.out')}</SelectItem>
                         </SelectContent>
                     </Select>
                     <Select value={sortBy} onValueChange={(value) => setSortBy(value as SortOption)}>

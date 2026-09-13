@@ -3,6 +3,8 @@
     "home.title": "لوحة التحكم",
     "home.description": "أهلاً بك، {{name}}! اختر قسمًا للبدء.",
     "home.loading": "جاري تحميل تجربتك...",
+    "home.lowStock": "مخزون منخفض",
+    "home.lowStockDescription": "منتجات وصلت إلى مستوى التنبيه أو أقل",
     "home.searchPlaceholder": "ابحث عن صفحة أو ميزة...",
     "home.noResults": "لا توجد نتائج",
     "home.noResultsDescription": "حاول البحث عن شيء آخر.",

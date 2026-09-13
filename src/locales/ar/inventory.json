@@ -7,6 +7,14 @@
     "inventory.price": "سعر البيع",
     "inventory.costPrice": "سعر التكلفة",
     "inventory.stock": "المخزون",
+    "inventory.minStock": "تنبيه انخفاض المخزون عند",
+    "inventory.minStockHelp": "القيمة 0 تُلغي التنبيه.",
+    "inventory.lowStock": "مخزون منخفض",
+    "inventory.outOfStock": "نفد المخزون",
+    "inventory.stockStatus": "حالة المخزون",
+    "inventory.stockLevel.all": "جميع مستويات المخزون",
+    "inventory.stockLevel.low": "المخزون المنخفض فقط",
+    "inventory.stockLevel.out": "نفد من المخزون فقط",
     "inventory.actions": "إجراءات",
     "inventory.edit": "تعديل",
     "inventory.delete": "حذف",
@@ -50,5 +58,12 @@
     "units.KG": "كجم",
     "units.G": "جم",
     "units.L": "لتر",
-    "units.ML": "مل"
+    "units.ML": "مل",
+    "inventory.exportFailed": "فشل التصدير",
+    "inventory.lowStockCount_zero": "لا توجد منتجات مخزونها منخفض",
+    "inventory.lowStockCount_one": "منتج واحد مخزونه منخفض",
+    "inventory.lowStockCount_two": "منتجان مخزونهما منخفض",
+    "inventory.lowStockCount_few": "{{count}} منتجات مخزونها منخفض",
+    "inventory.lowStockCount_many": "{{count}} منتجًا مخزونها منخفض",
+    "inventory.lowStockCount_other": "{{count}} منتج مخزونها منخفض"
 }

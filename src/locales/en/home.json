@@ -6,6 +6,8 @@
     "home.noResults": "No Results Found",
     "home.noResultsDescription": "Try searching for something else.",
     "home.loading": "Loading your experience...",
+    "home.lowStock": "Low stock",
+    "home.lowStockDescription": "Products at or below their alert level",
     "home.links.pos.title": "Point of Sale",
     "home.links.pos.description": "Process sales, scan products, and manage your cash register.",
     "home.links.dashboard.description": "Quickly access all application features.",

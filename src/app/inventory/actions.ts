@@ -7,7 +7,7 @@ import { z } from "zod";
 import { getSession } from "@/lib/auth";
 import { roundMoney } from "@/lib/money";
 
-const PRODUCT_UNITS = ["EACH", "KG", "G", "L", "ML"] as const;
+import { PRODUCT_UNITS, ProductImportRowSchema, toProductExportRow } from "./product-csv";
 
 /**
  * Fields the browser may set on a product.
@@ -22,6 +22,9 @@ const ProductSchema = z.object({
   barcodes: z.array(z.string().min(1, "Barcode cannot be empty")).min(1, "At least one barcode is required"),
   price: z.coerce.number().min(0, "Price cannot be negative"),
   stock: z.coerce.number().min(0, "Stock cannot be negative for items sold by EACH. For weighted items, this can be a decimal."),
+  // Stock at or below this counts as low. Zero turns the warning off, which is
+  // also what an older client that does not send the field gets.
+  minStock: z.coerce.number().min(0, "Low stock alert cannot be negative").optional().default(0),
   categoryId: z.string().optional().nullable(),
   unit: z.enum(PRODUCT_UNITS),
   image: z.string().url().optional().or(z.literal('')),
@@ -65,12 +68,63 @@ export async function getProducts() {
     const products = await prisma.product.findMany({
       where: { userId: session.tenantId },
       orderBy: { name: "asc" },
-      include: { category: true, barcodes: true }
+      /*
+       * Cost prices are deliberately NOT included here.
+       *
+       * This action also feeds the point-of-sale page, whose result is
+       * serialised to the browser — so including `priceHistory` would put the
+       * shop's buying prices, and therefore its margins, in front of every
+       * cashier. The CSV export needs them, and it gets them from
+       * `getProductsForExport` below instead.
+       */
+      include: {
+        category: true,
+        barcodes: true,
+      }
     });
     return { products };
   } catch (error) {
     console.error(error);
     return { error: "Failed to fetch products" };
+  }
+}
+
+/**
+ * Builds the rows for the inventory CSV/JSON export, cost prices included.
+ *
+ * Separate from `getProducts` so that buying prices travel only to the person
+ * who asked to export them, and only from the inventory screen. Pass the ids
+ * currently shown so the export honours the on-screen filter and sort.
+ */
+export async function getProductsForExport(productIds?: string[]) {
+  const session = await getSession();
+  if (!session) return { error: "User not authenticated" };
+
+  try {
+    const products = await prisma.product.findMany({
+      where: {
+        userId: session.tenantId,
+        ...(productIds?.length ? { id: { in: productIds } } : {}),
+      },
+      orderBy: { name: "asc" },
+      include: {
+        category: true,
+        barcodes: true,
+        priceHistory: { orderBy: { purchaseDate: "desc" }, take: 1 },
+      },
+    });
+
+    // Ordered to match the ids the caller sent, so the export matches the
+    // order on screen rather than reverting to alphabetical.
+    const byId = new Map(products.map((product) => [product.id, product]));
+    const ordered = productIds?.length
+      ? productIds.map((id) => byId.get(id)).filter(Boolean as unknown as <T>(v: T | undefined) => v is T)
+      : products;
+
+    return { rows: ordered.map(toProductExportRow) };
+  } catch (error) {
+    console.error(error);
+    return { error: "Failed to build the export" };
   }
 }
 
@@ -83,6 +137,7 @@ export async function addProduct(formData: FormData) {
     name: formData.get('name'),
     price: formData.get('price'),
     stock: formData.get('stock'),
+    minStock: formData.get('minStock') ?? undefined,
     categoryId: formData.get('categoryId'),
     unit: formData.get('unit'),
     image: formData.get('image'),
@@ -108,7 +163,7 @@ export async function addProduct(formData: FormData) {
     };
   }
 
-  const { name, barcodes, price, stock, categoryId, unit, image, productionDate, expiryDate } = validatedFields.data;
+  const { name, barcodes, price, stock, minStock, categoryId, unit, image, productionDate, expiryDate } = validatedFields.data;
 
   try {
     if (categoryId && !(await categoryBelongsToTenant(categoryId, tenantId))) {
@@ -134,6 +189,7 @@ export async function addProduct(formData: FormData) {
             name,
             price: roundMoney(price),
             stock,
+            minStock,
             unit,
             image: image || null,
             productionDate,
@@ -181,6 +237,7 @@ export async function updateProduct(formData: FormData) {
         name: formData.get('name'),
         price: formData.get('price'),
         stock: formData.get('stock'),
+        minStock: formData.get('minStock') ?? undefined,
         categoryId: formData.get('categoryId'),
         unit: formData.get('unit'),
         image: formData.get('image'),
@@ -206,7 +263,7 @@ export async function updateProduct(formData: FormData) {
         };
     }
 
-    const { id, name, barcodes, price, stock, categoryId, unit, image, productionDate, expiryDate } = validatedFields.data;
+    const { id, name, barcodes, price, stock, minStock, categoryId, unit, image, productionDate, expiryDate } = validatedFields.data;
 
     if (!id) return { message: "Product ID is missing." };
 
@@ -248,6 +305,7 @@ export async function updateProduct(formData: FormData) {
                     name,
                     price: roundMoney(price),
                     stock,
+                    minStock,
                     categoryId: categoryId || null,
                     unit,
                     image: image || null,
@@ -482,34 +540,6 @@ function normalizeRow(row: unknown): Record<string, unknown> {
   return normalized;
 }
 
-const ProductImportRowSchema = z.object({
-  name: z.string().min(1, "is required").max(200, "must be 200 characters or fewer"),
-  // Barcodes are routinely parsed out of a spreadsheet as numbers, so a number
-  // is accepted and stringified. `z.coerce.string()` is deliberately not used:
-  // it turns a missing cell into the literal string "undefined".
-  barcode: z
-    .union([z.string(), z.number()], {
-      errorMap: () => ({ message: "is required" }),
-    })
-    .transform((value) => String(value).trim())
-    .pipe(z.string().min(1, "is required").max(64, "must be 64 characters or fewer")),
-  price: z.coerce.number().finite("must be a number").min(0, "cannot be negative"),
-  costPrice: z.coerce
-    .number()
-    .finite("must be a number")
-    .min(0, "cannot be negative")
-    .optional()
-    .default(0),
-  stock: z.coerce.number().finite("must be a number").min(0, "cannot be negative"),
-  unit: z
-    .enum(PRODUCT_UNITS, {
-      errorMap: () => ({ message: `must be one of ${PRODUCT_UNITS.join(", ")}` }),
-    })
-    .optional()
-    .default("EACH"),
-  image: z.string().url("must be a valid URL").optional(),
-});
-
 const CategoryImportRowSchema = z.object({
   name: z.string().min(1, "is required").max(100, "must be 100 characters or fewer"),
 });
@@ -556,7 +586,7 @@ export async function importProducts(rows: unknown) {
             continue;
         }
 
-        const { barcode, costPrice, name, price, stock, unit, image } = validated.data;
+        const { barcode, costPrice, name, price, stock, minStock, unit, image } = validated.data;
         try {
             await prisma.$transaction(async (tx) => {
                 const existingBarcode = await tx.barcode.findUnique({
@@ -575,6 +605,8 @@ export async function importProducts(rows: unknown) {
                             name,
                             price: roundMoney(price),
                             stock: { increment: stock }, // Increment stock for existing products
+                            // Only when the file actually carried the column.
+                            ...(minStock !== undefined && { minStock }),
                             unit,
                             image: image ?? null,
                         },
@@ -588,6 +620,7 @@ export async function importProducts(rows: unknown) {
                             name,
                             price: roundMoney(price),
                             stock,
+                            minStock: minStock ?? 0,
                             unit,
                             image: image ?? null,
                             userId: tenantId,
