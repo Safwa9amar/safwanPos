@@ -17,6 +17,7 @@ import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuIte
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '../ui/alert-dialog';
 import { deletePurchaseOrder } from '@/app/suppliers/actions';
 import { useRouter } from 'next/navigation';
+import { shortId } from '@/lib/short-id';
 
 export type PurchaseOrderItemWithProduct = POItemType & { product: Product };
 export type PurchaseOrderWithItems = POType & { items: PurchaseOrderItemWithProduct[] };
@@ -96,7 +97,7 @@ export function PurchaseOrderList({ purchaseOrders, onEditPayment, onEditCredit 
     
     const getTypeTitle = (entry: HistoryEntry) => {
         switch (entry.type) {
-            case 'purchase': return `${t('po.order')} #${entry.data.id.substring(0, 8)}`;
+            case 'purchase': return `${t('po.order')} #${shortId(entry.data.id)}`;
             case 'payment': return t('suppliers.paymentMade');
             case 'credit': return t('suppliers.creditAdjustment');
             default: return 'Transaction';
@@ -189,7 +190,7 @@ export function PurchaseOrderList({ purchaseOrders, onEditPayment, onEditCredit 
                 <AlertDialogContent>
                     <AlertDialogHeader>
                         <AlertDialogTitle>{t('po.deleteConfirmTitle')}</AlertDialogTitle>
-                        <AlertDialogDescription>{t('po.deleteConfirmDescription', {id: selectedPo?.id.substring(0,8)})}</AlertDialogDescription>
+                        <AlertDialogDescription>{t('po.deleteConfirmDescription', {id: shortId(selectedPo?.id)})}</AlertDialogDescription>
                     </AlertDialogHeader>
                     <AlertDialogFooter>
                         <AlertDialogCancel disabled={isDeleting}>{t('pos.cancelButton')}</AlertDialogCancel>

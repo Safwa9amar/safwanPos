@@ -15,6 +15,7 @@ import { useToast } from "@/hooks/use-toast";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "../ui/dialog";
 import { ScrollArea } from "../ui/scroll-area";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "../ui/alert-dialog";
+import { sanitizeReportHtml } from "./sanitize-report-html";
 
 export function ReportHistoryClient() {
   const { t } = useTranslation();
@@ -41,6 +42,19 @@ export function ReportHistoryClient() {
     }
   }, [user, toast]);
   
+  /*
+   * Saved reports are model-written HTML built partly out of product names,
+   * which any CASHIER can set, and this dialog renders them with
+   * `dangerouslySetInnerHTML` in the owner's session. Rows written before the
+   * fix went in were never sanitised on the way to the database, and a saved
+   * report re-executes its payload on every view — so the sanitiser has to run
+   * here, at the render site, not only on write. See sanitize-report-html.ts.
+   */
+  const safeReportHtml = useMemo(
+    () => sanitizeReportHtml(selectedReport?.content),
+    [selectedReport]
+  );
+
   const handleViewDetails = (report: Report) => {
     setSelectedReport(report);
     setIsDetailOpen(true);
@@ -117,7 +131,7 @@ export function ReportHistoryClient() {
               <ScrollArea className="h-full">
                 <div 
                     className="prose prose-sm dark:prose-invert max-w-none p-4"
-                    dangerouslySetInnerHTML={{ __html: selectedReport?.content || "" }}
+                    dangerouslySetInnerHTML={{ __html: safeReportHtml }}
                 />
               </ScrollArea>
               <DialogFooter>

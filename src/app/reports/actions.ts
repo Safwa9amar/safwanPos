@@ -2,6 +2,7 @@
 "use server";
 
 import { generateBusinessReport } from "@/ai/flows/sales-reporting-tool";
+import { sanitizeReportHtml } from "@/components/reports/sanitize-report-html";
 import prisma from "@/lib/prisma";
 import { getSession } from "@/lib/auth";
 import { roundMoney } from "@/lib/money";
@@ -109,20 +110,31 @@ export async function getBusinessReport(language: string) {
             language: language,
         });
 
+        /*
+         * The model's answer is raw HTML built partly out of free text a
+         * CASHIER controls (product names), and it is about to be stored and
+         * then rendered with `dangerouslySetInnerHTML` in the owner's session.
+         * Sanitise before it is persisted so the database never holds an
+         * executable payload; the render sites sanitise again for rows written
+         * before this existed. See sanitize-report-html.ts for the full threat
+         * model.
+         */
+        const safeSummary = sanitizeReportHtml(report.summary);
+
         // Save the generated report to the database
-        if (report.summary) {
+        if (safeSummary) {
             const reportTitle = `Business Report - ${new Date().toLocaleDateString()}`;
             await prisma.report.create({
                 data: {
                     title: reportTitle,
-                    content: report.summary,
+                    content: safeSummary,
                     userId: tenantId,
                 }
             });
             revalidatePath('/reports/ai-history');
         }
 
-        return report;
+        return { ...report, summary: safeSummary };
 
     } catch (error) {
         console.error("Failed to generate business report:", error);
@@ -152,7 +164,27 @@ export async function getSalesHistory(options: { dateFrom?: Date; dateTo?: Date;
                     },
                 },
                 customer: {
+                    // `phone` is here so a row can be reprinted as a real
+                    // receipt without a second round trip.
+                    select: { name: true, phone: true },
+                },
+                /*
+                 * The individual who rang the sale up. `user` below is the
+                 * TENANT — the shop that owns the row — so it names the owner on
+                 * every sale whoever was at the till. Null on sales made before
+                 * cashier attribution existed, and on the owner's own sales.
+                 */
+                cashier: {
                     select: { name: true },
+                },
+                /*
+                 * The shop and its invoice header (logo, address, tax IDs), so
+                 * the history reprint renders the same <Receipt> the POS prints
+                 * instead of a headerless PDF. Only the profile columns travel,
+                 * never the user row itself (it carries the password hash).
+                 */
+                user: {
+                    select: { name: true, companyProfile: true },
                 },
             },
             orderBy: {

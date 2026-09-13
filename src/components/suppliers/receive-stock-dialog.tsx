@@ -19,6 +19,7 @@ import { Loader2 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { PurchaseOrderWithItems } from './purchase-order-list';
 import { receivePurchaseOrderItems } from '@/app/suppliers/actions';
+import { shortId } from '@/lib/short-id';
 
 interface ReceiveStockDialogProps {
   isOpen: boolean;
@@ -83,7 +84,7 @@ export function ReceiveStockDialog({ isOpen, onOpenChange, purchaseOrder }: Rece
     <Dialog open={isOpen} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-2xl">
         <DialogHeader>
-          <DialogTitle>Receive Stock for PO #{purchaseOrder.id.substring(0, 8)}</DialogTitle>
+          <DialogTitle>Receive Stock for PO #{shortId(purchaseOrder.id)}</DialogTitle>
           <DialogDescription>
             Enter the quantity of items received in this delivery. Stock levels will be updated automatically.
           </DialogDescription>

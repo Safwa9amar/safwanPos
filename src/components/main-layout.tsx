@@ -215,6 +215,16 @@ export function MainLayout({ children }: { children: React.ReactNode }) {
                         </Link>
                     </SidebarMenuButton>
                 </SidebarMenuItem>
+                {/* Saved AI reports. The page existed and worked, but nothing
+                    linked to it, so it was only reachable by typing the URL. */}
+                <SidebarMenuItem>
+                    <SidebarMenuButton asChild isActive={pathname.startsWith('/reports/ai-history')} tooltip={t('reports.history.title')}>
+                        <Link href="/reports/ai-history">
+                            <FileStack />
+                            {t('reports.history.title')}
+                        </Link>
+                    </SidebarMenuButton>
+                </SidebarMenuItem>
                 </>
             )}
              {['ADMIN', 'CASHIER', 'PHONE_REPAIR'].includes(userRole || '') && (

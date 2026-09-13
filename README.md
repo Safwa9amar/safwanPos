@@ -220,6 +220,37 @@ All four use the password `PosTest!2026`.
 
 Delete `.env.development.local` to go back to the shared database.
 
+## Deploying this change
+
+This release adds database columns, so production needs a migration. It is
+additive only — every new column is nullable or has a default, and no data is
+rewritten:
+
+```bash
+npx prisma migrate deploy
+```
+
+| Column | Purpose |
+| --- | --- |
+| `Sale.cashierId`, `Payment.cashierId` | Who personally rang up the sale or took the payment. Null on rows recorded before this change. |
+| `Customer.creditLimit` | Ceiling on what a customer may owe. Null means no limit. |
+| `Product.minStock` | Stock at or below this shows a low-stock warning. Zero disables it. |
+| `Customer` unique index | Moves from a global unique email to `(email, userId)`, so two shops can have a customer with the same address. |
+
+**After deploying, six of the seven existing accounts will still be locked out**
+of everything except `/billing`, because their trials expired months ago and
+nothing in the app can end that state. The billing page's payment buttons are
+not wired to anything. Until a payment flow exists, the only way to restore an
+account is to set its subscription directly:
+
+```sql
+UPDATE User SET subscriptionStatus = 'ACTIVE', trialEndsAt = NULL
+WHERE email = 'someone@example.com';
+```
+
+The change takes effect at their next sign-in, because the subscription is
+carried in the session token.
+
 ## Data corrections needed after this change
 
 Two fixes changed how existing rows should be read. The code is correct now;
@@ -265,8 +296,26 @@ they will hurt.
   are free-text user input, so an image pasted from a host that is not in
   `next.config.ts` will not render. Add hosts there as needed — and read the
   comment above the list before adding a wildcard.
-- **Test coverage is close to zero.** A couple of unit tests sit under
-  `src/lib/__tests__/`; nothing else is covered. The highest-value targets are
+- **No payment integration.** `/billing` shows Stripe and Chargily buttons with
+  no handler behind them, and nothing in the app ever moves a subscription off
+  `TRIAL`. Until this exists, every account eventually locks itself out and can
+  only be restored with the SQL above. This is the largest product gap.
+- **No returns or refunds.** The only way to reverse a sale is to delete it,
+  which erases the record, restores every line in full so partial returns are
+  impossible, and leaves no trace that money left the till.
+- **No cash drawer, shift or end-of-day report.** Statistics cannot even split
+  revenue by payment type, so "how much cash should be in the drawer" has no
+  answer.
+- **No tax modelling and no invoice numbering.** The two tax-ID fields are
+  identifiers, not a calculation, and sales are identified by a random id rather
+  than a sequence — so nothing the app produces is a legal invoice.
+- **Repair revenue reaches no report.** `RepairJob.finalCost` is recorded and
+  read by nothing outside the repairs page, so a repair shop books no revenue.
+- **Stock can only be corrected by overwriting the number** on the product form.
+  There is no adjustment reason and no trail, so breakage cannot be told apart
+  from theft or a miscount.
+- **Test coverage is thin.** Unit tests sit under `src/lib/__tests__/` covering
+  the money, checkout and subscription rules; nothing else is covered. The highest-value targets are
   the money maths, the tenant-scoping rules above, and the auth routes (the
   timing-equalised login path in particular deserves a regression test).
 - **Notification permission is never requested.** The expiry notifier

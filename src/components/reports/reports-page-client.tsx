@@ -1,11 +1,13 @@
 
 "use client";
 
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
+import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { getBusinessReport } from '@/app/reports/actions';
-import { FileText, Loader2 } from 'lucide-react';
+import { sanitizeReportHtml } from '@/components/reports/sanitize-report-html';
+import { FileText, History, Loader2 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { Skeleton } from '../ui/skeleton';
 import { useTranslation } from '@/hooks/use-translation';
@@ -17,6 +19,16 @@ export function ReportsPageClient() {
     const { toast } = useToast();
     const { t, language } = useTranslation();
     const { user } = useAuth();
+
+    /*
+     * The report is model-written HTML built partly from product names, which
+     * any CASHIER can set — so it is untrusted input on its way into
+     * `dangerouslySetInnerHTML` in the owner's session. The action sanitises
+     * before saving; this sanitises again at the render site, because that is
+     * the line of defence that also covers rows saved before the fix.
+     * See sanitize-report-html.ts.
+     */
+    const safeReportHtml = useMemo(() => sanitizeReportHtml(report), [report]);
 
     const handleGenerateReport = async () => {
         if (!user) return toast({ variant: 'destructive', title: 'Authentication Error' });
@@ -51,7 +63,7 @@ export function ReportsPageClient() {
                         {t('reports.description')}
                     </CardDescription>
                 </CardHeader>
-                <CardContent>
+                <CardContent className="flex flex-wrap gap-2">
                     <Button onClick={handleGenerateReport} disabled={isLoading}>
                         {isLoading ? (
                             <Loader2 className="mr-2 h-4 w-4 animate-spin" />
@@ -59,6 +71,14 @@ export function ReportsPageClient() {
                             <FileText className="mr-2 h-4 w-4" />
                         )}
                         {t('reports.generateButton')}
+                    </Button>
+                    {/* Saved reports live at /reports/ai-history, which nothing
+                        used to link to. */}
+                    <Button variant="outline" asChild>
+                        <Link href="/reports/ai-history">
+                            <History className="mr-2 h-4 w-4" />
+                            {t('reports.history.viewButton')}
+                        </Link>
                     </Button>
                 </CardContent>
             </Card>
@@ -90,7 +110,7 @@ export function ReportsPageClient() {
                     <CardContent>
                         <div 
                             className="prose prose-sm dark:prose-invert max-w-none"
-                            dangerouslySetInnerHTML={{ __html: report }}
+                            dangerouslySetInnerHTML={{ __html: safeReportHtml }}
                         />
                     </CardContent>
                 </Card>
