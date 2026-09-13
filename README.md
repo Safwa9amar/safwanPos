@@ -46,7 +46,7 @@ npm ci
 cp .env.example .env      # then fill it in — see below
 npx prisma migrate dev    # creates the schema and generates the client
 
-npm run dev               # http://localhost:3000
+npm run dev               # http://localhost:3100
 ```
 
 The **first account ever registered** becomes the system's `ADMIN` and is the
@@ -192,7 +192,7 @@ cat > .env.development.local <<'ENV'
 DATABASE_URL="mysql://root:root@127.0.0.1:3306/safwanpos_local"
 SHADOW_DATABASE_URL="mysql://root:root@127.0.0.1:3306/safwanpos_local_shadow"
 JWT_SECRET="local-development-only-secret-do-not-use-anywhere-else-32plus"
-NEXT_PUBLIC_SITE_URL="http://localhost:3000"
+NEXT_PUBLIC_SITE_URL="http://localhost:3100"
 ENV
 
 # 3. Create the tables and fill them with demo data

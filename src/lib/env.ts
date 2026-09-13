@@ -26,7 +26,7 @@ const serverEnvSchema = z.object({
   NEXT_PUBLIC_SITE_URL: z
     .string()
     .url("NEXT_PUBLIC_SITE_URL must be a full URL, e.g. https://pos.example.com")
-    .default("http://localhost:3000"),
+    .default("http://localhost:3100"),
 
   // Email is optional in development so the app can run without an SMTP
   // server; `isEmailConfigured` below tells the callers what they can use.

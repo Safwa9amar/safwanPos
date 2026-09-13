@@ -25,7 +25,7 @@ jobs:
       DATABASE_URL: "mysql://ci:ci@localhost:3306/safwanpos_ci"
       # Must be >= 32 characters to satisfy the schema in src/lib/env.ts.
       JWT_SECRET: "ci-only-placeholder-secret-not-used-anywhere-real"
-      NEXT_PUBLIC_SITE_URL: "http://localhost:3000"
+      NEXT_PUBLIC_SITE_URL: "http://localhost:3100"
       NEXT_TELEMETRY_DISABLED: "1"
 
     steps:
