@@ -7,8 +7,11 @@ import { cookies } from 'next/headers';
 import { env } from '@/lib/env';
 import {
   RATE_LIMITS,
-  checkRateLimits,
+  clearRateLimit,
   getClientIp,
+  peekRateLimit,
+  rateLimitResponse,
+  recordFailure,
 } from '@/lib/rate-limit';
 
 const LoginSchema = z.object({
@@ -54,14 +57,31 @@ export async function POST(req: NextRequest) {
     const { email, password, rememberMe } = validated.data;
     const normalisedEmail = email.trim().toLowerCase();
 
-    // Limit by IP (one attacker, many accounts) and by email (many attackers
-    // or a botnet, one account). Both are needed: either alone is trivially
-    // sidestepped by varying the other dimension.
-    const limited = checkRateLimits([
-      { key: `login:ip:${getClientIp(req)}`, ...RATE_LIMITS.LOGIN_PER_IP },
-      { key: `login:email:${normalisedEmail}`, ...RATE_LIMITS.LOGIN_PER_EMAIL },
-    ]);
-    if (limited) return limited;
+    /*
+     * Throttle by IP (one attacker, many accounts) and by email (a botnet,
+     * one account). Both are needed: either alone is sidestepped by varying
+     * the other dimension.
+     *
+     * Only FAILURES count, and a correct password clears the record. Counting
+     * every attempt locked real shops out of their own tills: a shop's
+     * terminals all share one public address behind NAT, so ordinary morning
+     * sign-ins exhausted the allowance before anyone had mistyped anything.
+     */
+    const ipKey = `login:ip:${getClientIp(req)}`;
+    const emailKey = `login:email:${normalisedEmail}`;
+
+    for (const [key, options] of [
+      [ipKey, RATE_LIMITS.LOGIN_PER_IP],
+      [emailKey, RATE_LIMITS.LOGIN_PER_EMAIL],
+    ] as const) {
+      const check = peekRateLimit(key, options);
+      if (!check.ok) return rateLimitResponse(check);
+    }
+
+    const noteFailure = () => {
+      recordFailure(ipKey, RATE_LIMITS.LOGIN_PER_IP);
+      recordFailure(emailKey, RATE_LIMITS.LOGIN_PER_EMAIL);
+    };
 
     const user = await prisma.user.findUnique({
       where: { email },
@@ -76,17 +96,24 @@ export async function POST(req: NextRequest) {
     );
 
     if (!user || !isPasswordValid) {
+      noteFailure();
       return invalidCredentials();
     }
 
     // Only now — with the password proven correct — is it safe to tell the
     // caller that the account exists but is unverified.
     if (!user.emailVerified) {
+      // The password was right, so this is not a credential-guessing attempt
+      // and must not count against the allowance.
+      clearRateLimit(emailKey);
       return NextResponse.json(
         { error: 'Please verify your email before logging in.' },
         { status: 403 }
       );
     }
+
+    // Correct password: forget any earlier fumbles for this account.
+    clearRateLimit(emailKey);
 
     /*
      * The subscription belongs to the SHOP, not to the person signing in.

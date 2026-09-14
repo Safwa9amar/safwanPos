@@ -146,6 +146,51 @@ export function rateLimit(
  * make sure your reverse proxy sets `x-forwarded-for` rather than appending to
  * whatever the client sent, or an attacker can rotate this value freely.
  */
+/**
+ * Reads the current budget WITHOUT consuming one.
+ *
+ * Login uses this so that a successful sign-in costs nothing: only failures
+ * are recorded, via {@link recordFailure}. Counting every attempt meant a shop
+ * — whose terminals all share one public address behind NAT — burned its whole
+ * allowance on ordinary morning sign-ins and locked itself out.
+ */
+export function peekRateLimit(
+  key: string,
+  { limit, windowMs }: RateLimitOptions
+): RateLimitResult {
+  const now = Date.now();
+  const windowStart = now - windowMs;
+  const live = (hits.get(key) ?? []).filter((at) => at > windowStart);
+
+  if (live.length >= limit) {
+    return {
+      ok: false,
+      remaining: 0,
+      retryAfterSeconds: Math.max(1, Math.ceil((live[0] + windowMs - now) / 1000)),
+    };
+  }
+  return { ok: true, remaining: limit - live.length, retryAfterSeconds: 0 };
+}
+
+/** Records one failed attempt against `key`. */
+export function recordFailure(key: string, { windowMs }: RateLimitOptions): void {
+  const now = Date.now();
+  const windowStart = now - windowMs;
+  const live = (hits.get(key) ?? []).filter((at) => at > windowStart);
+  live.push(now);
+  hits.set(key, live);
+}
+
+/**
+ * Forgets the failures recorded against `key`.
+ *
+ * Called after a correct password, so that someone who mistypes twice and then
+ * gets it right starts clean rather than carrying the strikes for 15 minutes.
+ */
+export function clearRateLimit(key: string): void {
+  hits.delete(key);
+}
+
 export function getClientIp(req: Request): string {
   const forwardedFor = req.headers.get("x-forwarded-for");
   if (forwardedFor) {
@@ -193,8 +238,15 @@ export function checkRateLimits(
 /** Window presets, so the numbers live in one place. */
 export const RATE_LIMITS = {
   /** Credential checks. Tight — a human logs in a handful of times an hour. */
-  LOGIN_PER_IP: { limit: 10, windowMs: 15 * 60 * 1000 },
-  LOGIN_PER_EMAIL: { limit: 5, windowMs: 15 * 60 * 1000 },
+  /*
+   * Generous, because an entire shop shares one public address behind NAT —
+   * several terminals and a phone all look like a single client. This is a
+   * backstop against a flood from one source, not the per-account defence.
+   * Only FAILED attempts are counted.
+   */
+  LOGIN_PER_IP: { limit: 60, windowMs: 15 * 60 * 1000 },
+  /* The real protection: credential stuffing targets one account at a time. */
+  LOGIN_PER_EMAIL: { limit: 10, windowMs: 15 * 60 * 1000 },
 
   /** Account creation. */
   REGISTER_PER_IP: { limit: 5, windowMs: 60 * 60 * 1000 },
