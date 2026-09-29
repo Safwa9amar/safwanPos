@@ -26,5 +26,6 @@
     "expenses.deleteCategoryConfirmTitle": "حذف الفئة؟",
     "expenses.deleteCategoryConfirmDescription": "سيؤدي هذا إلى إزالة الفئة. ستحتاج المصروفات الحالية إلى إعادة تصنيفها. لا يمكن التراجع عن هذا الإجراء.",
     "expenses.noCategories": "لم يتم العثور على فئات. يرجى إضافة واحدة أولاً.",
-    "expenses.selectCategory": "اختر فئة"
+    "expenses.selectCategory": "اختر فئة",
+    "expenses.takenBy": "من أخذ المال؟"
 }

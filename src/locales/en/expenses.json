@@ -26,5 +26,6 @@
     "expenses.deleteCategoryConfirmTitle": "Delete Category?",
     "expenses.deleteCategoryConfirmDescription": "This will remove the category. Existing expenses will need to be re-categorized. This action cannot be undone.",
     "expenses.noCategories": "No categories found. Please add one first.",
-    "expenses.selectCategory": "Select a category"
+    "expenses.selectCategory": "Select a category",
+    "expenses.takenBy": "Who took the money?"
 }

@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { CapitalEntry, IncomeCategory } from "@prisma/client";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -12,18 +12,27 @@ import { IncomeTable } from "./income-table";
 import { IncomeSheet } from "./income-sheet";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "../ui/tabs";
 import { IncomeCategoryManager } from "./income-category-manager";
+import { PeopleSummary } from "@/components/finance/people";
+import { personKey, type PersonTotals } from "@/lib/people";
 
 type IncomeEntryWithCategory = CapitalEntry & { category: IncomeCategory | null };
 
 interface IncomePageClientProps {
   initialEntries: IncomeEntryWithCategory[];
   initialCategories: IncomeCategory[];
+  people: PersonTotals[];
 }
 
-export function IncomePageClient({ initialEntries, initialCategories }: IncomePageClientProps) {
+export function IncomePageClient({ initialEntries, initialCategories, people }: IncomePageClientProps) {
   const { t } = useTranslation();
   const [isSheetOpen, setIsSheetOpen] = useState(false);
   const [editingEntry, setEditingEntry] = useState<IncomeEntryWithCategory | null>(null);
+  const [person, setPerson] = useState<string | null>(null);
+
+  const visibleEntries = useMemo(
+    () => (person ? initialEntries.filter((e) => e.personName && personKey(e.personName) === personKey(person)) : initialEntries),
+    [initialEntries, person]
+  );
 
   const handleAddEntry = () => {
     setEditingEntry(null);
@@ -51,6 +60,8 @@ export function IncomePageClient({ initialEntries, initialCategories }: IncomePa
         </AlertDescription>
       </Alert>
 
+      <PeopleSummary people={people} selected={person} onSelect={setPerson} />
+
       <Card className="shadow-lg">
         <CardHeader className="flex flex-row items-center justify-between">
           <div>
@@ -69,7 +80,7 @@ export function IncomePageClient({ initialEntries, initialCategories }: IncomePa
               <TabsTrigger value="categories">{t('income.manageCategories')}</TabsTrigger>
             </TabsList>
             <TabsContent value="entries" className="pt-4">
-              <IncomeTable entries={initialEntries} onEdit={handleEditEntry} />
+              <IncomeTable entries={visibleEntries} onEdit={handleEditEntry} />
             </TabsContent>
             <TabsContent value="categories" className="pt-4">
               <IncomeCategoryManager initialCategories={initialCategories} />
@@ -83,6 +94,7 @@ export function IncomePageClient({ initialEntries, initialCategories }: IncomePa
         onOpenChange={onSheetClose}
         entry={editingEntry}
         categories={initialCategories}
+        names={people.map((p) => p.name)}
       />
     </div>
   );

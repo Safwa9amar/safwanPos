@@ -11,5 +11,14 @@
     "inventory.save": "حفظ",
     "inventory.saving": "جاري الحفظ...",
     "history.close": "إغلاق",
-    "date.select_a_date": "اختر تاريخًا"
+    "date.select_a_date": "اختر تاريخًا",
+    "people.title": "حسب الشخص",
+    "people.description": "ما وضعه كل شخص (المداخيل) وما أخذه (المصاريف). اضغط على اسم لعرض عملياته فقط.",
+    "people.person": "الشخص",
+    "people.putIn": "وضع",
+    "people.takenOut": "أخذ",
+    "people.net": "الرصيد",
+    "people.showEveryone": "عرض الجميع",
+    "people.orTypeName": "أو اكتب اسمًا آخر",
+    "people.namePlaceholder": "مثال: حمزة"
 }

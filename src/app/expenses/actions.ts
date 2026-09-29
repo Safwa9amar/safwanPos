@@ -4,6 +4,7 @@
 import prisma from "@/lib/prisma";
 import { getSession } from "@/lib/auth";
 import { toMoney } from "@/lib/money";
+import { canonicalPersonName } from "@/lib/person-names";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
@@ -19,6 +20,7 @@ const ExpenseSchema = z.object({
   amount: z.coerce.number().positive("Amount must be a positive number"),
   expenseDate: z.coerce.date(),
   categoryId: z.string().min(1, "Category is required"),
+  personName: z.string().trim().min(1, "Name is required").max(60),
 });
 
 export async function getExpenses() {
@@ -52,8 +54,7 @@ export async function upsertExpense(formData: FormData) {
     };
   }
 
-  const { id, amount, categoryId, ...rest } = validatedFields.data;
-  const data = { ...rest, categoryId, amount: toMoney(amount) };
+  const { id, amount, categoryId, personName, ...rest } = validatedFields.data;
 
   try {
     if (id) {
@@ -76,12 +77,21 @@ export async function upsertExpense(formData: FormData) {
       return { errors: { categoryId: ["Category not found or access denied."] } };
     }
 
+    const data = {
+      ...rest,
+      categoryId,
+      amount: toMoney(amount),
+      personName: await canonicalPersonName(tenantId, personName),
+    };
+
     await prisma.expense.upsert({
       where: { id: id || "" },
       update: data,
       create: { ...data, userId: tenantId },
     });
     revalidatePath("/expenses");
+    // The per-person totals on the income page include expenses.
+    revalidatePath("/income");
     return { success: true };
   } catch (error) {
     console.error("Failed to save expense:", error);
@@ -114,6 +124,7 @@ export async function deleteExpense(expenseId: string) {
 
         await prisma.expense.delete({ where: { id: existingExpense.id }});
         revalidatePath('/expenses');
+        revalidatePath('/income');
         return { success: true };
     } catch (error) {
         console.error("Failed to delete expense:", error);

@@ -75,6 +75,7 @@ export function IncomeTable({ entries, onEdit }: IncomeTableProps) {
         <TableHeader>
           <TableRow>
             <TableHead>{t("income.date")}</TableHead>
+            <TableHead>{t("people.person")}</TableHead>
             <TableHead>{t("income.details")}</TableHead>
             <TableHead>{t("income.category")}</TableHead>
             <TableHead className="text-right">{t("income.amount")}</TableHead>
@@ -85,7 +86,8 @@ export function IncomeTable({ entries, onEdit }: IncomeTableProps) {
           {entries.map((entry) => (
             <TableRow key={entry.id}>
               <TableCell>{format(new Date(entry.entryDate), "PP")}</TableCell>
-              <TableCell className="font-medium">{entry.details}</TableCell>
+              <TableCell className="whitespace-nowrap font-medium">{entry.personName ?? <span className="text-muted-foreground">—</span>}</TableCell>
+              <TableCell>{entry.details}</TableCell>
                <TableCell>
                 {entry.category ? (
                   <Badge variant="secondary">{entry.category.name}</Badge>

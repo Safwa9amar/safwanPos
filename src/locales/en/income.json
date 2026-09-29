@@ -1,4 +1,3 @@
-
 {
     "income.title": "Income Log",
     "income.description": "Log capital or other non-sale related income.",
@@ -28,5 +27,6 @@
     "income.deleteCategoryConfirmDescription": "This will remove the category. Existing income entries with this category will prevent deletion. This action cannot be undone.",
     "income.noCategories": "No categories found. Please add one first.",
     "income.selectCategory": "Select a category",
-    "income.entries": "Entries"
+    "income.entries": "Entries",
+    "income.putBy": "Who put the money in?"
 }

@@ -14,6 +14,7 @@ import { Loader2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useAuth } from "@/context/auth-context";
+import { PersonNameField } from "@/components/finance/people";
 
 const ExpenseSchema = z.object({
   id: z.string().optional(),
@@ -21,6 +22,7 @@ const ExpenseSchema = z.object({
   amount: z.coerce.number().positive("Amount must be a positive number"),
   expenseDate: z.coerce.date(),
   categoryId: z.string().min(1, "Category is required"),
+  personName: z.string().trim().min(1, "Name is required").max(60),
 });
 
 type ExpenseFormValues = z.infer<typeof ExpenseSchema>;
@@ -32,7 +34,7 @@ const formatDateForInput = (date: Date | null | undefined): string => {
   return localDate.toISOString().split('T')[0];
 };
 
-export function ExpenseForm({ expense, categories, onFinished }: { expense: Expense | null, categories: ExpenseCategory[], onFinished: () => void }) {
+export function ExpenseForm({ expense, categories, names, onFinished }: { expense: Expense | null, categories: ExpenseCategory[], names: string[], onFinished: () => void }) {
   const { t } = useTranslation();
   const { toast } = useToast();
   const { user } = useAuth();
@@ -45,6 +47,7 @@ export function ExpenseForm({ expense, categories, onFinished }: { expense: Expe
       amount: expense?.amount || undefined,
       expenseDate: expense ? new Date(expense.expenseDate) : new Date(),
       categoryId: expense?.categoryId || "",
+      personName: expense?.personName ?? "",
     },
   });
 
@@ -83,6 +86,14 @@ export function ExpenseForm({ expense, categories, onFinished }: { expense: Expe
   return (
     <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
       {expense && <input type="hidden" {...register("id")} />}
+
+      <PersonNameField
+        label={t("expenses.takenBy")}
+        value={watch("personName") ?? ""}
+        onChange={(name) => setValue("personName", name, { shouldValidate: formState.isSubmitted })}
+        names={names}
+        error={formState.errors.personName?.message}
+      />
       
       <div className="space-y-2">
         <Label htmlFor="description">{t("expenses.descriptionLabel")}</Label>

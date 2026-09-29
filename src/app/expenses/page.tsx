@@ -5,6 +5,7 @@ import { getExpenses, getExpenseCategories } from "./actions";
 import { ExpensesPageClient } from "@/components/expenses/expenses-page-client";
 import { redirect } from "next/navigation";
 import { getSession } from "@/lib/auth";
+import { getPersonTotals } from "@/lib/person-names";
 
 export default async function ExpensesPage() {
   const session = await getSession();
@@ -12,9 +13,10 @@ export default async function ExpensesPage() {
     redirect('/login');
   }
 
-  const [expensesResult, categoriesResult] = await Promise.all([
+  const [expensesResult, categoriesResult, people] = await Promise.all([
     getExpenses(),
     getExpenseCategories(),
+    getPersonTotals(session.tenantId),
   ]);
 
   const error = expensesResult.error || categoriesResult.error;
@@ -35,6 +37,7 @@ export default async function ExpensesPage() {
         <ExpensesPageClient 
           initialExpenses={expensesResult.expenses || []} 
           initialCategories={categoriesResult.categories || []} 
+          people={people}
         />
       </MainLayout>
     </AuthGuard>

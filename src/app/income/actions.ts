@@ -4,6 +4,7 @@
 import prisma from "@/lib/prisma";
 import { getSession } from "@/lib/auth";
 import { toMoney } from "@/lib/money";
+import { canonicalPersonName } from "@/lib/person-names";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
@@ -19,6 +20,7 @@ const IncomeEntrySchema = z.object({
   amount: z.coerce.number().positive("Amount must be a positive number"),
   entryDate: z.coerce.date(),
   categoryId: z.string().min(1, "Category is required"),
+  personName: z.string().trim().min(1, "Name is required").max(60),
 });
 
 /**
@@ -64,7 +66,7 @@ export async function upsertIncomeEntry(formData: FormData) {
     };
   }
 
-  const { id, categoryId, amount, ...data } = validatedFields.data;
+  const { id, categoryId, amount, personName, ...data } = validatedFields.data;
 
   try {
     if (id) {
@@ -88,6 +90,7 @@ export async function upsertIncomeEntry(formData: FormData) {
     const dataToSave = {
       ...data,
       amount: toMoney(amount),
+      personName: await canonicalPersonName(tenantId, personName),
       IncomeCategoryId: categoryId,
       userId: tenantId,
     };
@@ -98,6 +101,7 @@ export async function upsertIncomeEntry(formData: FormData) {
       create: dataToSave,
     });
     revalidatePath("/income");
+    revalidatePath("/expenses");
     return { success: true };
   } catch (error) {
     console.error("Failed to add income entry:", error);
@@ -124,6 +128,7 @@ export async function deleteIncomeEntry(id: string) {
             where: { id: entry.id }
         });
         revalidatePath("/income");
+        revalidatePath("/expenses");
         return { success: true };
     } catch (error) {
         console.error("Failed to delete income entry:", error);

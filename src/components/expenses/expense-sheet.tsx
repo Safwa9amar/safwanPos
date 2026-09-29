@@ -16,9 +16,10 @@ interface ExpenseSheetProps {
   onOpenChange: (open: boolean) => void;
   expense: Expense | null;
   categories: ExpenseCategory[];
+  names: string[];
 }
 
-export function ExpenseSheet({ isOpen, onOpenChange, expense, categories }: ExpenseSheetProps) {
+export function ExpenseSheet({ isOpen, onOpenChange, expense, categories, names }: ExpenseSheetProps) {
   const { t } = useTranslation();
   const title = expense ? t("expenses.editTitle") : t("expenses.addTitle");
   const description = expense ? t("expenses.editDescription") : t("expenses.addDescription");
@@ -31,7 +32,7 @@ export function ExpenseSheet({ isOpen, onOpenChange, expense, categories }: Expe
           <SheetDescription>{description}</SheetDescription>
         </SheetHeader>
         <div className="py-4">
-          <ExpenseForm expense={expense} categories={categories} onFinished={() => onOpenChange(false)} />
+          <ExpenseForm expense={expense} categories={categories} names={names} onFinished={() => onOpenChange(false)} />
         </div>
       </SheetContent>
     </Sheet>

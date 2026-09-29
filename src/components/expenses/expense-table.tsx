@@ -78,6 +78,7 @@ export function ExpenseTable({ expenses, onEdit }: ExpenseTableProps) {
         <TableHeader>
           <TableRow>
             <TableHead>{t("expenses.date")}</TableHead>
+            <TableHead>{t("people.person")}</TableHead>
             <TableHead>{t("expenses.descriptionLabel")}</TableHead>
             <TableHead>{t("expenses.category")}</TableHead>
             <TableHead className="text-right">{t("expenses.amount")}</TableHead>
@@ -88,7 +89,8 @@ export function ExpenseTable({ expenses, onEdit }: ExpenseTableProps) {
           {expenses.map((expense) => (
             <TableRow key={expense.id}>
               <TableCell>{format(new Date(expense.expenseDate), "PP")}</TableCell>
-              <TableCell className="font-medium">{expense.description}</TableCell>
+              <TableCell className="whitespace-nowrap font-medium">{expense.personName ?? <span className="text-muted-foreground">—</span>}</TableCell>
+              <TableCell>{expense.description}</TableCell>
               <TableCell>
                 <Badge variant="secondary">{expense.category.name}</Badge>
               </TableCell>

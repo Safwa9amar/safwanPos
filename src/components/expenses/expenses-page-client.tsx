@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Expense, ExpenseCategory } from "@prisma/client";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -10,16 +10,25 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ExpenseTable } from "./expense-table";
 import { ExpenseCategoryManager } from "./expense-category-manager";
 import { ExpenseSheet } from "./expense-sheet";
+import { PeopleSummary } from "@/components/finance/people";
+import { personKey, type PersonTotals } from "@/lib/people";
 
 interface ExpensesPageClientProps {
   initialExpenses: (Expense & { category: ExpenseCategory })[];
   initialCategories: ExpenseCategory[];
+  people: PersonTotals[];
 }
 
-export function ExpensesPageClient({ initialExpenses, initialCategories }: ExpensesPageClientProps) {
+export function ExpensesPageClient({ initialExpenses, initialCategories, people }: ExpensesPageClientProps) {
   const { t } = useTranslation();
   const [isSheetOpen, setIsSheetOpen] = useState(false);
   const [editingExpense, setEditingExpense] = useState<Expense | null>(null);
+  const [person, setPerson] = useState<string | null>(null);
+
+  const visibleExpenses = useMemo(
+    () => (person ? initialExpenses.filter((e) => e.personName && personKey(e.personName) === personKey(person)) : initialExpenses),
+    [initialExpenses, person]
+  );
 
   const handleAddExpense = () => {
     setEditingExpense(null);
@@ -38,6 +47,8 @@ export function ExpensesPageClient({ initialExpenses, initialCategories }: Expen
 
   return (
     <div className="p-4 md:p-6 space-y-6">
+      <PeopleSummary people={people} selected={person} onSelect={setPerson} />
+
       <Card className="shadow-lg">
         <CardHeader className="flex flex-row items-center justify-between">
           <div>
@@ -57,7 +68,7 @@ export function ExpensesPageClient({ initialExpenses, initialCategories }: Expen
             </TabsList>
             <TabsContent value="expenses" className="pt-4">
               <ExpenseTable
-                expenses={initialExpenses}
+                expenses={visibleExpenses}
                 onEdit={handleEditExpense}
               />
             </TabsContent>
@@ -73,6 +84,7 @@ export function ExpensesPageClient({ initialExpenses, initialCategories }: Expen
         onOpenChange={onSheetClose}
         expense={editingExpense}
         categories={initialCategories}
+        names={people.map((p) => p.name)}
       />
     </div>
   );

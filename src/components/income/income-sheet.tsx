@@ -17,9 +17,10 @@ interface IncomeSheetProps {
   onOpenChange: (open: boolean) => void;
   entry: CapitalEntry | null;
   categories: IncomeCategory[];
+  names: string[];
 }
 
-export function IncomeSheet({ isOpen, onOpenChange, entry, categories }: IncomeSheetProps) {
+export function IncomeSheet({ isOpen, onOpenChange, entry, categories, names }: IncomeSheetProps) {
   const { t } = useTranslation();
   const title = entry ? t("income.editTitle") : t("income.addTitle");
   const description = entry ? t("income.editDescription") : t("income.addDescription");
@@ -32,7 +33,7 @@ export function IncomeSheet({ isOpen, onOpenChange, entry, categories }: IncomeS
           <SheetDescription>{description}</SheetDescription>
         </SheetHeader>
         <div className="py-4">
-          <IncomeForm entry={entry} categories={categories} onFinished={() => onOpenChange(false)} />
+          <IncomeForm entry={entry} categories={categories} names={names} onFinished={() => onOpenChange(false)} />
         </div>
       </SheetContent>
     </Sheet>

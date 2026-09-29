@@ -15,6 +15,7 @@ import { useTranslation } from "react-i18next";
 import { Textarea } from "../ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../ui/select";
 import { useAuth } from "@/context/auth-context";
+import { PersonNameField } from "@/components/finance/people";
 
 
 const IncomeSchema = z.object({
@@ -23,6 +24,7 @@ const IncomeSchema = z.object({
   amount: z.coerce.number().positive("Amount must be a positive number"),
   entryDate: z.coerce.date(),
   categoryId: z.string().min(1, "Category is required"),
+  personName: z.string().trim().min(1, "Name is required").max(60),
 });
 
 type IncomeFormValues = z.infer<typeof IncomeSchema>;
@@ -34,7 +36,7 @@ const formatDateForInput = (date: Date | null | undefined): string => {
   return localDate.toISOString().split('T')[0];
 };
 
-export function IncomeForm({ entry, categories, onFinished }: { entry: CapitalEntry | null, categories: IncomeCategory[], onFinished: () => void }) {
+export function IncomeForm({ entry, categories, names, onFinished }: { entry: CapitalEntry | null, categories: IncomeCategory[], names: string[], onFinished: () => void }) {
   const { t } = useTranslation();
   const { toast } = useToast();
   const { user } = useAuth();
@@ -47,6 +49,7 @@ export function IncomeForm({ entry, categories, onFinished }: { entry: CapitalEn
       amount: entry?.amount || undefined,
       entryDate: entry ? new Date(entry.entryDate) : new Date(),
       categoryId: entry?.IncomeCategoryId || "",
+      personName: entry?.personName ?? "",
     },
   });
 
@@ -84,6 +87,14 @@ export function IncomeForm({ entry, categories, onFinished }: { entry: CapitalEn
   return (
     <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
       {entry && <input type="hidden" {...register("id")} />}
+
+      <PersonNameField
+        label={t("income.putBy")}
+        value={watch("personName") ?? ""}
+        onChange={(name) => setValue("personName", name, { shouldValidate: formState.isSubmitted })}
+        names={names}
+        error={formState.errors.personName?.message}
+      />
       <div className="space-y-2">
         <Label htmlFor="details">{t("income.details")}</Label>
         <Textarea id="details" {...register("details")} placeholder="e.g., Initial capital, loan from family" />

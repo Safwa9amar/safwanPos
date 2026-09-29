@@ -11,5 +11,14 @@
     "inventory.save": "Save",
     "inventory.saving": "Saving...",
     "history.close": "Close",
-    "date.select_a_date": "Select a date"
+    "date.select_a_date": "Select a date",
+    "people.title": "By person",
+    "people.description": "What each person put in (income) and took out (expenses). Tap a name to see only their entries.",
+    "people.person": "Person",
+    "people.putIn": "Put in",
+    "people.takenOut": "Took out",
+    "people.net": "Balance",
+    "people.showEveryone": "Show everyone",
+    "people.orTypeName": "Or type another name",
+    "people.namePlaceholder": "e.g. Hamza"
 }

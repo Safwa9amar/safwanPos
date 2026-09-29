@@ -1,4 +1,3 @@
-
 {
     "income.title": "سجل الدخل",
     "income.description": "تسجيل رأس المال أو أي دخل آخر غير متعلق بالمبيعات.",
@@ -28,5 +27,6 @@
     "income.deleteCategoryConfirmDescription": "سيؤدي هذا إلى إزالة الفئة. إدخالات الدخل الحالية مع هذه الفئة ستمنع الحذف. لا يمكن التراجع عن هذا الإجراء.",
     "income.noCategories": "لم يتم العثور على فئات. يرجى إضافة واحدة أولاً.",
     "income.selectCategory": "اختر فئة",
-    "income.entries": "الإدخالات"
+    "income.entries": "الإدخالات",
+    "income.putBy": "من وضع المال؟"
 }
