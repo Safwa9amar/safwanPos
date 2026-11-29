@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 
 import { AuthGuard } from "@/components/auth-guard";
 import { MainLayout } from "@/components/main-layout";
+import { StoreLinks } from "@/components/riders/store-links";
 import { StorePageClient } from "@/components/store/store-page-client";
 import { getPosSession } from "@/lib/blink/session";
 import { parseStoreTab } from "@/lib/store-required-actions";
@@ -26,6 +27,7 @@ export default async function StorePage({
           initialError={"error" in result ? result.error : null}
           initialTab={parseStoreTab(tab)}
         />
+        <StoreLinks />
       </MainLayout>
     </AuthGuard>
   );

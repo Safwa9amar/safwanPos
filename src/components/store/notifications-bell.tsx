@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Bell, BellOff, Smartphone } from "lucide-react";
@@ -182,6 +183,15 @@ function Bell_({ variant }: { variant: "icon" | "sidebar" }) {
                 })}
               </ul>
             )}
+          </div>
+          <div className="border-t p-3">
+            <Link
+              href="/notifications"
+              onClick={() => setOpen(false)}
+              className="flex h-10 items-center justify-center rounded-full text-sm font-semibold text-primary transition-colors hover:bg-accent"
+            >
+              {tx("account.notif.see_all")}
+            </Link>
           </div>
         </SheetContent>
       </Sheet>

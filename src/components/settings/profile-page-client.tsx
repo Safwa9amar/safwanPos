@@ -2,20 +2,47 @@
 
 import { Info } from "lucide-react";
 
+import { PinCard } from "@/components/account/pin-card";
+import { ProfileForm } from "@/components/account/profile-form";
+
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useAuth } from "@/context/auth-context";
 import { useTranslation } from "@/hooks/use-translation";
+import type { ApiAuthUser } from "@/lib/blink/types/account";
 
 /**
- * The signed-in Blink merchant (read-only). Name, phone and the store itself live in the Blink app;
- * there is no password here — the till signs in with the merchant's phone + OTP.
+ * The signed-in Blink merchant. The owner edits their profile and PIN here (the Blink app's
+ * "My Profile"); a staff member only sees who they are. There is no password: the till signs in
+ * with the merchant's phone + OTP.
  */
-export function ProfilePageClient() {
+export function ProfilePageClient({
+  initialUser = null,
+  initialError = null,
+}: {
+  initialUser?: ApiAuthUser | null;
+  initialError?: string | null;
+}) {
   const { t } = useTranslation();
   const { user } = useAuth();
+
+  if (user?.posRole === "owner") {
+    return (
+      <div className="mx-auto w-full max-w-3xl space-y-6 p-4 md:p-6">
+        {initialUser ? (
+          <ProfileForm initialUser={initialUser} />
+        ) : (
+          <Alert variant="destructive">
+            <Info className="h-4 w-4" />
+            <AlertDescription>{initialError ?? t("account.profile.load_failed")}</AlertDescription>
+          </Alert>
+        )}
+        <PinCard />
+      </div>
+    );
+  }
 
   // `user.name` is the unlocked staff member when there is one; the merchant is `ownerName`.
   const merchantName = user?.ownerName ?? user?.name ?? "";
@@ -30,7 +57,7 @@ export function ProfilePageClient() {
         <CardContent className="space-y-6">
           <Alert>
             <Info className="h-4 w-4" />
-            <AlertDescription>{t("settings.profile.editInBlinkApp")}</AlertDescription>
+            <AlertDescription>{t("account.profile.staff_read_only")}</AlertDescription>
           </Alert>
           <div className="grid gap-4 max-w-sm">
             <div className="space-y-2">

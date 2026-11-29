@@ -1,0 +1,219 @@
+"use client";
+
+import Image from "next/image";
+import Link from "next/link";
+import { useMemo, useState } from "react";
+import { ImageIcon, Loader2, RefreshCw, Search, SlidersHorizontal, X } from "lucide-react";
+
+import { listPricingProducts } from "@/app/pricing/actions";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { useLanguage } from "@/context/language-context";
+import { useTranslation } from "@/hooks/use-translation";
+import {
+  ALL_CATEGORIES,
+  DEFAULT_PRICING_FILTERS,
+  PRICE_STATUSES,
+  activeFilterCount,
+  applyPricingFilters,
+  distinctCategories,
+  type PriceStatus,
+  type PricingFilters,
+  type PricingProduct,
+} from "@/lib/blink/types/pricing";
+import { formatMoney } from "@/lib/money";
+import { cn } from "@/lib/utils";
+import { PriceStatusBadge } from "./price-status-badge";
+import { PricingFilterSheet } from "./pricing-filter-sheet";
+
+type Tx = (k: string, o?: Record<string, unknown>) => string;
+
+/** The review badge the app shows on manual products that Blink hasn't approved yet. */
+function ReviewBadge({ product }: { product: PricingProduct }) {
+  const { t } = useTranslation();
+  const tx = t as unknown as Tx;
+  if (product.reviewStatus === "approved") return null;
+  const rejected = product.reviewStatus === "rejected";
+  return (
+    <Badge variant={rejected ? "destructive" : "secondary"} className="text-[10px]">
+      {tx(rejected ? "pricing.review_rejected" : "pricing.review_pending")}
+    </Badge>
+  );
+}
+
+/** Pricing management: every product with Blink's reference against your price, plus search and filters. */
+export function PricingPageClient({
+  initialProducts,
+  initialError,
+  initialStatus,
+}: {
+  initialProducts: PricingProduct[] | null;
+  initialError: string | null;
+  initialStatus: PriceStatus | null;
+}) {
+  const { t, language } = useTranslation();
+  const tx = t as unknown as Tx;
+  const { dir } = useLanguage();
+  const [products, setProducts] = useState(initialProducts);
+  const [error, setError] = useState(initialError);
+  const [loading, setLoading] = useState(false);
+  const [search, setSearch] = useState("");
+  const [filters, setFilters] = useState<PricingFilters>(
+    initialStatus ? { ...DEFAULT_PRICING_FILTERS, statuses: [initialStatus] } : DEFAULT_PRICING_FILTERS
+  );
+  const [sheetOpen, setSheetOpen] = useState(false);
+
+  const reload = async () => {
+    setLoading(true);
+    const res = await listPricingProducts();
+    setLoading(false);
+    if ("error" in res) {
+      setError(res.error);
+      return;
+    }
+    setError(null);
+    setProducts(res.products);
+  };
+
+  const categories = useMemo(() => distinctCategories(products ?? []), [products]);
+  const visible = useMemo(() => applyPricingFilters(products ?? [], filters, search), [products, filters, search]);
+  const filterCount = activeFilterCount(filters);
+
+  return (
+    <div className="mx-auto w-full max-w-5xl space-y-4 p-4 md:p-6">
+      <div>
+        <h1 className="text-2xl font-bold">{tx("pricing.title")}</h1>
+        <p className="text-sm text-muted-foreground">{tx("pricing.subtitle")}</p>
+      </div>
+
+      {!products ? (
+        <div className="flex flex-col items-center gap-3 rounded-2xl border p-10 text-center">
+          <p className="text-sm text-muted-foreground">{error ?? tx("pricing.load_failed")}</p>
+          <Button variant="outline" onClick={() => void reload()} disabled={loading}>
+            {loading ? <Loader2 className="animate-spin" /> : <RefreshCw />}
+            {tx("pricing.retry")}
+          </Button>
+        </div>
+      ) : (
+        <>
+          <div className="flex gap-2">
+            <div className="relative flex-1">
+              <Search className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
+              <Input
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder={tx("pricing.search_placeholder")}
+                className="rounded-full ps-9 pe-9"
+                aria-label={tx("pricing.search_placeholder")}
+              />
+              {search && (
+                <button
+                  type="button"
+                  onClick={() => setSearch("")}
+                  className="absolute end-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                  aria-label={tx("pricing.clear_search")}
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              )}
+            </div>
+            <Button type="button" onClick={() => setSheetOpen(true)} className="relative" aria-label={tx("pricing.filter_title")}>
+              <SlidersHorizontal />
+              <span className="hidden sm:inline">{tx("pricing.filter_title")}</span>
+              {filterCount > 0 && (
+                <span className="absolute -end-1.5 -top-1.5 flex h-5 min-w-5 items-center justify-center rounded-full border-2 border-background bg-foreground px-1 text-[10px] font-bold text-background">
+                  {filterCount}
+                </span>
+              )}
+            </Button>
+            <Button type="button" variant="outline" size="icon" onClick={() => void reload()} disabled={loading} aria-label={tx("pricing.refresh")}>
+              <RefreshCw className={cn(loading && "animate-spin")} />
+            </Button>
+          </div>
+
+          {categories.length > 0 && (
+            <div className="flex gap-2 overflow-x-auto pb-1" role="tablist" aria-label={tx("pricing.filter_category")}>
+              {[ALL_CATEGORIES, ...categories].map((c) => {
+                const active = filters.category === c;
+                return (
+                  <button
+                    key={c}
+                    type="button"
+                    role="tab"
+                    aria-selected={active}
+                    onClick={() => setFilters((f) => ({ ...f, category: c }))}
+                    className={cn(
+                      "shrink-0 rounded-full border px-3.5 py-1.5 text-sm font-medium transition-colors",
+                      active ? "border-primary bg-primary text-primary-foreground" : "bg-card hover:bg-accent"
+                    )}
+                  >
+                    {c === ALL_CATEGORIES ? tx("pricing.filter_all") : c}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+
+          {filters.statuses.length > 0 && (
+            <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+              <span>{tx("pricing.filter_status")}:</span>
+              {PRICE_STATUSES.filter((s) => filters.statuses.includes(s)).map((s) => (
+                <Badge key={s} variant="secondary">
+                  {tx(`pricing.status_${s}`)}
+                </Badge>
+              ))}
+              <button type="button" className="text-primary hover:underline" onClick={() => setFilters((f) => ({ ...f, statuses: [] }))}>
+                {tx("pricing.clear")}
+              </button>
+            </div>
+          )}
+
+          {visible.length === 0 ? (
+            <div className="flex flex-col items-center gap-1 rounded-2xl border border-dashed p-12 text-center">
+              <p className="font-semibold">{tx("pricing.empty")}</p>
+              <p className="text-sm text-muted-foreground">{tx("pricing.empty_desc")}</p>
+            </div>
+          ) : (
+            <ul className="grid gap-3 md:grid-cols-2" dir={dir}>
+              {visible.map((p) => (
+                <li key={p.id}>
+                  <Link href={`/pricing/${p.id}`} className="block rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                    <Card className="flex items-center gap-3 rounded-2xl p-3 transition-colors hover:bg-accent/50">
+                      <div className="relative h-16 w-16 shrink-0 overflow-hidden rounded-xl bg-muted">
+                        {p.image ? (
+                          <Image src={p.image} alt="" fill sizes="64px" className="object-cover" unoptimized />
+                        ) : (
+                          <ImageIcon className="absolute inset-0 m-auto h-6 w-6 text-muted-foreground" aria-hidden />
+                        )}
+                      </div>
+                      <div className="min-w-0 flex-1 space-y-0.5">
+                        <p className="truncate font-semibold">{p.name}</p>
+                        <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                          {p.category && <span className="truncate">{p.category}</span>}
+                          <ReviewBadge product={p} />
+                        </div>
+                        <div className="flex flex-wrap items-baseline gap-x-3">
+                          <span className="font-bold text-primary">{formatMoney(p.finalPrice, language)}</span>
+                          {p.isFromLibrary && p.blinkPrice > 0 && (
+                            <span className="text-xs text-muted-foreground">
+                              {tx("pricing.blink_ref", { price: formatMoney(p.blinkPrice, language) })}
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                      <PriceStatusBadge status={p.suggestionStatus} />
+                    </Card>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+
+          <PricingFilterSheet open={sheetOpen} onOpenChange={setSheetOpen} categories={categories} value={filters} onApply={setFilters} />
+        </>
+      )}
+    </div>
+  );
+}

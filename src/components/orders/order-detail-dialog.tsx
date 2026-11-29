@@ -1,42 +1,98 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { Loader2 } from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Ban, Loader2 } from "lucide-react";
 
 import { getOrderDetail } from "@/app/orders/actions";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useCurrency } from "@/hooks/use-currency";
 import { useTranslation } from "@/hooks/use-translation";
 import { toLocaleTag } from "@/lib/money";
+import type { AssignMode } from "@/lib/blink/types/orders";
+import { hasPendingRequest, refetchDelay } from "@/lib/order-delivery";
 import type { OrderDetailView, OrderView } from "@/lib/orders";
 import { cn } from "@/lib/utils";
+import { OrderDeliverySection } from "./order-delivery-section";
+import { OrderRiderPicker } from "./order-rider-picker";
 import { OrderStatusChip } from "./order-status-chip";
+import { ORDERS_POLL_MS } from "./use-orders-count";
 
-/** One order: customer, lines, totals and the step timeline. Loads the detail when opened. */
-export function OrderDetailDialog({ order, onClose }: { order: OrderView | null; onClose: () => void }) {
+type Tx = (k: string, o?: Record<string, unknown>) => string;
+
+/**
+ * One order: customer, lines, totals, the step timeline and the delivery block (assign a rider,
+ * wait for the rider's answer, hand over). Loads the detail when opened and keeps it fresh every
+ * ~10 s (sooner around a rider request's deadline) so the rider's answer shows up by itself.
+ */
+export function OrderDetailDialog({
+  order,
+  onClose,
+  initialPane,
+  onChanged,
+}: {
+  order: OrderView | null;
+  onClose: () => void;
+  /** Open straight on a rider picker (the card's "Assign a rider"). */
+  initialPane?: AssignMode | null;
+  /** The order changed here (rider request, hand-over): the list refetches. */
+  onChanged?: () => void;
+}) {
   const { t, language } = useTranslation();
+  const tx = t as unknown as Tx;
   const { formatCurrency } = useCurrency();
   const [detail, setDetail] = useState<OrderDetailView | null>(null);
   const [failed, setFailed] = useState(false);
+  const [pane, setPane] = useState<AssignMode | null>(null);
+  const changedRef = useRef(onChanged);
+  useEffect(() => {
+    changedRef.current = onChanged;
+  }, [onChanged]);
 
   const id = order?.id;
+  const [tick, setTick] = useState(0);
+  const reload = useCallback(() => setTick((n) => n + 1), []);
+
   useEffect(() => {
     setDetail(null);
     setFailed(false);
+    setPane(id ? (initialPane ?? null) : null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [id]);
+
+  useEffect(() => {
     if (!id) return;
     let alive = true;
-    void getOrderDetail(id).then((res) => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const run = async () => {
+      if (document.hidden) {
+        timer = setTimeout(run, ORDERS_POLL_MS);
+        return;
+      }
+      const res = await getOrderDetail(id);
       if (!alive) return;
-      if ("order" in res) setDetail(res.order);
-      else setFailed(true);
-    });
+      let deadline: number | null = null;
+      if ("order" in res) {
+        setDetail(res.order);
+        setFailed(false);
+        if (hasPendingRequest(res.order) && res.order.offer?.expiresAt) deadline = Date.parse(res.order.offer.expiresAt);
+      } else {
+        setFailed(true);
+      }
+      timer = setTimeout(run, refetchDelay(deadline, Date.now(), ORDERS_POLL_MS));
+    };
+    void run();
     return () => {
       alive = false;
+      if (timer) clearTimeout(timer);
     };
-  }, [id]);
+  }, [id, tick]);
 
   // The list row already has everything but the customer phone and the timeline.
   const view = detail ?? order;
+  const afterChange = () => {
+    reload();
+    changedRef.current?.();
+  };
   const fmt = (iso: string) =>
     new Date(iso).toLocaleString(toLocaleTag(language), { dateStyle: "medium", timeStyle: "short" });
 
@@ -53,7 +109,49 @@ export function OrderDetailDialog({ order, onClose }: { order: OrderView | null;
               <DialogDescription>{fmt(view.createdAt)}</DialogDescription>
             </DialogHeader>
 
+            {pane ? (
+              <OrderRiderPicker
+                order={view}
+                mode={pane}
+                onBack={() => setPane(null)}
+                onDone={() => {
+                  setPane(null);
+                  afterChange();
+                }}
+              />
+            ) : (
             <div className="space-y-4 text-sm">
+              <OrderDeliverySection
+                order={view}
+                detail={detail}
+                onPick={setPane}
+                onChanged={afterChange}
+              />
+
+              {(view.stage === "rejected" || view.stage === "canceled") && (
+                <div className="flex gap-2 rounded-xl border border-destructive/30 bg-destructive/10 p-3">
+                  <Ban className="mt-0.5 h-4 w-4 shrink-0 text-destructive" />
+                  <div className="space-y-1">
+                    {view.rejectReason !== "too_busy" && (
+                      <p className="font-medium text-destructive">{tx("orders.cancelled.title")}</p>
+                    )}
+                    {view.rejectReason === "too_busy" ? (
+                      <>
+                        <p>{tx("orders.handover.title")}</p>
+                        <p className="text-xs text-muted-foreground">{tx("orders.handover.text")}</p>
+                      </>
+                    ) : (
+                      <>
+                        {view.rejectReason && (
+                          <p>{tx(`orders.cancelled.text_${view.rejectReason}`)}</p>
+                        )}
+                        <p className="text-xs text-muted-foreground">{tx("orders.cancelled.refund")}</p>
+                      </>
+                    )}
+                  </div>
+                </div>
+              )}
+
               <div className="grid grid-cols-2 gap-3 rounded-lg bg-muted/50 p-3">
                 <Field label={t("orders.customer")} value={view.customerName ?? t("orders.unknown_customer")} />
                 <Field
@@ -124,6 +222,7 @@ export function OrderDetailDialog({ order, onClose }: { order: OrderView | null;
                 </ol>
               )}
             </div>
+            )}
           </>
         )}
       </DialogContent>

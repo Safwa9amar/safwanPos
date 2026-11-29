@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
-import { Check, Loader2, PackageCheck, RefreshCw, X } from "lucide-react";
+import { Bike, Check, Loader2, PackageCheck, RefreshCw, X } from "lucide-react";
 
 import { actOnOrder, getOrders } from "@/app/orders/actions";
 import { Button } from "@/components/ui/button";
@@ -12,6 +12,7 @@ import { useCurrency } from "@/hooks/use-currency";
 import { useToast } from "@/hooks/use-toast";
 import { useTranslation } from "@/hooks/use-translation";
 import type { OrderAction, OrdersScope, RejectReason } from "@/lib/blink/types/orders";
+import { deliveryPhase } from "@/lib/order-delivery";
 import { REJECT_REASONS, type OrderView } from "@/lib/orders";
 import { toLocaleTag } from "@/lib/money";
 import { playSound } from "@/lib/sounds";
@@ -86,6 +87,17 @@ export function OrdersPageClient({
       toast({ title: t(`orders.action_done.${action}` as never, { ref: order.ref }) });
     }
     load(scopeRef.current);
+  };
+
+  // The card's rider line, as the app words it: who holds it, or who was asked and how it stands.
+  const riderLine = (o: OrderView): string | null => {
+    const tx = t as unknown as (k: string, p?: Record<string, unknown>) => string;
+    const phase = deliveryPhase(o);
+    if (phase === "tracking" && o.riderName) return tx("orders.card.rider", { name: o.riderName });
+    if (phase === "awaiting_rider") return tx("orders.card.rider_waiting", { name: o.offer?.riderName ?? "" });
+    if (phase === "assign" && o.offer?.status === "declined") return tx("orders.card.rider_declined", { name: o.offer.riderName ?? "" });
+    if (phase === "assign" && o.offer) return tx("orders.card.rider_expired", { name: o.offer.riderName ?? "" });
+    return null;
   };
 
   const time = (iso: string) =>
@@ -163,8 +175,8 @@ export function OrdersPageClient({
                     )}
                   </ul>
                   <div className="flex items-center justify-between text-sm">
-                    <span className="text-xs text-muted-foreground">
-                      {order.deliveryMode === "own" ? t("orders.delivery_own") : t("orders.delivery_blink")}
+                    <span className="truncate text-xs text-muted-foreground">
+                      {riderLine(order) ?? (order.deliveryMode === "own" ? t("orders.delivery_own") : t("orders.delivery_blink"))}
                     </span>
                     <span className="font-semibold tabular-nums">{formatCurrency(order.total)}</span>
                   </div>
@@ -182,6 +194,12 @@ export function OrdersPageClient({
                     </Button>
                   </div>
                 )}
+                {deliveryPhase(order) === "assign" && (
+                  <Button className="w-full" variant="outline" onClick={() => setSelected(order)}>
+                    <Bike className="h-4 w-4" />
+                    {t("orders.card.assign" as never)}
+                  </Button>
+                )}
                 {order.stage === "accepted" && (
                   <Button className="w-full" disabled={busy} onClick={() => act(order, "ready")}>
                     {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <PackageCheck className="h-4 w-4" />}
@@ -194,7 +212,7 @@ export function OrdersPageClient({
         })}
       </div>
 
-      <OrderDetailDialog order={selected} onClose={() => setSelected(null)} />
+      <OrderDetailDialog order={selected} onClose={() => setSelected(null)} onChanged={() => load(scopeRef.current)} />
 
       <Dialog open={!!rejecting} onOpenChange={(open) => !open && setRejecting(null)}>
         <DialogContent className="sm:max-w-sm">
