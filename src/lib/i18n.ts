@@ -17,6 +17,12 @@ import ordersEN from '@/locales/en/orders.json';
 import packsEN from '@/locales/en/packs.json';
 import storeEN from '@/locales/en/store.json';
 import strategyEN from '@/locales/en/strategy.json';
+import storesNSEN from '@/locales/en/stores.json';
+import dashboardNSEN from '@/locales/en/dashboard.json';
+import ridersNSEN from '@/locales/en/riders.json';
+import moneyNSEN from '@/locales/en/money.json';
+import accountNSEN from '@/locales/en/account.json';
+import pricingNSEN from '@/locales/en/pricing.json';
 import posEN from '@/locales/en/pos.json';
 import purchasesEN from '@/locales/en/purchases.json';
 import repairPrintEN from '@/locales/en/repair-print.json';
@@ -41,6 +47,12 @@ import ordersFR from '@/locales/fr/orders.json';
 import packsFR from '@/locales/fr/packs.json';
 import storeFR from '@/locales/fr/store.json';
 import strategyFR from '@/locales/fr/strategy.json';
+import storesNSFR from '@/locales/fr/stores.json';
+import dashboardNSFR from '@/locales/fr/dashboard.json';
+import ridersNSFR from '@/locales/fr/riders.json';
+import moneyNSFR from '@/locales/fr/money.json';
+import accountNSFR from '@/locales/fr/account.json';
+import pricingNSFR from '@/locales/fr/pricing.json';
 import posFR from '@/locales/fr/pos.json';
 import purchasesFR from '@/locales/fr/purchases.json';
 import repairPrintFR from '@/locales/fr/repair-print.json';
@@ -65,6 +77,12 @@ import ordersAR from '@/locales/ar/orders.json';
 import packsAR from '@/locales/ar/packs.json';
 import storeAR from '@/locales/ar/store.json';
 import strategyAR from '@/locales/ar/strategy.json';
+import storesNSAR from '@/locales/ar/stores.json';
+import dashboardNSAR from '@/locales/ar/dashboard.json';
+import ridersNSAR from '@/locales/ar/riders.json';
+import moneyNSAR from '@/locales/ar/money.json';
+import accountNSAR from '@/locales/ar/account.json';
+import pricingNSAR from '@/locales/ar/pricing.json';
 import posAR from '@/locales/ar/pos.json';
 import purchasesAR from '@/locales/ar/purchases.json';
 import repairPrintAR from '@/locales/ar/repair-print.json';
@@ -91,6 +109,12 @@ const resources = {
       ...packsEN,
       ...storeEN,
       ...strategyEN,
+      ...storesNSEN,
+      ...dashboardNSEN,
+      ...ridersNSEN,
+      ...moneyNSEN,
+      ...accountNSEN,
+      ...pricingNSEN,
       ...posEN,
       ...purchasesEN,
       ...repairPrintEN,
@@ -117,6 +141,12 @@ const resources = {
       ...packsFR,
       ...storeFR,
       ...strategyFR,
+      ...storesNSFR,
+      ...dashboardNSFR,
+      ...ridersNSFR,
+      ...moneyNSFR,
+      ...accountNSFR,
+      ...pricingNSFR,
       ...posFR,
       ...purchasesFR,
       ...repairPrintFR,
@@ -143,6 +173,12 @@ const resources = {
       ...packsAR,
       ...storeAR,
       ...strategyAR,
+      ...storesNSAR,
+      ...dashboardNSAR,
+      ...ridersNSAR,
+      ...moneyNSAR,
+      ...accountNSAR,
+      ...pricingNSAR,
       ...posAR,
       ...purchasesAR,
       ...repairPrintAR,

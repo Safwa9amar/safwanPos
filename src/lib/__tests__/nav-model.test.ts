@@ -18,6 +18,12 @@ describe("navForRole", () => {
     expect(ids("repair")).toContain("repairs");
     expect(hrefs("repair", "store")).toEqual(["/settings/invoice", "/settings"]);
   });
+  it("keeps account pages (stores, Blink Cash, earnings) for the owner only", () => {
+    expect(hrefs("manager", "store")).not.toContain("/stores");
+    expect(hrefs("manager", "money")).not.toContain("/blink-cash");
+    expect(hrefs("owner", "store")).toContain("/stores");
+    expect(hrefs("owner", "money")).toEqual(expect.arrayContaining(["/blink-cash", "/earnings"]));
+  });
   it("returns nothing without a role", () => {
     expect(navForRole(undefined)).toEqual([]);
   });
@@ -37,6 +43,13 @@ describe("activeLocation", () => {
     ["/settings/users", "store", "/settings/users"],
     ["/settings/profile", "store", "/settings"],
     ["/settings", "store", "/settings"],
+    ["/stores", "store", "/stores"],
+    ["/stores/new", "store", "/stores"],
+    ["/store", "store", "/store"],
+    ["/store/riders/abc", "store", "/store/riders"],
+    ["/store/customers", "store", "/store/customers"],
+    ["/blink-cash/pay", "money", "/blink-cash"],
+    ["/pricing/p1", "catalog", "/pricing"],
   ])("%s -> %s %s", (path, area, href) => {
     expect(activeLocation(areas, path)).toEqual({ areaId: area, href });
   });

@@ -15,6 +15,7 @@ const ALL: PosRole[] = ["owner", "manager", "cashier", "repair"];
 // Legacy mapping (safwanPos → Blink): ADMIN → owner|manager,
 // CASHIER → cashier, PHONE_REPAIR → repair.
 const ADMIN: PosRole[] = ["owner", "manager"];
+const OWNER: PosRole[] = ["owner"];
 const ADMIN_REPAIR: PosRole[] = ["owner", "manager", "repair"];
 
 /*
@@ -25,6 +26,14 @@ const ADMIN_REPAIR: PosRole[] = ["owner", "manager", "repair"];
  * every gate again, and actions assert the role via `requirePosRole`.
  */
 const protectedRoutes: { path: string; roles: PosRole[] }[] = [
+  // Account-wide (owner only) — listed before "/store" because "/stores" shares its prefix.
+  { path: "/stores", roles: OWNER },
+  { path: "/blink-cash", roles: OWNER },
+  { path: "/earnings", roles: OWNER },
+  { path: "/account", roles: OWNER },
+  { path: "/dashboard", roles: ADMIN },
+  { path: "/pricing", roles: ADMIN },
+  { path: "/notifications", roles: ADMIN },
   { path: "/settings/profile", roles: ALL },
   { path: "/settings/users", roles: ADMIN },
   { path: "/inventory", roles: ALL },

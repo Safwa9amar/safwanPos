@@ -55,5 +55,12 @@
     "sidebar.role.owner": "المالك",
     "sidebar.role.manager": "المدير",
     "sidebar.role.cashier": "أمين الصندوق",
-    "sidebar.role.repair": "فني التصليح"
+    "sidebar.role.repair": "فني التصليح",
+    "sidebar.pricing": "التسعير",
+    "sidebar.blink_cash": "Blink Cash والمستحقات",
+    "sidebar.earnings": "الأرباح",
+    "sidebar.my_stores": "متاجري",
+    "sidebar.store_dashboard": "لوحة تحكم المتجر",
+    "sidebar.riders": "السائقون",
+    "sidebar.private_customers": "الزبائن الخاصون"
 }

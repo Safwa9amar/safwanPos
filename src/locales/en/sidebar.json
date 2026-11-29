@@ -55,5 +55,12 @@
     "sidebar.role.owner": "Owner",
     "sidebar.role.manager": "Manager",
     "sidebar.role.cashier": "Cashier",
-    "sidebar.role.repair": "Repair"
+    "sidebar.role.repair": "Repair",
+    "sidebar.pricing": "Pricing",
+    "sidebar.blink_cash": "Blink Cash & dues",
+    "sidebar.earnings": "Earnings",
+    "sidebar.my_stores": "My stores",
+    "sidebar.store_dashboard": "Store dashboard",
+    "sidebar.riders": "Riders",
+    "sidebar.private_customers": "Private customers"
 }

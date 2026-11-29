@@ -4,13 +4,18 @@
 import {
   Banknote,
   BarChart3,
+  Bike,
   Bot,
+  Building2,
+  Coins,
+  CreditCard,
   Boxes,
   ChartColumn,
   HandCoins,
   History,
   Landmark,
   LayoutGrid,
+  LineChart,
   Library,
   Lightbulb,
   Package,
@@ -20,8 +25,10 @@ import {
   Settings,
   ShoppingBag,
   ShoppingCart,
+  Tags,
   Store,
   Truck,
+  UserCheck,
   UserCog,
   Users,
   Wallet,
@@ -62,6 +69,7 @@ export interface NavArea {
 const ALL: PosRole[] = ["owner", "manager", "cashier", "repair"];
 const ADMIN: PosRole[] = ["owner", "manager"];
 const ADMIN_REPAIR: PosRole[] = ["owner", "manager", "repair"];
+const OWNER: PosRole[] = ["owner"];
 
 export const NAV_AREAS: NavArea[] = [
   {
@@ -83,6 +91,7 @@ export const NAV_AREAS: NavArea[] = [
     counter: { key: "low_stock", tone: "amber" },
     pages: [
       { href: "/inventory", labelKey: "sidebar.products", icon: Package, roles: ALL, counter: { key: "low_stock", tone: "amber" } },
+      { href: "/pricing", labelKey: "sidebar.pricing", icon: Tags, roles: ADMIN },
       { href: "/packs", labelKey: "sidebar.packs", icon: Boxes, roles: ADMIN, counter: { key: "packs_in_review", tone: "grey" } },
       { href: "/product-discovery", labelKey: "sidebar.library", icon: Library, roles: ALL },
       { href: "/suppliers", labelKey: "sidebar.suppliers_purchases", icon: Truck, roles: ALL, also: ["/purchases"] },
@@ -117,6 +126,8 @@ export const NAV_AREAS: NavArea[] = [
       { href: "/stats", labelKey: "sidebar.stats", icon: BarChart3, roles: ADMIN_REPAIR },
       { href: "/income", labelKey: "sidebar.income", icon: Banknote, roles: ADMIN_REPAIR },
       { href: "/expenses", labelKey: "sidebar.expenses", icon: Landmark, roles: ADMIN_REPAIR },
+      { href: "/blink-cash", labelKey: "sidebar.blink_cash", icon: CreditCard, roles: OWNER },
+      { href: "/earnings", labelKey: "sidebar.earnings", icon: Coins, roles: OWNER },
       { href: "/reports", labelKey: "sidebar.ai_reports", icon: Bot, roles: ADMIN_REPAIR, exact: true, also: ["/reports/ai-history"] },
     ],
   },
@@ -125,7 +136,11 @@ export const NAV_AREAS: NavArea[] = [
     labelKey: "sidebar.area.store",
     icon: Store,
     pages: [
+      { href: "/stores", labelKey: "sidebar.my_stores", icon: Building2, roles: OWNER },
+      { href: "/dashboard", labelKey: "sidebar.store_dashboard", icon: LineChart, roles: ADMIN },
       { href: "/store", labelKey: "sidebar.store_settings", icon: Store, roles: ADMIN },
+      { href: "/store/riders", labelKey: "sidebar.riders", icon: Bike, roles: ADMIN },
+      { href: "/store/customers", labelKey: "sidebar.private_customers", icon: UserCheck, roles: ADMIN },
       { href: "/strategy", labelKey: "sidebar.strategy", icon: Lightbulb, roles: ADMIN },
       { href: "/settings/users", labelKey: "sidebar.staff", icon: UserCog, roles: ADMIN },
       { href: "/settings/invoice", labelKey: "sidebar.invoice", icon: ReceiptText, roles: ADMIN_REPAIR },
