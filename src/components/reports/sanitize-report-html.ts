@@ -1,4 +1,4 @@
-import DOMPurify from "isomorphic-dompurify";
+import sanitizeHtml from "sanitize-html";
 
 /**
  * Sanitiser for the AI business report's HTML.
@@ -67,24 +67,28 @@ const FORBID_ATTR = ["style", "srcset", "formaction", "action", "href", "src", "
 /**
  * Returns HTML that is safe to hand to `dangerouslySetInnerHTML`.
  *
- * Runs in both a Server Action and a Client Component: `isomorphic-dompurify`
- * picks jsdom on the server and the browser DOM in the client.
+ * Runs in both a Server Action and a Client Component. `sanitize-html` is plain
+ * JS (htmlparser2), so it behaves the same on the server and in the browser —
+ * `isomorphic-dompurify` pulled jsdom into the server bundle, and jsdom's
+ * ESM-only dependencies crashed every /reports page on Vercel (ERR_REQUIRE_ESM).
  */
 export function sanitizeReportHtml(html: string | null | undefined): string {
   if (!html) return "";
 
-  return DOMPurify.sanitize(html, {
-    ALLOWED_TAGS,
-    ALLOWED_ATTR,
-    FORBID_TAGS,
-    FORBID_ATTR,
-    // `data-*` and `aria-*` are attacker-controlled text we have no use for.
-    ALLOW_DATA_ATTR: false,
-    ALLOW_ARIA_ATTR: false,
-    ALLOW_UNKNOWN_PROTOCOLS: false,
-    // The model is told to return a whole document; keep only the body content.
-    WHOLE_DOCUMENT: false,
-    RETURN_DOM: false,
-    RETURN_DOM_FRAGMENT: false,
+  return sanitizeHtml(html, {
+    // Positive allowlist; FORBID_TAGS can never be allowed even if ALLOWED_TAGS grows.
+    allowedTags: ALLOWED_TAGS.filter((t) => !FORBID_TAGS.includes(t)),
+    allowedAttributes: { "*": ALLOWED_ATTR.filter((a) => !FORBID_ATTR.includes(a)) },
+    // No attribute may carry a URL, and no URL scheme is allowed anywhere.
+    allowedSchemes: [],
+    allowedSchemesByTag: {},
+    allowedSchemesAppliedToAttributes: [],
+    allowProtocolRelative: false,
+    allowVulnerableTags: false,
+    // Drop these tags together with their text (scripts, styles, forms, the <head>
+    // of a whole document the model may return); other unknown tags are unwrapped.
+    nonTextTags: [...FORBID_TAGS, "head", "title"],
+    disallowedTagsMode: "discard",
+    parser: { lowerCaseTags: true, lowerCaseAttributeNames: true },
   });
 }
