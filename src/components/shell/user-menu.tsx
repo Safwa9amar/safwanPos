@@ -1,5 +1,6 @@
 "use client";
 
+import { startNavigationProgress } from "@/components/shell/navigation-progress";
 import { useRouter } from "next/navigation";
 import { useTransition } from "react";
 import { Contact, FileText, LogOut, Lock, Settings, User, UserCog } from "lucide-react";
@@ -63,6 +64,10 @@ export function UserMenu({
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const isAdmin = user.posRole === "owner" || user.posRole === "manager";
+  const go = (href: string) => {
+    startNavigationProgress();
+    router.push(href);
+  };
 
   return (
     <DropdownMenu>
@@ -91,23 +96,23 @@ export function UserMenu({
           )}
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
-        <DropdownMenuItem onClick={() => router.push("/settings/profile")}>
+        <DropdownMenuItem onClick={() => go("/settings/profile")}>
           <User className="me-2 h-4 w-4" />
           <span>{t("user.profile")}</span>
         </DropdownMenuItem>
         {user.posRole !== "cashier" && (
-          <DropdownMenuItem onClick={() => router.push("/settings")}>
+          <DropdownMenuItem onClick={() => go("/settings")}>
             <Settings className="me-2 h-4 w-4" />
             <span>{t("sidebar.settings")}</span>
           </DropdownMenuItem>
         )}
         {isAdmin && (
           <>
-            <DropdownMenuItem onClick={() => router.push("/settings/users")}>
+            <DropdownMenuItem onClick={() => go("/settings/users")}>
               <Contact className="me-2 h-4 w-4" />
               <span>{t("sidebar.staff_accounts")}</span>
             </DropdownMenuItem>
-            <DropdownMenuItem onClick={() => router.push("/settings/invoice")}>
+            <DropdownMenuItem onClick={() => go("/settings/invoice")}>
               <FileText className="me-2 h-4 w-4" />
               <span>{t("user.invoiceSettings")}</span>
             </DropdownMenuItem>

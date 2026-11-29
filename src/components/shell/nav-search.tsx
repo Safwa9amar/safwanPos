@@ -1,5 +1,6 @@
 "use client";
 
+import { startNavigationProgress } from "@/components/shell/navigation-progress";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Search } from "lucide-react";
@@ -37,6 +38,7 @@ export function NavSearch({ areas, onNavigate }: { areas: NavArea[]; onNavigate?
   const go = (href: string) => {
     setOpen(false);
     onNavigate?.();
+    startNavigationProgress();
     router.push(href);
   };
 

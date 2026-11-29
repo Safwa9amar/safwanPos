@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect } from "react";
+import React, { Suspense, useEffect } from "react";
 
 import { AuthProvider } from "@/context/auth-context";
 import { CurrencyProvider } from "@/context/currency-context";
@@ -9,6 +9,7 @@ import { NavigationProvider } from "@/context/navigation-context";
 import { SoundProvider } from "@/context/sound-context";
 import { ThemeProvider } from "@/context/theme-context";
 import { ProductExpirationNotifier } from "@/components/product-expiration-notifier";
+import { NavigationProgress } from "@/components/shell/navigation-progress";
 import { Toaster } from "@/components/ui/toaster";
 import type { AuthUser } from "@/lib/blink/types/core";
 
@@ -98,6 +99,9 @@ export function Providers({
     <LanguageProvider>
       <ThemeProvider>
         <AppWithDirection>
+          <Suspense fallback={null}>
+            <NavigationProgress />
+          </Suspense>
           <NavigationProvider>
             <CurrencyProvider>
               <AuthProvider initialUser={initialUser}>

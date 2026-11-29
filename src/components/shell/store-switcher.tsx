@@ -1,5 +1,6 @@
 "use client";
 
+import { startNavigationProgress } from "@/components/shell/navigation-progress";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { Check, ChevronsUpDown } from "lucide-react";
@@ -54,6 +55,7 @@ export function StoreSwitcher({ user }: { user: AuthUser }) {
         toast({ variant: "destructive", title: t("user.storeSwitchFailed"), description: res.error });
         return;
       }
+      startNavigationProgress();
       router.replace("/pos");
       router.refresh();
     });
