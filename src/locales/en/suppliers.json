@@ -62,7 +62,7 @@
     "po.completeConfirmTitle": "Complete Purchase Order?",
     "po.completeConfirmDescription": "This will add the ordered quantities to your product stock levels. This action cannot be undone.",
     "po.deleteConfirmTitle": "Delete Purchase Order?",
-    "po.deleteConfirmDescription": "This will permanently delete purchase order #{{id}}. This action cannot be undone and will reverse the balance increase on the supplier.",
+    "po.deleteConfirmDescription": "This will permanently delete purchase order #{{id}}. This action cannot be undone.",
     "po.confirm": "Confirm",
     "po.receiveStock": "Receive Stock",
     "po.receiveStockDescription": "Enter the quantity of items received in this delivery. Stock levels will be updated automatically.",
@@ -70,5 +70,8 @@
     "po.ordered": "Ordered",
     "po.received": "Received",
     "po.receivingNow": "Receiving Now",
-    "po.updateStock": "Confirm & Update Stock"
+    "po.updateStock": "Confirm & Update Stock",
+    "po.receiveStockTitle": "Receive Stock for PO #{{id}}",
+    "po.stockReceived": "Stock Received",
+    "po.stockReceivedDescription": "Inventory levels have been updated."
 }

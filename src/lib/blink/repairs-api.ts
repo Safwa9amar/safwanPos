@@ -1,0 +1,33 @@
+import "server-only";
+
+import { isRedirectError } from "next/dist/client/components/redirect-error";
+
+import { BlinkApiError } from "@/lib/blink/client";
+import { getSession, type SessionUser } from "@/lib/blink/session";
+
+/**
+ * Shared plumbing of the repairs server actions: the role check (repairs are the shop owner's /
+ * manager's / repair technician's side — a Server Action never passes through middleware, so every
+ * action checks again, and blink-server enforces the same gate) and error mapping.
+ */
+const REPAIR_ROLES = ["ADMIN", "PHONE_REPAIR"];
+
+export type Result<T = object> = ({ success: true } & T) | { success?: false; error: string };
+
+export async function repairSession(): Promise<SessionUser | { error: string }> {
+  const session = await getSession();
+  if (!session) return { error: "You are not signed in." };
+  if (!REPAIR_ROLES.includes(session.role)) return { error: "You do not have access to repairs." };
+  return session;
+}
+
+/**
+ * Message for a failed blink-server call. Re-throws Next's redirect: a 401 makes `blinkFetch`
+ * redirect to `/login`, and a catch-all must not swallow it.
+ */
+export function actionError(error: unknown, fallback: string): { error: string } {
+  if (isRedirectError(error)) throw error;
+  if (error instanceof BlinkApiError && error.message) return { error: error.message };
+  console.error(fallback, error);
+  return { error: fallback };
+}

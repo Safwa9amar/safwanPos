@@ -2,7 +2,7 @@
 "use client";
 
 import { useState } from "react";
-import { Expense, ExpenseCategory } from "@prisma/client";
+import type { Expense, ExpenseWithCategory } from "@/lib/blink/types/finance";
 import {
   Table,
   TableBody,
@@ -29,7 +29,6 @@ import { useCurrency } from "@/hooks/use-currency";
 import { Badge } from "../ui/badge";
 import { useAuth } from "@/context/auth-context";
 
-type ExpenseWithCategory = Expense & { category: ExpenseCategory };
 
 interface ExpenseTableProps {
   expenses: ExpenseWithCategory[];

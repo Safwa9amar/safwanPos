@@ -1,12 +1,10 @@
 
 import { AuthGuard } from "@/components/auth-guard";
 import { MainLayout } from "@/components/main-layout";
-import { getSuppliers } from "../actions";
-import { getProducts } from "@/app/inventory/actions";
+import { getSuppliers, getProductOptions } from "../actions";
 import { NewPurchaseOrderClient } from "@/components/suppliers/new-purchase-order-client";
 import { redirect } from "next/navigation";
-import { getSession } from "@/lib/auth";
-import { ProductWithCategoryAndBarcodes } from "@/types";
+import { getSession } from "@/lib/blink/session";
 
 export default async function NewPurchaseOrderPage() {
     const session = await getSession();
@@ -16,7 +14,7 @@ export default async function NewPurchaseOrderPage() {
 
     const [suppliersRes, productsRes] = await Promise.all([
         getSuppliers(),
-        getProducts()
+        getProductOptions()
     ]);
 
     const error = suppliersRes.error || productsRes.error;
@@ -36,7 +34,7 @@ export default async function NewPurchaseOrderPage() {
             <MainLayout>
                 <NewPurchaseOrderClient 
                     suppliers={suppliersRes.suppliers || []} 
-                    products={productsRes.products as ProductWithCategoryAndBarcodes[] || []} 
+                    products={productsRes.products || []} 
                 />
             </MainLayout>
         </AuthGuard>

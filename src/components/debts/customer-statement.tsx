@@ -5,84 +5,54 @@ import { format } from "date-fns";
 import { ArrowLeft, Printer } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { useTranslation } from "@/hooks/use-translation";
 import { useCurrency } from "@/hooks/use-currency";
-import { CustomerWithDetails } from "@/types";
+import type { CustomerWithDetails, StatementDto } from "@/lib/blink/types/customers";
 import { ageCustomerDebt } from "@/lib/debt-aging";
-import { roundMoney, sumMoney } from "@/lib/money";
-import { shortId } from "@/lib/short-id";
 import { cn } from "@/lib/utils";
 import { formatTicket, repairCreditAsCharge } from "@/lib/repairs";
 
-interface StatementLine {
-  date: Date;
-  description: string;
-  charge: number;
-  credit: number;
-  balance: number;
-}
-
 interface CustomerStatementProps {
   customer: CustomerWithDetails;
-  shop: {
-    name: string | null;
-    address: string | null;
-    phone: string | null;
-    email: string | null;
-    logoUrl: string | null;
-  } | null;
+  /** Lines, opening and closing balance, and the shop header — computed by blink-server. */
+  statement: StatementDto;
+  /** The selected range as `YYYY-MM-DD` ("" = open ended). */
+  from: string;
+  to: string;
 }
 
-export function CustomerStatement({ customer, shop }: CustomerStatementProps) {
+export function CustomerStatement({ customer, statement, from, to }: CustomerStatementProps) {
   const { t } = useTranslation();
   const { formatCurrency } = useCurrency();
   const now = new Date();
-
-  // Only what moves the balance: the unpaid part of each credit sale, and
-  // every payment or write-off that has not been voided.
-  const movements = [
-    ...customer.sales
-      .filter((s) => s.paymentType === "CREDIT")
-      .map((s) => ({
-        date: new Date(s.saleDate),
-        description: `${t("customers.sale")} #${shortId(s.id)}`,
-        charge: roundMoney(s.totalAmount - s.discount - s.amountPaid),
-        credit: 0,
-      }))
-      .filter((m) => m.charge > 0),
-    ...customer.repairJobs
-      .filter((r) => r.creditAmount > 0)
-      .map((r) => ({
-        date: new Date(r.collectedAt ?? r.updatedAt),
-        description: `${t("repairs.repair")} ${formatTicket(r.ticketNumber)} — ${r.deviceModel}`,
-        charge: roundMoney(r.creditAmount),
-        credit: 0,
-      })),
-    ...customer.payments
-      .filter((p) => !p.voidedAt)
-      .map((p) => ({
-        date: new Date(p.paymentDate),
-        description:
-          p.kind === "WRITE_OFF" ? t("debts.writtenOff") : t("customers.paymentReceived"),
-        charge: 0,
-        credit: roundMoney(p.amount),
-      })),
-  ].sort((a, b) => a.date.getTime() - b.date.getTime());
-
-  // Whatever the recorded movements do not explain was owed before them.
-  const opening = roundMoney(
-    customer.balance -
-      sumMoney(movements.map((m) => m.charge)) +
-      sumMoney(movements.map((m) => m.credit))
-  );
-
-  const lines = movements.reduce<StatementLine[]>((acc, m) => {
-    const previous = acc.length ? acc[acc.length - 1].balance : opening;
-    acc.push({ ...m, balance: roundMoney(previous + m.charge - m.credit) });
-    return acc;
-  }, []);
+  const shop = statement.shop;
 
   const repairById = new Map(customer.repairJobs.map((r) => [r.id, r]));
+  const saleById = new Map(customer.sales.map((s) => [s.id, s]));
+
+  // Only what moves the balance: the unpaid part of each credit sale, and every
+  // payment or write-off that has not been voided (the server already did this).
+  const lines = statement.lines.map((l) => {
+    const repair = l.kind === "repair" ? repairById.get(l.id) : undefined;
+    const description =
+      l.kind === "sale"
+        ? `${t("customers.sale")} #${l.ref ?? ""}`
+        : l.kind === "repair"
+          ? `${t("repairs.repair")} ${formatTicket(Number(l.ref))}${repair ? ` — ${repair.deviceModel}` : ""}`
+          : l.kind === "write_off"
+            ? t("debts.writtenOff")
+            : t("customers.paymentReceived");
+    return {
+      date: new Date(l.date),
+      description,
+      charge: l.amount > 0 ? l.amount : 0,
+      credit: l.amount < 0 ? -l.amount : 0,
+      balance: l.balance,
+    };
+  });
+  const opening = statement.opening_balance;
+
   const aging = ageCustomerDebt(
     customer.balance,
     [
@@ -108,21 +78,44 @@ export function CustomerStatement({ customer, shop }: CustomerStatementProps) {
         </Button>
       </div>
 
+      <form method="get" className="mx-auto mb-4 flex max-w-3xl flex-wrap items-end gap-3 px-4 print:hidden">
+        <label className="text-sm">
+          <span className="mb-1 block text-muted-foreground">{t("debts.statementFrom")}</span>
+          <Input type="date" name="from" defaultValue={from} />
+        </label>
+        <label className="text-sm">
+          <span className="mb-1 block text-muted-foreground">{t("debts.statementTo")}</span>
+          <Input type="date" name="to" defaultValue={to} />
+        </label>
+        <Button type="submit" variant="outline">{t("debts.applyRange")}</Button>
+        {(from || to) && (
+          <Button variant="ghost" asChild>
+            <Link href={`/customers/${customer.id}/statement`}>{t("debts.clearRange")}</Link>
+          </Button>
+        )}
+      </form>
+
       <article className="mx-auto max-w-3xl bg-white text-black p-8 shadow print:shadow-none print:p-0 text-sm">
         <header className="flex items-start justify-between gap-6 border-b pb-4">
           <div>
-            {shop?.logoUrl && (
+            {shop.logo && (
               // eslint-disable-next-line @next/next/no-img-element
-              <img src={shop.logoUrl} alt="" className="mb-2 h-12 w-auto" />
+              <img src={shop.logo} alt="" className="mb-2 h-12 w-auto" />
             )}
-            <p className="text-lg font-bold">{shop?.name || "SafwanPOS"}</p>
-            {shop?.address && <p>{shop.address}</p>}
-            {shop?.phone && <p>{shop.phone}</p>}
-            {shop?.email && <p>{shop.email}</p>}
+            <p className="text-lg font-bold">{shop.name || "Blink POS"}</p>
+            {shop.address && <p>{shop.address}</p>}
+            {shop.phone && <p>{shop.phone}</p>}
+            {shop.email && <p>{shop.email}</p>}
           </div>
           <div className="text-end">
             <h1 className="text-2xl font-bold">{t("debts.statementTitle")}</h1>
             <p>{format(now, "PPP")}</p>
+            {(from || to) && (
+              <p className="text-neutral-600">
+                {from ? format(new Date(`${from}T00:00:00`), "dd/MM/yyyy") : "…"} –{" "}
+                {to ? format(new Date(`${to}T00:00:00`), "dd/MM/yyyy") : "…"}
+              </p>
+            )}
           </div>
         </header>
 
@@ -175,6 +168,15 @@ export function CustomerStatement({ customer, shop }: CustomerStatementProps) {
                 <td className="py-1.5 text-end tabular-nums">{formatCurrency(line.balance)}</td>
               </tr>
             ))}
+            {(from || to) && (
+              <tr className="border-b font-semibold">
+                <td className="py-1.5" />
+                <td className="py-1.5">{t("debts.closingBalance")}</td>
+                <td className="py-1.5 text-end tabular-nums">{formatCurrency(statement.total_charges)}</td>
+                <td className="py-1.5 text-end tabular-nums">{formatCurrency(statement.total_credits)}</td>
+                <td className="py-1.5 text-end tabular-nums">{formatCurrency(statement.closing_balance)}</td>
+              </tr>
+            )}
           </tbody>
         </table>
 
@@ -190,7 +192,7 @@ export function CustomerStatement({ customer, shop }: CustomerStatementProps) {
                         ? t("debts.openingBalance")
                         : repairById.has(entry.saleId)
                           ? `${t("repairs.repair")} ${formatTicket(repairById.get(entry.saleId)!.ticketNumber)}`
-                          : `${t("customers.sale")} #${shortId(entry.saleId)}`}
+                          : `${t("customers.sale")} #${saleById.get(entry.saleId)?.receiptNo ?? ""}`}
                     </td>
                     <td className="py-1.5">{format(entry.date, "dd/MM/yyyy")}</td>
                     <td className="py-1.5">

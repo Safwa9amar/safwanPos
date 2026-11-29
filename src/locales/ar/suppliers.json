@@ -62,7 +62,7 @@
     "po.completeConfirmTitle": "إكمال طلب الشراء؟",
     "po.completeConfirmDescription": "سيؤدي هذا إلى إضافة الكميات المطلوبة إلى مستويات مخزون المنتج الخاص بك. لا يمكن التراجع عن هذا الإجراء.",
     "po.deleteConfirmTitle": "حذف طلب الشراء؟",
-    "po.deleteConfirmDescription": "سيؤدي هذا إلى حذف طلب الشراء رقم #{{id}} نهائيًا. لا يمكن التراجع عن هذا الإجراء وسيعكس الزيادة في رصيد المورد.",
+    "po.deleteConfirmDescription": "سيتم حذف أمر الشراء رقم #{{id}} نهائيًا. لا يمكن التراجع عن هذا الإجراء.",
     "po.confirm": "تأكيد",
     "po.receiveStock": "استلام البضاعة",
     "po.receiveStockDescription": "أدخل الكمية المستلمة في هذا التسليم. سيتم تحديث مستويات المخزون.",
@@ -70,5 +70,8 @@
     "po.ordered": "الكمية المطلوبة",
     "po.received": "الكمية المستلمة",
     "po.receivingNow": "الاستلام الآن",
-    "po.updateStock": "تأكيد وتحديث المخزون"
+    "po.updateStock": "تأكيد وتحديث المخزون",
+    "po.receiveStockTitle": "استلام المخزون لأمر الشراء #{{id}}",
+    "po.stockReceived": "تم استلام المخزون",
+    "po.stockReceivedDescription": "تم تحديث مستويات المخزون."
 }

@@ -1,343 +1,202 @@
-
 "use client";
 
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import {
+  BarChart,
+  Bot,
+  Banknote,
+  ChartColumn,
+  FileStack,
+  HandCoins,
+  History,
+  Landmark,
+  LayoutGrid,
+  type LucideIcon,
+  Package,
+  PackageCheck,
+  PackagePlus,
+  ScanLine,
+  ShoppingBag,
+  Telescope,
+  Truck,
+  Users,
+  Wrench,
+} from "lucide-react";
+
+import { BlinkWordmark } from "@/components/icons";
+import { Breadcrumbs } from "@/components/breadcrumbs";
+import { LanguageSwitcher } from "@/components/shell/language-switcher";
+import { OrdersHeaderLink } from "@/components/orders/orders-header-link";
+import { OrdersNavBadge } from "@/components/orders/orders-nav-badge";
+import { StoreSwitcher } from "@/components/shell/store-switcher";
+import { LockButton, UserMenu } from "@/components/shell/user-menu";
+import { ThemeToggle } from "@/components/theme-toggle";
 import {
   Sidebar,
   SidebarContent,
   SidebarHeader,
-  SidebarMenu,
-  SidebarMenuItem,
-  SidebarMenuButton,
-  SidebarProvider,
   SidebarInset,
-  SidebarFooter,
-  SidebarTrigger,
+  SidebarMenu,
+  SidebarMenuButton,
+  SidebarMenuItem,
+  SidebarProvider,
   SidebarRail,
-  SidebarSeparator
+  SidebarSeparator,
+  SidebarTrigger,
 } from "@/components/ui/sidebar";
-import { Icons } from "@/components/icons";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { Button } from "@/components/ui/button";
-import { useAuth } from '@/context/auth-context';
-import { useRouter, usePathname } from 'next/navigation';
-import { CreditCard, FileText, LogOut, Settings, Package, BarChart, Truck, Users, User, History, Landmark, Bot, HomeIcon, ShoppingBag, Banknote, Wallet, FileStack, Contact, LayoutGrid, ShoppingCart, Folder, Wrench, PackagePlus, Telescope, HandCoins, ScanLine, ChartColumn } from "lucide-react";
-import Link from "next/link";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu"
+import { useAuth } from "@/context/auth-context";
 import { useTranslation } from "@/hooks/use-translation";
-import { differenceInDays, formatDistanceToNow } from "date-fns";
-import { Badge } from "./ui/badge";
-import { cn } from "@/lib/utils";
-import { Breadcrumbs } from "./breadcrumbs";
-import { ThemeToggle } from "./theme-toggle";
+import type { PosRole } from "@/lib/blink/types/core";
+
+const ALL: PosRole[] = ["owner", "manager", "cashier", "repair"];
+const ADMIN_REPAIR: PosRole[] = ["owner", "manager", "repair"];
+
+interface NavItem {
+  href: string;
+  labelKey: string;
+  icon: LucideIcon;
+  roles: PosRole[];
+  /** Exact match instead of prefix. */
+  exact?: boolean;
+  /** Prefixes that must NOT light this item (sub-sections with their own entry). */
+  excludes?: string[];
+}
+interface NavSection {
+  labelKey?: string;
+  items: NavItem[];
+}
+
+// Role visibility mirrors the route gates in src/middleware.ts.
+const NAV: NavSection[] = [
+  {
+    labelKey: "sidebar.core",
+    items: [
+      { href: "/pos", labelKey: "sidebar.pos_screen", icon: ShoppingBag, roles: ALL, exact: true },
+      { href: "/orders", labelKey: "sidebar.orders", icon: PackageCheck, roles: ALL },
+      { href: "/home", labelKey: "sidebar.dashboard", icon: LayoutGrid, roles: ALL, exact: true },
+    ],
+  },
+  {
+    labelKey: "sidebar.management",
+    items: [
+      { href: "/inventory", labelKey: "sidebar.inventory_management", icon: Package, roles: ALL },
+      { href: "/customers", labelKey: "sidebar.customers_management", icon: Users, roles: ALL },
+      { href: "/debts", labelKey: "sidebar.debts", icon: HandCoins, roles: ALL },
+      {
+        href: "/repairs",
+        labelKey: "sidebar.repairs",
+        icon: Wrench,
+        roles: ADMIN_REPAIR,
+        excludes: ["/repairs/purchases", "/repairs/stats"],
+      },
+      { href: "/repairs/purchases", labelKey: "sidebar.repair_purchases", icon: ScanLine, roles: ADMIN_REPAIR },
+      { href: "/repairs/stats", labelKey: "sidebar.repair_stats", icon: ChartColumn, roles: ADMIN_REPAIR },
+    ],
+  },
+  {
+    labelKey: "sidebar.purchases_management",
+    items: [
+      { href: "/suppliers", labelKey: "sidebar.suppliers", icon: Truck, roles: ALL },
+      { href: "/purchases", labelKey: "sidebar.direct_purchases", icon: PackagePlus, roles: ALL },
+    ],
+  },
+  {
+    labelKey: "sidebar.financial_management",
+    items: [
+      { href: "/income", labelKey: "sidebar.income", icon: Banknote, roles: ADMIN_REPAIR },
+      { href: "/expenses", labelKey: "sidebar.expenses", icon: Landmark, roles: ADMIN_REPAIR },
+    ],
+  },
+  {
+    labelKey: "sidebar.analytics",
+    items: [
+      { href: "/stats", labelKey: "sidebar.stats", icon: BarChart, roles: ADMIN_REPAIR },
+      { href: "/reports/history", labelKey: "sidebar.sales_history", icon: History, roles: ADMIN_REPAIR },
+      { href: "/reports", labelKey: "reports.ai_reports", icon: Bot, roles: ADMIN_REPAIR, exact: true },
+      // Saved AI reports: the page existed but nothing linked to it.
+      { href: "/reports/ai-history", labelKey: "reports.history.title", icon: FileStack, roles: ADMIN_REPAIR },
+      { href: "/product-discovery", labelKey: "home.links.product_discovery.title", icon: Telescope, roles: ALL },
+    ],
+  },
+];
 
 const SidebarLabel = ({ children }: { children: React.ReactNode }) => (
-    <p className="px-4 pt-4 pb-2 text-xs font-semibold text-muted-foreground tracking-wider uppercase">
-        {children}
-    </p>
+  <p className="px-3 pb-1.5 pt-4 text-xs font-semibold uppercase tracking-wider text-muted-foreground rtl:tracking-normal">
+    {children}
+  </p>
 );
 
 export function MainLayout({ children }: { children: React.ReactNode }) {
-  const { user, logout } = useAuth();
-  const router = useRouter();
+  const { user } = useAuth();
   const pathname = usePathname();
   const { t } = useTranslation();
+  const role = user?.posRole;
 
-  const handleLogout = async () => {
-    await logout();
-    router.push('/login');
-    router.refresh();
+  const isActive = (item: NavItem) => {
+    if (item.exact) return pathname === item.href;
+    if (!(pathname === item.href || pathname.startsWith(`${item.href}/`))) return false;
+    return !item.excludes?.some((p) => pathname.startsWith(p));
   };
 
-  const getInitials = (name: string | null | undefined) => {
-    if (!name) return 'U';
-    return name.split(' ').map(n => n[0]).slice(0,2).join('').toUpperCase();
-  };
-  
-  const getTrialStatus = () => {
-      if (user?.subscriptionStatus === 'TRIAL' && user.trialEndsAt) {
-          const daysLeft = differenceInDays(new Date(user.trialEndsAt), new Date());
-          if (daysLeft > 0) {
-              return `${daysLeft} trial days left`;
-          } else if (daysLeft === 0) {
-              return "Trial ends today";
-          }
-      }
-      return null;
-  }
-
-  const trialStatus = getTrialStatus();
-  const userRole = user?.role;
+  const sections = NAV.map((s) => ({
+    ...s,
+    items: s.items.filter((i) => role && i.roles.includes(role)),
+  })).filter((s) => s.items.length > 0);
 
   return (
     <SidebarProvider>
       <Sidebar collapsible="offcanvas">
         <SidebarRail />
-        <SidebarHeader>
-            <Icons.logo className="h-20 w-20 self-center text-primary" />
+        <SidebarHeader className="px-4 pb-2 pt-5">
+          <Link href="/pos" aria-label={t("sidebar.brand")} className="flex items-center gap-2">
+            <BlinkWordmark className="h-8 w-auto" />
+            <span className="rounded-full bg-accent px-2 py-0.5 text-[10px] font-semibold uppercase text-primary rtl:tracking-normal">
+              POS
+            </span>
+          </Link>
         </SidebarHeader>
         <SidebarSeparator className="my-2" />
 
-        <SidebarContent>
+        <SidebarContent className="px-2">
           <SidebarMenu>
-
-             <SidebarLabel>Core</SidebarLabel>
-             <SidebarMenuItem>
-              <SidebarMenuButton asChild isActive={pathname === '/pos'} tooltip={t('sidebar.pos_screen')}>
-                <Link href="/pos">
-                  <ShoppingBag />
-                  {t('sidebar.pos_screen')}
-                </Link>
-              </SidebarMenuButton>
-            </SidebarMenuItem>
-            <SidebarMenuItem>
-              <SidebarMenuButton asChild isActive={pathname === '/home'} tooltip={t('sidebar.dashboard')}>
-                <Link href="/home">
-                  <LayoutGrid />
-                  {t('sidebar.dashboard')}
-                </Link>
-              </SidebarMenuButton>
-            </SidebarMenuItem>
-
-            <SidebarSeparator className="my-4" />
-
-            <SidebarLabel>Management</SidebarLabel>
-            {['ADMIN', 'CASHIER', 'PHONE_REPAIR'].includes(userRole || '') && (
-              <SidebarMenuItem>
-                <SidebarMenuButton asChild isActive={pathname.startsWith('/inventory')} tooltip={t('sidebar.inventory_management')}>
-                  <Link href="/inventory">
-                    <Package />
-                    {t('sidebar.inventory_management')}
-                  </Link>
-                </SidebarMenuButton>
-              </SidebarMenuItem>
-            )}
-            {['ADMIN', 'CASHIER', 'PHONE_REPAIR'].includes(userRole || '') && (
-              <SidebarMenuItem>
-                <SidebarMenuButton asChild isActive={pathname.startsWith('/customers')} tooltip={t('sidebar.customers_management')}>
-                     <Link href="/customers">
-                        <Users />
-                        {t('sidebar.customers_management')}
-                    </Link>
-                </SidebarMenuButton>
-              </SidebarMenuItem>
-            )}
-            {['ADMIN', 'CASHIER', 'PHONE_REPAIR'].includes(userRole || '') && (
-              <SidebarMenuItem>
-                <SidebarMenuButton asChild isActive={pathname.startsWith('/debts')} tooltip={t('sidebar.debts')}>
-                     <Link href="/debts">
-                        <HandCoins />
-                        {t('sidebar.debts')}
-                    </Link>
-                </SidebarMenuButton>
-              </SidebarMenuItem>
-            )}
-            
-            {['PHONE_REPAIR'].includes(userRole || '') && (
-                 <SidebarMenuItem>
-                    <SidebarMenuButton asChild isActive={pathname.startsWith('/repairs') && !pathname.startsWith('/repairs/purchases') && !pathname.startsWith('/repairs/stats')} tooltip={t('sidebar.repairs')}>
-                        <Link href="/repairs">
-                        <Wrench />
-                        {t('sidebar.repairs')}
+            {sections.map((section, i) => (
+              <div key={section.labelKey ?? i}>
+                {i > 0 && <SidebarSeparator className="my-2" />}
+                {section.labelKey && <SidebarLabel>{t(section.labelKey as never)}</SidebarLabel>}
+                {section.items.map((item) => {
+                  const Icon = item.icon;
+                  const label = t(item.labelKey as never);
+                  return (
+                    <SidebarMenuItem key={item.href}>
+                      <SidebarMenuButton asChild isActive={isActive(item)} tooltip={label}>
+                        <Link href={item.href}>
+                          <Icon />
+                          {label}
+                          {item.href === "/orders" && <OrdersNavBadge />}
                         </Link>
-                    </SidebarMenuButton>
-                </SidebarMenuItem>
-            )}
-            {['PHONE_REPAIR'].includes(userRole || '') && (
-                 <SidebarMenuItem>
-                    <SidebarMenuButton asChild isActive={pathname.startsWith('/repairs/purchases')} tooltip={t('sidebar.repair_purchases')}>
-                        <Link href="/repairs/purchases">
-                        <ScanLine />
-                        {t('sidebar.repair_purchases')}
-                        </Link>
-                    </SidebarMenuButton>
-                </SidebarMenuItem>
-            )}
-            {['PHONE_REPAIR'].includes(userRole || '') && (
-                 <SidebarMenuItem>
-                    <SidebarMenuButton asChild isActive={pathname.startsWith('/repairs/stats')} tooltip={t('sidebar.repair_stats')}>
-                        <Link href="/repairs/stats">
-                        <ChartColumn />
-                        {t('sidebar.repair_stats')}
-                        </Link>
-                    </SidebarMenuButton>
-                </SidebarMenuItem>
-            )}
-
-            {['ADMIN', 'CASHIER', 'PHONE_REPAIR'].includes(userRole || '') && (
-              <>
-                <SidebarSeparator className="my-4" />
-                <SidebarLabel>{t('sidebar.purchases_management')}</SidebarLabel>
-                <SidebarMenuItem>
-                    <SidebarMenuButton asChild isActive={pathname.startsWith('/suppliers')} tooltip={t('sidebar.suppliers')}>
-                        <Link href="/suppliers">
-                            <Truck />
-                            {t('sidebar.suppliers')}
-                        </Link>
-                    </SidebarMenuButton>
-                </SidebarMenuItem>
-                <SidebarMenuItem>
-                    <SidebarMenuButton asChild isActive={pathname.startsWith('/purchases')} tooltip={t('sidebar.direct_purchases')}>
-                        <Link href="/purchases">
-                            <PackagePlus />
-                            {t('sidebar.direct_purchases')}
-                        </Link>
-                    </SidebarMenuButton>
-                </SidebarMenuItem>
-              </>
-            )}
-
-            {['ADMIN', 'PHONE_REPAIR'].includes(userRole || '') && (
-              <>
-                <SidebarSeparator className="my-4" />
-                <SidebarLabel>{t('sidebar.financial_management')}</SidebarLabel>
-                <SidebarMenuItem>
-                    <SidebarMenuButton asChild isActive={pathname.startsWith('/income')} tooltip={t('sidebar.income')}>
-                        <Link href="/income">
-                        <Banknote />
-                        {t('sidebar.income')}
-                        </Link>
-                    </SidebarMenuButton>
-                </SidebarMenuItem>
-                <SidebarMenuItem>
-                    <SidebarMenuButton asChild isActive={pathname.startsWith('/expenses')} tooltip={t('sidebar.expenses')}>
-                        <Link href="/expenses">
-                        <Landmark />
-                        {t('sidebar.expenses')}
-                        </Link>
-                    </SidebarMenuButton>
-                </SidebarMenuItem>
-              </>
-            )}
-
-            <SidebarSeparator className="my-4" />
-
-            <SidebarLabel>Analytics</SidebarLabel>
-             {['ADMIN', 'PHONE_REPAIR'].includes(userRole || '') && (
-                <>
-                 <SidebarMenuItem>
-                    <SidebarMenuButton asChild isActive={pathname.startsWith('/stats')} tooltip={t('sidebar.stats')}>
-                        <Link href="/stats">
-                        <BarChart />
-                        {t('sidebar.stats')}
-                        </Link>
-                    </SidebarMenuButton>
-                </SidebarMenuItem>
-                <SidebarMenuItem>
-                    <SidebarMenuButton asChild isActive={pathname.startsWith('/reports/history')} tooltip={t('sidebar.sales_history')}>
-                        <Link href="/reports/history">
-                            <History />
-                            {t('sidebar.sales_history')}
-                        </Link>
-                    </SidebarMenuButton>
-                </SidebarMenuItem>
-                <SidebarMenuItem>
-                    <SidebarMenuButton asChild isActive={pathname === '/reports'} tooltip={t('reports.ai_reports')}>
-                        <Link href="/reports">
-                            <Bot />
-                            {t('reports.ai_reports')}
-                        </Link>
-                    </SidebarMenuButton>
-                </SidebarMenuItem>
-                {/* Saved AI reports. The page existed and worked, but nothing
-                    linked to it, so it was only reachable by typing the URL. */}
-                <SidebarMenuItem>
-                    <SidebarMenuButton asChild isActive={pathname.startsWith('/reports/ai-history')} tooltip={t('reports.history.title')}>
-                        <Link href="/reports/ai-history">
-                            <FileStack />
-                            {t('reports.history.title')}
-                        </Link>
-                    </SidebarMenuButton>
-                </SidebarMenuItem>
-                </>
-            )}
-             {['ADMIN', 'CASHIER', 'PHONE_REPAIR'].includes(userRole || '') && (
-              <SidebarMenuItem>
-                <SidebarMenuButton asChild isActive={pathname.startsWith('/product-discovery')} tooltip={t('home.links.product_discovery.title')}>
-                  <Link href="/product-discovery">
-                    <Telescope />
-                    {t('home.links.product_discovery.title')}
-                  </Link>
-                </SidebarMenuButton>
-              </SidebarMenuItem>
-             )}
+                      </SidebarMenuButton>
+                    </SidebarMenuItem>
+                  );
+                })}
+              </div>
+            ))}
           </SidebarMenu>
         </SidebarContent>
-        <SidebarFooter>
-           {trialStatus && (
-               <div className="p-2">
-                   <Button variant="outline" className="w-full h-auto py-2" asChild>
-                       <Link href="/billing">
-                        <div className="flex flex-col items-center text-center">
-                            <span className="text-xs font-semibold">{trialStatus}</span>
-                            <span className="text-xs text-primary">Upgrade to Pro</span>
-                        </div>
-                       </Link>
-                   </Button>
-               </div>
-           )}
-        </SidebarFooter>
       </Sidebar>
       {/* `min-w-0` stops one wide child (a table, a tab strip) from stretching
           the whole page past the screen on a phone. */}
       <SidebarInset className="min-w-0">
-        <header className="flex h-14 items-center gap-2 border-b bg-muted/40 px-3 sm:gap-4 sm:px-6 sticky top-0 z-30">
-          <SidebarTrigger/>
+        <header className="sticky top-0 z-30 flex h-14 items-center gap-2 border-b bg-card/90 px-3 backdrop-blur sm:gap-4 sm:px-6">
+          <SidebarTrigger />
           <Breadcrumbs />
-          <div className="flex-1 flex items-center justify-end gap-2">
+          <div className="flex flex-1 items-center justify-end gap-1 sm:gap-2">
+            {user && <StoreSwitcher user={user} />}
+            {user && <OrdersHeaderLink />}
+            <LanguageSwitcher />
             <ThemeToggle />
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button variant="ghost" className="w-auto justify-start gap-2 p-1 h-auto rounded-full">
-                  <Avatar className="h-8 w-8">
-                    <AvatarFallback>{getInitials(user?.name)}</AvatarFallback>
-                  </Avatar>
-                  <div className="hidden sm:flex flex-col text-sm text-left overflow-hidden">
-                      <span className="font-medium truncate">{user?.name || user?.email}</span>
-                  </div>
-                   {user?.subscriptionStatus === 'ACTIVE' && <Badge variant="secondary" className="hidden sm:inline-flex text-green-500">PRO</Badge>}
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent className="w-56 mt-2" align="end">
-                <DropdownMenuLabel>{t('user.myAccount')}</DropdownMenuLabel>
-                <DropdownMenuSeparator />
-                <DropdownMenuItem onClick={() => router.push('/settings/profile')}>
-                  <User className="mr-2 h-4 w-4" />
-                  <span>{t('user.profile')}</span>
-                </DropdownMenuItem>
-                 <DropdownMenuItem onClick={() => router.push('/settings')}>
-                  <Settings className="mr-2 h-4 w-4" />
-                  <span>{t('sidebar.settings')}</span>
-                </DropdownMenuItem>
-                {userRole === 'ADMIN' && (
-                    <>
-                    <DropdownMenuItem onClick={() => router.push('/settings/users')}>
-                        <Contact className="mr-2 h-4 w-4" />
-                        <span>{t('sidebar.staff_accounts')}</span>
-                    </DropdownMenuItem>
-                     <DropdownMenuItem onClick={() => router.push('/settings/invoice')}>
-                        <FileText className="mr-2 h-4 w-4" />
-                        <span>Invoice Settings</span>
-                    </DropdownMenuItem>
-                    </>
-                )}
-                <DropdownMenuItem onClick={() => router.push('/billing')}>
-                  <CreditCard className="mr-2 h-4 w-4" />
-                  <span>Billing</span>
-                </DropdownMenuItem>
-                <DropdownMenuSeparator />
-                <DropdownMenuItem onClick={handleLogout}>
-                  <LogOut className="mr-2 h-4 w-4" />
-                  <span>{t('user.logout')}</span>
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
+            {user && <LockButton />}
+            {user && <UserMenu user={user} />}
           </div>
         </header>
         {children}

@@ -1,117 +1,162 @@
-
 import i18n from 'i18next';
 import { initReactI18next } from 'react-i18next';
 
-// --- English Translations ---
-import commonEN from '@/locales/en/common.json';
-import sidebarEN from '@/locales/en/sidebar.json';
-import homeEN from '@/locales/en/home.json';
-import authEN from '@/locales/en/auth.json';
-import posEN from '@/locales/en/pos.json';
-import inventoryEN from '@/locales/en/inventory.json';
-import suppliersEN from '@/locales/en/suppliers.json';
-import customersEN from '@/locales/en/customers.json';
-import reportsEN from '@/locales/en/reports.json';
-import statsEN from '@/locales/en/stats.json';
-import settingsEN from '@/locales/en/settings.json';
-import repairsEN from '@/locales/en/repairs.json';
-import expensesEN from '@/locales/en/expenses.json';
-import incomeEN from '@/locales/en/income.json';
-import purchasesEN from '@/locales/en/purchases.json';
-import debtsEN from '@/locales/en/debts.json';
-import repairPurchasesEN from '@/locales/en/repair-purchases.json';
-import repairPrintEN from '@/locales/en/repair-print.json';
+import { isSupportedLanguage, type AppLanguage } from '@/lib/languages';
+export { SUPPORTED_LANGUAGES, isSupportedLanguage, type AppLanguage } from '@/lib/languages';
 
-// --- Arabic Translations ---
-import commonAR from '@/locales/ar/common.json';
-import sidebarAR from '@/locales/ar/sidebar.json';
-import homeAR from '@/locales/ar/home.json';
+// --- en ---
+import authEN from '@/locales/en/auth.json';
+import commonEN from '@/locales/en/common.json';
+import customersEN from '@/locales/en/customers.json';
+import debtsEN from '@/locales/en/debts.json';
+import expensesEN from '@/locales/en/expenses.json';
+import homeEN from '@/locales/en/home.json';
+import incomeEN from '@/locales/en/income.json';
+import inventoryEN from '@/locales/en/inventory.json';
+import ordersEN from '@/locales/en/orders.json';
+import posEN from '@/locales/en/pos.json';
+import purchasesEN from '@/locales/en/purchases.json';
+import repairPrintEN from '@/locales/en/repair-print.json';
+import repairPurchasesEN from '@/locales/en/repair-purchases.json';
+import repairsEN from '@/locales/en/repairs.json';
+import reportsEN from '@/locales/en/reports.json';
+import settingsEN from '@/locales/en/settings.json';
+import sidebarEN from '@/locales/en/sidebar.json';
+import statsEN from '@/locales/en/stats.json';
+import suppliersEN from '@/locales/en/suppliers.json';
+
+// --- fr ---
+import authFR from '@/locales/fr/auth.json';
+import commonFR from '@/locales/fr/common.json';
+import customersFR from '@/locales/fr/customers.json';
+import debtsFR from '@/locales/fr/debts.json';
+import expensesFR from '@/locales/fr/expenses.json';
+import homeFR from '@/locales/fr/home.json';
+import incomeFR from '@/locales/fr/income.json';
+import inventoryFR from '@/locales/fr/inventory.json';
+import ordersFR from '@/locales/fr/orders.json';
+import posFR from '@/locales/fr/pos.json';
+import purchasesFR from '@/locales/fr/purchases.json';
+import repairPrintFR from '@/locales/fr/repair-print.json';
+import repairPurchasesFR from '@/locales/fr/repair-purchases.json';
+import repairsFR from '@/locales/fr/repairs.json';
+import reportsFR from '@/locales/fr/reports.json';
+import settingsFR from '@/locales/fr/settings.json';
+import sidebarFR from '@/locales/fr/sidebar.json';
+import statsFR from '@/locales/fr/stats.json';
+import suppliersFR from '@/locales/fr/suppliers.json';
+
+// --- ar ---
 import authAR from '@/locales/ar/auth.json';
-import posAR from '@/locales/ar/pos.json';
-import inventoryAR from '@/locales/ar/inventory.json';
-import suppliersAR from '@/locales/ar/suppliers.json';
+import commonAR from '@/locales/ar/common.json';
 import customersAR from '@/locales/ar/customers.json';
-import reportsAR from '@/locales/ar/reports.json';
-import statsAR from '@/locales/ar/stats.json';
-import settingsAR from '@/locales/ar/settings.json';
-import repairsAR from '@/locales/ar/repairs.json';
-import expensesAR from '@/locales/ar/expenses.json';
-import incomeAR from '@/locales/ar/income.json';
-import purchasesAR from '@/locales/ar/purchases.json';
 import debtsAR from '@/locales/ar/debts.json';
-import repairPurchasesAR from '@/locales/ar/repair-purchases.json';
+import expensesAR from '@/locales/ar/expenses.json';
+import homeAR from '@/locales/ar/home.json';
+import incomeAR from '@/locales/ar/income.json';
+import inventoryAR from '@/locales/ar/inventory.json';
+import ordersAR from '@/locales/ar/orders.json';
+import posAR from '@/locales/ar/pos.json';
+import purchasesAR from '@/locales/ar/purchases.json';
 import repairPrintAR from '@/locales/ar/repair-print.json';
+import repairPurchasesAR from '@/locales/ar/repair-purchases.json';
+import repairsAR from '@/locales/ar/repairs.json';
+import reportsAR from '@/locales/ar/reports.json';
+import settingsAR from '@/locales/ar/settings.json';
+import sidebarAR from '@/locales/ar/sidebar.json';
+import statsAR from '@/locales/ar/stats.json';
+import suppliersAR from '@/locales/ar/suppliers.json';
 
 const resources = {
   en: {
     translation: {
-      ...commonEN,
-      ...sidebarEN,
-      ...homeEN,
       ...authEN,
-      ...posEN,
-      ...inventoryEN,
-      ...suppliersEN,
+      ...commonEN,
       ...customersEN,
-      ...reportsEN,
-      ...statsEN,
-      ...settingsEN,
-      ...repairsEN,
-      ...expensesEN,
-      ...incomeEN,
-      ...purchasesEN,
       ...debtsEN,
-      ...repairPurchasesEN,
+      ...expensesEN,
+      ...homeEN,
+      ...incomeEN,
+      ...inventoryEN,
+      ...ordersEN,
+      ...posEN,
+      ...purchasesEN,
       ...repairPrintEN,
+      ...repairPurchasesEN,
+      ...repairsEN,
+      ...reportsEN,
+      ...settingsEN,
+      ...sidebarEN,
+      ...statsEN,
+      ...suppliersEN,
+    },
+  },
+  fr: {
+    translation: {
+      ...authFR,
+      ...commonFR,
+      ...customersFR,
+      ...debtsFR,
+      ...expensesFR,
+      ...homeFR,
+      ...incomeFR,
+      ...inventoryFR,
+      ...ordersFR,
+      ...posFR,
+      ...purchasesFR,
+      ...repairPrintFR,
+      ...repairPurchasesFR,
+      ...repairsFR,
+      ...reportsFR,
+      ...settingsFR,
+      ...sidebarFR,
+      ...statsFR,
+      ...suppliersFR,
     },
   },
   ar: {
     translation: {
-      ...commonAR,
-      ...sidebarAR,
-      ...homeAR,
       ...authAR,
-      ...posAR,
-      ...inventoryAR,
-      ...suppliersAR,
+      ...commonAR,
       ...customersAR,
-      ...reportsAR,
-      ...statsAR,
-      ...settingsAR,
-      ...repairsAR,
-      ...expensesAR,
-      ...incomeAR,
-      ...purchasesAR,
       ...debtsAR,
-      ...repairPurchasesAR,
+      ...expensesAR,
+      ...homeAR,
+      ...incomeAR,
+      ...inventoryAR,
+      ...ordersAR,
+      ...posAR,
+      ...purchasesAR,
       ...repairPrintAR,
+      ...repairPurchasesAR,
+      ...repairsAR,
+      ...reportsAR,
+      ...settingsAR,
+      ...sidebarAR,
+      ...statsAR,
+      ...suppliersAR,
     },
   },
 };
 
-const getInitialLanguage = () => {
-    if (typeof window !== 'undefined') {
-        const storedLang = localStorage.getItem('language');
-        if (storedLang === 'en' || storedLang === 'ar') {
-            return storedLang;
-        }
-    }
-    return 'en';
-}
+const getInitialLanguage = (): AppLanguage => {
+  if (typeof window !== 'undefined') {
+    const storedLang = localStorage.getItem('language');
+    if (isSupportedLanguage(storedLang)) return storedLang;
+  }
+  return 'en';
+};
 
-
-i18n
-  .use(initReactI18next)
-  .init({
-    resources,
-    lng: getInitialLanguage(), // default language
-    fallbackLng: 'en',
-    interpolation: {
-      escapeValue: false, // react already safes from xss
-    },
-    react: {
-        useSuspense: false, // this is important for server-side rendering
-    }
-  });
+i18n.use(initReactI18next).init({
+  resources,
+  lng: getInitialLanguage(), // default language
+  fallbackLng: 'en',
+  interpolation: {
+    escapeValue: false, // react already safes from xss
+  },
+  react: {
+    useSuspense: false, // this is important for server-side rendering
+  },
+});
 
 export default i18n;

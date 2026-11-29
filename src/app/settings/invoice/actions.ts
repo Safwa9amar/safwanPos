@@ -1,16 +1,37 @@
 "use server";
 
-import prisma from "@/lib/prisma";
-import { getSession } from "@/lib/auth";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
+import { blinkFetch } from "@/lib/blink/client";
+import { apiMessage } from "@/lib/blink/finance";
+import { getSession } from "@/lib/blink/session";
+import type { ApiSettings, CompanyProfile } from "@/lib/blink/types/settings";
+
 /**
- * The company details printed on the tenant's receipts and invoices.
- *
- * Scoped on the tenant so staff print the shop owner's letterhead, and so the
- * profile cannot be read or rewritten by passing someone else's id — which is
- * what the previous `userId` argument allowed.
+ * `GET /pos/settings` → the view model the invoice form and print templates use.
+ * Not exported: a "use server" module may only export async server actions.
+ */
+function toCompanyProfile({ store, settings }: ApiSettings): CompanyProfile {
+    return {
+        name: store.name,
+        logoUrl: store.logo,
+        phone: store.phone,
+        address: settings.address ?? null,
+        email: settings.email ?? null,
+        website: settings.website ?? null,
+        taxId1Label: settings.tax_id1_label ?? null,
+        taxId1Value: settings.tax_id1_value ?? null,
+        taxId2Label: settings.tax_id2_label ?? null,
+        taxId2Value: settings.tax_id2_value ?? null,
+        invoiceTitle: settings.invoice_title ?? null,
+        invoiceFooter: settings.invoice_footer ?? null,
+    };
+}
+
+/**
+ * The company details printed on the store's receipts and invoices. The store comes from the
+ * session token, so staff print the owner's letterhead and nobody can read another store's.
  */
 export async function getCompanyProfile() {
     const session = await getSession();
@@ -19,21 +40,16 @@ export async function getCompanyProfile() {
     }
 
     try {
-        const profile = await prisma.companyProfile.findUnique({
-            where: { userId: session.tenantId },
-        });
+        const profile = toCompanyProfile(await blinkFetch<ApiSettings>("/pos/settings"));
         return { profile };
     } catch (error) {
-        console.error("Failed to fetch company profile:", error);
-        return { error: "Could not load company profile." };
+        return { error: apiMessage(error, "Could not load company profile.") };
     }
 }
 
+// Name, logo and phone are the Blink store's own — edited in the Blink app, not here.
 const ProfileSchema = z.object({
-    name: z.string().optional(),
-    logoUrl: z.string().url().optional().or(z.literal('')),
     address: z.string().optional(),
-    phone: z.string().optional(),
     email: z.string().email().optional().or(z.literal('')),
     website: z.string().url().optional().or(z.literal('')),
     taxId1Label: z.string().optional(),
@@ -44,33 +60,38 @@ const ProfileSchema = z.object({
     invoiceFooter: z.string().optional(),
 });
 
-
 export async function upsertCompanyProfile(formData: FormData) {
     const session = await getSession();
     if (!session) {
         return { error: "You are not signed in." };
     }
 
-    const data = Object.fromEntries(formData.entries());
-    const validated = ProfileSchema.safeParse(data);
-
+    // An omitted field is "clear it": the form only appends non-empty values.
+    const raw = Object.fromEntries(formData.entries());
+    const validated = ProfileSchema.safeParse(raw);
     if (!validated.success) {
         return { errors: validated.error.flatten().fieldErrors };
     }
+    const v = validated.data;
 
     try {
-        const profile = await prisma.companyProfile.upsert({
-            where: { userId: session.tenantId },
-            update: validated.data,
-            create: {
-                ...validated.data,
-                userId: session.tenantId,
+        const out = await blinkFetch<ApiSettings>("/pos/settings", {
+            method: "PUT",
+            body: {
+                address: v.address ?? "",
+                email: v.email ?? "",
+                website: v.website ?? "",
+                tax_id1_label: v.taxId1Label ?? "",
+                tax_id1_value: v.taxId1Value ?? "",
+                tax_id2_label: v.taxId2Label ?? "",
+                tax_id2_value: v.taxId2Value ?? "",
+                invoice_title: v.invoiceTitle ?? "",
+                invoice_footer: v.invoiceFooter ?? "",
             },
         });
         revalidatePath('/settings/invoice');
-        return { success: true, profile };
+        return { success: true, profile: toCompanyProfile(out) };
     } catch (error) {
-        console.error("Error upserting company profile:", error);
-        return { error: "Failed to save settings." };
+        return { error: apiMessage(error, "Failed to save settings.") };
     }
 }

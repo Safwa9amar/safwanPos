@@ -75,5 +75,10 @@
     "debts.paid": "Paid",
     "debts.openingBalance": "Opening balance",
     "debts.unpaidItems": "Unpaid items",
-    "debts.statementFooter": "Please contact us if anything on this statement looks wrong. Thank you for your business."
+    "debts.statementFooter": "Please contact us if anything on this statement looks wrong. Thank you for your business.",
+    "debts.statementFrom": "From",
+    "debts.statementTo": "To",
+    "debts.applyRange": "Apply",
+    "debts.clearRange": "Clear dates",
+    "debts.closingBalance": "Totals and closing balance"
 }

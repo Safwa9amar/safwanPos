@@ -1,10 +1,9 @@
-
 import { AuthGuard } from "@/components/auth-guard";
 import { MainLayout } from "@/components/main-layout";
 import { getCustomers } from "./actions";
 import { CustomersPageClient } from "@/components/customers/customers-page-client";
 import { redirect } from "next/navigation";
-import { getSession } from "@/lib/auth";
+import { getSession } from "@/lib/blink/session";
 
 export default async function CustomersPage() {
   const session = await getSession();

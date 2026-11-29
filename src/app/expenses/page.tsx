@@ -1,11 +1,9 @@
-
 import { AuthGuard } from "@/components/auth-guard";
 import { MainLayout } from "@/components/main-layout";
-import { getExpenses, getExpenseCategories } from "./actions";
+import { getExpenses, getExpenseCategories, getPersonTotals } from "./actions";
 import { ExpensesPageClient } from "@/components/expenses/expenses-page-client";
 import { redirect } from "next/navigation";
-import { getSession } from "@/lib/auth";
-import { getPersonTotals } from "@/lib/person-names";
+import { getSession } from "@/lib/blink/session";
 
 export default async function ExpensesPage() {
   const session = await getSession();
@@ -16,7 +14,7 @@ export default async function ExpensesPage() {
   const [expensesResult, categoriesResult, people] = await Promise.all([
     getExpenses(),
     getExpenseCategories(),
-    getPersonTotals(session.tenantId),
+    getPersonTotals(),
   ]);
 
   const error = expensesResult.error || categoriesResult.error;

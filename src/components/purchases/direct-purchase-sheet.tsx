@@ -2,7 +2,7 @@
 "use client";
 
 import { useState } from "react";
-import { Product } from "@prisma/client";
+import type { ProductOption } from "@/lib/blink/types/suppliers";
 import { useTranslation } from "react-i18next";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription, SheetFooter } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
@@ -17,7 +17,7 @@ import { Textarea } from "../ui/textarea";
 interface DirectPurchaseSheetProps {
     isOpen: boolean;
     onOpenChange: (open: boolean) => void;
-    products: Product[];
+    products: ProductOption[];
 }
 
 export function DirectPurchaseSheet({ isOpen, onOpenChange, products }: DirectPurchaseSheetProps) {

@@ -8,9 +8,9 @@ import { LanguageProvider, useLanguage } from "@/context/language-context";
 import { NavigationProvider } from "@/context/navigation-context";
 import { SoundProvider } from "@/context/sound-context";
 import { ThemeProvider } from "@/context/theme-context";
-import { Background } from "@/components/background";
 import { ProductExpirationNotifier } from "@/components/product-expiration-notifier";
 import { Toaster } from "@/components/ui/toaster";
+import type { AuthUser } from "@/lib/blink/types/core";
 
 /**
  * Keeps `<html lang/dir>` and the body font in sync AFTER hydration.
@@ -31,7 +31,11 @@ export const AppWithDirection = ({
     document.documentElement.lang = language;
     document.documentElement.dir = dir;
     const bodyClass = language === "ar" ? "font-cairo" : "font-inter";
-    document.body.className = `h-full ${bodyClass}`;
+    // Keep the next/font variable classes the server rendered on <body>.
+    const fontVars = Array.from(document.body.classList).filter((c) =>
+      /^__variable_/.test(c)
+    );
+    document.body.className = ["h-full", bodyClass, ...fontVars].join(" ");
   }, [language, dir]);
 
   return <>{children}</>;
@@ -83,8 +87,10 @@ function useRadixPointerEventsWorkaround() {
  */
 export function Providers({
   children,
+  initialUser = null,
 }: Readonly<{
   children: React.ReactNode;
+  initialUser?: AuthUser | null;
 }>) {
   useRadixPointerEventsWorkaround();
 
@@ -94,10 +100,9 @@ export function Providers({
         <AppWithDirection>
           <NavigationProvider>
             <CurrencyProvider>
-              <AuthProvider>
+              <AuthProvider initialUser={initialUser}>
                 <SoundProvider>
                   <ProductExpirationNotifier />
-                  <Background />
                   {children}
                   <Toaster />
                 </SoundProvider>

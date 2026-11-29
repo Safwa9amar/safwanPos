@@ -66,8 +66,8 @@ export function ImportDialog({ isOpen, onOpenChange }: ImportDialogProps) {
         const result = await importProducts(data);
         if (result.success) {
             setStatus('completed');
-            setProcessedCount(result.processed);
-            setErrorDetails(result.errors);
+            setProcessedCount(result.processed ?? 0);
+            setErrorDetails(result.errors ?? []);
         } else {
             setStatus('error');
             setErrorDetails([{row: 0, error: result.error || 'An unknown error occurred during upload.'}]);
@@ -135,7 +135,7 @@ export function ImportDialog({ isOpen, onOpenChange }: ImportDialogProps) {
               <ul className="list-disc pl-4">
                 <li>costPrice (number)</li>
                 <li>minStock (number; 0 turns the low stock alert off, omit the column to keep the current level)</li>
-                <li>unit (EACH, KG, G, L, ML)</li>
+                <li>unit (EACH, KG, G, L, ML, M, BOX, PACK)</li>
                 <li>image (URL string)</li>
               </ul>
               <p className="mt-2">An exported file uses exactly these columns, so you can export, edit and import it back.</p>

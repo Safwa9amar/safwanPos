@@ -3,7 +3,9 @@
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
-import { CompanyProfile } from "@prisma/client";
+import type { CompanyProfile } from "@/lib/blink/types/settings";
+import { Info } from "lucide-react";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -16,10 +18,7 @@ import { useAuth } from "@/context/auth-context";
 import { Separator } from "@/components/ui/separator";
 
 const ProfileSchema = z.object({
-    name: z.string().optional(),
-    logoUrl: z.string().url().optional().or(z.literal('')),
     address: z.string().optional(),
-    phone: z.string().optional(),
     email: z.string().email().optional().or(z.literal('')),
     website: z.string().url().optional().or(z.literal('')),
     taxId1Label: z.string().optional(),
@@ -43,10 +42,7 @@ export function InvoiceSettingsForm({ initialProfile }: { initialProfile: Compan
   const form = useForm<FormValues>({
     resolver: zodResolver(ProfileSchema),
     defaultValues: {
-      name: initialProfile?.name ?? "",
-      logoUrl: initialProfile?.logoUrl ?? "",
       address: initialProfile?.address ?? "",
-      phone: initialProfile?.phone ?? "",
       email: initialProfile?.email ?? "",
       website: initialProfile?.website ?? "",
       taxId1Label: initialProfile?.taxId1Label ?? "",
@@ -62,7 +58,7 @@ export function InvoiceSettingsForm({ initialProfile }: { initialProfile: Compan
 
   const onSubmit = async (data: FormValues) => {
     if (!user) {
-        toast({ variant: "destructive", title: "Authentication Error" });
+        toast({ variant: "destructive", title: t('settings.invoice.authError') });
         return;
     }
     const formData = new FormData();
@@ -76,14 +72,14 @@ export function InvoiceSettingsForm({ initialProfile }: { initialProfile: Compan
 
     if (result.success) {
       toast({
-        title: "Settings Saved",
-        description: "Your invoice settings have been updated.",
+        title: t('settings.invoice.saved'),
+        description: t('settings.invoice.savedDescription'),
       });
     } else {
       toast({
         variant: "destructive",
-        title: "Error Saving Settings",
-        description: result.error || "An unknown error occurred.",
+        title: t('settings.invoice.saveFailed'),
+        description: result.error || t('errors.unknown'),
       });
     }
   };
@@ -91,72 +87,81 @@ export function InvoiceSettingsForm({ initialProfile }: { initialProfile: Compan
   return (
     <form onSubmit={handleSubmit(onSubmit)} className="space-y-8">
       <div>
-        <h3 className="text-lg font-medium">Company Information</h3>
+        <h3 className="text-lg font-medium">{t('settings.invoice.companyInfo')}</h3>
         <Separator className="my-2" />
         <div className="space-y-4 mt-4">
-            <div className="grid md:grid-cols-2 gap-4">
+            <Alert>
+                <Info className="h-4 w-4" />
+                <AlertDescription>{t('settings.invoice.storeFromBlink')}</AlertDescription>
+            </Alert>
+            <div className="grid md:grid-cols-3 gap-4">
                 <div className="space-y-2">
-                    <Label htmlFor="name">Company Name</Label>
-                    <Input id="name" {...register("name")} placeholder="Your Company LLC"/>
+                    <Label htmlFor="storeName">{t('settings.invoice.companyName')}</Label>
+                    <Input id="storeName" value={initialProfile?.name ?? ""} readOnly disabled />
                 </div>
                 <div className="space-y-2">
-                    <Label htmlFor="logoUrl">Logo URL</Label>
-                    <Input id="logoUrl" {...register("logoUrl")} placeholder="https://example.com/logo.png" />
+                    <Label htmlFor="storePhone">{t('settings.invoice.phone')}</Label>
+                    <Input id="storePhone" value={initialProfile?.phone ?? ""} readOnly disabled dir="ltr" />
+                </div>
+                <div className="space-y-2">
+                    <Label htmlFor="storeLogo">{t('settings.invoice.logo')}</Label>
+                    {initialProfile?.logoUrl ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img id="storeLogo" src={initialProfile.logoUrl} alt="" className="h-10 w-10 rounded object-cover" />
+                    ) : (
+                        <Input id="storeLogo" value="" readOnly disabled />
+                    )}
                 </div>
             </div>
             <div className="space-y-2">
-                <Label htmlFor="address">Address</Label>
-                <Textarea id="address" {...register("address")} placeholder="123 Main St, Anytown, USA 12345" />
+                <Label htmlFor="address">{t('settings.invoice.address')}</Label>
+                <Textarea id="address" {...register("address")} placeholder={t('settings.invoice.addressPlaceholder')} />
             </div>
-            <div className="grid md:grid-cols-3 gap-4">
+            <div className="grid md:grid-cols-2 gap-4">
                 <div className="space-y-2">
-                    <Label htmlFor="phone">Phone</Label>
-                    <Input id="phone" {...register("phone")} />
+                    <Label htmlFor="email">{t('settings.invoice.email')}</Label>
+                    <Input id="email" type="email" dir="ltr" {...register("email")} />
                 </div>
                 <div className="space-y-2">
-                    <Label htmlFor="email">Email</Label>
-                    <Input id="email" type="email" {...register("email")} />
-                </div>
-                <div className="space-y-2">
-                    <Label htmlFor="website">Website</Label>
-                    <Input id="website" {...register("website")} placeholder="https://yourcompany.com" />
+                    <Label htmlFor="website">{t('settings.invoice.website')}</Label>
+                    <Input id="website" dir="ltr" {...register("website")} placeholder="https://yourcompany.com" />
                 </div>
             </div>
         </div>
       </div>
       
        <div>
-        <h3 className="text-lg font-medium">Invoice Details</h3>
+        <h3 className="text-lg font-medium">{t('settings.invoice.invoiceDetails')}</h3>
         <Separator className="my-2" />
         <div className="space-y-4 mt-4">
             <div className="grid md:grid-cols-2 gap-4">
                  <div className="space-y-2">
-                    <Label htmlFor="invoiceTitle">Invoice Title</Label>
-                    <Input id="invoiceTitle" {...register("invoiceTitle")} placeholder="Invoice / Receipt" />
+                    <Label htmlFor="invoiceTitle">{t('settings.invoice.invoiceTitle')}</Label>
+                    <Input id="invoiceTitle" {...register("invoiceTitle")} placeholder={t('settings.invoice.invoiceTitlePlaceholder')} />
                 </div>
                 <div className="space-y-2">
-                    <Label htmlFor="invoiceFooter">Footer Text / Payment Terms</Label>
-                    <Textarea id="invoiceFooter" {...register("invoiceFooter")} placeholder="Thank you for your business. Payment due in 30 days."/>
-                </div>
-            </div>
-             <div className="grid md:grid-cols-2 gap-4">
-                <div className="space-y-2">
-                    <Label>Tax ID 1 Label</Label>
-                    <Input {...register("taxId1Label")} placeholder="e.g., VAT, TPS" />
-                </div>
-                <div className="space-y-2">
-                    <Label>Tax ID 1 Value</Label>
-                    <Input {...register("taxId1Value")} placeholder="Enter tax number" />
+                    <Label htmlFor="invoiceFooter">{t('settings.invoice.footer')}</Label>
+                    <Textarea id="invoiceFooter" {...register("invoiceFooter")} placeholder={t('settings.invoice.footerPlaceholder')}/>
                 </div>
             </div>
              <div className="grid md:grid-cols-2 gap-4">
                 <div className="space-y-2">
-                    <Label>Tax ID 2 Label</Label>
-                    <Input {...register("taxId2Label")} placeholder="e.g., GST, TVQ" />
+                    <Label>{t('settings.invoice.taxId1Label')}</Label>
+                    <Input {...register("taxId1Label")} placeholder={t('settings.invoice.taxLabelPlaceholder1')} />
                 </div>
                 <div className="space-y-2">
-                    <Label>Tax ID 2 Value</Label>
-                    <Input {...register("taxId2Value")} placeholder="Enter tax number" />
+                    <Label>{t('settings.invoice.taxId1Value')}</Label>
+                    <Input {...register("taxId1Value")} placeholder={t('settings.invoice.taxValuePlaceholder')} />
+                </div>
+            </div>
+             <div className="grid md:grid-cols-2 gap-4">
+                <div className="space-y-2">
+                    <Label>{t('settings.invoice.taxId2Label')}</Label>
+                    <Input {...register("taxId2Label")} placeholder={t('settings.invoice.taxLabelPlaceholder2')} />
+                </div>
+                <div className="space-y-2">
+                    <Label>{t('settings.invoice.taxId2Value')}</Label>
+                    <Input {...register("taxId2Value")} placeholder={t('settings.invoice.taxValuePlaceholder')} />
                 </div>
             </div>
         </div>

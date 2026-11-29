@@ -9,7 +9,7 @@ import Link from "next/link";
 import { formatTicket, repairCreditAsCharge } from "@/lib/repairs";
 import { useTranslation } from "@/hooks/use-translation";
 import { CustomerSheet } from "./customer-sheet";
-import { CustomerWithDetails } from "@/types";
+import type { CustomerWithDetails } from "@/lib/blink/types/customers";
 import { Separator } from "../ui/separator";
 import { useCurrency } from "@/hooks/use-currency";
 import { roundMoney } from "@/lib/money";
@@ -19,7 +19,6 @@ import { cn } from "@/lib/utils";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ScrollArea } from "../ui/scroll-area";
 import { format } from "date-fns";
-import { shortId } from "@/lib/short-id";
 import { useAuth } from "@/context/auth-context";
 import { ageCustomerDebt } from "@/lib/debt-aging";
 import { ReminderMenu } from "../debts/reminder-menu";
@@ -34,7 +33,8 @@ export function CustomerDetailPageClient({ initialCustomer, shopName }: { initia
   // leaving the old balance on screen after a payment.
   const customer = initialCustomer;
   const { user } = useAuth();
-  const isOwner = user?.role === 'ADMIN' || user?.role === 'PHONE_REPAIR';
+  // Old ADMIN + PHONE_REPAIR gate = owner / manager / repair (blink-server enforces it too).
+  const isOwner = user?.posRole === 'owner' || user?.posRole === 'manager' || user?.posRole === 'repair';
   const [isCustomerSheetOpen, setIsCustomerSheetOpen] = useState(false);
   const [isPaymentSheetOpen, setIsPaymentSheetOpen] = useState(false);
   const [isWriteOffOpen, setIsWriteOffOpen] = useState(false);
@@ -166,7 +166,7 @@ export function CustomerDetailPageClient({ initialCustomer, shopName }: { initia
                                 <CardHeader>
                                     <div className="flex justify-between items-center">
                                         <CardTitle className="text-lg flex items-center gap-2">
-                                            <Receipt /> {t('customers.sale')} #{shortId(entry.data.id)}
+                                            <Receipt /> {t('customers.sale')} #{entry.data.receiptNo}
                                         </CardTitle>
                                         <Badge variant={getStatusVariant(entry.data.paymentType)}>{entry.data.paymentType}</Badge>
                                     </div>

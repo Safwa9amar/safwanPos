@@ -90,3 +90,12 @@ describe("moneyEquals / isZeroMoney", () => {
     expect(isZeroMoney(drifted)).toBe(true);
   });
 });
+
+describe("formatMoney", () => {
+  it("shows DZD as Da in en/fr and as دج in Arabic", async () => {
+    const { formatMoney } = await import("../money");
+    expect(formatMoney(1250, "en")).toBe("1,250.00 Da");
+    expect(formatMoney(1250, "fr").replace(/\s/g, " ")).toBe("1 250,00 Da");
+    expect(formatMoney(5, "ar")).toContain("دج");
+  });
+});

@@ -66,8 +66,8 @@ export function CategoryImportDialog({ isOpen, onOpenChange }: ImportDialogProps
         const result = await importCategories(data);
         if (result.success) {
             setStatus('completed');
-            setProcessedCount(result.processed);
-            setErrorDetails(result.errors);
+            setProcessedCount(result.processed ?? 0);
+            setErrorDetails(result.errors ?? []);
         } else {
             setStatus('error');
             setErrorDetails([{row: 0, error: result.error || 'An unknown error occurred during upload.'}]);

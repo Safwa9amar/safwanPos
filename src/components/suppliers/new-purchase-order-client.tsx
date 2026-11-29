@@ -2,7 +2,7 @@
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
-import { Supplier, Product } from "@prisma/client";
+import type { ProductOption, Supplier } from "@/lib/blink/types/suppliers";
 import { useTranslation } from "react-i18next";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -15,7 +15,6 @@ import { Label } from "../ui/label";
 import { Textarea } from "../ui/textarea";
 import { useRouter } from "next/navigation";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../ui/select";
-import { ProductWithCategoryAndBarcodes } from "@/types";
 
 type DraftPO = {
     supplierId: string;
@@ -31,7 +30,7 @@ const formatDateForInput = (date: Date | null | undefined): string => {
   return localDate.toISOString().split('T')[0];
 };
 
-export function NewPurchaseOrderClient({ suppliers, products }: { suppliers: Supplier[], products: ProductWithCategoryAndBarcodes[] }) {
+export function NewPurchaseOrderClient({ suppliers, products }: { suppliers: Supplier[], products: ProductOption[] }) {
     const { t } = useTranslation();
     const { toast } = useToast();
     const router = useRouter();

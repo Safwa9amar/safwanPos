@@ -1,14 +1,24 @@
-
 "use client";
 
-import React, { createContext, useContext, useEffect, useState, ReactNode, useCallback } from 'react';
-import { useRouter } from 'next/navigation';
-import { User } from '@prisma/client';
+import React, {
+  createContext,
+  useCallback,
+  useContext,
+  useState,
+  ReactNode,
+} from "react";
 
-type AppUser = Omit<User, 'password'>;
+import { logout as logoutAction } from "@/lib/blink/auth-actions";
+import type { AuthUser } from "@/lib/blink/types/core";
 
+/**
+ * Client view of the Blink POS session. The server (root layout) resolves the
+ * user from the `pos_at` cookie and passes it in; `checkUser` re-reads it from
+ * `/api/session`. `user.role` keeps the legacy values (ADMIN | CASHIER |
+ * PHONE_REPAIR) for un-ported components; new code should read `user.posRole`.
+ */
 interface AuthContextType {
-  user: AppUser | null;
+  user: AuthUser | null;
   loading: boolean;
   checkUser: () => Promise<void>;
   logout: () => Promise<void>;
@@ -21,34 +31,48 @@ const AuthContext = createContext<AuthContextType>({
   logout: async () => {},
 });
 
-export const AuthProvider = ({ children }: { children: ReactNode }) => {
-  const [user, setUser] = useState<AppUser | null>(null);
-  const [loading, setLoading] = useState(true);
+export const AuthProvider = ({
+  children,
+  initialUser = null,
+}: {
+  children: ReactNode;
+  initialUser?: AuthUser | null;
+}) => {
+  const [state, setState] = useState({ src: initialUser, user: initialUser });
+  const [loading, setLoading] = useState(false);
+
+  // The root layout re-renders (router.refresh) after sign-in, unlock, store
+  // switch…; follow its value (state adjusted during render, not in an effect).
+  if (state.src !== initialUser) {
+    setState({ src: initialUser, user: initialUser });
+  }
+  const user = state.user;
+  const setUser = useCallback(
+    (next: AuthUser | null) => setState((s) => ({ ...s, user: next })),
+    []
+  );
 
   const checkUser = useCallback(async () => {
+    setLoading(true);
     try {
-      const response = await fetch('/api/auth/me');
+      const response = await fetch("/api/session", { cache: "no-store" });
       if (response.ok) {
-        const data = await response.json();
+        const data = (await response.json()) as { user: AuthUser | null };
         setUser(data.user);
       } else {
         setUser(null);
       }
-    } catch (error) {
+    } catch {
       setUser(null);
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [setUser]);
 
   const logout = useCallback(async () => {
-    await fetch('/api/auth/logout', { method: 'POST' });
     setUser(null);
-  }, []);
-
-  useEffect(() => {
-    checkUser();
-  }, [checkUser]);
+    await logoutAction(); // revokes the session, clears cookies, redirects to /login
+  }, [setUser]);
 
   return (
     <AuthContext.Provider value={{ user, loading, checkUser, logout }}>

@@ -2,39 +2,19 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { Prisma } from "@prisma/client";
 
-import prisma from "@/lib/prisma";
-import { getSession, type SessionUser } from "@/lib/auth";
-import { roundMoney, sumMoney } from "@/lib/money";
-import { parseDueDateInput } from "@/lib/debt-aging";
-import { isOpenStatus } from "@/lib/repairs";
+import { blinkFetch } from "@/lib/blink/client";
+import { actionError, repairSession } from "@/lib/blink/repairs-api";
+import { toPurchaseList, type PartPurchaseListData } from "@/lib/blink/types/repairs";
 import { parseImageDataUrl } from "@/lib/receipt-image";
 
 /**
  * Parts bought from other stores.
  *
- * The store is a `Supplier`. Whatever is not paid on the day is added to the
- * supplier's balance, so it appears on the debts page and is settled through
- * the supplier's existing payment screen.
+ * The store is a supplier. Whatever is not paid on the day is added to the supplier's balance, so
+ * it appears on the debts page and is settled through the supplier's existing payment screen.
+ * blink-server does all of it in one transaction (`/pos/repairs/purchases*`).
  */
-
-const REPAIR_ROLES = ["ADMIN", "PHONE_REPAIR"];
-
-async function repairSession(): Promise<SessionUser | { error: string }> {
-  const session = await getSession();
-  if (!session) return { error: "You are not signed in." };
-  if (!REPAIR_ROLES.includes(session.role)) return { error: "You do not have access to repairs." };
-  return session;
-}
-
-class PurchaseError extends Error {}
-
-function fail(error: unknown, fallback: string) {
-  if (error instanceof PurchaseError) return { error: error.message };
-  console.error(fallback, error);
-  return { error: fallback };
-}
 
 function revalidateAll(jobIds: (string | null | undefined)[] = []) {
   revalidatePath("/repairs");
@@ -48,41 +28,13 @@ export async function getPartPurchases() {
   const session = await repairSession();
   if ("error" in session) return { error: session.error };
   try {
-    const [purchases, stores, openJobs] = await Promise.all([
-      prisma.partPurchase.findMany({
-        where: { userId: session.tenantId },
-        include: {
-          supplier: { select: { id: true, name: true, balance: true } },
-          items: {
-            include: {
-              repairPart: {
-                select: { id: true, unitPrice: true, job: { select: { id: true, ticketNumber: true, deviceModel: true } } },
-              },
-            },
-          },
-          receiptImage: { select: { id: true } },
-          createdBy: { select: { name: true } },
-        },
-        orderBy: { purchaseDate: "desc" },
-      }),
-      prisma.supplier.findMany({
-        where: { userId: session.tenantId },
-        select: { id: true, name: true, phone: true, balance: true },
-        orderBy: { name: "asc" },
-      }),
-      prisma.repairJob.findMany({
-        where: { userId: session.tenantId, status: { notIn: ["COLLECTED", "CANCELLED"] } },
-        select: { id: true, ticketNumber: true, deviceModel: true, customerName: true },
-        orderBy: { ticketNumber: "desc" },
-      }),
-    ]);
-    return { purchases, stores, openJobs };
+    return toPurchaseList(await blinkFetch("/pos/repairs/purchases"));
   } catch (error) {
-    return fail(error, "Failed to load part purchases.");
+    return actionError(error, "Failed to load part purchases.");
   }
 }
 
-export type PartPurchaseList = Extract<Awaited<ReturnType<typeof getPartPurchases>>, { purchases: unknown }>;
+export type PartPurchaseList = PartPurchaseListData;
 
 const money = z.coerce.number().nonnegative().finite();
 
@@ -125,115 +77,38 @@ export async function createPartPurchase(input: CreatePartPurchaseInput) {
   if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Invalid purchase." };
   const data = parsed.data;
 
-  let purchaseDate = new Date();
-  if (data.purchaseDate) {
-    const parsedDate = parseDueDateInput(data.purchaseDate);
-    if (!parsedDate) return { error: "The purchase date is not a valid date." };
-    purchaseDate = parsedDate;
+  // Refused here too so an unusable photo is not uploaded (the server re-checks type and 3 MB).
+  if (data.image && !parseImageDataUrl(data.image)) {
+    return { error: "The receipt photo is not a supported image, or it is too large." };
   }
-
-  const image = data.image ? parseImageDataUrl(data.image) : null;
-  if (data.image && !image) return { error: "The receipt photo is not a supported image, or it is too large." };
-
-  const items = data.items.map((item) => ({
-    ...item,
-    unitCost: roundMoney(item.unitCost),
-    unitPrice: item.unitPrice === undefined ? undefined : roundMoney(item.unitPrice),
-  }));
-  const totalAmount = sumMoney(items.map((i) => i.quantity * i.unitCost));
-  const amountPaid = roundMoney(data.amountPaid);
-  if (amountPaid > totalAmount) {
-    return { error: `The amount paid is more than the receipt total (${totalAmount.toFixed(2)}).` };
-  }
-  const unpaid = roundMoney(totalAmount - amountPaid);
 
   try {
-    const result = await prisma.$transaction(async (tx) => {
-      let supplierId = data.supplierId;
-      if (supplierId) {
-        const store = await tx.supplier.findFirst({
-          where: { id: supplierId, userId: session.tenantId },
-          select: { id: true },
-        });
-        if (!store) throw new PurchaseError("Store not found.");
-      } else {
-        const store = await tx.supplier.create({
-          data: {
-            name: data.newStoreName!,
-            phone: data.newStorePhone ?? "",
-            category: "Repair parts",
-            userId: session.tenantId,
-          },
-          select: { id: true },
-        });
-        supplierId = store.id;
-      }
-
-      const jobIds = [...new Set(items.map((i) => i.repairJobId).filter(Boolean))] as string[];
-      if (jobIds.length) {
-        const jobs = await tx.repairJob.findMany({
-          where: { id: { in: jobIds }, userId: session.tenantId },
-          select: { id: true, status: true },
-        });
-        if (jobs.length !== jobIds.length) throw new PurchaseError("Repair job not found.");
-        if (jobs.some((j) => !isOpenStatus(j.status))) {
-          throw new PurchaseError("Parts can only be added to jobs that are still open.");
-        }
-      }
-
-      const purchase = await tx.partPurchase.create({
-        data: {
-          userId: session.tenantId,
-          supplierId,
-          receiptNumber: data.receiptNumber,
-          purchaseDate,
-          totalAmount,
-          amountPaid,
-          notes: data.notes,
-          scanData: data.scanData === undefined ? undefined : (data.scanData as Prisma.InputJsonValue),
-          createdById: session.id,
-          receiptImage: image ? { create: { mimeType: image.mimeType, data: image.base64 } } : undefined,
-        },
-        select: { id: true },
-      });
-
-      for (const item of items) {
-        const created = await tx.partPurchaseItem.create({
-          data: {
-            purchaseId: purchase.id,
-            description: item.description,
-            quantity: item.quantity,
-            unitCost: item.unitCost,
-          },
-          select: { id: true },
-        });
-        if (item.repairJobId) {
-          await tx.repairPart.create({
-            data: {
-              jobId: item.repairJobId,
-              description: item.description,
-              quantity: item.quantity,
-              unitCost: item.unitCost,
-              unitPrice: item.unitPrice ?? item.unitCost,
-              purchaseItemId: created.id,
-            },
-          });
-        }
-      }
-
-      if (unpaid > 0) {
-        await tx.supplier.update({
-          where: { id: supplierId },
-          data: { balance: { increment: unpaid } },
-        });
-      }
-      return { purchaseId: purchase.id, jobIds, supplierId };
+    const out = await blinkFetch<{ purchase_id: string; supplier_id: string }>("/pos/repairs/purchases", {
+      method: "POST",
+      body: {
+        supplier_id: data.supplierId || undefined,
+        new_store_name: data.newStoreName || undefined,
+        new_store_phone: data.newStorePhone || undefined,
+        receipt_number: data.receiptNumber,
+        purchase_date: data.purchaseDate || undefined,
+        amount_paid: data.amountPaid,
+        notes: data.notes,
+        scan_data: data.scanData,
+        image: data.image || undefined,
+        items: data.items.map((i) => ({
+          description: i.description,
+          quantity: i.quantity,
+          unit_cost: i.unitCost,
+          repair_job_id: i.repairJobId || undefined,
+          unit_price: i.unitPrice,
+        })),
+      },
     });
-    revalidateAll(result.jobIds);
-    revalidatePath(`/suppliers/${result.supplierId}`);
-    return { success: true as const, purchaseId: result.purchaseId };
+    revalidateAll(data.items.map((i) => i.repairJobId));
+    revalidatePath(`/suppliers/${out.supplier_id}`);
+    return { success: true as const, purchaseId: out.purchase_id };
   } catch (error) {
-    return fail(error, "Failed to save the purchase.");
+    return actionError(error, "Failed to save the purchase.");
   }
 }
 
@@ -245,73 +120,32 @@ export async function assignPurchaseItem(itemId: string, jobId: string, unitPric
   if (!price.success) return { error: "Enter the price to charge." };
 
   try {
-    await prisma.$transaction(async (tx) => {
-      const item = await tx.partPurchaseItem.findFirst({
-        where: { id: itemId, purchase: { userId: session.tenantId } },
-        include: { repairPart: { select: { id: true } } },
-      });
-      if (!item) throw new PurchaseError("Item not found.");
-      if (item.repairPart) throw new PurchaseError("This item is already fitted to a job.");
-      const job = await tx.repairJob.findFirst({
-        where: { id: jobId, userId: session.tenantId },
-        select: { status: true },
-      });
-      if (!job) throw new PurchaseError("Repair job not found.");
-      if (!isOpenStatus(job.status)) throw new PurchaseError("That job is closed.");
-      await tx.repairPart.create({
-        data: {
-          jobId,
-          description: item.description,
-          quantity: item.quantity,
-          unitCost: item.unitCost,
-          unitPrice: roundMoney(price.data),
-          purchaseItemId: item.id,
-        },
-      });
+    await blinkFetch(`/pos/repairs/purchases/items/${encodeURIComponent(itemId)}/assign`, {
+      method: "POST",
+      body: { job_id: jobId, unit_price: price.data },
     });
     revalidateAll([jobId]);
     return { success: true as const };
   } catch (error) {
-    return fail(error, "Failed to assign the part.");
+    return actionError(error, "Failed to assign the part.");
   }
 }
 
 /**
- * Removes a purchase entered by mistake: its unpaid amount comes off the
- * store's balance and its parts come off open jobs. Refused once a part from it
- * has been charged on a collected job, because that bill is final.
+ * Removes a purchase entered by mistake: its unpaid amount comes off the store's
+ * balance and its parts come off open jobs. Refused once a part from it has been
+ * charged on a collected job, because that bill is final.
  */
 export async function deletePartPurchase(purchaseId: string) {
   const session = await repairSession();
   if ("error" in session) return { error: session.error };
   try {
-    const jobIds = await prisma.$transaction(async (tx) => {
-      const purchase = await tx.partPurchase.findFirst({
-        where: { id: purchaseId, userId: session.tenantId },
-        include: {
-          items: { include: { repairPart: { include: { job: { select: { id: true, status: true } } } } } },
-        },
-      });
-      if (!purchase) throw new PurchaseError("Purchase not found.");
-      const parts = purchase.items.map((i) => i.repairPart).filter((p) => p !== null);
-      if (parts.some((p) => !isOpenStatus(p.job.status))) {
-        throw new PurchaseError("A part from this receipt was charged on a collected job, so it cannot be deleted.");
-      }
-      await tx.repairPart.deleteMany({ where: { id: { in: parts.map((p) => p.id) } } });
-      const unpaid = roundMoney(purchase.totalAmount - purchase.amountPaid);
-      if (unpaid > 0) {
-        await tx.supplier.update({
-          where: { id: purchase.supplierId },
-          data: { balance: { decrement: unpaid } },
-        });
-      }
-      await tx.partPurchase.delete({ where: { id: purchase.id } });
-      return parts.map((p) => p.job.id);
-    });
-    revalidateAll(jobIds);
+    await blinkFetch(`/pos/repairs/purchases/${encodeURIComponent(purchaseId)}`, { method: "DELETE" });
+    revalidateAll();
+    revalidatePath("/repairs/[id]", "page");
     return { success: true as const };
   } catch (error) {
-    return fail(error, "Failed to delete the purchase.");
+    return actionError(error, "Failed to delete the purchase.");
   }
 }
 
@@ -319,10 +153,10 @@ export async function deletePartPurchase(purchaseId: string) {
 export async function getReceiptImage(purchaseId: string) {
   const session = await repairSession();
   if ("error" in session) return { error: session.error };
-  const image = await prisma.receiptImage.findFirst({
-    where: { purchaseId, purchase: { userId: session.tenantId } },
-    select: { mimeType: true, data: true },
-  });
-  if (!image) return { error: "No photo was saved for this receipt." };
-  return { dataUrl: `data:${image.mimeType};base64,${image.data}` };
+  try {
+    const { data_url } = await blinkFetch<{ data_url: string }>(`/pos/repairs/purchases/${encodeURIComponent(purchaseId)}/receipt-image`);
+    return { dataUrl: data_url };
+  } catch (error) {
+    return actionError(error, "No photo was saved for this receipt.");
+  }
 }

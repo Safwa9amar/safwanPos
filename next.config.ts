@@ -54,6 +54,14 @@ const imageRemotePatterns: NonNullable<
   { protocol: "https", hostname: "lh3.googleusercontent.com", pathname: "/**" },
   { protocol: "https", hostname: "encrypted-tbn0.gstatic.com", pathname: "/**" },
 
+  // Blink product photos, store logos and library images: the Blink Supabase
+  // project's public storage (`merchant` bucket etc.). Only public objects.
+  {
+    protocol: "https",
+    hostname: "yrgomuepseaktvbsepre.supabase.co",
+    pathname: "/storage/v1/object/public/**",
+  },
+
   // Default theme background (src/context/theme-context.tsx).
   {
     protocol: "https",

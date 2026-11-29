@@ -1,7 +1,7 @@
 
 "use client";
 
-import { Product, Category } from "@prisma/client";
+import type { Product, Category } from "@/types";
 import {
   Sheet,
   SheetContent,

@@ -2,7 +2,7 @@ import { AuthGuard } from "@/components/auth-guard";
 import { MainLayout } from "@/components/main-layout";
 import { InvoiceSettingsClient } from "@/components/settings/invoice/invoice-settings-client";
 import { getCompanyProfile } from "@/app/settings/invoice/actions";
-import { getSession } from "@/lib/auth";
+import { getSession } from "@/lib/blink/session";
 import { redirect } from "next/navigation";
 
 export default async function InvoiceSettingsPage() {

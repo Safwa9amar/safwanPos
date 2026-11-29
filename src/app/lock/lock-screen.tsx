@@ -1,0 +1,261 @@
+"use client";
+
+import { useEffect, useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
+import { ArrowLeft, ArrowRight, Delete, Loader2, LogOut, UserRound } from "lucide-react";
+
+import { BlinkWordmark } from "@/components/icons";
+import { LanguageSwitcher } from "@/components/shell/language-switcher";
+import { StoreAvatar } from "@/components/shell/store-avatar";
+import { ThemeToggle } from "@/components/theme-toggle";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { useLanguage } from "@/context/language-context";
+import { useTranslation } from "@/hooks/use-translation";
+import {
+  logout,
+  lockToOwner,
+  unlockStaff,
+  type LockOptions,
+} from "@/lib/blink/auth-actions";
+import { cn } from "@/lib/utils";
+
+const MIN_PIN = 4;
+const MAX_PIN = 6;
+
+type Target = { kind: "owner" } | { kind: "staff"; id: string; name: string; role: string };
+
+/**
+ * PIN lock / staff switcher. Pick a staff member + PIN → /pos/staff/unlock;
+ * "Back to owner" asks the OWNER's PIN → /pos/staff/lock so a cashier can't
+ * elevate. Wrong PINs never leave this screen.
+ */
+export function LockScreen({ options }: { options: LockOptions }) {
+  const { t } = useTranslation();
+  const { dir } = useLanguage();
+  const router = useRouter();
+  const [target, setTarget] = useState<Target | null>(null);
+  const [pin, setPin] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [errorVars, setErrorVars] = useState<Record<string, number>>({});
+  const [pending, startTransition] = useTransition();
+
+  const Back = dir === "rtl" ? ArrowRight : ArrowLeft;
+
+  const choose = (next: Target | null) => {
+    setTarget(next);
+    setPin("");
+    setError(null);
+  };
+
+  const press = (digit: string) => {
+    setError(null);
+    setPin((p) => (p.length < MAX_PIN ? p + digit : p));
+  };
+
+  const submit = () => {
+    if (!target || pin.length < MIN_PIN || pending) return;
+    startTransition(async () => {
+      const res =
+        target.kind === "owner"
+          ? await lockToOwner(pin)
+          : await unlockStaff(target.id, pin);
+      if (!res.ok) {
+        setPin("");
+        if (res.status === 401) {
+          // session_ended: nothing to unlock any more.
+          router.replace("/login");
+          return;
+        }
+        if (res.code === "pin_locked") {
+          setErrorVars({ minutes: Math.max(1, Math.ceil((res.retryAfter ?? 60) / 60)) });
+          setError("pin_locked");
+        } else if (res.attemptsLeft !== undefined) {
+          setErrorVars({ count: res.attemptsLeft });
+          setError("attempts_left");
+        } else if (res.status === 400 || res.status === 403) {
+          // Owner PIN: 400 = "PIN not set up" (no code), 403 = wrong PIN.
+          setError(target.kind === "owner" && res.status === 400 ? "no_pin" : "invalid_pin");
+        } else {
+          setError("generic");
+        }
+        return;
+      }
+      router.replace("/pos");
+      router.refresh();
+    });
+  };
+
+  // Physical keyboard entry for tills that have one.
+  useEffect(() => {
+    if (!target) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (/^\d$/.test(e.key)) press(e.key);
+      else if (e.key === "Backspace") setPin((p) => p.slice(0, -1));
+      else if (e.key === "Enter") submit();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [target, pin, pending]);
+
+  const title =
+    target?.kind === "owner"
+      ? t("lock.ownerPinTitle")
+      : target
+        ? target.name
+        : t("lock.title");
+  const description =
+    target?.kind === "owner"
+      ? t("lock.ownerPinDescription")
+      : target
+        ? t("lock.pinLabel")
+        : t("lock.description");
+
+  return (
+    <div className="relative flex min-h-screen items-center justify-center bg-background px-4 py-12">
+      <div className="absolute end-4 top-4 flex items-center gap-1">
+        <LanguageSwitcher />
+        <ThemeToggle />
+        <Button variant="ghost" size="sm" onClick={() => logout()}>
+          <LogOut className="h-4 w-4" />
+          <span className="hidden sm:inline">{t("lock.signOut")}</span>
+        </Button>
+      </div>
+
+      <div className="w-full max-w-md">
+        <div className="mb-6 flex flex-col items-center gap-3">
+          <BlinkWordmark className="h-10 w-auto" />
+          <div className="flex items-center gap-2 text-sm text-muted-foreground">
+            <StoreAvatar logo={options.storeLogo} name={options.storeName} className="h-6 w-6 rounded-md" />
+            <span className="font-medium text-foreground">{options.storeName}</span>
+          </div>
+        </div>
+
+        <Card className="rounded-xl shadow-md">
+          <CardHeader>
+            <CardTitle className="text-2xl">{title}</CardTitle>
+            <CardDescription>{description}</CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            {!target && (
+              <div className="space-y-2">
+                <button
+                  type="button"
+                  onClick={() => choose({ kind: "owner" })}
+                  className="flex w-full items-center gap-3 rounded-xl border bg-card p-3 text-start transition-colors hover:border-primary hover:bg-accent"
+                >
+                  <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-accent text-primary">
+                    <UserRound className="h-5 w-5" />
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate font-medium">
+                      {options.ownerName ?? t("lock.owner")}
+                    </span>
+                    <span className="block text-xs text-muted-foreground">{t("lock.backToOwner")}</span>
+                  </span>
+                  <Badge>{t("roles.owner")}</Badge>
+                </button>
+
+                {options.staff.length === 0 && (
+                  <p className="px-1 pt-2 text-sm text-muted-foreground">{t("lock.noStaff")}</p>
+                )}
+                {options.staff.map((s) => (
+                  <button
+                    key={s.id}
+                    type="button"
+                    onClick={() => choose({ kind: "staff", id: s.id, name: s.name, role: s.role })}
+                    className={cn(
+                      "flex w-full items-center gap-3 rounded-xl border bg-card p-3 text-start transition-colors hover:border-primary hover:bg-accent",
+                      options.current?.id === s.id && "border-primary"
+                    )}
+                  >
+                    <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-secondary text-sm font-semibold">
+                      {s.name.slice(0, 2).toUpperCase()}
+                    </span>
+                    <span className="min-w-0 flex-1 truncate font-medium">{s.name}</span>
+                    <Badge variant="secondary">{t(`roles.${s.role}` as never)}</Badge>
+                  </button>
+                ))}
+              </div>
+            )}
+
+            {target && (
+              <div className="space-y-4">
+                {/* PIN dots */}
+                <div className="flex justify-center gap-3 py-2" dir="ltr" aria-label={t("lock.pinLabel")}>
+                  {Array.from({ length: MAX_PIN }).map((_, i) => (
+                    <span
+                      key={i}
+                      className={cn(
+                        "h-3.5 w-3.5 rounded-full border-2 border-primary transition-colors",
+                        i < pin.length ? "bg-primary" : "bg-transparent"
+                      )}
+                    />
+                  ))}
+                </div>
+
+                {error && (
+                  <p className="text-center text-sm text-destructive" role="alert">
+                    {t(`lock.errors.${error}` as never, errorVars)}
+                  </p>
+                )}
+
+                {/* Numpad: locked LTR so digits keep their order in Arabic. */}
+                <div className="mx-auto grid max-w-[16rem] grid-cols-3 gap-2" dir="ltr">
+                  {["1", "2", "3", "4", "5", "6", "7", "8", "9"].map((d) => (
+                    <Button
+                      key={d}
+                      type="button"
+                      variant="outline"
+                      className="h-14 text-xl"
+                      disabled={pending}
+                      onClick={() => press(d)}
+                    >
+                      {d}
+                    </Button>
+                  ))}
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    className="h-14"
+                    disabled={pending}
+                    onClick={() => choose(null)}
+                    aria-label={t("lock.back")}
+                  >
+                    <Back className="h-5 w-5" />
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="h-14 text-xl"
+                    disabled={pending}
+                    onClick={() => press("0")}
+                  >
+                    0
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    className="h-14"
+                    disabled={pending}
+                    onClick={() => setPin((p) => p.slice(0, -1))}
+                    aria-label="Backspace"
+                  >
+                    <Delete className="h-5 w-5" />
+                  </Button>
+                </div>
+
+                <Button className="w-full" disabled={pending || pin.length < MIN_PIN} onClick={submit}>
+                  {pending ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+                  {pending ? t("lock.unlocking") : t("lock.unlock")}
+                </Button>
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      </div>
+    </div>
+  );
+}

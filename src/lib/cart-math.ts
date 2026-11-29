@@ -1,6 +1,8 @@
-import type { PaymentType } from "@prisma/client";
 
 import { roundMoney, toMoney } from "@/lib/money";
+
+/** Payment methods the till offers (blink-server stores them lower-case). */
+export type PaymentType = "CASH" | "CARD" | "CREDIT";
 
 export interface CartTotals {
   subtotal: number;

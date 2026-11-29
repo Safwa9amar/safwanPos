@@ -2,7 +2,7 @@
 "use client";
 
 import { useState } from "react";
-import { Product } from "@prisma/client";
+import type { ProductOption } from "@/lib/blink/types/suppliers";
 import { useTranslation } from "react-i18next";
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -13,6 +13,7 @@ import { Input } from "@/components/ui/input";
 import { useCurrency } from "@/hooks/use-currency";
 import { Label } from "../ui/label";
 import { Checkbox } from "../ui/checkbox";
+import { useProductSearch } from "../suppliers/use-product-search";
 
 export type POItem = {
     productId: string;
@@ -23,7 +24,7 @@ export type POItem = {
 };
 
 interface DirectPurchaseFormProps {
-    products: Product[];
+    products: ProductOption[];
     items: POItem[];
     setItems: React.Dispatch<React.SetStateAction<POItem[]>>;
 }
@@ -32,17 +33,18 @@ export function DirectPurchaseForm({ products, items, setItems }: DirectPurchase
     const { t } = useTranslation();
     const { formatCurrency } = useCurrency();
     const [open, setOpen] = useState(false);
+    const { query, setQuery, results } = useProductSearch(products);
     
     const handleSelectProduct = (productId: string) => {
-        const product = products.find(p => p.id === productId);
+        const product = results.find(p => p.id === productId) ?? products.find(p => p.id === productId);
         if (product && !items.some(item => item.productId === productId)) {
             setItems(prev => [...prev, {
                 productId: product.id,
                 name: product.name,
                 quantity: 1,
-                // Products do not carry a cost column; the operator types the
-                // cost actually paid for this purchase.
-                costPrice: 0,
+                // Last known cost of the Blink product (the operator confirms what
+                // was actually paid for this purchase).
+                costPrice: product.costPrice ?? 0,
                 updateProduct: false
             }]);
         }
@@ -78,15 +80,15 @@ export function DirectPurchaseForm({ products, items, setItems }: DirectPurchase
                     </Button>
                 </PopoverTrigger>
                 <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
-                    <Command>
-                        <CommandInput placeholder={t('po.searchProducts')} />
+                    <Command shouldFilter={false}>
+                        <CommandInput placeholder={t('po.searchProducts')} value={query} onValueChange={setQuery} />
                         <CommandList>
                             <CommandEmpty>{t('po.noProductsFound')}</CommandEmpty>
                             <CommandGroup >
-                                {products.map((product) => (
+                                {results.map((product) => (
                                     <CommandItem
                                         key={product.id}
-                                        value={product.name}
+                                        value={product.id}
                                         onSelect={() => handleSelectProduct(product.id)}
                                         disabled={items.some(item => item.productId === product.id)}
                                     >
@@ -121,6 +123,7 @@ export function DirectPurchaseForm({ products, items, setItems }: DirectPurchase
                                 <TableCell>
                                     <Input
                                         type="number"
+                                        step="any"
                                         value={item.quantity}
                                         onChange={e => handleUpdateItem(item.productId, 'quantity', e.target.value)}
                                         className="h-8"

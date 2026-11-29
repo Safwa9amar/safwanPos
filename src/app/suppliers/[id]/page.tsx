@@ -1,12 +1,10 @@
 
 import { AuthGuard } from "@/components/auth-guard";
 import { MainLayout } from "@/components/main-layout";
-import { getSupplierById } from "../actions";
+import { getSupplierById, getProductOptions } from "../actions";
 import { SupplierDetailPageClient } from "@/components/suppliers/supplier-detail-page-client";
-import { getProducts } from "@/app/inventory/actions";
 import { redirect } from "next/navigation";
-import { getSession } from "@/lib/auth";
-import { ProductWithCategoryAndBarcodes } from "@/types";
+import { getSession } from "@/lib/blink/session";
 
 // Next 15 passes route params as a promise.
 export default async function SupplierDetailPage({
@@ -23,7 +21,7 @@ export default async function SupplierDetailPage({
 
   const [supplierRes, productsRes] = await Promise.all([
     getSupplierById(id),
-    getProducts()
+    getProductOptions()
   ]);
 
   const error = supplierRes.error || productsRes.error;
@@ -53,7 +51,7 @@ export default async function SupplierDetailPage({
       <MainLayout>
         <SupplierDetailPageClient 
           initialSupplier={supplierRes.supplier} 
-          allProducts={productsRes.products as ProductWithCategoryAndBarcodes[] || []} 
+          allProducts={productsRes.products || []} 
         />
       </MainLayout>
     </AuthGuard>

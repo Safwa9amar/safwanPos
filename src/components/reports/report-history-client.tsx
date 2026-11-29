@@ -2,7 +2,6 @@
 "use client";
 
 import { useState, useMemo, useEffect } from "react";
-import { Report } from "@prisma/client";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Eye, Trash2 } from "lucide-react";
@@ -16,6 +15,14 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, Di
 import { ScrollArea } from "../ui/scroll-area";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "../ui/alert-dialog";
 import { sanitizeReportHtml } from "./sanitize-report-html";
+
+/** A saved AI report (`pos_reports`). */
+export interface Report {
+  id: string;
+  title: string;
+  content: string;
+  createdAt: Date;
+}
 
 export function ReportHistoryClient() {
   const { t } = useTranslation();

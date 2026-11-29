@@ -2,7 +2,7 @@
 "use client";
 
 import { useState } from "react";
-import { Product } from "@prisma/client";
+import type { Product } from "@/types";
 import {
   Table,
   TableBody,
@@ -178,7 +178,16 @@ export function ProductTable({ products, onEdit, lastElementRef, selectedProduct
                   </div>
                 )}
               </TableCell>
-              <TableCell className="font-medium">{product.name}</TableCell>
+              <TableCell className="font-medium">
+                <div>{product.name}</div>
+                <Badge
+                  variant={product.reviewStatus === "approved" ? "default" : "secondary"}
+                  className="mt-1 text-[10px]"
+                  title={product.reviewNote ?? undefined}
+                >
+                  {t("inventory.online.title")} · {t(`inventory.online.${product.reviewStatus}` as any)}
+                </Badge>
+              </TableCell>
               <TableCell>
                 {product.category ? (
                   <Badge variant="secondary">{product.category.name}</Badge>
@@ -194,7 +203,14 @@ export function ProductTable({ products, onEdit, lastElementRef, selectedProduct
               <TableCell>
                 {getExpiryBadge(product.expiryDate)}
               </TableCell>
-              <TableCell className="text-right">{formatCurrency(product.price)}</TableCell>
+              <TableCell className="text-right">
+                <div>{formatCurrency(product.price)}</div>
+                {Math.round(product.onlinePrice * 100) !== Math.round(product.price * 100) && (
+                  <div className="text-xs text-muted-foreground">
+                    {t("inventory.online.title")}: {formatCurrency(product.onlinePrice)}
+                  </div>
+                )}
+              </TableCell>
               <TableCell className="text-right">
                 <div className="flex items-center justify-end gap-2">
                   {getStockBadge(product)}

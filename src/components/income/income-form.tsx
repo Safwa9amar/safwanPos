@@ -4,7 +4,7 @@
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
-import { CapitalEntry, IncomeCategory } from "@prisma/client";
+import type { IncomeEntry, IncomeCategory } from "@/lib/blink/types/finance";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -36,7 +36,7 @@ const formatDateForInput = (date: Date | null | undefined): string => {
   return localDate.toISOString().split('T')[0];
 };
 
-export function IncomeForm({ entry, categories, names, onFinished }: { entry: CapitalEntry | null, categories: IncomeCategory[], names: string[], onFinished: () => void }) {
+export function IncomeForm({ entry, categories, names, onFinished }: { entry: IncomeEntry | null, categories: IncomeCategory[], names: string[], onFinished: () => void }) {
   const { t } = useTranslation();
   const { toast } = useToast();
   const { user } = useAuth();
@@ -48,7 +48,7 @@ export function IncomeForm({ entry, categories, names, onFinished }: { entry: Ca
       details: entry?.details || "",
       amount: entry?.amount || undefined,
       entryDate: entry ? new Date(entry.entryDate) : new Date(),
-      categoryId: entry?.IncomeCategoryId || "",
+      categoryId: entry?.categoryId || "",
       personName: entry?.personName ?? "",
     },
   });

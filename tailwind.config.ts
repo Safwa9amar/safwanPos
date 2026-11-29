@@ -11,11 +11,19 @@ export default {
   theme: {
     extend: {
       fontFamily: {
-        body: ['Inter', 'Cairo', 'sans-serif'],
-        inter: ['Inter', 'sans-serif'],
-        cairo: ['Cairo', 'sans-serif'],
-        headline: ['Inter', 'sans-serif'],
+        body: ['var(--font-inter)', 'var(--font-cairo)', 'sans-serif'],
+        inter: ['var(--font-inter)', 'system-ui', 'sans-serif'],
+        cairo: ['var(--font-cairo)', 'system-ui', 'sans-serif'],
+        poppins: ['var(--font-poppins)', 'var(--font-inter)', 'sans-serif'],
+        headline: ['var(--font-poppins)', 'var(--font-inter)', 'sans-serif'],
         code: ['monospace'],
+      },
+      boxShadow: {
+        sm: 'var(--shadow-sm)',
+        DEFAULT: 'var(--shadow-sm)',
+        md: 'var(--shadow-md)',
+        lg: 'var(--shadow-lg)',
+        brand: 'var(--shadow-brand)',
       },
       colors: {
         background: 'var(--background)',
@@ -30,7 +38,26 @@ export default {
         },
         primary: {
           DEFAULT: 'hsl(var(--primary))',
+          hover: 'hsl(var(--primary-hover))',
           foreground: 'hsl(var(--primary-foreground))',
+        },
+        success: {
+          DEFAULT: 'hsl(var(--success))',
+          foreground: 'hsl(var(--success-foreground))',
+        },
+        warning: {
+          DEFAULT: 'hsl(var(--warning))',
+          foreground: 'hsl(var(--warning-foreground))',
+        },
+        // Raw Blink brand scale, for the odd place a token doesn't fit.
+        blink: {
+          50: '#FFF1F2',
+          100: '#FFE1E3',
+          200: '#FDE8EE',
+          400: '#FF5E84',
+          500: '#EE335F',
+          600: '#DE2555',
+          700: '#B9003F',
         },
         secondary: {
           DEFAULT: 'hsl(var(--secondary))',
@@ -70,9 +97,10 @@ export default {
         },
       },
       borderRadius: {
+        xl: 'calc(var(--radius) + 8px)',
         lg: 'var(--radius)',
-        md: 'calc(var(--radius) - 2px)',
-        sm: 'calc(var(--radius) - 4px)',
+        md: 'calc(var(--radius) - 4px)',
+        sm: 'calc(var(--radius) - 8px)',
       },
       keyframes: {
         'accordion-down': {

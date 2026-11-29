@@ -2,14 +2,13 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { PurchaseOrder as PurchaseOrderType, Supplier, Product, SupplierPayment, SupplierCredit } from "@prisma/client";
+import type { ProductOption, SupplierCredit, SupplierPayment, SupplierWithDetails } from "@/lib/blink/types/suppliers";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { FilePlus2, Pencil, DollarSign, HandCoins, Truck, Contact, Info, MoreVertical } from "lucide-react";
 import { useTranslation } from "@/hooks/use-translation";
 import { SupplierSheet } from "./supplier-sheet";
-import { PurchaseOrderList, PurchaseOrderWithItems } from "./purchase-order-list";
-import { ProductWithCategoryAndBarcodes } from "@/types";
+import { PurchaseOrderList } from "./purchase-order-list";
 import { useCurrency } from "@/hooks/use-currency";
 import { cn } from "@/lib/utils";
 import { SupplierPaymentSheet } from "./supplier-payment-sheet";
@@ -21,15 +20,9 @@ import { useRouter } from "next/navigation";
 import Image from "next/image";
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator } from "../ui/dropdown-menu";
 
-interface SupplierWithDetails extends Supplier {
-    purchaseOrders: PurchaseOrderWithItems[];
-    payments: SupplierPayment[];
-    credits: SupplierCredit[];
-}
-
 interface SupplierDetailPageClientProps {
   initialSupplier: SupplierWithDetails;
-  allProducts: ProductWithCategoryAndBarcodes[];
+  allProducts: ProductOption[];
 }
 
 const StatCard = ({ title, value, icon }: { title: string, value: string, icon: React.ReactNode }) => (

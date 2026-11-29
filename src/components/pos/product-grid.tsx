@@ -1,6 +1,6 @@
 "use client";
 
-import { Product } from "@prisma/client";
+import type { Product } from "@/types";
 import { PackageSearch } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { ProductWithCategory } from "@/types";

@@ -4,7 +4,7 @@
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
-import { Supplier, SupplierStatus } from "@prisma/client";
+import type { Supplier } from "@/lib/blink/types/suppliers";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -27,7 +27,7 @@ const SupplierSchema = z.object({
   paymentTerms: z.string().optional(),
   deliverySchedule: z.string().optional(),
   communicationChannel: z.string().optional(),
-  status: z.nativeEnum(SupplierStatus),
+  status: z.enum(["ACTIVE", "INACTIVE"]),
   logoUrl: z.string().url().optional().or(z.literal('')),
   contractStartDate: z.coerce.date().optional().nullable(),
   contractEndDate: z.coerce.date().optional().nullable(),
@@ -237,7 +237,7 @@ export function SupplierForm({ supplier, onFinished }: { supplier: Supplier | nu
       </div>
       <div className="space-y-2">
         <Label htmlFor="status">Status</Label>
-        <Select value={watch('status')} onValueChange={(value: SupplierStatus) => setValue('status', value)}>
+        <Select value={watch('status')} onValueChange={(value: "ACTIVE" | "INACTIVE") => setValue('status', value)}>
             <SelectTrigger id="status">
                 <SelectValue placeholder="Select status" />
             </SelectTrigger>

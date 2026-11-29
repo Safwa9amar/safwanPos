@@ -1,19 +1,18 @@
-
 "use server";
 
-import prisma from "@/lib/prisma";
-import { getSession } from "@/lib/auth";
-import { toMoney } from "@/lib/money";
-import { canonicalPersonName } from "@/lib/person-names";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
+import { BlinkApiError, blinkFetch } from "@/lib/blink/client";
+import { apiMessage, toExpense } from "@/lib/blink/finance";
+import { getSession } from "@/lib/blink/session";
+import type { ApiCategory, ApiExpense, ApiPerson } from "@/lib/blink/types/finance";
+import type { PersonTotals } from "@/lib/people";
+
+
 // --- Expense Actions ---
 
-/**
- * `userId` is deliberately absent: it is resolved from the session. Accepting
- * it from the form let any caller write into another shop's books.
- */
+/** `userId` is deliberately absent: the store comes from the session token. */
 const ExpenseSchema = z.object({
   id: z.string().optional(),
   description: z.string().min(1, "Description is required"),
@@ -28,110 +27,77 @@ export async function getExpenses() {
   if (!session) return { error: "You are not signed in." };
 
   try {
-    const expenses = await prisma.expense.findMany({
-      where: { userId: session.tenantId },
-      orderBy: { expenseDate: "desc" },
-      include: { category: true },
-    });
-    return { expenses };
+    const { expenses } = await blinkFetch<{ expenses: ApiExpense[] }>("/pos/finance/expenses");
+    return { expenses: expenses.map(toExpense) };
   } catch (error) {
-    console.error("Failed to fetch expenses:", error);
-    return { error: "Failed to fetch expenses." };
+    return { error: apiMessage(error, "Failed to fetch expenses.") };
+  }
+}
+
+/** Everyone who has put money in or taken it out, with their totals. */
+export async function getPersonTotals(): Promise<PersonTotals[]> {
+  try {
+    const { people } = await blinkFetch<{ people: ApiPerson[] }>("/pos/finance/people");
+    return people.map((p) => ({ name: p.name, putIn: p.put_in, takenOut: p.taken_out }));
+  } catch {
+    return [];
   }
 }
 
 export async function upsertExpense(formData: FormData) {
   const session = await getSession();
   if (!session) return { error: "You are not signed in." };
-  const tenantId = session.tenantId;
 
-  const values = Object.fromEntries(formData.entries());
-  const validatedFields = ExpenseSchema.safeParse(values);
-
+  const validatedFields = ExpenseSchema.safeParse(Object.fromEntries(formData.entries()));
   if (!validatedFields.success) {
-    return {
-      errors: validatedFields.error.flatten().fieldErrors,
-    };
+    return { errors: validatedFields.error.flatten().fieldErrors };
   }
-
-  const { id, amount, categoryId, personName, ...rest } = validatedFields.data;
+  const { id, amount, categoryId, personName, description, expenseDate } = validatedFields.data;
+  const body = {
+    description,
+    amount,
+    expense_date: expenseDate.toISOString(),
+    category_id: categoryId,
+    person_name: personName,
+  };
 
   try {
-    if (id) {
-        const existingExpense = await prisma.expense.findFirst({
-          where: { id, userId: tenantId },
-          select: { id: true },
-        });
-        if (!existingExpense) {
-            return { error: "Expense not found or access denied."};
-        }
-    }
-
-    // The category must be one of this tenant's, or an expense could be filed
-    // under a category belonging to another shop.
-    const category = await prisma.expenseCategory.findFirst({
-      where: { id: categoryId, userId: tenantId },
-      select: { id: true },
-    });
-    if (!category) {
-      return { errors: { categoryId: ["Category not found or access denied."] } };
-    }
-
-    const data = {
-      ...rest,
-      categoryId,
-      amount: toMoney(amount),
-      personName: await canonicalPersonName(tenantId, personName),
-    };
-
-    await prisma.expense.upsert({
-      where: { id: id || "" },
-      update: data,
-      create: { ...data, userId: tenantId },
+    await blinkFetch(id ? `/pos/finance/expenses/${id}` : "/pos/finance/expenses", {
+      method: id ? "PATCH" : "POST",
+      body,
     });
     revalidatePath("/expenses");
     // The per-person totals on the income page include expenses.
     revalidatePath("/income");
     return { success: true };
   } catch (error) {
-    console.error("Failed to save expense:", error);
-    return { error: "Failed to save expense." };
+    if (error instanceof BlinkApiError && error.code === "category_not_found") {
+      return { errors: { categoryId: ["Category not found or access denied."] } };
+    }
+    if (error instanceof BlinkApiError && error.status === 404) {
+      return { error: "Expense not found or access denied." };
+    }
+    return { error: apiMessage(error, "Failed to save expense.") };
   }
 }
 
-/**
- * Deletes one of the tenant's expenses.
- *
- * The ADMIN check now reads the role off the session. It used to look the role
- * up from the caller-supplied id, so an attacker simply passed an admin's id
- * and the check passed for anybody.
- */
+/** Deleting is owner/manager only; blink-server enforces it. */
 export async function deleteExpense(expenseId: string) {
-    const session = await getSession();
-    if (!session) return { error: "You are not signed in." };
-    if (session.role !== 'ADMIN') {
-        return { error: "You are not authorized to perform this action." };
-    }
+  const session = await getSession();
+  if (!session) return { error: "You are not signed in." };
+  if (session.role !== "ADMIN") {
+    return { error: "You are not authorized to perform this action." };
+  }
 
-    try {
-        const existingExpense = await prisma.expense.findFirst({
-          where: { id: expenseId, userId: session.tenantId },
-          select: { id: true },
-        });
-        if (!existingExpense) {
-            return { error: "Expense not found or access denied."};
-        }
-
-        await prisma.expense.delete({ where: { id: existingExpense.id }});
-        revalidatePath('/expenses');
-        revalidatePath('/income');
-        return { success: true };
-    } catch (error) {
-        console.error("Failed to delete expense:", error);
-        return { error: "Failed to delete expense." };
-    }
+  try {
+    await blinkFetch(`/pos/finance/expenses/${expenseId}`, { method: "DELETE" });
+    revalidatePath("/expenses");
+    revalidatePath("/income");
+    return { success: true };
+  } catch (error) {
+    return { error: apiMessage(error, "Failed to delete expense.") };
+  }
 }
-
 
 // --- Expense Category Actions ---
 
@@ -141,96 +107,57 @@ const ExpenseCategorySchema = z.object({
 });
 
 export async function getExpenseCategories() {
-    const session = await getSession();
-    if (!session) return { error: "You are not signed in." };
+  const session = await getSession();
+  if (!session) return { error: "You are not signed in." };
 
-    try {
-        const categories = await prisma.expenseCategory.findMany({
-            where: { userId: session.tenantId },
-            orderBy: { name: 'asc' },
-        });
-        return { categories };
-    } catch (error) {
-        console.error("Failed to fetch expense categories:", error);
-        return { error: "Failed to fetch expense categories." };
-    }
+  try {
+    const { categories } = await blinkFetch<{ categories: ApiCategory[] }>("/pos/finance/expense-categories");
+    return { categories: categories.map((c) => ({ id: c.id, name: c.name })) };
+  } catch (error) {
+    return { error: apiMessage(error, "Failed to fetch expense categories.") };
+  }
 }
 
 export async function upsertExpenseCategory(formData: FormData) {
-    const session = await getSession();
-    if (!session) return { message: "You are not signed in." };
-    const tenantId = session.tenantId;
+  const session = await getSession();
+  if (!session) return { message: "You are not signed in." };
 
-    const values = Object.fromEntries(formData.entries());
-    const validatedFields = ExpenseCategorySchema.safeParse(values);
+  const validatedFields = ExpenseCategorySchema.safeParse(Object.fromEntries(formData.entries()));
+  if (!validatedFields.success) {
+    return { errors: validatedFields.error.flatten().fieldErrors };
+  }
+  const { id, name } = validatedFields.data;
 
-    if (!validatedFields.success) {
-        return { errors: validatedFields.error.flatten().fieldErrors };
+  try {
+    await blinkFetch(id ? `/pos/finance/expense-categories/${id}` : "/pos/finance/expense-categories", {
+      method: id ? "PATCH" : "POST",
+      body: { name },
+    });
+    revalidatePath("/expenses");
+    return { success: true };
+  } catch (error) {
+    if (error instanceof BlinkApiError && error.code === "duplicate") {
+      return { errors: { name: ["A category with this name already exists."] } };
     }
-
-    const { id, name } = validatedFields.data;
-
-    try {
-        const existingCategory = await prisma.expenseCategory.findFirst({
-            where: {
-                name,
-                userId: tenantId,
-                NOT: { id: id || undefined }
-            },
-            select: { id: true },
-        });
-
-        if (existingCategory) {
-            return { errors: { name: ["A category with this name already exists."] }};
-        }
-
-        if (id) {
-            const categoryToUpdate = await prisma.expenseCategory.findFirst({
-              where: { id, userId: tenantId },
-              select: { id: true },
-            });
-            if (!categoryToUpdate) return { message: "Category not found or access denied." };
-        }
-
-        await prisma.expenseCategory.upsert({
-            where: { id: id || '' },
-            create: { name, userId: tenantId },
-            update: { name }
-        });
-        revalidatePath('/expenses');
-        return { success: true };
-    } catch (error) {
-        console.error(error);
-        return { message: "Failed to save category." };
+    if (error instanceof BlinkApiError && error.status === 404) {
+      return { message: "Category not found or access denied." };
     }
+    return { message: apiMessage(error, "Failed to save category.") };
+  }
 }
 
 export async function deleteExpenseCategory(categoryId: string) {
-    const session = await getSession();
-    if (!session) return { error: "You are not signed in." };
+  const session = await getSession();
+  if (!session) return { error: "You are not signed in." };
 
-    try {
-        const categoryToDelete = await prisma.expenseCategory.findFirst({
-          where: { id: categoryId, userId: session.tenantId },
-          select: { id: true },
-        });
-        if (!categoryToDelete) return { error: "Category not found or access denied." };
-
-        await prisma.expenseCategory.delete({
-            where: { id: categoryToDelete.id }
-        });
-        revalidatePath('/expenses');
-        return { success: true };
-    } catch (error: unknown) {
-        if (
-          typeof error === "object" &&
-          error !== null &&
-          "code" in error &&
-          (error as { code?: string }).code === 'P2003'
-        ) {
-             return { error: 'Cannot delete category with existing expenses.' };
-        }
-        console.error(error);
-        return { error: 'Failed to delete category.' };
+  try {
+    await blinkFetch(`/pos/finance/expense-categories/${categoryId}`, { method: "DELETE" });
+    revalidatePath("/expenses");
+    return { success: true };
+  } catch (error) {
+    if (error instanceof BlinkApiError && error.code === "category_in_use") {
+      return { error: "Cannot delete category with existing expenses." };
     }
+    return { error: apiMessage(error, "Failed to delete category.") };
+  }
 }

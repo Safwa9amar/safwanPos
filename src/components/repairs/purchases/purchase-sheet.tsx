@@ -31,7 +31,8 @@ import { compressImage } from "@/lib/compress-image";
 import { roundMoney, sumMoney } from "@/lib/money";
 import { formatTicket } from "@/lib/repairs";
 import { toDateInputValue } from "@/lib/debt-aging";
-import { scanPartReceipt, type ReceiptScan } from "@/ai/flows/receipt-scan-flow";
+import { scanPartReceipt } from "@/app/repairs/purchases/scan-action";
+import type { ReceiptScan } from "@/lib/blink/types/repairs";
 import {
   createPartPurchase,
   type PartPurchaseList,

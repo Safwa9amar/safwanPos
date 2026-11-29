@@ -3,7 +3,7 @@ import { AuthGuard } from "@/components/auth-guard";
 import { MainLayout } from "@/components/main-layout";
 import { SalesHistoryClient } from "@/components/reports/sales-history-client";
 import { getSalesHistory } from "@/app/reports/actions";
-import { getSession } from "@/lib/auth";
+import { getSession } from "@/lib/blink/session";
 import { redirect } from "next/navigation";
 import { subDays } from "date-fns";
 

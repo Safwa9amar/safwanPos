@@ -60,7 +60,7 @@ export function RepairStatsClient() {
 
   useEffect(() => {
     let cancelled = false;
-    getRepairStats(dateRangeFor(range)).then((result) => {
+    getRepairStats(dateRangeFor(range), -new Date().getTimezoneOffset()).then((result) => {
       if (cancelled) return;
       if ("error" in result) {
         setError(result.error);

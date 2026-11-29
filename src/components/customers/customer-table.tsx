@@ -2,7 +2,7 @@
 "use client";
 
 import { useState } from "react";
-import { Customer } from "@prisma/client";
+import type { Customer } from "@/lib/blink/types/customers";
 import {
   Table,
   TableBody,

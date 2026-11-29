@@ -1,13 +1,11 @@
-import { getSession } from "@/lib/auth";
+import { getSession } from "@/lib/blink/session";
 
 /**
- * Gets the signed-in user's own id, or `null` when not signed in.
+ * Thin adapter kept so un-ported files compile. Prefer `getSession` /
+ * `requireTenantId` from `@/lib/blink/session`.
  *
- * @deprecated Prefer `getSession` / `requireTenantId` from `@/lib/auth`.
- * This returns the *individual's* id, which is the wrong key to scope data on:
- * a cashier created by a shop owner has their own id but must read the owner's
- * products, sales and customers. Use `requireTenantId()` for `where` clauses
- * and reserve this for "who performed this action" audit fields.
+ * @deprecated returns the individual's Blink user id; scope data on the store
+ * id (`requireTenantId()`), use this only for "who did it" audit fields.
  */
 export async function getUserIdFromRequest(): Promise<string | null> {
   return (await getSession())?.id ?? null;

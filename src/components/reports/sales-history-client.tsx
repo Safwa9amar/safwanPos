@@ -23,7 +23,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "../ui/alert-dialog";
 import { useToast } from "@/hooks/use-toast";
 import { roundMoney } from "@/lib/money";
-import { shortId } from "@/lib/short-id";
+
 
 export function SalesHistoryClient({ initialSales }: { initialSales: SaleHistoryRow[] }) {
   const { t } = useTranslation();
@@ -64,7 +64,7 @@ export function SalesHistoryClient({ initialSales }: { initialSales: SaleHistory
     return sales.filter(sale => {
       const search = searchTerm.toLowerCase();
       return (
-        sale.id.toLowerCase().includes(search) ||
+        sale.receiptNo.toLowerCase().includes(search) ||
         sale.customer?.name?.toLowerCase().includes(search) ||
         sale.paymentType.toLowerCase().includes(search)
       );
@@ -87,7 +87,7 @@ export function SalesHistoryClient({ initialSales }: { initialSales: SaleHistory
       const result = await deleteSale(saleToDelete.id);
       setIsDeleting(false);
       if (result.success) {
-          toast({ title: "Sale Deleted", description: `Sale #${shortId(saleToDelete.id)} has been deleted.` });
+          toast({ title: "Sale Deleted", description: `Sale #${saleToDelete.receiptNo} has been deleted.` });
           setSales(prev => prev.filter(s => s.id !== saleToDelete.id));
           setIsAlertOpen(false);
       } else {
@@ -144,7 +144,7 @@ export function SalesHistoryClient({ initialSales }: { initialSales: SaleHistory
 
     const rows = filteredSales.map(sale => [
       format(new Date(sale.saleDate), "yyyy-MM-dd HH:mm"),
-      sale.id,
+      sale.receiptNo,
       sale.customer?.name || t('history.walkInCustomer'),
       sale.cashier?.name || "-",
       sale.paymentType,
@@ -251,7 +251,7 @@ export function SalesHistoryClient({ initialSales }: { initialSales: SaleHistory
             <TableBody>
               {filteredSales.map((sale) => (
                 <TableRow key={sale.id}>
-                  <TableCell className="font-mono text-xs">#{shortId(sale.id)}</TableCell>
+                  <TableCell className="font-mono text-xs">#{sale.receiptNo}</TableCell>
                   <TableCell>{format(new Date(sale.saleDate), "PPp")}</TableCell>
                   <TableCell>{sale.customer?.name || t('history.walkInCustomer')}</TableCell>
                   {/* Null for sales made before cashier attribution existed,
@@ -314,7 +314,7 @@ export function SalesHistoryClient({ initialSales }: { initialSales: SaleHistory
                 <AlertDialogHeader>
                     <AlertDialogTitle>Are you sure you want to delete this sale?</AlertDialogTitle>
                     <AlertDialogDescription>
-                        This will permanently delete sale #{shortId(saleToDelete?.id)}. This action will restore product stock levels and reverse any customer balance changes. This cannot be undone.
+                        This will permanently delete sale #{saleToDelete?.receiptNo}. This action will restore product stock levels and reverse any customer balance changes. This cannot be undone.
                     </AlertDialogDescription>
                 </AlertDialogHeader>
                 <AlertDialogFooter>

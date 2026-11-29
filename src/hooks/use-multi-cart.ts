@@ -4,7 +4,7 @@
 import { useState, useCallback, useMemo, useEffect } from 'react';
 import { calculateCartTotals } from '@/lib/cart-math';
 import { CartItem } from '@/types';
-import { Product } from '@prisma/client';
+import type { Product } from "@/types";
 import { useToast } from "@/hooks/use-toast";
 import { useTranslation } from 'react-i18next';
 import { useSound } from '@/context/sound-context';

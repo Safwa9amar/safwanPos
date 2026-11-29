@@ -2,7 +2,7 @@
 "use client";
 
 import { useState } from "react";
-import { Supplier } from "@prisma/client";
+import type { Supplier } from "@/lib/blink/types/suppliers";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { PlusCircle } from "lucide-react";

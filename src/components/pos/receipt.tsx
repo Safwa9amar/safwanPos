@@ -65,7 +65,7 @@ export function Receipt({ sale, onDone }: ReceiptProps) {
 
   const handlePrint = useReactToPrint({
     contentRef: receiptRef,
-    documentTitle: `Receipt-${shortId(sale.id)}`,
+    documentTitle: `Receipt-${sale.receiptNo}`,
     onBeforePrint: async () => { applyReceiptPageSize(receiptRef.current); },
     onAfterPrint: () => clearReceiptPageSize(),
   });
@@ -110,7 +110,7 @@ export function Receipt({ sale, onDone }: ReceiptProps) {
       currentY += 10;
 
       doc.setFontSize(8);
-      doc.text(`${t('receipt.saleId')}: #${shortId(sale.id)}`, 14, currentY);
+      doc.text(`${t('receipt.saleId')}: #${sale.receiptNo}`, 14, currentY);
       doc.text(`${t('receipt.date')}: ${new Date(sale.saleDate).toLocaleString()}`, pageWidth - 14, currentY, { align: 'right' });
       currentY += 5;
       doc.text(`${t('receipt.soldBy')}: ${soldBy}`, 14, currentY);
@@ -159,7 +159,7 @@ export function Receipt({ sale, onDone }: ReceiptProps) {
       doc.setFontSize(8);
       doc.text(companyProfile?.invoiceFooter || t('receipt.thankYou'), pageCenter, currentY, { align: 'center' });
 
-      doc.save(`Receipt-Sale-${shortId(sale.id)}.pdf`);
+      doc.save(`Receipt-Sale-${sale.receiptNo}.pdf`);
     } catch (error) {
       console.error('Failed to build the receipt PDF:', error);
     } finally {
@@ -203,7 +203,7 @@ export function Receipt({ sale, onDone }: ReceiptProps) {
                 <div className="text-xs text-muted-foreground my-2 space-y-0.5">
                     <div className="flex justify-between gap-2">
                         <span>{t('receipt.saleId')}</span>
-                        <span>#{shortId(sale.id)}</span>
+                        <span>#{sale.receiptNo}</span>
                     </div>
                     <div className="flex justify-between gap-2">
                         <span>{t('receipt.date')}</span>

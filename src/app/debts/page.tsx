@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { AuthGuard } from "@/components/auth-guard";
 import { MainLayout } from "@/components/main-layout";
 import { DebtsPageClient } from "@/components/debts/debts-page-client";
-import { getSession } from "@/lib/auth";
+import { getSession } from "@/lib/blink/session";
 import { getDebtsOverview } from "./actions";
 
 export default async function DebtsPage() {

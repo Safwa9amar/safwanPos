@@ -71,7 +71,7 @@ export function ReceiveStockDialog({ isOpen, onOpenChange, purchaseOrder }: Rece
     setIsLoading(false);
 
     if (result.success) {
-        toast({ title: 'Stock Received', description: 'Inventory levels have been updated.' });
+        toast({ title: t('po.stockReceived'), description: t('po.stockReceivedDescription') });
         onOpenChange(false);
     } else {
         toast({ variant: 'destructive', title: 'Error', description: result.error });
@@ -84,19 +84,17 @@ export function ReceiveStockDialog({ isOpen, onOpenChange, purchaseOrder }: Rece
     <Dialog open={isOpen} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-2xl">
         <DialogHeader>
-          <DialogTitle>Receive Stock for PO #{shortId(purchaseOrder.id)}</DialogTitle>
-          <DialogDescription>
-            Enter the quantity of items received in this delivery. Stock levels will be updated automatically.
-          </DialogDescription>
+          <DialogTitle>{t('po.receiveStockTitle', { id: shortId(purchaseOrder.id) })}</DialogTitle>
+          <DialogDescription>{t('po.receiveStockDescription')}</DialogDescription>
         </DialogHeader>
         <div className="max-h-[60vh] overflow-y-auto">
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>Product</TableHead>
-                <TableHead className="text-center">Ordered</TableHead>
-                <TableHead className="text-center">Received</TableHead>
-                <TableHead className="w-32 text-center">Receiving Now</TableHead>
+                <TableHead>{t('po.product')}</TableHead>
+                <TableHead className="text-center">{t('po.ordered')}</TableHead>
+                <TableHead className="text-center">{t('po.received')}</TableHead>
+                <TableHead className="w-32 text-center">{t('po.receivingNow')}</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -104,12 +102,13 @@ export function ReceiveStockDialog({ isOpen, onOpenChange, purchaseOrder }: Rece
                   const receivedItem = receivedItems.find(ri => ri.purchaseOrderItemId === item.id);
                   return (
                     <TableRow key={item.id}>
-                        <TableCell>{(item as any).product?.name || item.productId}</TableCell>
+                        <TableCell>{item.product.name}</TableCell>
                         <TableCell className="text-center">{item.quantity}</TableCell>
                         <TableCell className="text-center">{item.receivedQuantity}</TableCell>
                         <TableCell>
                             <Input
                                 type="number"
+                                step="any"
                                 value={receivedItem?.receivedNow || ''}
                                 onChange={e => handleReceiveChange(item.id, e.target.value)}
                                 max={item.quantity - item.receivedQuantity}
@@ -128,7 +127,7 @@ export function ReceiveStockDialog({ isOpen, onOpenChange, purchaseOrder }: Rece
           </Button>
           <Button onClick={handleSave} disabled={isLoading}>
             {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-            Confirm & Update Stock
+            {t('po.updateStock')}
           </Button>
         </DialogFooter>
       </DialogContent>

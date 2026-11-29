@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Expense, ExpenseCategory } from "@prisma/client";
+import type { Expense, ExpenseCategory, ExpenseWithCategory } from "@/lib/blink/types/finance";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { PlusCircle, Folder } from "lucide-react";

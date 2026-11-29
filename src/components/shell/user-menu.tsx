@@ -1,0 +1,117 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useTransition } from "react";
+import { Contact, FileText, LogOut, Lock, Settings, User, UserCog } from "lucide-react";
+
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { useAuth } from "@/context/auth-context";
+import { useTranslation } from "@/hooks/use-translation";
+import { lockTill } from "@/lib/blink/auth-actions";
+import type { AuthUser } from "@/lib/blink/types/core";
+
+function initials(name: string | null | undefined) {
+  if (!name) return "U";
+  return name
+    .split(" ")
+    .map((n) => n[0])
+    .slice(0, 2)
+    .join("")
+    .toUpperCase();
+}
+
+/** "Lock till" shortcut shown next to the user menu. */
+export function LockButton() {
+  const { t } = useTranslation();
+  const [pending, startTransition] = useTransition();
+  return (
+    <Button
+      variant="ghost"
+      size="icon"
+      disabled={pending}
+      aria-label={t("lock.lockTill")}
+      title={t("lock.lockTill")}
+      onClick={() => startTransition(() => lockTill())}
+    >
+      <Lock className="h-[1.2rem] w-[1.2rem]" />
+    </Button>
+  );
+}
+
+export function UserMenu({ user }: { user: AuthUser }) {
+  const { t } = useTranslation();
+  const { logout } = useAuth();
+  const router = useRouter();
+  const [pending, startTransition] = useTransition();
+  const isAdmin = user.posRole === "owner" || user.posRole === "manager";
+
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button variant="ghost" className="h-auto w-auto justify-start gap-2 rounded-full p-1">
+          <Avatar className="h-8 w-8">
+            {user.avatar && !user.staff ? <AvatarImage src={user.avatar} alt="" /> : null}
+            <AvatarFallback className="bg-accent text-primary">{initials(user.name)}</AvatarFallback>
+          </Avatar>
+          <div className="hidden flex-col overflow-hidden text-start text-sm sm:flex">
+            <span className="truncate font-medium">{user.name ?? user.phone}</span>
+          </div>
+          <Badge variant="secondary" className="hidden sm:inline-flex">
+            {t(`roles.${user.posRole}` as never)}
+          </Badge>
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent className="mt-2 w-60" align="end">
+        <DropdownMenuLabel className="font-normal">
+          <p className="text-xs text-muted-foreground">{t("user.signedInAs")}</p>
+          <p className="truncate font-medium">{user.name ?? user.phone}</p>
+          {user.staff && (
+            <p className="truncate text-xs text-muted-foreground">{user.ownerName}</p>
+          )}
+        </DropdownMenuLabel>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem onClick={() => router.push("/settings/profile")}>
+          <User className="me-2 h-4 w-4" />
+          <span>{t("user.profile")}</span>
+        </DropdownMenuItem>
+        {user.posRole !== "cashier" && (
+          <DropdownMenuItem onClick={() => router.push("/settings")}>
+            <Settings className="me-2 h-4 w-4" />
+            <span>{t("sidebar.settings")}</span>
+          </DropdownMenuItem>
+        )}
+        {isAdmin && (
+          <>
+            <DropdownMenuItem onClick={() => router.push("/settings/users")}>
+              <Contact className="me-2 h-4 w-4" />
+              <span>{t("sidebar.staff_accounts")}</span>
+            </DropdownMenuItem>
+            <DropdownMenuItem onClick={() => router.push("/settings/invoice")}>
+              <FileText className="me-2 h-4 w-4" />
+              <span>{t("user.invoiceSettings")}</span>
+            </DropdownMenuItem>
+          </>
+        )}
+        <DropdownMenuSeparator />
+        <DropdownMenuItem disabled={pending} onClick={() => startTransition(() => lockTill())}>
+          <UserCog className="me-2 h-4 w-4" />
+          <span>{t("lock.switchUser")}</span>
+        </DropdownMenuItem>
+        <DropdownMenuItem onClick={() => logout()}>
+          <LogOut className="me-2 h-4 w-4" />
+          <span>{t("user.logout")}</span>
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}

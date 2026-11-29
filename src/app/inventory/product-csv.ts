@@ -2,7 +2,9 @@ import { z } from "zod";
 
 import type { ProductWithCategoryAndBarcodes } from "@/types";
 
-export const PRODUCT_UNITS = ["EACH", "KG", "G", "L", "ML"] as const;
+import { PRODUCT_UNITS } from "@/lib/blink/types/catalog";
+
+export { PRODUCT_UNITS };
 
 /**
  * One row of a product interchange file (CSV or JSON).

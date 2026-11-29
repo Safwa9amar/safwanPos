@@ -4,7 +4,7 @@ import { MainLayout } from "@/components/main-layout";
 import { getSuppliers } from "./actions";
 import { SuppliersPageClient } from "@/components/suppliers/suppliers-page-client";
 import { redirect } from "next/navigation";
-import { getSession } from "@/lib/auth";
+import { getSession } from "@/lib/blink/session";
 
 
 export default async function SuppliersPage() {

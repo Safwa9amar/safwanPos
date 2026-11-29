@@ -17,14 +17,10 @@ jobs:
     timeout-minutes: 20
 
     env:
-      # `prisma generate` (which runs on postinstall and again in `npm run
-      # build`) needs a DATABASE_URL to parse the datasource, and src/lib/env.ts
-      # validates the environment at import time during the build. Neither one
-      # connects to anything, so throwaway values are enough — and no real
-      # secret is needed to run CI on a fork or a PR.
-      DATABASE_URL: "mysql://ci:ci@localhost:3306/safwanpos_ci"
-      # Must be >= 32 characters to satisfy the schema in src/lib/env.ts.
-      JWT_SECRET: "ci-only-placeholder-secret-not-used-anywhere-real"
+      # src/lib/env.ts validates the environment at import time during the
+      # build. Nothing is called at build time, so placeholders are enough and
+      # no real secret is needed to run CI on a fork or a PR.
+      BLINK_API_URL: "http://localhost:3001"
       NEXT_PUBLIC_SITE_URL: "http://localhost:3100"
       NEXT_TELEMETRY_DISABLED: "1"
 

@@ -1,8 +1,9 @@
 "use client";
 
+import { isWeightedUnit } from "@/lib/blink/types/catalog";
 import { memo } from "react";
 import Image from "next/image";
-import { Product } from "@prisma/client";
+import type { Product } from "@/types";
 import { Card, CardContent, CardFooter, CardHeader } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { useCurrency } from "@/hooks/use-currency";
@@ -24,7 +25,7 @@ function ProductCardComponent({ product, onProductSelect }: ProductCardProps) {
     // Still sellable, but the shop should reorder — a different badge from
     // "out of stock", and the tile stays enabled.
     const isLowStock = stockLevel === 'low';
-    const isWeighted = product.unit !== 'EACH';
+    const isWeighted = isWeightedUnit(product.unit);
 
     return (
         /*

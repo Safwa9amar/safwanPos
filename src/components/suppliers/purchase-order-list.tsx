@@ -2,7 +2,7 @@
 "use client";
 
 import { useState, useRef } from 'react';
-import { PurchaseOrder as POType, PurchaseOrderItem as POItemType, Product, SupplierPayment, SupplierCredit } from "@prisma/client";
+import type { PurchaseOrder, PurchaseOrderItem, SupplierCredit, SupplierPayment } from "@/lib/blink/types/suppliers";
 import { useTranslation } from "react-i18next";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "../ui/card";
 import { Badge } from "../ui/badge";
@@ -19,8 +19,8 @@ import { deletePurchaseOrder } from '@/app/suppliers/actions';
 import { useRouter } from 'next/navigation';
 import { shortId } from '@/lib/short-id';
 
-export type PurchaseOrderItemWithProduct = POItemType & { product: Product };
-export type PurchaseOrderWithItems = POType & { items: PurchaseOrderItemWithProduct[] };
+export type PurchaseOrderItemWithProduct = PurchaseOrderItem;
+export type PurchaseOrderWithItems = PurchaseOrder;
 
 export type HistoryEntry = 
     | { type: 'purchase', date: Date, data: PurchaseOrderWithItems }

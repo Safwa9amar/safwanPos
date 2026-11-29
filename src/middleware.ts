@@ -1,123 +1,167 @@
+import { NextRequest, NextResponse } from "next/server";
+import { decodeJwt } from "jose";
 
-import { NextRequest, NextResponse } from 'next/server';
-import * as jose from 'jose';
+import {
+  POS_AT_COOKIE,
+  POS_LOCK_COOKIE,
+  POS_RT_COOKIE,
+  atCookieOptions,
+  rtCookieOptions,
+} from "@/lib/blink/cookies";
 
-/**
- * The signing key, resolved once at module load.
- *
- * This must never fall back to an empty key: `new TextEncoder().encode(undefined)`
- * returns a zero-byte array, and HMAC verification with a zero-byte key accepts
- * any token an attacker signs themselves — including `{ role: 'ADMIN' }`. Failing
- * to boot is the correct response to a missing secret.
- */
-const JWT_SECRET = process.env.JWT_SECRET;
+type PosRole = "owner" | "manager" | "cashier" | "repair";
 
-if (!JWT_SECRET || JWT_SECRET.length < 32) {
-  throw new Error(
-    'JWT_SECRET is missing or shorter than 32 characters. Generate one with: openssl rand -base64 48'
-  );
-}
-
-const encodedSecret = new TextEncoder().encode(JWT_SECRET);
-
-type UserRole = "ADMIN" | "CASHIER" | "PHONE_REPAIR";
-type SubscriptionStatus = "TRIAL" | "ACTIVE" | "INACTIVE" | "CANCELED";
+const ALL: PosRole[] = ["owner", "manager", "cashier", "repair"];
+// Legacy mapping (safwanPos → Blink): ADMIN → owner|manager,
+// CASHIER → cashier, PHONE_REPAIR → repair.
+const ADMIN: PosRole[] = ["owner", "manager"];
+const ADMIN_REPAIR: PosRole[] = ["owner", "manager", "repair"];
 
 /*
  * Route gates, matched by prefix in array order, so a more specific path must
  * be listed BEFORE the prefix it extends (see `/settings/profile`).
  *
- * Note these are UX only. A Server Action is dispatched by action id and never
- * passes through this file, so anything privileged must also assert the role
- * server-side — see `requireRole` in src/lib/auth.ts.
+ * UX only. Server Actions never pass through this file: blink-server enforces
+ * every gate again, and actions assert the role via `requirePosRole`.
  */
-const protectedRoutes: { path: string, roles: UserRole[] }[] = [
-    // Everyone may manage their own name and password. This has to precede the
-    // `/settings` entry below, which is otherwise a matching prefix — without
-    // it a cashier could not change their own password, even though the sidebar
-    // offered them the link.
-    { path: '/settings/profile', roles: ['ADMIN', 'CASHIER', 'PHONE_REPAIR'] },
-    { path: '/inventory', roles: ['ADMIN', 'CASHIER',"PHONE_REPAIR"] },
-    { path: '/product-discovery', roles: ['ADMIN', 'CASHIER', "PHONE_REPAIR"] },
-    { path: '/pos', roles: ['ADMIN', 'CASHIER', "PHONE_REPAIR"] },
-    { path: '/reports', roles: ['ADMIN', "PHONE_REPAIR"] },
-    { path: '/stats', roles: ['ADMIN', "PHONE_REPAIR"] },
-    { path: '/customers', roles: ['ADMIN', 'CASHIER', 'PHONE_REPAIR'] },
-    { path: '/debts', roles: ['ADMIN', 'CASHIER', 'PHONE_REPAIR'] },
-    { path: '/suppliers', roles: ['ADMIN', 'CASHIER', 'PHONE_REPAIR'] },
-    { path: '/purchases', roles: ['ADMIN', 'CASHIER', 'PHONE_REPAIR'] },
-    { path: '/repairs', roles: ['ADMIN', 'PHONE_REPAIR'] },
-    { path: '/expenses', roles: ['ADMIN', "PHONE_REPAIR"] },
-    { path: '/settings', roles: ['ADMIN',"PHONE_REPAIR"] },
-    { path: '/billing', roles: ['ADMIN', 'CASHIER', 'PHONE_REPAIR'] },
-    { path: '/income', roles: ['ADMIN',  'PHONE_REPAIR'] },
+const protectedRoutes: { path: string; roles: PosRole[] }[] = [
+  { path: "/settings/profile", roles: ALL },
+  { path: "/settings/users", roles: ADMIN },
+  { path: "/inventory", roles: ALL },
+  { path: "/product-discovery", roles: ALL },
+  { path: "/pos", roles: ALL },
+  { path: "/orders", roles: ALL },
+  { path: "/reports", roles: ADMIN_REPAIR },
+  { path: "/stats", roles: ADMIN_REPAIR },
+  { path: "/customers", roles: ALL },
+  { path: "/debts", roles: ALL },
+  { path: "/suppliers", roles: ALL },
+  { path: "/purchases", roles: ALL },
+  { path: "/repairs", roles: ADMIN_REPAIR },
+  { path: "/expenses", roles: ADMIN_REPAIR },
+  { path: "/settings", roles: ADMIN_REPAIR },
+  { path: "/income", roles: ADMIN_REPAIR },
 ];
 
+const PUBLIC_PATHS = ["/login", "/auth/handoff"];
+/** Refresh when fewer than this many seconds are left on the access token. */
+const REFRESH_WINDOW_S = 10 * 60;
+
+interface Claims {
+  exp?: number;
+  staff_id?: string | null;
+  staff_role?: PosRole | null;
+}
+
+function decode(token: string | undefined): Claims | null {
+  if (!token) return null;
+  try {
+    return decodeJwt(token) as Claims;
+  } catch {
+    return null;
+  }
+}
+
+function roleOf(c: Claims): PosRole {
+  return c.staff_id ? (c.staff_role ?? "cashier") : "owner";
+}
+
+interface Tokens {
+  access_token: string;
+  refresh_token: string;
+}
+
+async function refresh(refreshToken: string): Promise<Tokens | null> {
+  const base = process.env.BLINK_API_URL?.replace(/\/+$/, "");
+  if (!base) return null;
+  try {
+    const res = await fetch(`${base}/pos/auth/refresh`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ refresh_token: refreshToken }),
+      cache: "no-store",
+    });
+    if (!res.ok) return null;
+    const json = (await res.json()) as Tokens;
+    return json.access_token && json.refresh_token ? json : null;
+  } catch {
+    return null;
+  }
+}
+
+function redirectTo(request: NextRequest, path: string, clear = false) {
+  const url = request.nextUrl.clone();
+  url.pathname = path;
+  url.search = "";
+  const res = NextResponse.redirect(url);
+  if (clear) {
+    res.cookies.delete(POS_AT_COOKIE);
+    res.cookies.delete(POS_RT_COOKIE);
+    res.cookies.delete(POS_LOCK_COOKIE);
+  }
+  return res;
+}
+
 export async function middleware(request: NextRequest) {
-  const token = request.cookies.get('token')?.value;
   const { pathname } = request.nextUrl;
+  const isPublic = PUBLIC_PATHS.some((p) => pathname === p || pathname.startsWith(`${p}/`));
 
-  const isAuthPage = pathname.startsWith('/login') || pathname.startsWith('/register') || pathname.startsWith('/forgot-password') || pathname.startsWith('/reset-password');
+  let at = request.cookies.get(POS_AT_COOKIE)?.value;
+  const rt = request.cookies.get(POS_RT_COOKIE)?.value;
+  let claims = decode(at);
+  const now = Math.floor(Date.now() / 1000);
 
-  if (isAuthPage) {
-    if (token) {
-      try {
-        await jose.jwtVerify(token, encodedSecret);
-        // If token is valid, redirect authenticated user away from auth pages
-        return NextResponse.redirect(new URL('/home', request.url));
-      } catch (error) {
-        // Token is invalid, so delete it and allow access to auth page
-        const response = NextResponse.next();
-        response.cookies.delete('token');
-        return response;
-      }
-    }
-    return NextResponse.next();
-  }
-
-  const isProtectedRoute = protectedRoutes.some(route => pathname.startsWith(route.path)) || pathname === '/home';
-  
-  if (isProtectedRoute) {
-    if (!token) {
-      return NextResponse.redirect(new URL('/login', request.url));
-    }
-
-    try {
-      const { payload } = await jose.jwtVerify(token, encodedSecret);
-      const userRole = payload.role as UserRole;
-      
-      const matchedRoute = protectedRoutes.find(route => pathname.startsWith(route.path));
-      if (matchedRoute && !matchedRoute.roles.includes(userRole)) {
-        // If user's role is not authorized for the route, redirect to a safe default page
-        return NextResponse.redirect(new URL('/home', request.url)); 
-      }
-      
-      // Subscription Check
-      const trialEndsAt = payload.trialEndsAt ? new Date(payload.trialEndsAt as string) : null;
-      const subscriptionStatus = payload.subscriptionStatus as SubscriptionStatus;
-
-      const isTrialExpired = subscriptionStatus === 'TRIAL' && trialEndsAt && new Date() > trialEndsAt;
-      const isSubscriptionInactive = subscriptionStatus === 'INACTIVE' || subscriptionStatus === 'CANCELED';
-
-      if (isTrialExpired || isSubscriptionInactive) {
-          if (pathname !== '/billing' && !pathname.startsWith('/api/auth/logout')) {
-              return NextResponse.redirect(new URL('/billing', request.url));
-          }
-      }
-
-    } catch (error) {
-      // Invalid token, redirect to login and clear the cookie
-      const response = NextResponse.redirect(new URL('/login', request.url));
-      response.cookies.delete('token'); 
-      return response;
+  // Silent refresh: expired or close to expiry.
+  let rotated: Tokens | null = null;
+  const remaining = claims?.exp ? claims.exp - now : -1;
+  if (rt && remaining < REFRESH_WINDOW_S && pathname !== "/auth/handoff") {
+    rotated = await refresh(rt);
+    if (rotated) {
+      at = rotated.access_token;
+      claims = decode(at);
+      request.cookies.set(POS_AT_COOKIE, rotated.access_token);
+      request.cookies.set(POS_RT_COOKIE, rotated.refresh_token);
     }
   }
 
-  return NextResponse.next();
+  const signedIn = !!claims && (claims.exp ?? 0) > now;
+
+  const finish = (res: NextResponse) => {
+    if (rotated) {
+      res.cookies.set(POS_AT_COOKIE, rotated.access_token, atCookieOptions);
+      res.cookies.set(POS_RT_COOKIE, rotated.refresh_token, rtCookieOptions);
+    }
+    return res;
+  };
+
+  if (isPublic) {
+    if (signedIn && pathname.startsWith("/login")) {
+      return finish(redirectTo(request, "/pos"));
+    }
+    return finish(NextResponse.next({ request }));
+  }
+
+  if (!signedIn) return redirectTo(request, "/login", true);
+
+  // Locked till: everything except the PIN screen goes to /lock.
+  const locked = request.cookies.get(POS_LOCK_COOKIE)?.value === "1";
+  if (locked && pathname !== "/lock") {
+    return finish(redirectTo(request, "/lock"));
+  }
+
+  const role = roleOf(claims!);
+  const matched = protectedRoutes.find((r) => pathname.startsWith(r.path));
+  if (matched && role !== "owner" && !matched.roles.includes(role)) {
+    return finish(redirectTo(request, "/pos"));
+  }
+
+  return finish(NextResponse.next({ request }));
 }
 
 export const config = {
   matcher: [
-    '/((?!api|_next/static|_next/image|favicon.ico|verify-email).*)',
+    // Skip API routes, Next internals and anything with a file extension
+    // (public assets: icons, manifest, logos).
+    "/((?!api|_next/static|_next/image|.*\\..*).*)",
   ],
 };

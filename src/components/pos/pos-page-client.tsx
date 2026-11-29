@@ -1,9 +1,11 @@
 
 "use client";
 
+import { isWeightedUnit } from "@/lib/blink/types/catalog";
 import { useState, useRef, useCallback, useEffect, useMemo } from 'react';
 import { useMultiCart } from '@/hooks/use-multi-cart';
-import { Product, Category, Customer, User } from '@prisma/client';
+import type { Product, Category } from "@/types";
+import type { Customer } from "@/lib/blink/types/customers";
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
@@ -22,7 +24,6 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/comp
 import { WeightInputDialog } from './weight-input-dialog';
 import { useAuth } from '@/context/auth-context';
 import { useCurrency } from '@/hooks/use-currency';
-import { shortId } from '@/lib/short-id';
 
 /** A catalogue product as the POS page receives it, with its barcodes. */
 type PosProduct = ProductWithCategory & { barcodes?: { code: string }[] };
@@ -70,7 +71,7 @@ export function PosPageClient({ initialProducts, categories, customers }: { init
   }, [initialProducts]);
 
   const acceptProduct = useCallback((product: Product) => {
-    if (product.unit !== 'EACH') {
+    if (isWeightedUnit(product.unit)) {
       setSelectedProductForWeight(product);
       setIsWeightModalOpen(true);
     } else {
@@ -116,7 +117,7 @@ export function PosPageClient({ initialProducts, categories, customers }: { init
   }, [barcode, user, productsByBarcode, acceptProduct, toast, t, focusBarcode]);
 
   const handleAddToCart = (product: Product) => {
-    if (product.unit === 'EACH') {
+    if (!isWeightedUnit(product.unit)) {
         cart.addItem(product);
         focusBarcode();
     } else {
@@ -171,7 +172,7 @@ export function PosPageClient({ initialProducts, categories, customers }: { init
       });
 
       if (result.success && result.sale) {
-        setLastSale(result.sale as unknown as Sale);
+        setLastSale(result.sale);
         setShowReceipt(true);
         cart.clearCart();
         toast({
@@ -179,7 +180,7 @@ export function PosPageClient({ initialProducts, categories, customers }: { init
           title: t('pos.saleCompletedTitle'),
           description: result.change > 0
             ? `${t('pos.changeDue')}: ${formatCurrency(result.change)}`
-            : `${t('pos.saleCompletedDescription')} #${shortId(result.sale.id)}`,
+            : `${t('pos.saleCompletedDescription')} #${result.sale.receiptNo}`,
         });
       } else {
         throw new Error(("error" in result && result.error) || "An unknown error occurred.");

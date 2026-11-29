@@ -79,5 +79,10 @@
     "debts.paid": "مدفوع",
     "debts.openingBalance": "الرصيد الافتتاحي",
     "debts.unpaidItems": "المبالغ غير المدفوعة",
-    "debts.statementFooter": "يرجى التواصل معنا إذا بدا أي شيء في هذا الكشف غير صحيح. شكرًا لتعاملك معنا."
+    "debts.statementFooter": "يرجى التواصل معنا إذا بدا أي شيء في هذا الكشف غير صحيح. شكرًا لتعاملك معنا.",
+    "debts.statementFrom": "من",
+    "debts.statementTo": "إلى",
+    "debts.applyRange": "تطبيق",
+    "debts.clearRange": "مسح التواريخ",
+    "debts.closingBalance": "المجاميع والرصيد الختامي"
 }

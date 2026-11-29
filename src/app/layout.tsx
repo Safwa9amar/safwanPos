@@ -4,22 +4,51 @@ import type { Metadata, Viewport } from "next";
 import { cookies } from "next/headers";
 import React from "react";
 
+import { Cairo, Inter, Poppins } from "next/font/google";
+
 import { Providers } from "@/components/root-layout-client";
+import { loadAuthUser } from "@/lib/blink/auth-user";
+import { isSupportedLanguage, type AppLanguage } from "@/lib/languages";
+
+const poppins = Poppins({
+  subsets: ["latin"],
+  weight: ["500", "600", "700"],
+  variable: "--font-poppins",
+  display: "swap",
+});
+const inter = Inter({
+  subsets: ["latin"],
+  variable: "--font-inter",
+  display: "swap",
+});
+const cairo = Cairo({
+  subsets: ["arabic", "latin"],
+  variable: "--font-cairo",
+  display: "swap",
+});
 
 export const metadata: Metadata = {
   title: {
-    default: "SafwanPOS",
-    template: "%s · SafwanPOS",
+    default: "Blink POS",
+    template: "%s · Blink POS",
   },
   description:
-    "A minimalist, fully functional Point-of-Sale (POS) system for small retail shops — sales, inventory, customers, suppliers and reporting.",
-  applicationName: "SafwanPOS",
-  icons: { icon: "/favicon.ico" },
+    "Blink POS — the in-shop till for Blink merchants: sales, inventory, customers, suppliers, repairs and online orders.",
+  applicationName: "Blink POS",
+  icons: {
+    icon: [
+      { url: "/favicon.ico", sizes: "any" },
+      { url: "/icon.png", type: "image/png", sizes: "512x512" },
+    ],
+    apple: "/apple-touch-icon.png",
+  },
+  manifest: "/manifest.webmanifest",
 };
 
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
+  themeColor: "#EE335F",
 };
 
 /**
@@ -32,12 +61,10 @@ export const viewport: Viewport = {
  */
 const LANGUAGE_COOKIE = "language";
 
-type Language = "en" | "ar";
-
-async function getLanguage(): Promise<Language> {
+async function getLanguage(): Promise<AppLanguage> {
   // `cookies()` returns a Promise in Next 15.
   const value = (await cookies()).get(LANGUAGE_COOKIE)?.value;
-  return value === "ar" ? "ar" : "en";
+  return isSupportedLanguage(value) ? value : "en";
 }
 
 export default async function RootLayout({
@@ -48,14 +75,18 @@ export default async function RootLayout({
   const lang = await getLanguage();
   const dir = lang === "ar" ? "rtl" : "ltr";
   const fontClass = lang === "ar" ? "font-cairo" : "font-inter";
+  const initialUser = await loadAuthUser();
 
   return (
     // `suppressHydrationWarning`: ThemeProvider writes the theme class onto
     // <html> on mount, and AppWithDirection may correct lang/dir if the user
     // changed language in a tab that never wrote the cookie.
     <html lang={lang} dir={dir} suppressHydrationWarning>
-      <body className={`h-full ${fontClass}`} suppressHydrationWarning>
-        <Providers>{children}</Providers>
+      <body
+        className={`h-full ${fontClass} ${poppins.variable} ${inter.variable} ${cairo.variable}`}
+        suppressHydrationWarning
+      >
+        <Providers initialUser={initialUser}>{children}</Providers>
       </body>
     </html>
   );

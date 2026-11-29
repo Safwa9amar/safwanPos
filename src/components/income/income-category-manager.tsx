@@ -2,7 +2,7 @@
 "use client";
 
 import { useState } from "react";
-import { IncomeCategory } from "@prisma/client";
+import type { IncomeCategory } from "@/lib/blink/types/finance";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";

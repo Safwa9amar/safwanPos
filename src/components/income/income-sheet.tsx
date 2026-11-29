@@ -1,7 +1,7 @@
 
 "use client";
 
-import { CapitalEntry, IncomeCategory } from "@prisma/client";
+import type { IncomeEntry, IncomeCategory } from "@/lib/blink/types/finance";
 import {
   Sheet,
   SheetContent,
@@ -15,7 +15,7 @@ import { IncomeForm } from "./income-form";
 interface IncomeSheetProps {
   isOpen: boolean;
   onOpenChange: (open: boolean) => void;
-  entry: CapitalEntry | null;
+  entry: IncomeEntry | null;
   categories: IncomeCategory[];
   names: string[];
 }

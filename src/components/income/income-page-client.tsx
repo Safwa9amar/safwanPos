@@ -2,7 +2,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { CapitalEntry, IncomeCategory } from "@prisma/client";
+import type { IncomeEntryWithCategory, IncomeCategory } from "@/lib/blink/types/finance";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -15,7 +15,6 @@ import { IncomeCategoryManager } from "./income-category-manager";
 import { PeopleSummary } from "@/components/finance/people";
 import { personKey, type PersonTotals } from "@/lib/people";
 
-type IncomeEntryWithCategory = CapitalEntry & { category: IncomeCategory | null };
 
 interface IncomePageClientProps {
   initialEntries: IncomeEntryWithCategory[];

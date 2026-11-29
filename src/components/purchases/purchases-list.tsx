@@ -8,7 +8,7 @@ import { Button } from '../ui/button';
 import { useCurrency } from '@/hooks/use-currency';
 import { ShoppingCart, MoreVertical, Trash2 } from 'lucide-react';
 import { format } from 'date-fns';
-import { DirectPurchase } from '@/types';
+import type { DirectPurchase } from '@/lib/blink/types/suppliers';
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem } from '../ui/dropdown-menu';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '../ui/alert-dialog';
 import { deleteDirectPurchase } from '@/app/purchases/actions';

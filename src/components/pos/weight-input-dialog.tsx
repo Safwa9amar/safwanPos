@@ -2,7 +2,7 @@
 "use client";
 
 import { useState, useEffect, useRef } from 'react';
-import { Product } from '@prisma/client';
+import type { Product } from "@/types";
 import {
   Dialog,
   DialogContent,

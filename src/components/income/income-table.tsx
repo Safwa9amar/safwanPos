@@ -2,7 +2,7 @@
 "use client";
 
 import { useState } from "react";
-import { CapitalEntry, IncomeCategory } from "@prisma/client";
+import type { IncomeEntry, IncomeEntryWithCategory } from "@/lib/blink/types/finance";
 import {
   Table,
   TableBody,
@@ -27,7 +27,6 @@ import { format } from "date-fns";
 import { useCurrency } from "@/hooks/use-currency";
 import { Badge } from "../ui/badge";
 
-type IncomeEntryWithCategory = CapitalEntry & { category: IncomeCategory | null };
 
 interface IncomeTableProps {
   entries: IncomeEntryWithCategory[];
@@ -40,9 +39,9 @@ export function IncomeTable({ entries, onEdit }: IncomeTableProps) {
   const { formatCurrency } = useCurrency();
   const [isAlertOpen, setIsAlertOpen] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
-  const [selectedEntry, setSelectedEntry] = useState<CapitalEntry | null>(null);
+  const [selectedEntry, setSelectedEntry] = useState<IncomeEntry | null>(null);
 
-  const handleDeleteClick = (entry: CapitalEntry) => {
+  const handleDeleteClick = (entry: IncomeEntry) => {
     setSelectedEntry(entry);
     setIsAlertOpen(true);
   };

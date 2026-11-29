@@ -13,7 +13,7 @@ import {
 } from "lucide-react";
 import Link from 'next/link';
 import { useAuth } from '@/context/auth-context';
-import { UserRole } from '@prisma/client';
+import type { LegacyRole as UserRole } from '@/lib/blink/types/core';
 import { cn } from '@/lib/utils';
 import { motion } from 'framer-motion';
 import { useCurrency } from '@/hooks/use-currency';
@@ -97,7 +97,8 @@ type TodayStats = {
   totalRevenue: number;
   totalSales: number;
   totalItemsSold: number;
-  totalProfit: number;
+  /** null for cashiers — margins are not theirs to see. */
+  totalProfit: number | null;
 }
 
 type HomePageClientProps = {
@@ -167,10 +168,12 @@ export function HomePageClient({ todayStats, lowStockCount }: HomePageClientProp
       {todayStats && (
         <div className="space-y-4">
             <div className="flex justify-between items-center">
-              <h2 className="text-2xl font-bold tracking-tight">Today's Snapshot</h2>
-              <Button asChild variant="link">
-                <Link href="/stats">Show more</Link>
-              </Button>
+              <h2 className="text-2xl font-bold tracking-tight">{t('home.todaySnapshot')}</h2>
+              {user?.role !== 'CASHIER' && (
+                <Button asChild variant="link">
+                  <Link href="/stats">{t('home.showMore')}</Link>
+                </Button>
+              )}
             </div>
             <div className={cn("grid gap-4 md:grid-cols-2", lowStockCount === undefined ? "lg:grid-cols-4" : "lg:grid-cols-5")}>
                  <Card>
@@ -182,17 +185,19 @@ export function HomePageClient({ todayStats, lowStockCount }: HomePageClientProp
                         <div className="text-2xl font-bold">{formatCurrency(todayStats.totalRevenue)}</div>
                     </CardContent>
                 </Card>
-                 <Card>
-                    <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                        <CardTitle className="text-sm font-medium">Total Profit</CardTitle>
-                        <TrendingUp className="h-4 w-4 text-muted-foreground" />
-                    </CardHeader>
-                    <CardContent>
-                        <div className={cn("text-2xl font-bold", todayStats.totalProfit >= 0 ? "text-green-600" : "text-red-600")}>
-                            {formatCurrency(todayStats.totalProfit)}
-                        </div>
-                    </CardContent>
-                </Card>
+                {todayStats.totalProfit !== null && (
+                  <Card>
+                      <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                          <CardTitle className="text-sm font-medium">{t('stats.totalProfit')}</CardTitle>
+                          <TrendingUp className="h-4 w-4 text-muted-foreground" />
+                      </CardHeader>
+                      <CardContent>
+                          <div className={cn("text-2xl font-bold", todayStats.totalProfit >= 0 ? "text-green-600" : "text-red-600")}>
+                              {formatCurrency(todayStats.totalProfit)}
+                          </div>
+                      </CardContent>
+                  </Card>
+                )}
                  <Card>
                     <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
                         <CardTitle className="text-sm font-medium">{t('stats.totalSales')}</CardTitle>

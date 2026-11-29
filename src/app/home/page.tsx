@@ -1,11 +1,9 @@
-
 import { AuthGuard } from "@/components/auth-guard";
 import { MainLayout } from "@/components/main-layout";
 import { HomePageClient } from "@/components/home/home-page-client";
-import { getSession } from "@/lib/auth";
+import { getSession } from "@/lib/blink/session";
 import { redirect } from "next/navigation";
-import { getStatsData } from "../stats/actions";
-import { startOfDay, endOfDay } from "date-fns";
+import { getTodayStats } from "../stats/actions";
 
 export default async function HomePage() {
   const session = await getSession();
@@ -13,14 +11,14 @@ export default async function HomePage() {
     redirect('/login');
   }
 
-  const now = new Date();
-  const todayRange = { from: startOfDay(now), to: endOfDay(now) };
-  const todayStats = await getStatsData(todayRange);
+  // The store-local "today" is resolved by blink-server; every role may see it
+  // (cashiers get no profit figure).
+  const todayStats = await getTodayStats();
 
   return (
     <AuthGuard>
       <MainLayout>
-        <HomePageClient todayStats={todayStats} />
+        <HomePageClient todayStats={todayStats ?? undefined} />
       </MainLayout>
     </AuthGuard>
   );

@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { AuthGuard } from "@/components/auth-guard";
 import { MainLayout } from "@/components/main-layout";
 import { RepairsPageClient } from "@/components/repairs/repairs-page-client";
-import { getSession } from "@/lib/auth";
+import { getSession } from "@/lib/blink/session";
 import { getRepairFormOptions, getRepairJobs } from "./actions";
 
 export default async function RepairsPage() {

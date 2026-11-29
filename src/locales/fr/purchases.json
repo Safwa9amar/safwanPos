@@ -1,0 +1,15 @@
+{
+    "purchases.title": "Achats directs",
+    "purchases.description": "Enregistrez les achats effectués sans fournisseur officiel.",
+    "purchases.log_purchase": "Enregistrer un achat",
+    "purchases.log_purchase_desc": "Saisissez les articles achetés et leurs coûts.",
+    "purchases.no_purchases_title": "Aucun achat direct",
+    "purchases.no_purchases_desc": "Commencez par enregistrer un nouvel achat.",
+    "purchases.store_name": "Nom du magasin (facultatif)",
+    "purchases.notes": "Notes (facultatif)",
+    "purchases.notes_placeholder": "ex. : détails de l'achat",
+    "purchases.log_and_update_stock": "Enregistrer et mettre à jour le stock",
+    "purchases.purchase_from": "Achat chez",
+    "purchases.delete_confirm_title": "Supprimer cet achat ?",
+    "purchases.delete_confirm_desc": "Cette action supprimera définitivement cet achat et rétablira les quantités en stock. Elle est irréversible."
+}

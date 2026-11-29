@@ -1,5 +1,7 @@
 "use client";
 
+import i18n from '@/lib/i18n';
+import { MONEY_SCALE, currencyLabel, formatMoney, formatNumber, toLocaleTag } from '@/lib/money';
 import React, { createContext, useContext, useEffect, useState, ReactNode } from 'react';
 
 type Currency = 'USD' | 'DZD';
@@ -18,21 +20,28 @@ export const useCurrency = () => {
   }
 
   const formatCurrency = (value: number, options?: Intl.NumberFormatOptions) => {
-    const defaultOptions: Intl.NumberFormatOptions = {
-        style: 'currency',
-        currency: context.currency,
-        minimumFractionDigits: 2,
-        maximumFractionDigits: 2,
-    };
-    
-    // For DZD, we can customize it to show 'DA' and place it correctly
-    if(context.currency === 'DZD') {
-        const formatter = new Intl.NumberFormat('fr-DZ', { ...defaultOptions, ...options, currency: 'DZD' });
-        // Intl may format as "1 234,56 DZD". We can replace DZD with DA if needed.
-        return formatter.format(value).replace('DZD', 'DA');
+    // DZD is the shop currency and is always shown as "Da" ("دج" in Arabic),
+    // locale-aware — see `formatMoney` in src/lib/money.ts.
+    if (context.currency === 'DZD') {
+      if (!options) return formatMoney(value, i18n.language);
+      const max = options.maximumFractionDigits ?? Math.max(options.minimumFractionDigits ?? 0, MONEY_SCALE);
+      const digits = options.notation === 'compact'
+        ? options
+        : {
+            ...options,
+            minimumFractionDigits: options.minimumFractionDigits ?? Math.min(MONEY_SCALE, max),
+            maximumFractionDigits: max,
+          };
+      return `${formatNumber(value, i18n.language, digits)} ${currencyLabel(i18n.language)}`;
     }
 
-    const formatter = new Intl.NumberFormat('en-US', { ...defaultOptions, ...options, currency: context.currency });
+    const formatter = new Intl.NumberFormat(toLocaleTag(i18n.language), {
+      style: 'currency',
+      currency: context.currency,
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+      ...options,
+    });
     return formatter.format(value);
   };
 

@@ -20,7 +20,7 @@ import {
 import { CreditCard, Loader2, Banknote, User, Percent, AlertTriangle } from 'lucide-react';
 import { useTranslation } from '@/hooks/use-translation';
 import { useCurrency } from '@/hooks/use-currency';
-import { Customer } from '@prisma/client';
+import type { Customer } from "@/lib/blink/types/customers";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Label } from '../ui/label';
 import { Input } from '../ui/input';

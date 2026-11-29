@@ -1,10 +1,11 @@
 
 "use client";
 
+import { isWeightedUnit } from "@/lib/blink/types/catalog";
 import { useForm, useFieldArray } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
-import { Product, Category, Barcode } from "@prisma/client";
+import type { Product, Category, Barcode } from "@/types";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -15,8 +16,10 @@ import { useTranslation } from "react-i18next";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { ProductWithCategoryAndBarcodes } from "@/types";
 import { useEffect } from "react";
+import { Badge } from "@/components/ui/badge";
+import { PRODUCT_UNITS } from "@/lib/blink/types/catalog";
 
-const units = ["EACH", "KG", "G", "L", "ML"] as const;
+const units = PRODUCT_UNITS;
 
 // Main schema for form validation, without costPrice for the product itself
 const ProductSchema = z.object({
@@ -29,6 +32,8 @@ const ProductSchema = z.object({
   categoryId: z.string().optional().nullable(),
   unit: z.enum(units),
   image: z.string().url("Must be a valid URL").optional().or(z.literal('')),
+  // What Blink customers pay. Empty = leave as is (new products: same as the till price).
+  onlinePrice: z.preprocess((v) => (v === "" || v == null || Number.isNaN(v) ? undefined : v), z.coerce.number().positive("Online price must be greater than 0").optional()),
   productionDate: z.coerce.date().optional().nullable(),
   expiryDate: z.coerce.date().optional().nullable(),
 });
@@ -38,10 +43,8 @@ type ProductFormValues = z.infer<typeof ProductSchema>;
 // Helper to format Date to 'yyyy-MM-dd' for input[type=date]
 const formatDateForInput = (date: Date | null | undefined): string => {
   if (!date) return '';
-  // Adjust for timezone offset before formatting
-  const tzOffset = date.getTimezoneOffset() * 60000;
-  const localDate = new Date(date.getTime() - tzOffset);
-  return localDate.toISOString().split('T')[0];
+  // Dates are calendar days stored as UTC midnight, so read them back in UTC.
+  return date.toISOString().split('T')[0];
 };
 
 interface ProductFormProps {
@@ -63,6 +66,7 @@ export function ProductForm({ product, categories, onFinished, initialData }: Pr
             name: product.name || "",
             barcodes: product.barcodes?.map(b => ({ value: b.code })) || [{ value: "" }],
             price: product.price || 0,
+            onlinePrice: product.onlinePrice,
             stock: product.stock || 0,
             minStock: product.minStock ?? 0,
             categoryId: product.categoryId || "__none__",
@@ -103,7 +107,7 @@ export function ProductForm({ product, categories, onFinished, initialData }: Pr
 
   const form = useForm<ProductFormValues & { costPrice: number }>({
     resolver: zodResolver(ProductSchema.extend({ costPrice: z.coerce.number().min(0, "Cost price cannot be negative") })),
-    defaultValues: { ...getDefaultValues(), costPrice: 0 },
+    defaultValues: { ...getDefaultValues(), costPrice: product?.costPrice ?? 0 },
   });
   
   useEffect(() => {
@@ -144,11 +148,14 @@ export function ProductForm({ product, categories, onFinished, initialData }: Pr
     
     // Append the costPrice separately as it's not part of the main product model
     formData.append('costPrice', String(costPrice));
+    if (product) formData.append('expectedUpdatedAt', new Date(product.updatedAt).toISOString());
 
     // Append the rest of the data
     Object.entries(restOfData).forEach(([key, value]) => {
         if (key === 'categoryId' && value === '__none__') {
             formData.append(key, 'null');
+        } else if (key === 'onlinePrice' && (value === undefined || value === null || Number.isNaN(value))) {
+            // leave unset
         } else if (value !== undefined && value !== null) {
             formData.append(key, value instanceof Date ? value.toISOString() : String(value));
         }
@@ -204,11 +211,30 @@ export function ProductForm({ product, categories, onFinished, initialData }: Pr
         {formState.errors.barcodes && <p className="text-sm text-destructive">{formState.errors.barcodes.message || formState.errors.barcodes.root?.message}</p>}
       </div>
 
+      {product && (
+        <div className="flex flex-wrap items-center gap-2 rounded-md border bg-muted/40 p-3 text-sm">
+          <Badge variant={product.reviewStatus === "approved" ? "default" : "secondary"}>{t("inventory.online.title")}</Badge>
+          <span>{t(`inventory.online.${product.reviewStatus}` as any)}</span>
+          {product.suggestionStatus === "pending" && product.suggestedPrice != null && (
+            <span className="text-muted-foreground">{t("inventory.online.priceReview", { price: product.suggestedPrice })}</span>
+          )}
+          {product.reviewStatus === "rejected" && product.reviewNote && (
+            <span className="w-full text-destructive">{product.reviewNote}</span>
+          )}
+        </div>
+      )}
+
       <div className="grid grid-cols-2 gap-4">
         <div className="space-y-2">
           <Label htmlFor="price">{t("inventory.price")}</Label>
           <Input id="price" type="number" step="0.01" {...register("price")} />
           {formState.errors.price && <p className="text-sm text-destructive">{formState.errors.price.message}</p>}
+        </div>
+        <div className="space-y-2">
+          <Label htmlFor="onlinePrice">{t("inventory.onlinePrice")}</Label>
+          <Input id="onlinePrice" type="number" step="0.01" {...register("onlinePrice")} />
+          <p className="text-xs text-muted-foreground">{t("inventory.onlinePriceHelp")}</p>
+          {formState.errors.onlinePrice && <p className="text-sm text-destructive">{formState.errors.onlinePrice.message}</p>}
         </div>
         <div className="space-y-2">
             <Label htmlFor="costPrice">
@@ -222,7 +248,7 @@ export function ProductForm({ product, categories, onFinished, initialData }: Pr
        <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
           <div className="space-y-2">
               <Label htmlFor="stock">{t("inventory.stock")}</Label>
-              <Input id="stock" type="number" step={watch('unit') === 'EACH' ? '1' : '0.001'} {...register("stock")} />
+              <Input id="stock" type="number" step={isWeightedUnit(watch('unit')) ? '0.001' : '1'} {...register("stock")} />
               {formState.errors.stock && <p className="text-sm text-destructive">{formState.errors.stock.message}</p>}
           </div>
           <div className="space-y-2">
@@ -231,7 +257,7 @@ export function ProductForm({ product, categories, onFinished, initialData }: Pr
                 id="minStock"
                 type="number"
                 min="0"
-                step={watch('unit') === 'EACH' ? '1' : '0.001'}
+                step={isWeightedUnit(watch('unit')) ? '0.001' : '1'}
                 aria-describedby="minStock-help"
                 {...register("minStock")}
               />

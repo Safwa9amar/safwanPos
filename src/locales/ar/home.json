@@ -32,5 +32,7 @@
     "home.links.product_discovery.description": "استخدم الذكاء الاصطناعي لاكتشاف منتجات جديدة لإضافتها إلى مخزونك.",
     "home.links.income.description": "تسجيل الدخل من مصادر غير المبيعات، مثل ضخ رأس المال.",
     "home.links.purchases.description": "تسجيل المشتريات المباشرة من المتاجر وتحديث المخزون.",
-    "home.links.debts.description": "اعرف من يدين لك، وما هو متأخر، وما تدين به للموردين."
+    "home.links.debts.description": "اعرف من يدين لك، وما هو متأخر، وما تدين به للموردين.",
+    "home.todaySnapshot": "لمحة عن اليوم",
+    "home.showMore": "عرض المزيد"
 }

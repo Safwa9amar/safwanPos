@@ -1,0 +1,41 @@
+/** Wire shapes of blink-server `/pos/reports/*` (snake_case). */
+
+export interface ApiSalesHistoryItem {
+  id: string;
+  product_id: string | null;
+  product_title: string;
+  quantity: number;
+  price: number;
+  discount: number;
+  unit_cost: number | null;
+  unit: string | null;
+}
+
+export interface ApiSalesHistorySale {
+  id: string;
+  receipt_no: string;
+  sale_date: string;
+  total_amount: number;
+  discount: number;
+  payment_type: "cash" | "card" | "credit";
+  amount_paid: number;
+  due_date: string | null;
+  customer_id: string | null;
+  customer: { name: string; phone: string | null } | null;
+  staff_id: string | null;
+  cashier_name: string | null;
+  items: ApiSalesHistoryItem[];
+}
+
+export interface ApiSalesHistory {
+  sales: ApiSalesHistorySale[];
+  store: { name: string; logo: string | null; phone: string | null };
+  settings: Record<string, string>;
+}
+
+export interface ApiReport {
+  id: string;
+  title: string;
+  content: string;
+  created_at: string;
+}

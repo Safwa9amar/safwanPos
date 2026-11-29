@@ -5,7 +5,7 @@ import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
-import { Customer } from "@prisma/client";
+import type { Customer } from "@/lib/blink/types/customers";
 import {
   Sheet,
   SheetContent,

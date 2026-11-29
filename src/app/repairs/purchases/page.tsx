@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { AuthGuard } from "@/components/auth-guard";
 import { MainLayout } from "@/components/main-layout";
 import { PurchasesPageClient } from "@/components/repairs/purchases/purchases-page-client";
-import { getSession } from "@/lib/auth";
+import { getSession } from "@/lib/blink/session";
 import { getPartPurchases } from "./actions";
 
 export default async function RepairPurchasesPage() {

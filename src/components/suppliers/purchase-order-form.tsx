@@ -2,7 +2,10 @@
 "use client";
 
 import { useState } from "react";
-import { Product } from "@prisma/client";
+import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { useProductSearch } from "./use-product-search";
+import type { ProductOption } from "@/lib/blink/types/suppliers";
 import { useTranslation } from "react-i18next";
 import {
   Select,
@@ -15,7 +18,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableFoo
 import { Input } from "@/components/ui/input";
 import { useCurrency } from "@/hooks/use-currency";
 import { Button } from "../ui/button";
-import { Trash2 } from "lucide-react";
+import { ChevronsUpDown, Trash2 } from "lucide-react";
 
 export type POItem = {
     productId: string;
@@ -25,7 +28,7 @@ export type POItem = {
 };
 
 interface PurchaseOrderFormProps {
-    products: Product[];
+    products: ProductOption[];
     items: POItem[];
     setItems: React.Dispatch<React.SetStateAction<POItem[]>>;
 }
@@ -33,16 +36,18 @@ interface PurchaseOrderFormProps {
 export function PurchaseOrderForm({ products, items, setItems }: PurchaseOrderFormProps) {
     const { t } = useTranslation();
     const { formatCurrency } = useCurrency();
+    const [open, setOpen] = useState(false);
+    const { query, setQuery, results } = useProductSearch(products);
     
     const handleSelectProduct = (productId: string) => {
         if (!productId) return;
-        const product = products.find(p => p.id === productId);
+        const product = results.find(p => p.id === productId) ?? products.find(p => p.id === productId);
         if (product && !items.some(item => item.productId === productId)) {
             setItems(prev => [...prev, {
                 productId: product.id,
                 name: product.name,
                 quantity: 1,
-                costPrice: 0, // Default cost price, can be edited
+                costPrice: product.costPrice ?? 0, // Last known cost, can be edited
             }]);
         }
     };
@@ -63,26 +68,37 @@ export function PurchaseOrderForm({ products, items, setItems }: PurchaseOrderFo
     };
 
     const totalCost = items.reduce((sum, item) => sum + (Number(item.costPrice) * Number(item.quantity)), 0);
-    const availableProducts = products.filter(p => !items.some(item => item.productId === p.id));
+    const availableProducts = results.filter(p => !items.some(item => item.productId === p.id));
 
     return (
         <div className="space-y-4">
-            <Select onValueChange={handleSelectProduct} value="">
-                <SelectTrigger>
-                    <SelectValue placeholder={t('po.addProduct')} />
-                </SelectTrigger>
-                <SelectContent>
-                    {availableProducts.length > 0 ? (
-                        availableProducts.map((product) => (
-                            <SelectItem key={product.id} value={product.id}>
-                                {product.name}
-                            </SelectItem>
-                        ))
-                    ) : (
-                        <SelectItem value="none" disabled>{t('po.noProductsFound')}</SelectItem>
-                    )}
-                </SelectContent>
-            </Select>
+            <Popover open={open} onOpenChange={setOpen}>
+                <PopoverTrigger asChild>
+                    <Button variant="outline" role="combobox" aria-expanded={open} className="w-full justify-between">
+                        {t('po.addProduct')}
+                        <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                    </Button>
+                </PopoverTrigger>
+                <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
+                    <Command shouldFilter={false}>
+                        <CommandInput placeholder={t('po.searchProducts')} value={query} onValueChange={setQuery} />
+                        <CommandList>
+                            <CommandEmpty>{t('po.noProductsFound')}</CommandEmpty>
+                            <CommandGroup>
+                                {availableProducts.map((product) => (
+                                    <CommandItem
+                                        key={product.id}
+                                        value={product.id}
+                                        onSelect={() => { handleSelectProduct(product.id); setOpen(false); }}
+                                    >
+                                        {product.name}
+                                    </CommandItem>
+                                ))}
+                            </CommandGroup>
+                        </CommandList>
+                    </Command>
+                </PopoverContent>
+            </Popover>
 
             {items.length === 0 ? (
                 <div className="text-center text-muted-foreground py-12 border-dashed border-2 rounded-lg">
@@ -106,6 +122,7 @@ export function PurchaseOrderForm({ products, items, setItems }: PurchaseOrderFo
                                 <TableCell>
                                     <Input
                                         type="number"
+                                        step="any"
                                         value={item.quantity}
                                         onChange={e => handleUpdateItem(item.productId, 'quantity', e.target.value)}
                                         className="h-8"

@@ -53,3 +53,56 @@ export function moneyEquals(a: number, b: number): boolean {
 export function isZeroMoney(amount: number): boolean {
   return moneyEquals(amount, 0);
 }
+
+// ---------------------------------------------------------------------------
+// Display. DZD is shown as "Da" (Arabic: "دج"), locale-aware — mirrors
+// `formatMoney` in the Blink app (`~/blink/utils/locale.ts`).
+// ---------------------------------------------------------------------------
+
+/** App language ("en" | "fr" | "ar") → BCP-47 tag for Intl formatting. */
+const LOCALE_TAGS: Record<string, string> = {
+  en: "en-US",
+  fr: "fr-FR",
+  ar: "ar-DZ",
+};
+
+export function toLocaleTag(language: string | undefined): string {
+  return LOCALE_TAGS[(language ?? "en").split("-")[0]] ?? "en-US";
+}
+
+/** Currency label for the language: "Da" (en/fr), "دج" (ar). */
+export function currencyLabel(language?: string): string {
+  return (language ?? "en").split("-")[0] === "ar" ? "دج" : "Da";
+}
+
+/**
+ * A negative number kept left-to-right inside right-to-left text, so Arabic
+ * shows "-591 دج" and not "591-". Other values are returned unchanged.
+ */
+export function bidiNumber(value: number | string): string {
+  const text = String(value);
+  return text.startsWith("-") ? `\u2066${text}\u2069` : text;
+}
+
+/** A number in the language's digits and separators ("1 250,5" in French). */
+export function formatNumber(
+  value: number,
+  language?: string,
+  options?: Intl.NumberFormatOptions
+): string {
+  const n = Number.isFinite(value) ? value : 0;
+  return bidiNumber(new Intl.NumberFormat(toLocaleTag(language), options).format(n));
+}
+
+/** Money as the amount followed by the currency label: "1 250,00 Da". */
+export function formatMoney(
+  amount: number,
+  language?: string,
+  decimals = MONEY_SCALE
+): string {
+  const text = formatNumber(amount, language, {
+    minimumFractionDigits: decimals,
+    maximumFractionDigits: decimals,
+  });
+  return `${text} ${currencyLabel(language)}`;
+}

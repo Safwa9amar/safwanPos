@@ -1,12 +1,9 @@
-
 import { AuthGuard } from "@/components/auth-guard";
 import { MainLayout } from "@/components/main-layout";
 import { getCustomerById } from "../actions";
 import { CustomerDetailPageClient } from "@/components/customers/customer-detail-page-client";
 import { redirect } from "next/navigation";
-import { getSession } from "@/lib/auth";
-import prisma from "@/lib/prisma";
-
+import { getSession } from "@/lib/blink/session";
 
 export default async function CustomerDetailPage({
   params,
@@ -21,13 +18,7 @@ export default async function CustomerDetailPage({
   }
 
   const { id } = await params;
-  const [{ customer, error }, profile] = await Promise.all([
-    getCustomerById(id),
-    prisma.companyProfile.findUnique({
-      where: { userId: session.tenantId },
-      select: { name: true },
-    }),
-  ]);
+  const { customer, shopName, error } = await getCustomerById(id);
 
   return (
     <AuthGuard>
@@ -37,7 +28,7 @@ export default async function CustomerDetailPage({
         ) : !customer ? (
             <div className="p-4">Customer not found.</div>
         ) : (
-            <CustomerDetailPageClient initialCustomer={customer} shopName={profile?.name ?? null} />
+            <CustomerDetailPageClient initialCustomer={customer} shopName={shopName ?? null} />
         )}
       </MainLayout>
     </AuthGuard>

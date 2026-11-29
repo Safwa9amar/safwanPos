@@ -1,6 +1,7 @@
 
 "use client";
 
+import { isWeightedUnit } from "@/lib/blink/types/catalog";
 import { CartItem as CartItemType } from '@/types';
 import { useMultiCart } from '@/hooks/use-multi-cart';
 import { Button } from '@/components/ui/button';
@@ -15,7 +16,7 @@ export function CartItem({ item, cart }: { item: CartItemType, cart: ReturnType<
   const { t } = useTranslation("translation");
   const { formatCurrency } = useCurrency();
 
-  const isWeighted = item.unit !== 'EACH';
+  const isWeighted = isWeightedUnit(item.unit);
 
   const handleQuantityChange = (newQuantityStr: string) => {
     const newQuantity = isWeighted ? parseFloat(newQuantityStr) : parseInt(newQuantityStr);

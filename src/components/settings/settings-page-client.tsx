@@ -14,13 +14,12 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { useTranslation } from '@/hooks/use-translation';
-import { Languages, Milestone, Users, Palette, LayoutGrid, Sidebar, Image as ImageIcon, CheckCircle, Volume2, VolumeX } from 'lucide-react';
+import { Languages, Milestone, Users, Palette, LayoutGrid, Sidebar, CheckCircle, Volume2, VolumeX } from 'lucide-react';
 import Link from 'next/link';
 import { useNavigation, type NavigationStyle } from '@/context/navigation-context';
 import { useSound } from '@/context/sound-context';
 import { Switch } from '@/components/ui/switch';
 import { Slider } from '@/components/ui/slider';
-import { Input } from '../ui/input';
 import { cn } from '@/lib/utils';
 
 type ThemeOption = {
@@ -70,7 +69,7 @@ const ThemePreviewCard = ({ option, isSelected, onClick }: { option: ThemeOption
 
 export function SettingsPageClient() {
     const { language, setLanguage } = useLanguage();
-    const { theme, setTheme, backgroundImage, setBackgroundImage } = useTheme();
+    const { theme, setTheme } = useTheme();
     const { currency, setCurrency } = useCurrency();
     const { soundEnabled, setSoundEnabled, volume, setVolume } = useSound();
     const { navigationStyle, setNavigationStyle } = useNavigation();
@@ -127,34 +126,14 @@ export function SettingsPageClient() {
                          <div className="flex flex-col sm:flex-row gap-4">
                             <div className={cn("flex items-center gap-2 border rounded-md p-3 flex-1 cursor-pointer hover:bg-accent", navigationStyle === 'sidebar' && "border-primary ring-2 ring-primary")} onClick={() => handleNavChange('sidebar')}>
                                 <Sidebar className="h-4 w-4" />
-                                Sidebar
+                                {t('settings.navSidebar')}
                             </div>
                              <div className={cn("flex items-center gap-2 border rounded-md p-3 flex-1 cursor-pointer hover:bg-accent", navigationStyle === 'launchpad' && "border-primary ring-2 ring-primary")} onClick={() => handleNavChange('launchpad')}>
                                 <LayoutGrid className="h-4 w-4" />
-                                Launchpad
+                                {t('settings.navLaunchpad')}
                             </div>
                         </div>
                     </div>
-
-                     <div className="flex items-center justify-between rounded-lg border p-4">
-                        <div className="space-y-0.5">
-                            <Label htmlFor="background" className="text-base flex items-center">
-                                <ImageIcon className="mr-2 h-5 w-5" />
-                                Background Image
-                            </Label>
-                            <p className="text-sm text-muted-foreground">
-                                Set a custom background URL for the app.
-                            </p>
-                        </div>
-                        <Input 
-                            id="background"
-                            placeholder="Enter image URL..."
-                            className="w-[280px]"
-                            value={backgroundImage || ''}
-                            onChange={(e) => setBackgroundImage(e.target.value)}
-                        />
-                    </div>
-
 
                     <div className="flex items-center justify-between rounded-lg border p-4">
                         <div className="space-y-0.5">
@@ -166,12 +145,13 @@ export function SettingsPageClient() {
                                 {t('settings.languageDescription')}
                             </p>
                         </div>
-                        <Select onValueChange={(value) => setLanguage(value as 'en' | 'ar')} defaultValue={language}>
+                        <Select onValueChange={(value) => setLanguage(value as 'en' | 'fr' | 'ar')} defaultValue={language}>
                           <SelectTrigger className="w-[180px]">
-                            <SelectValue placeholder="Select Language" />
+                            <SelectValue placeholder={t('settings.selectLanguage')} />
                           </SelectTrigger>
                           <SelectContent>
                             <SelectItem value="en">English</SelectItem>
+                            <SelectItem value="fr">Français (French)</SelectItem>
                             <SelectItem value="ar">العربية (Arabic)</SelectItem>
                           </SelectContent>
                         </Select>
@@ -188,7 +168,7 @@ export function SettingsPageClient() {
                         </div>
                         <Select onValueChange={(value) => setCurrency(value as 'USD' | 'DZD')} defaultValue={currency}>
                           <SelectTrigger className="w-[180px]">
-                            <SelectValue placeholder="Select Currency" />
+                            <SelectValue placeholder={t('settings.selectCurrency')} />
                           </SelectTrigger>
                           <SelectContent>
                             <SelectItem value="USD">USD ($)</SelectItem>

@@ -2,7 +2,7 @@
 "use client";
 
 import { useState } from "react";
-import { Category } from "@prisma/client";
+import type { Category } from "@/types";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";

@@ -23,6 +23,7 @@ import { useCurrency } from "@/hooks/use-currency";
 import { Separator } from "../ui/separator";
 import { useAuth } from "@/context/auth-context";
 import { cn } from "@/lib/utils";
+import { toLocaleTag } from "@/lib/money";
 
 type StatsData = {
   totalRevenue: number;
@@ -40,13 +41,13 @@ type StatsData = {
 
 type RangeKey = 'today' | '7d' | '30d' | 'this-month' | 'this-year';
 
-/** Labels for the picker. These never change, so they can live at module scope. */
-const RANGE_LABELS: Record<RangeKey, string> = {
-    'today': 'Today',
-    '7d': 'Last 7 days',
-    '30d': 'Last 30 days',
-    'this-month': 'This Month',
-    'this-year': 'This Year',
+/** i18n keys for the picker. These never change, so they can live at module scope. */
+const RANGE_KEYS: Record<RangeKey, string> = {
+    'today': 'stats.range.today',
+    '7d': 'stats.range.7d',
+    '30d': 'stats.range.30d',
+    'this-month': 'stats.range.thisMonth',
+    'this-year': 'stats.range.thisYear',
 };
 
 /**
@@ -73,7 +74,7 @@ function dateRangeFor(key: RangeKey): { from: Date; to: Date } {
 }
 
 export function StatsPageClient() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { user } = useAuth();
   const { formatCurrency } = useCurrency();
   const [stats, setStats] = useState<StatsData | null>(null);
@@ -121,21 +122,21 @@ export function StatsPageClient() {
   
   const salesChartConfig = {
     total: {
-      label: "Sales",
+      label: t('stats.chart.sales'),
       color: "hsl(var(--chart-1))",
     },
   };
   
   const topProductsChartConfig = {
       quantity: {
-          label: "Quantity Sold",
+          label: t('stats.chart.quantitySold'),
           color: "hsl(var(--chart-2))",
       },
   };
   
   const topSuppliersChartConfig = {
       total: {
-          label: "Total Value",
+          label: t('stats.chart.totalValue'),
           color: "hsl(var(--chart-3))",
       }
   }
@@ -146,9 +147,9 @@ export function StatsPageClient() {
     // so pin it to local midnight instead.
     const date = new Date(`${value}T00:00:00`);
     const rangeKey = selectedRange;
-    if (rangeKey === 'this-year') return date.toLocaleDateString('en-US', { month: 'short' });
-    if (rangeKey === '30d' || rangeKey === 'this-month') return date.toLocaleDateString('en-US', { day: 'numeric' });
-    return date.toLocaleDateString('en-US', { weekday: 'short' });
+    if (rangeKey === 'this-year') return date.toLocaleDateString(toLocaleTag(i18n.language), { month: 'short' });
+    if (rangeKey === '30d' || rangeKey === 'this-month') return date.toLocaleDateString(toLocaleTag(i18n.language), { day: 'numeric' });
+    return date.toLocaleDateString(toLocaleTag(i18n.language), { weekday: 'short' });
   };
 
 
@@ -157,16 +158,16 @@ export function StatsPageClient() {
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
         <CardHeader className="p-0">
           <CardTitle className="text-3xl font-bold tracking-tight">{t('stats.title')}</CardTitle>
-          <CardDescription>View sales and purchasing statistics for different periods.</CardDescription>
+          <CardDescription>{t('stats.description')}</CardDescription>
         </CardHeader>
         <div className="flex items-center gap-2">
             <Select value={selectedRange} onValueChange={(value) => setSelectedRange(value as RangeKey)} disabled={isLoading}>
                 <SelectTrigger className="w-[180px]">
-                    <SelectValue placeholder="Select date range" />
+                    <SelectValue placeholder={t('stats.selectRange')} />
                 </SelectTrigger>
                 <SelectContent>
-                    {Object.entries(RANGE_LABELS).map(([key, name]) => (
-                        <SelectItem key={key} value={key}>{name}</SelectItem>
+                    {Object.entries(RANGE_KEYS).map(([key, labelKey]) => (
+                        <SelectItem key={key} value={key}>{t(labelKey as any)}</SelectItem>
                     ))}
                 </SelectContent>
             </Select>
@@ -186,7 +187,7 @@ export function StatsPageClient() {
         </Card>
         <Card className="shadow-lg">
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Total Profit</CardTitle>
+            <CardTitle className="text-sm font-medium">{t('stats.totalProfit')}</CardTitle>
             <TrendingUp className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
@@ -218,7 +219,7 @@ export function StatsPageClient() {
       <div className="grid gap-6 md:grid-cols-2">
         <Card className="shadow-lg">
           <CardHeader>
-            <CardTitle>Sales Performance</CardTitle>
+            <CardTitle>{t('stats.salesPerformance')}</CardTitle>
           </CardHeader>
           <CardContent>
             <ChartContainer config={salesChartConfig} className="h-[300px] w-full">
@@ -269,13 +270,13 @@ export function StatsPageClient() {
 
       <div>
         <Separator className="my-6" />
-        <h3 className="text-2xl font-bold tracking-tight mb-4">Purchasing Stats</h3>
+        <h3 className="text-2xl font-bold tracking-tight mb-4">{t('stats.purchasingStats')}</h3>
       </div>
       
       <div className="grid gap-4 md:grid-cols-3">
          <Card className="shadow-lg">
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Total Suppliers</CardTitle>
+            <CardTitle className="text-sm font-medium">{t('stats.totalSuppliers')}</CardTitle>
             <Truck className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
@@ -284,22 +285,22 @@ export function StatsPageClient() {
         </Card>
         <Card className="shadow-lg">
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Purchase Orders</CardTitle>
+            <CardTitle className="text-sm font-medium">{t('stats.purchaseOrders')}</CardTitle>
             <FileText className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold">+{totalPurchaseOrders}</div>
-            <p className="text-xs text-muted-foreground">in selected period</p>
+            <p className="text-xs text-muted-foreground">{t('stats.inSelectedPeriod')}</p>
           </CardContent>
         </Card>
         <Card className="shadow-lg">
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Total PO Cost</CardTitle>
+            <CardTitle className="text-sm font-medium">{t('stats.totalPOCost')}</CardTitle>
             <DollarSign className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold">{formatCurrency(totalPOCost)}</div>
-            <p className="text-xs text-muted-foreground">in selected period</p>
+            <p className="text-xs text-muted-foreground">{t('stats.inSelectedPeriod')}</p>
           </CardContent>
         </Card>
       </div>
@@ -307,7 +308,7 @@ export function StatsPageClient() {
       <div className="grid gap-6">
         <Card className="shadow-lg">
           <CardHeader>
-            <CardTitle>Top Suppliers by Purchase Value</CardTitle>
+            <CardTitle>{t('stats.topSuppliers')}</CardTitle>
           </CardHeader>
           <CardContent>
             <ChartContainer config={topSuppliersChartConfig} className="h-[300px] w-full">

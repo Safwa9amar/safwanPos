@@ -1,6 +1,6 @@
 "use client";
 
-import { CompanyProfile } from "@prisma/client";
+import type { CompanyProfile } from "@/lib/blink/types/settings";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { InvoiceSettingsForm } from "./invoice-settings-form";
 import { useTranslation } from "@/hooks/use-translation";
@@ -16,9 +16,9 @@ export function InvoiceSettingsClient({ initialProfile }: InvoiceSettingsClientP
     <div className="p-4 md:p-6 space-y-6">
       <Card className="shadow-lg">
         <CardHeader>
-          <CardTitle>Invoice & Receipt Settings</CardTitle>
+          <CardTitle>{t('settings.invoice.title')}</CardTitle>
           <CardDescription>
-            Customize the information that appears on your printed sales receipts and invoices.
+            {t('settings.invoice.description')}
           </CardDescription>
         </CardHeader>
         <CardContent>

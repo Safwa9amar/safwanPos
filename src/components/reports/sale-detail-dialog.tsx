@@ -24,7 +24,11 @@ import { useCallback, useRef, useState } from "react";
 import { useReactToPrint } from "react-to-print";
 import { applyReceiptPageSize, clearReceiptPageSize, RECEIPT_WIDTH_MM } from "@/lib/receipt-print";
 import { Receipt } from "@/components/pos/receipt";
-import { shortId } from "@/lib/short-id";
+
+// The till's receipt component owns its sale type (sales domain); a history row carries the same
+// fields (items, customer, cashier, store header in `user.companyProfile`).
+type ReceiptSale = React.ComponentProps<typeof Receipt>["sale"];
+
 
 interface SaleDetailDialogProps {
     isOpen: boolean;
@@ -53,7 +57,7 @@ export function SaleDetailDialog({ isOpen, onOpenChange, sale }: SaleDetailDialo
 
 
   const printReceipt = useReactToPrint({
-    documentTitle: `Receipt-${sale ? shortId(sale.id) : ''}`,
+    documentTitle: `Receipt-${sale ? sale.receiptNo : ''}`,
     onBeforePrint: async () => { applyReceiptPageSize(getReceiptNode()); },
     onAfterPrint: () => clearReceiptPageSize(),
   });
@@ -124,7 +128,7 @@ export function SaleDetailDialog({ isOpen, onOpenChange, sale }: SaleDetailDialo
       currentY += 5;
       doc.setFontSize(14);
       doc.setTextColor(0);
-      doc.text(`${t('history.saleDetailTitle')} #${shortId(sale.id)}`, 14, currentY);
+      doc.text(`${t('history.saleDetailTitle')} #${sale.receiptNo}`, 14, currentY);
       currentY += 7;
 
       doc.setFontSize(10);
@@ -165,7 +169,7 @@ export function SaleDetailDialog({ isOpen, onOpenChange, sale }: SaleDetailDialo
       currentY += 7;
       doc.text(`${t('pos.amountPaid')}: ${formatCurrency(sale.amountPaid)}`, 14, currentY);
 
-      doc.save(`Sale-${shortId(sale.id)}.pdf`);
+      doc.save(`Sale-${sale.receiptNo}.pdf`);
     } catch (error) {
       console.error('Failed to build the sale PDF:', error);
     } finally {
@@ -212,13 +216,13 @@ export function SaleDetailDialog({ isOpen, onOpenChange, sale }: SaleDetailDialo
           transform: 'translateX(-200vw)',
         }}
       >
-        <Receipt sale={sale} onDone={() => onOpenChange(false)} />
+        <Receipt sale={sale as unknown as ReceiptSale} onDone={() => onOpenChange(false)} />
       </div>
 
       <Dialog open={isOpen} onOpenChange={onOpenChange}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>{t('history.saleDetailTitle')} #{shortId(sale.id)}</DialogTitle>
+            <DialogTitle>{t('history.saleDetailTitle')} #{sale.receiptNo}</DialogTitle>
             <DialogDescription>
               {format(new Date(sale.saleDate), "PPPP p")}
             </DialogDescription>

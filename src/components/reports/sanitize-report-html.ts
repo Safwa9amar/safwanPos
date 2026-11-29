@@ -10,7 +10,7 @@ import DOMPurify from "isomorphic-dompurify";
  *
  *   1. a CASHIER (or anyone who can create a product) controls product names,
  *      which are free text;
- *   2. `getBusinessReport` serialises those names into the Gemini prompt;
+ *   2. `getBusinessReport` serialises those names into the model prompt;
  *   3. the prompt instructs the model to answer with raw HTML — so a name like
  *      `<img src=x onerror=fetch('/api/...')>` comes back inside the markup,
  *      either echoed verbatim or happily "formatted" by the model;
@@ -29,7 +29,7 @@ import DOMPurify from "isomorphic-dompurify";
  * script/style/iframe/object/embed/form, `on*` handlers, `style`, `href`/`src`
  * carriers, data URIs — is dropped.
  *
- * Call it on the way IN (before `prisma.report.create`) *and* at every render
+ * Call it on the way IN (before it is saved) *and* at every render
  * site: sanitising on write alone would leave every row saved before this
  * existed live, and sanitising on read alone leaves hostile HTML sitting in the
  * database waiting for the next consumer that forgets.

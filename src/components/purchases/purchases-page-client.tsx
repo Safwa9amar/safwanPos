@@ -2,20 +2,19 @@
 "use client";
 
 import { useState } from "react";
-import { Product } from "@prisma/client";
+import type { DirectPurchase, ProductOption } from "@/lib/blink/types/suppliers";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { PlusCircle, ShoppingCart, DollarSign, PackagePlus } from "lucide-react";
 import { useTranslation } from "@/hooks/use-translation";
 import { useRouter } from "next/navigation";
-import { ProductWithCategoryAndBarcodes, DirectPurchase } from "@/types";
 import { DirectPurchaseSheet } from "./direct-purchase-sheet";
 import { PurchasesList } from "./purchases-list";
 import { useCurrency } from "@/hooks/use-currency";
 
 interface PurchasesPageClientProps {
   initialPurchases: DirectPurchase[];
-  allProducts: ProductWithCategoryAndBarcodes[];
+  allProducts: ProductOption[];
 }
 
 export function PurchasesPageClient({ initialPurchases, allProducts }: PurchasesPageClientProps) {

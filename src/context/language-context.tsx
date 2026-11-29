@@ -2,10 +2,10 @@
 
 import React, { createContext, useContext, useEffect, useState, ReactNode } from 'react';
 import { I18nextProvider, useTranslation as useI18nextTranslation } from 'react-i18next';
-import i18n from '@/lib/i18n';
+import i18n, { isSupportedLanguage, type AppLanguage } from '@/lib/i18n';
 
 // --- Language Context ---
-type Language = 'en' | 'ar';
+type Language = AppLanguage;
 type Direction = 'ltr' | 'rtl';
 
 interface LanguageContextType {
@@ -49,7 +49,7 @@ function readLanguageCookie(): Language | null {
     new RegExp(`(?:^|; )${LANGUAGE_COOKIE}=([^;]*)`)
   );
   const value = match?.[1];
-  return value === 'ar' || value === 'en' ? value : null;
+  return isSupportedLanguage(value) ? value : null;
 }
 
 // --- Language Provider Component ---
@@ -60,7 +60,7 @@ export const LanguageProvider = ({ children }: { children: ReactNode }) => {
   useEffect(() => {
     const storedLanguage = localStorage.getItem(LANGUAGE_STORAGE_KEY) as Language | null;
     const effective: Language =
-      storedLanguage === 'ar' || storedLanguage === 'en'
+      isSupportedLanguage(storedLanguage)
         ? storedLanguage
         : (i18n.language as Language) || 'en';
 

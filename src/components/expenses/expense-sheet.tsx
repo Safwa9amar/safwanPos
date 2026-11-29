@@ -1,6 +1,6 @@
 "use client";
 
-import { Expense, ExpenseCategory } from "@prisma/client";
+import type { Expense, ExpenseCategory } from "@/lib/blink/types/finance";
 import {
   Sheet,
   SheetContent,
