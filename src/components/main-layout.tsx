@@ -22,6 +22,9 @@ import {
   Truck,
   Users,
   Wrench,
+  Store,
+  Boxes,
+  Lightbulb,
 } from "lucide-react";
 
 import { BlinkWordmark } from "@/components/icons";
@@ -29,6 +32,8 @@ import { Breadcrumbs } from "@/components/breadcrumbs";
 import { LanguageSwitcher } from "@/components/shell/language-switcher";
 import { OrdersHeaderLink } from "@/components/orders/orders-header-link";
 import { OrdersNavBadge } from "@/components/orders/orders-nav-badge";
+import { NotificationsBell } from "@/components/store/notifications-bell";
+import { RequiredActionsIndicator } from "@/components/store/required-actions-indicator";
 import { StoreSwitcher } from "@/components/shell/store-switcher";
 import { LockButton, UserMenu } from "@/components/shell/user-menu";
 import { ThemeToggle } from "@/components/theme-toggle";
@@ -51,6 +56,7 @@ import type { PosRole } from "@/lib/blink/types/core";
 
 const ALL: PosRole[] = ["owner", "manager", "cashier", "repair"];
 const ADMIN_REPAIR: PosRole[] = ["owner", "manager", "repair"];
+const ADMIN: PosRole[] = ["owner", "manager"];
 
 interface NavItem {
   href: string;
@@ -92,6 +98,14 @@ const NAV: NavSection[] = [
       },
       { href: "/repairs/purchases", labelKey: "sidebar.repair_purchases", icon: ScanLine, roles: ADMIN_REPAIR },
       { href: "/repairs/stats", labelKey: "sidebar.repair_stats", icon: ChartColumn, roles: ADMIN_REPAIR },
+    ],
+  },
+  {
+    labelKey: "sidebar.store_section",
+    items: [
+      { href: "/store", labelKey: "sidebar.store_settings", icon: Store, roles: ADMIN },
+      { href: "/packs", labelKey: "sidebar.packs", icon: Boxes, roles: ADMIN },
+      { href: "/strategy", labelKey: "sidebar.strategy", icon: Lightbulb, roles: ADMIN },
     ],
   },
   {
@@ -193,6 +207,8 @@ export function MainLayout({ children }: { children: React.ReactNode }) {
           <div className="flex flex-1 items-center justify-end gap-1 sm:gap-2">
             {user && <StoreSwitcher user={user} />}
             {user && <OrdersHeaderLink />}
+            {user && <RequiredActionsIndicator />}
+            {user && <NotificationsBell />}
             <LanguageSwitcher />
             <ThemeToggle />
             {user && <LockButton />}

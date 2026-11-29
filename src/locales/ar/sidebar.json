@@ -27,5 +27,9 @@
     "sidebar.analytics": "التحليلات والتقارير",
     "sidebar.debts": "الديون",
     "sidebar.repair_purchases": "مشتريات القطع",
-    "sidebar.repair_stats": "إحصائيات الإصلاحات"
+    "sidebar.repair_stats": "إحصائيات الإصلاحات",
+    "sidebar.store_section": "متجري",
+    "sidebar.store_settings": "إعدادات المتجر",
+    "sidebar.packs": "الباقات",
+    "sidebar.strategy": "الاستراتيجية و Blink AI"
 }

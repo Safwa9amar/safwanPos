@@ -3,7 +3,7 @@
     "sidebar.reports": "Sales Reports",
     "sidebar.settings": "Settings",
     "sidebar.inventory": "Products",
-    "sidebar.stats": "Statistics",
+    "sidebar.stats": "Statistiques",
     "sidebar.suppliers": "Suppliers",
     "sidebar.customers": "Customers",
     "sidebar.repairs": "Repairs",
@@ -27,5 +27,9 @@
     "sidebar.analytics": "Analytics & Reports",
     "sidebar.debts": "Debts",
     "sidebar.repair_purchases": "Parts purchases",
-    "sidebar.repair_stats": "Repair stats"
+    "sidebar.repair_stats": "Repair stats",
+    "sidebar.store_section": "Ma boutique",
+    "sidebar.store_settings": "Paramètres de la boutique",
+    "sidebar.packs": "Packs",
+    "sidebar.strategy": "Stratégie & Blink IA"
 }

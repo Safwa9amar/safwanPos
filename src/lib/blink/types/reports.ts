@@ -3,6 +3,8 @@
 export interface ApiSalesHistoryItem {
   id: string;
   product_id: string | null;
+  pack_id?: string | null;
+  pack_items?: { product_id: string | null; name: string; quantity: number; free_qty: number }[] | null;
   product_title: string;
   quantity: number;
   price: number;

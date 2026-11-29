@@ -18,6 +18,8 @@ import { ProductWithCategoryAndBarcodes } from "@/types";
 import { useEffect } from "react";
 import { Badge } from "@/components/ui/badge";
 import { PRODUCT_UNITS } from "@/lib/blink/types/catalog";
+import { ProductPricingPanel } from "./product-pricing-panel";
+import { decidePrice, referencePrice } from "@/lib/blink/pricing";
 
 const units = PRODUCT_UNITS;
 
@@ -131,6 +133,7 @@ export function ProductForm({ product, categories, onFinished, initialData }: Pr
 
 
   const { control, formState, register, handleSubmit, setValue, watch } = form;
+  const watchedOnline = watch("onlinePrice");
 
   const { fields, append, remove } = useFieldArray({
     control,
@@ -224,6 +227,8 @@ export function ProductForm({ product, categories, onFinished, initialData }: Pr
         </div>
       )}
 
+      {product && <ProductPricingPanel product={product as ProductWithCategoryAndBarcodes} />}
+
       <div className="grid grid-cols-2 gap-4">
         <div className="space-y-2">
           <Label htmlFor="price">{t("inventory.price")}</Label>
@@ -234,6 +239,12 @@ export function ProductForm({ product, categories, onFinished, initialData }: Pr
           <Label htmlFor="onlinePrice">{t("inventory.onlinePrice")}</Label>
           <Input id="onlinePrice" type="number" step="0.01" {...register("onlinePrice")} />
           <p className="text-xs text-muted-foreground">{t("inventory.onlinePriceHelp")}</p>
+          {product && Number(watchedOnline) > 0 && Number(watchedOnline) !== product.onlinePrice && (() => {
+            const ref = referencePrice(product.blinkPrice, product.onlinePrice);
+            return decidePrice(ref, Number(watchedOnline)) === "review"
+              ? <p className="text-xs text-warning">{t("inventory.pricing.outsideRangeReview")}</p>
+              : <p className="text-xs text-success">{t("inventory.pricing.appliesNow")}</p>;
+          })()}
           {formState.errors.onlinePrice && <p className="text-sm text-destructive">{formState.errors.onlinePrice.message}</p>}
         </div>
         <div className="space-y-2">

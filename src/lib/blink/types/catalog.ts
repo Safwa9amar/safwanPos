@@ -36,6 +36,8 @@ export interface ApiProduct {
   review_status: ReviewStatus;
   review_note: string | null;
   suggested_price: number | null;
+  /** Blink's reference price (centre of the ±20 % auto-accept band). */
+  blink_price?: number | null;
   suggestion_status: "pending" | "accepted" | "declined" | null;
   library_product_id: string | null;
   created_at: string;
@@ -104,6 +106,8 @@ export interface Product {
   reviewStatus: ReviewStatus;
   reviewNote: string | null;
   suggestedPrice: number | null;
+  /** Blink's reference price; null when unset. */
+  blinkPrice?: number | null;
   suggestionStatus: "pending" | "accepted" | "declined" | null;
   isAvailable: boolean;
   libraryProductId: string | null;
@@ -146,6 +150,7 @@ export function toProduct(p: ApiProduct, storeId = ""): ProductWithCategoryAndBa
     reviewStatus: p.review_status,
     reviewNote: p.review_note,
     suggestedPrice: p.suggested_price,
+    blinkPrice: p.blink_price ?? null,
     suggestionStatus: p.suggestion_status,
     isAvailable: p.is_available,
     libraryProductId: p.library_product_id,

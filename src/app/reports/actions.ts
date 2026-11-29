@@ -9,6 +9,7 @@ import { BlinkApiError, blinkFetch } from "@/lib/blink/client";
 import { apiMessage } from "@/lib/blink/finance";
 import { getSession } from "@/lib/blink/session";
 import type { ApiReport, ApiSalesHistory } from "@/lib/blink/types/reports";
+import { packContentsLabel, toPackContents } from "@/lib/blink/types/sales";
 
 /** Report languages blink-server writes in. Anything else falls back to English. */
 function reportLanguage(language: string): "en" | "fr" | "ar" {
@@ -99,7 +100,13 @@ export async function getSalesHistory(options: { dateFrom?: Date; dateTo?: Date;
                 quantity: i.quantity,
                 price: i.price,
                 discount: i.discount,
-                product: { name: i.product_title, unit: i.unit ?? "each" },
+                product: {
+                    // Pack lines list their contents so the history stays readable.
+                    name: i.pack_items?.length
+                        ? `${i.product_title} (${packContentsLabel(toPackContents(i.pack_items) ?? [])})`
+                        : i.product_title,
+                    unit: i.unit ?? "each",
+                },
             })),
             customer: s.customer,
             cashier: s.cashier_name ? { name: s.cashier_name } : null,

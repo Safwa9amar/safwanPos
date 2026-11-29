@@ -14,6 +14,9 @@ import homeEN from '@/locales/en/home.json';
 import incomeEN from '@/locales/en/income.json';
 import inventoryEN from '@/locales/en/inventory.json';
 import ordersEN from '@/locales/en/orders.json';
+import packsEN from '@/locales/en/packs.json';
+import storeEN from '@/locales/en/store.json';
+import strategyEN from '@/locales/en/strategy.json';
 import posEN from '@/locales/en/pos.json';
 import purchasesEN from '@/locales/en/purchases.json';
 import repairPrintEN from '@/locales/en/repair-print.json';
@@ -35,6 +38,9 @@ import homeFR from '@/locales/fr/home.json';
 import incomeFR from '@/locales/fr/income.json';
 import inventoryFR from '@/locales/fr/inventory.json';
 import ordersFR from '@/locales/fr/orders.json';
+import packsFR from '@/locales/fr/packs.json';
+import storeFR from '@/locales/fr/store.json';
+import strategyFR from '@/locales/fr/strategy.json';
 import posFR from '@/locales/fr/pos.json';
 import purchasesFR from '@/locales/fr/purchases.json';
 import repairPrintFR from '@/locales/fr/repair-print.json';
@@ -56,6 +62,9 @@ import homeAR from '@/locales/ar/home.json';
 import incomeAR from '@/locales/ar/income.json';
 import inventoryAR from '@/locales/ar/inventory.json';
 import ordersAR from '@/locales/ar/orders.json';
+import packsAR from '@/locales/ar/packs.json';
+import storeAR from '@/locales/ar/store.json';
+import strategyAR from '@/locales/ar/strategy.json';
 import posAR from '@/locales/ar/pos.json';
 import purchasesAR from '@/locales/ar/purchases.json';
 import repairPrintAR from '@/locales/ar/repair-print.json';
@@ -79,6 +88,9 @@ const resources = {
       ...incomeEN,
       ...inventoryEN,
       ...ordersEN,
+      ...packsEN,
+      ...storeEN,
+      ...strategyEN,
       ...posEN,
       ...purchasesEN,
       ...repairPrintEN,
@@ -102,6 +114,9 @@ const resources = {
       ...incomeFR,
       ...inventoryFR,
       ...ordersFR,
+      ...packsFR,
+      ...storeFR,
+      ...strategyFR,
       ...posFR,
       ...purchasesFR,
       ...repairPrintFR,
@@ -125,6 +140,9 @@ const resources = {
       ...incomeAR,
       ...inventoryAR,
       ...ordersAR,
+      ...packsAR,
+      ...storeAR,
+      ...strategyAR,
       ...posAR,
       ...purchasesAR,
       ...repairPrintAR,

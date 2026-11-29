@@ -58,5 +58,12 @@
     "pos.lowStock": "مخزون منخفض",
     "pos.inStock": "{{count}} في المخزون",
     "pos.noProductsFound": "لم يتم العثور على منتجات",
-    "pos.noProductsFoundHint": "جرّب كلمة بحث أو فئة أخرى."
+    "pos.noProductsFoundHint": "جرّب كلمة بحث أو فئة أخرى.",
+    "pos.packsTitle": "الباقات",
+    "pos.packBadge": "باقة",
+    "pos.packFree": "مجانًا",
+    "pos.packsAvailable": "متوفر: {{count}}",
+    "pos.noPacksFound": "لا توجد باقات",
+    "pos.noPacksFoundHint": "لا تُباع هنا إلا الباقات النشطة التي منتجاتها متوفرة في المخزون.",
+    "pos.searchPacksPlaceholder": "ابحث في الباقات..."
 }

@@ -18,6 +18,8 @@ import { Loader2, Scan, PackageSearch, Search, X, PlusCircle } from 'lucide-reac
 import { useTranslation } from 'react-i18next';
 import { Sale, ProductWithCategory } from '@/types';
 import { ProductGrid } from './product-grid';
+import { PackGrid } from './pack-grid';
+import type { SellablePack } from '@/lib/blink/types/sales';
 import { ScrollArea } from '../ui/scroll-area';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
@@ -28,7 +30,7 @@ import { useCurrency } from '@/hooks/use-currency';
 /** A catalogue product as the POS page receives it, with its barcodes. */
 type PosProduct = ProductWithCategory & { barcodes?: { code: string }[] };
 
-export function PosPageClient({ initialProducts, categories, customers }: { initialProducts: PosProduct[], categories: Category[], customers: Customer[] }) {
+export function PosPageClient({ initialProducts, categories, customers, packs = [] }: { initialProducts: PosProduct[], categories: Category[], customers: Customer[], packs?: SellablePack[] }) {
   const { user } = useAuth();
   const cart = useMultiCart();
   const { toast } = useToast();
@@ -46,6 +48,7 @@ export function PosPageClient({ initialProducts, categories, customers }: { init
 
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('all');
+  const [view, setView] = useState<'products' | 'packs'>('products');
 
   const focusBarcode = useCallback(() => {
     setTimeout(() => {
@@ -160,10 +163,11 @@ export function PosPageClient({ initialProducts, categories, customers }: { init
       // server, so a cart parked in localStorage cannot complete at a stale
       // price.
       const result = await completeSale({
-        items: cart.activeCart.items.map((item) => ({
-          productId: item.productId,
-          quantity: item.quantity,
-        })),
+        items: cart.activeCart.items.map((item) =>
+          item.packId
+            ? { packId: item.packId, quantity: item.quantity }
+            : { productId: item.productId, quantity: item.quantity }
+        ),
         paymentType,
         customerId,
         amountPaid,
@@ -203,6 +207,19 @@ export function PosPageClient({ initialProducts, categories, customers }: { init
         return matchesCategory && matchesSearch;
     })
   }, [initialProducts, searchTerm, selectedCategory]);
+
+  const filteredPacks = useMemo(() => {
+    const q = searchTerm.trim().toLowerCase();
+    if (!q) return packs;
+    return packs.filter((pack) =>
+      pack.name.toLowerCase().includes(q) || pack.items.some((i) => i.name.toLowerCase().includes(q))
+    );
+  }, [packs, searchTerm]);
+
+  const handleAddPack = (pack: SellablePack) => {
+    cart.addPack(pack);
+    focusBarcode();
+  };
 
   useEffect(() => {
     focusBarcode();
@@ -275,19 +292,28 @@ export function PosPageClient({ initialProducts, categories, customers }: { init
                 <div className="flex justify-between items-center">
                     <CardTitle className="flex items-center gap-2">
                         <PackageSearch />
-                        {t('pos.productsTitle')}
+                        {view === 'packs' ? t('pos.packsTitle') : t('pos.productsTitle')}
                     </CardTitle>
+                    <div className="flex gap-1" role="tablist">
+                        <Button size="sm" variant={view === 'products' ? 'secondary' : 'ghost'} role="tab" aria-selected={view === 'products'} onClick={() => setView('products')}>
+                            {t('pos.productsTitle')}
+                        </Button>
+                        <Button size="sm" variant={view === 'packs' ? 'secondary' : 'ghost'} role="tab" aria-selected={view === 'packs'} onClick={() => setView('packs')}>
+                            {t('pos.packsTitle')} ({packs.length})
+                        </Button>
+                    </div>
                     <div className="flex gap-2">
                         <div className="relative w-64">
                             <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
                             <Input 
                                 type="search"
-                                placeholder={t('pos.searchProductsPlaceholder')}
+                                placeholder={view === 'packs' ? t('pos.searchPacksPlaceholder') : t('pos.searchProductsPlaceholder')}
                                 className="pl-9"
                                 value={searchTerm}
                                 onChange={(e) => setSearchTerm(e.target.value)}
                             />
                         </div>
+                        {view === 'products' && (
                         <Select value={selectedCategory} onValueChange={setSelectedCategory}>
                             <SelectTrigger className="w-[180px]">
                                 <SelectValue placeholder={t('pos.allCategories')} />
@@ -299,12 +325,15 @@ export function PosPageClient({ initialProducts, categories, customers }: { init
                                 ))}
                             </SelectContent>
                         </Select>
+                        )}
                     </div>
                 </div>
             </CardHeader>
             <CardContent className="flex-grow overflow-hidden p-2">
                 <ScrollArea className="h-full">
-                    <ProductGrid products={filteredProducts} onAddToCart={handleAddToCart} />
+                    {view === 'packs'
+                        ? <PackGrid packs={filteredPacks} onAddToCart={handleAddPack} />
+                        : <ProductGrid products={filteredProducts} onAddToCart={handleAddToCart} />}
                 </ScrollArea>
             </CardContent>
         </Card>

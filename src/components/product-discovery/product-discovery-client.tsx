@@ -1,215 +1,262 @@
 'use client';
 
-import { useState } from 'react';
-import { Loader2, PackageCheck, PackagePlus, Search, Telescope } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Check, Loader2, PackageCheck, PackagePlus, Search, Telescope, X } from 'lucide-react';
 
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Card, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useToast } from '@/hooks/use-toast';
 import { useTranslation } from '@/hooks/use-translation';
-import { addLibraryProduct, searchLibrary } from '@/app/product-discovery/actions';
-import type { ApiLibraryProduct } from '@/lib/blink/types/catalog';
+import { searchLibrary } from '@/app/product-discovery/actions';
+import {
+  localizedLibraryField,
+  toLibraryCategories,
+  type ApiLibraryList,
+  type ApiLibraryProduct,
+  type LibraryCategory,
+} from '@/lib/blink/types/library';
+import { cn } from '@/lib/utils';
 import type { Category } from '@/types';
 
-/** Library item name / description in the UI language, falling back to the others. */
-function localized(p: ApiLibraryProduct, field: 'name' | 'description', lang: string): string {
-  const order = lang === 'ar' ? ['ar', 'en', 'fr'] : lang === 'fr' ? ['fr', 'en', 'ar'] : ['en', 'fr', 'ar'];
-  for (const l of order) {
-    const v = p[`${field}_${l}` as keyof ApiLibraryProduct] as string | null;
-    if (v) return v;
-  }
-  return '';
-}
+import { BulkAddSheet } from './bulk-add-sheet';
+import { CategoryIcon } from './category-icon';
 
+/**
+ * Blink Library browser: category chips (with icons), a photo grid, search, an
+ * "already in my store" state and multi-select. The selection is added in one
+ * sheet where each item gets its own price, stock and (optional) till price.
+ */
 export function ProductDiscoveryClient({ categories }: { categories: Category[] }) {
   const { toast } = useToast();
   const { t, language } = useTranslation();
   const [query, setQuery] = useState('');
-  const [isLoading, setIsLoading] = useState(false);
-  const [searched, setSearched] = useState(false);
-  const [results, setResults] = useState<ApiLibraryProduct[]>([]);
+  const [activeCategory, setActiveCategory] = useState<string>('');
+  const [isLoading, setIsLoading] = useState(true);
+  const [failed, setFailed] = useState(false);
+  const [products, setProducts] = useState<ApiLibraryProduct[]>([]);
+  const [libraryCategories, setLibraryCategories] = useState<Pick<ApiLibraryList, 'categories' | 'category_details'>>({ categories: [] });
+  const [selected, setSelected] = useState<Record<string, ApiLibraryProduct>>({});
+  const [sheetOpen, setSheetOpen] = useState(false);
+  const requestId = useRef(0);
 
-  const [adding, setAdding] = useState<ApiLibraryProduct | null>(null);
-  const [onlinePrice, setOnlinePrice] = useState('');
-  const [posPrice, setPosPrice] = useState('');
-  const [costPrice, setCostPrice] = useState('');
-  const [stock, setStock] = useState('');
-  const [category, setCategory] = useState('__none__');
-  const [isSaving, setIsSaving] = useState(false);
-
-  const onSearch = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const load = useCallback(async (q: string, category: string) => {
+    const id = ++requestId.current;
     setIsLoading(true);
-    const res = await searchLibrary(query);
+    const res = await searchLibrary(q, category || undefined);
+    if (id !== requestId.current) return; // a newer search superseded this one
     setIsLoading(false);
-    setSearched(true);
     if (res.error) {
-      setResults([]);
+      setFailed(true);
+      setProducts([]);
       toast({ variant: 'destructive', title: t('inventory.discovery.errorTitle'), description: res.error });
       return;
     }
-    setResults(res.products ?? []);
-  };
+    setFailed(false);
+    setProducts(res.products ?? []);
+    // The category list is the same for every query: keep the first full one.
+    setLibraryCategories((prev) => (prev.categories.length ? prev : { categories: res.categories ?? [], category_details: res.category_details }));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
-  const openAdd = (p: ApiLibraryProduct) => {
-    setAdding(p);
-    setOnlinePrice('');
-    setPosPrice('');
-    setCostPrice('');
-    setStock('');
-    const match = categories.find((c) => c.name.toLowerCase() === (p.category ?? '').toLowerCase());
-    setCategory(match?.name ?? '__none__');
-  };
+  // Live search (debounced) + category change.
+  useEffect(() => {
+    const handle = setTimeout(() => void load(query, activeCategory), query ? 350 : 0);
+    return () => clearTimeout(handle);
+  }, [query, activeCategory, load]);
 
-  const onConfirmAdd = async () => {
-    if (!adding) return;
-    const online = Number.parseFloat(onlinePrice);
-    if (!(online > 0)) {
-      toast({ variant: 'destructive', title: t('inventory.discovery.errorTitle'), description: t('inventory.discovery.priceRequired') });
-      return;
-    }
-    setIsSaving(true);
-    const res = await addLibraryProduct({
-      libraryId: adding.id,
-      onlinePrice: online,
-      posPrice: posPrice ? Number.parseFloat(posPrice) : undefined,
-      costPrice: costPrice ? Number.parseFloat(costPrice) : undefined,
-      stock: stock ? Number.parseFloat(stock) : undefined,
-      // A library category the store does not have yet is created with the product.
-      category: category === '__none__' ? (adding.category ?? undefined) : category,
+  const chips: LibraryCategory[] = useMemo(() => toLibraryCategories(libraryCategories, language), [libraryCategories, language]);
+
+  const selectable = products.filter((p) => !p.in_store);
+  const selectedItems = Object.values(selected);
+  const allVisibleSelected = selectable.length > 0 && selectable.every((p) => selected[p.id]);
+
+  const toggle = (p: ApiLibraryProduct) =>
+    setSelected((s) => {
+      const next = { ...s };
+      if (next[p.id]) delete next[p.id];
+      else next[p.id] = p;
+      return next;
     });
-    setIsSaving(false);
-    if (res.success) {
-      toast({ title: t('inventory.discovery.added'), description: localized(adding, 'name', language) });
-      setResults((rs) => rs.map((r) => (r.id === adding.id ? { ...r, in_store: true } : r)));
-      setAdding(null);
-    } else {
-      toast({ variant: 'destructive', title: t('inventory.discovery.errorTitle'), description: res.error });
-    }
+
+  const toggleAllVisible = () =>
+    setSelected((s) => {
+      const next = { ...s };
+      for (const p of selectable) {
+        if (allVisibleSelected) delete next[p.id];
+        else next[p.id] = p;
+      }
+      return next;
+    });
+
+  const addOne = (p: ApiLibraryProduct) => {
+    setSelected((s) => ({ ...s, [p.id]: p }));
+    setSheetOpen(true);
   };
+
+  const onAdded = (ids: string[]) => {
+    const done = new Set(ids);
+    setProducts((ps) => ps.map((p) => (done.has(p.id) ? { ...p, in_store: true } : p)));
+    setSelected((s) => Object.fromEntries(Object.entries(s).filter(([id]) => !done.has(id))));
+  };
+
+  const removeFromSelection = (id: string) =>
+    setSelected((s) => {
+      const next = { ...s };
+      delete next[id];
+      if (Object.keys(next).length === 0) setSheetOpen(false);
+      return next;
+    });
 
   return (
-    <div className="p-4 md:p-6 space-y-6">
+    <div className="space-y-4 p-4 pb-28 md:p-6 md:pb-28">
       <Card className="shadow-lg">
-        <CardHeader>
-          <CardTitle>{t('inventory.discovery.title')}</CardTitle>
-          <CardDescription>{t('inventory.discovery.description')}</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <form onSubmit={onSearch} className="flex items-start gap-2">
+        <CardHeader className="space-y-4">
+          <div>
+            <CardTitle>{t('inventory.discovery.title')}</CardTitle>
+            <CardDescription>{t('inventory.discovery.description')}</CardDescription>
+          </div>
+          <div className="relative">
+            <Search className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
             <Input
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder={t('inventory.discovery.placeholder')}
-              disabled={isLoading}
-              className="flex-1"
+              aria-label={t('inventory.discovery.search')}
+              className="ps-9 pe-9"
             />
-            <Button type="submit" disabled={isLoading} className="w-32">
-              {isLoading ? <Loader2 className="me-2 h-4 w-4 animate-spin" /> : <Search className="me-2 h-4 w-4" />}
-              {t('inventory.discovery.search')}
-            </Button>
-          </form>
-        </CardContent>
+            {query && (
+              <button type="button" onClick={() => setQuery('')} aria-label={t('inventory.discovery.clearSearch')}
+                className="absolute end-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground">
+                <X className="h-4 w-4" />
+              </button>
+            )}
+          </div>
+          {chips.length > 0 && (
+            <div className="flex gap-2 overflow-x-auto pb-1" role="tablist" aria-label={t('inventory.discovery.categories')}>
+              <CategoryChip active={activeCategory === ''} onClick={() => setActiveCategory('')} icon="square.grid.2x2.fill" label={t('inventory.allCategories')} />
+              {chips.map((c) => (
+                <CategoryChip key={c.key} active={activeCategory === c.key} onClick={() => setActiveCategory(c.key)} icon={c.icon} label={c.label} />
+              ))}
+            </div>
+          )}
+        </CardHeader>
       </Card>
 
-      {results.length > 0 && (
-        <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-4">
-          {results.map((product) => (
-            <Card key={product.id} className="flex flex-col">
-              <CardHeader className="p-0 relative h-40">
-                {product.photos[0] ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img src={product.photos[0]} alt={localized(product, 'name', language)} className="h-full w-full object-cover rounded-t-lg bg-muted" />
-                ) : (
-                  <div className="h-full w-full rounded-t-lg bg-muted" />
-                )}
-              </CardHeader>
-              <CardContent className="p-4 flex-grow space-y-1">
-                <CardTitle className="text-base">{localized(product, 'name', language)}</CardTitle>
-                <CardDescription className="line-clamp-2">{localized(product, 'description', language)}</CardDescription>
-                <div className="text-xs text-muted-foreground">
-                  {[product.brand, product.category, product.barcode].filter(Boolean).join(' · ')}
+      {!isLoading && selectable.length > 0 && (
+        <div className="flex items-center justify-between text-sm text-muted-foreground">
+          <span>{t('inventory.discovery.resultCount', { count: products.length })}</span>
+          <Button variant="ghost" size="sm" onClick={toggleAllVisible}>
+            {allVisibleSelected ? t('inventory.discovery.bulk.deselectAll') : t('inventory.discovery.bulk.selectAll', { count: selectable.length })}
+          </Button>
+        </div>
+      )}
+
+      {isLoading && products.length === 0 ? (
+        <div className="flex justify-center py-20" aria-live="polite">
+          <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" aria-label={t('inventory.discovery.loading')} />
+        </div>
+      ) : products.length > 0 ? (
+        <div className={cn('grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5', isLoading && 'opacity-60')}>
+          {products.map((p) => {
+            const isSel = !!selected[p.id];
+            const name = localizedLibraryField(p, 'name', language);
+            return (
+              <Card key={p.id} className={cn('relative flex flex-col overflow-hidden', isSel && 'ring-2 ring-primary')}>
+                <button
+                  type="button"
+                  disabled={p.in_store}
+                  onClick={() => toggle(p)}
+                  aria-pressed={isSel}
+                  aria-label={name}
+                  className="relative block aspect-square w-full bg-muted text-start disabled:cursor-default"
+                >
+                  {p.photos[0] && (
+                    // Library photos come from several hosts; a plain <img> avoids widening the next/image allowlist.
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={p.photos[0]} alt="" loading="lazy" className={cn('h-full w-full object-cover', p.in_store && 'opacity-60')} />
+                  )}
+                  {!p.in_store && (
+                    <span className={cn('absolute start-2 top-2 flex h-6 w-6 items-center justify-center rounded-full border-2 bg-background', isSel ? 'border-primary bg-primary text-primary-foreground' : 'border-muted-foreground/40')}>
+                      {isSel && <Check className="h-4 w-4" />}
+                    </span>
+                  )}
+                  {p.in_store && (
+                    <Badge variant="secondary" className="absolute end-2 top-2">
+                      <PackageCheck className="me-1 h-3 w-3" />
+                      {t('inventory.discovery.inStore')}
+                    </Badge>
+                  )}
+                </button>
+                <div className="flex flex-1 flex-col gap-2 p-3">
+                  <div className="space-y-0.5">
+                    <p className="line-clamp-2 text-sm font-semibold leading-tight">{name}</p>
+                    <p className="truncate text-xs text-muted-foreground">{[p.brand, p.category].filter(Boolean).join(' · ')}</p>
+                  </div>
+                  {!p.in_store && (
+                    <Button size="sm" variant="outline" className="mt-auto w-full" onClick={() => addOne(p)}>
+                      <PackagePlus className="me-2 h-4 w-4" />
+                      {t('inventory.discovery.add')}
+                    </Button>
+                  )}
                 </div>
-              </CardContent>
-              <CardContent className="p-4 pt-0">
-                {product.in_store ? (
-                  <Badge variant="secondary" className="w-full justify-center py-2">
-                    <PackageCheck className="me-2 h-4 w-4" />
-                    {t('inventory.discovery.inStore')}
-                  </Badge>
-                ) : (
-                  <Button className="w-full" onClick={() => openAdd(product)}>
-                    <PackagePlus className="me-2 h-4 w-4" />
-                    {t('inventory.discovery.add')}
-                  </Button>
-                )}
-              </CardContent>
-            </Card>
-          ))}
+              </Card>
+            );
+          })}
+        </div>
+      ) : (
+        <div className="flex flex-col items-center py-20 text-center text-muted-foreground">
+          <Telescope className="mb-4 h-16 w-16" />
+          <p className="font-semibold">{failed ? t('inventory.discovery.loadError') : t('inventory.discovery.noResults')}</p>
+          <p className="text-sm">{failed ? '' : t('inventory.discovery.noResultsHint')}</p>
+          {failed && (
+            <Button variant="outline" className="mt-4" onClick={() => void load(query, activeCategory)}>{t('inventory.discovery.retry')}</Button>
+          )}
         </div>
       )}
 
-      {!isLoading && results.length === 0 && (
-        <div className="text-center text-muted-foreground py-20 flex flex-col items-center">
-          <Telescope className="h-16 w-16 mb-4" />
-          <p className="font-semibold">{searched ? t('inventory.discovery.noResults') : t('inventory.discovery.ready')}</p>
-          <p className="text-sm">{searched ? t('inventory.discovery.noResultsHint') : t('inventory.discovery.readyHint')}</p>
-        </div>
-      )}
-
-      <Dialog open={!!adding} onOpenChange={(open) => !open && !isSaving && setAdding(null)}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>{adding ? localized(adding, 'name', language) : ''}</DialogTitle>
-            <DialogDescription>{t('inventory.discovery.addDescription')}</DialogDescription>
-          </DialogHeader>
-          <div className="grid grid-cols-2 gap-4">
-            <div className="space-y-2">
-              <Label htmlFor="d-online">{t('inventory.onlinePrice')}</Label>
-              <Input id="d-online" type="number" step="0.01" min="0" value={onlinePrice} onChange={(e) => setOnlinePrice(e.target.value)} />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="d-pos">{t('inventory.price')}</Label>
-              <Input id="d-pos" type="number" step="0.01" min="0" value={posPrice} onChange={(e) => setPosPrice(e.target.value)} placeholder={onlinePrice} />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="d-cost">{t('inventory.costPrice')}</Label>
-              <Input id="d-cost" type="number" step="0.01" min="0" value={costPrice} onChange={(e) => setCostPrice(e.target.value)} />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="d-stock">{t('inventory.stock')}</Label>
-              <Input id="d-stock" type="number" step="0.001" min="0" value={stock} onChange={(e) => setStock(e.target.value)} />
-            </div>
-            <div className="space-y-2 col-span-2">
-              <Label>{t('inventory.category')}</Label>
-              <Select value={category} onValueChange={setCategory}>
-                <SelectTrigger>
-                  <SelectValue placeholder={t('inventory.selectCategory')} />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="__none__">{adding?.category ?? t('inventory.noCategory')}</SelectItem>
-                  {categories.map((c) => (
-                    <SelectItem key={c.id} value={c.name}>{c.name}</SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+      {selectedItems.length > 0 && (
+        <div className="fixed inset-x-0 bottom-0 z-30 border-t bg-background/95 p-3 shadow-lg backdrop-blur">
+          <div className="mx-auto flex max-w-3xl items-center justify-between gap-3">
+            <span className="text-sm font-semibold">{t('inventory.discovery.bulk.selected', { count: selectedItems.length })}</span>
+            <div className="flex gap-2">
+              <Button variant="ghost" size="sm" onClick={() => setSelected({})}>{t('inventory.discovery.bulk.clear')}</Button>
+              <Button size="sm" onClick={() => setSheetOpen(true)}>
+                <PackagePlus className="me-2 h-4 w-4" />
+                {t('inventory.discovery.bulk.setPriceStock')}
+              </Button>
             </div>
           </div>
-          <p className="text-xs text-muted-foreground">{t('inventory.onlinePriceHelp')}</p>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setAdding(null)} disabled={isSaving}>{t('inventory.discovery.cancel')}</Button>
-            <Button onClick={onConfirmAdd} disabled={isSaving}>
-              {isSaving && <Loader2 className="me-2 h-4 w-4 animate-spin" />}
-              {t('inventory.discovery.add')}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+        </div>
+      )}
+
+      <BulkAddSheet
+        items={selectedItems}
+        categories={categories}
+        open={sheetOpen && selectedItems.length > 0}
+        onOpenChange={setSheetOpen}
+        onAdded={onAdded}
+        onRemove={removeFromSelection}
+      />
     </div>
+  );
+}
+
+function CategoryChip({ active, onClick, icon, label }: { active: boolean; onClick: () => void; icon: string; label: string }) {
+  return (
+    <button
+      type="button"
+      role="tab"
+      aria-selected={active}
+      onClick={onClick}
+      className={cn(
+        'flex shrink-0 items-center gap-2 rounded-full border px-3 py-1.5 text-sm transition-colors',
+        active ? 'border-primary bg-primary text-primary-foreground' : 'bg-background hover:bg-muted'
+      )}
+    >
+      <CategoryIcon icon={icon} className="h-4 w-4" />
+      {label}
+    </button>
   );
 }

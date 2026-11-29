@@ -5,6 +5,7 @@ import { useState, useCallback, useMemo, useEffect } from 'react';
 import { calculateCartTotals } from '@/lib/cart-math';
 import { CartItem } from '@/types';
 import type { Product } from "@/types";
+import type { SellablePack } from "@/lib/blink/types/sales";
 import { useToast } from "@/hooks/use-toast";
 import { useTranslation } from 'react-i18next';
 import { useSound } from '@/context/sound-context';
@@ -123,6 +124,28 @@ export const useMultiCart = () => {
     updateCart(activeCartIndex, newItems);
   }, [carts, activeCartIndex, toast, t, playScanBeep]);
 
+  /** A pack is one line at its pack price: `pack:<id>` keys it, `packId` is what the sale sends. */
+  const addPack = useCallback((pack: SellablePack) => {
+    const key = `pack:${pack.id}`;
+    const activeCartItems = carts[activeCartIndex].items;
+    const existing = activeCartItems.find((item) => item.productId === key);
+    const quantity = (existing?.quantity ?? 0) + 1;
+    if (quantity > pack.maxSellable) {
+      toast({
+        variant: "destructive",
+        sound: "warning",
+        title: t('cart.outOfStockTitle'),
+        description: existing ? t('cart.cannotAddMore', { productName: pack.name }) : t('cart.isOutOfStock', { productName: pack.name }),
+      });
+      return;
+    }
+    const newItems: CartItem[] = existing
+      ? activeCartItems.map((item) => (item.productId === key ? { ...item, quantity, stock: pack.maxSellable } : item))
+      : [...activeCartItems, { productId: key, packId: pack.id, packItems: pack.items, name: pack.name, price: pack.price, quantity: 1, stock: pack.maxSellable, unit: 'EACH' }];
+    playScanBeep();
+    updateCart(activeCartIndex, newItems);
+  }, [carts, activeCartIndex, toast, t, playScanBeep, updateCart]);
+
   const updateQuantity = useCallback((productId: string, quantity: number) => {
     if (quantity <= 0) playSound('delete');
     setState(prevState => {
@@ -212,6 +235,7 @@ export const useMultiCart = () => {
       activeCartIndex,
       activeCart,
       addItem,
+      addPack,
       updateQuantity,
       removeItem,
       clearCart,
@@ -225,6 +249,7 @@ export const useMultiCart = () => {
       activeCartIndex,
       activeCart,
       addItem,
+      addPack,
       updateQuantity,
       removeItem,
       clearCart,

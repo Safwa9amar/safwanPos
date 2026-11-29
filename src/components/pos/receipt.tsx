@@ -13,6 +13,7 @@ import { useCallback, useRef, useState } from 'react';
 import { useReactToPrint } from 'react-to-print';
 import { applyReceiptPageSize, clearReceiptPageSize, RECEIPT_WIDTH_MM } from '@/lib/receipt-print';
 import { shortId } from '@/lib/short-id';
+import { packContentsLabel } from "@/lib/blink/types/sales";
 
 
 type ReceiptProps = {
@@ -124,7 +125,9 @@ export function Receipt({ sale, onDone }: ReceiptProps) {
       const result = autoTable(doc, {
         head: [[t('receipt.item'), t('receipt.qty'), t('receipt.price'), t('pos.total')]],
         body: sale.items.map(item => [
-          item.product.name,
+          item.packItems && item.packItems.length > 0
+            ? `${item.product.name}\n${packContentsLabel(item.packItems, t('pos.packFree'))}`
+            : item.product.name,
           String(item.quantity),
           formatCurrency(item.price),
           formatCurrency(item.price * item.quantity),
@@ -220,6 +223,9 @@ export function Receipt({ sale, onDone }: ReceiptProps) {
                         <div key={index} className="flex justify-between items-baseline text-sm">
                             <div>
                                 <p>{item.product.name}</p>
+                                {item.packItems && item.packItems.length > 0 && (
+                                    <p className="text-muted-foreground text-xs">{packContentsLabel(item.packItems, t('pos.packFree'))}</p>
+                                )}
                                 <p className="text-muted-foreground text-xs">
                                     {item.quantity}{item.product.unit !== 'EACH' ? item.product.unit : ''} x {formatCurrency(item.price)}
                                 </p>

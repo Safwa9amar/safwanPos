@@ -6,7 +6,7 @@ import { z } from "zod";
 import { getSession } from "@/lib/auth";
 import { blinkFetch } from "@/lib/blink/client";
 import { asApiError, catalogError } from "@/lib/blink/catalog-api";
-import { toSale, type ApiSale, type ApiSaleStore } from "@/lib/blink/types/sales";
+import { toSale, toSellablePack, type ApiSale, type ApiSaleStore, type ApiSellablePack, type SellablePack } from "@/lib/blink/types/sales";
 
 /**
  * What the browser is allowed to tell us about a sale.
@@ -19,11 +19,16 @@ import { toSale, type ApiSale, type ApiSaleStore } from "@/lib/blink/types/sales
 const CompleteSaleSchema = z.object({
   items: z
     .array(
-      z.object({
-        productId: z.string().min(1),
-        // Fractional quantities are legitimate for goods sold by weight.
-        quantity: z.number().positive().finite(),
-      })
+      z
+        .object({
+          productId: z.string().min(1).optional(),
+          /** A pack line (priced server-side like online orders); sold whole. */
+          packId: z.string().min(1).optional(),
+          // Fractional quantities are legitimate for goods sold by weight.
+          quantity: z.number().positive().finite(),
+        })
+        .refine((i) => (i.productId === undefined) !== (i.packId === undefined), "Each line needs a product or a pack.")
+        .refine((i) => i.packId === undefined || Number.isInteger(i.quantity), "Packs are sold whole.")
     )
     .min(1, "Cart is empty"),
   paymentType: z.enum(["CASH", "CARD", "CREDIT"]),
@@ -59,7 +64,7 @@ export async function completeSale(input: CompleteSaleInput) {
     const res = await blinkFetch<{ sale: ApiSale; store: ApiSaleStore; change: number }>("/pos/sales", {
       method: "POST",
       body: {
-        items: items.map((i) => ({ product_id: i.productId, quantity: i.quantity })),
+        items: items.map((i) => (i.packId ? { pack_id: i.packId, quantity: i.quantity } : { product_id: i.productId, quantity: i.quantity })),
         payment_type: paymentType.toLowerCase(),
         customer_id: customerId,
         amount_paid: amountPaid,
@@ -82,5 +87,17 @@ export async function completeSale(input: CompleteSaleInput) {
       return { success: false as const, error: api.message };
     }
     return { success: false as const, error: catalogError(error, "The sale could not be completed. Please try again.") };
+  }
+}
+
+/** Packs the till can sell (active, priced like online, with stock cover). Empty on failure: the till still works. */
+export async function getSellablePacks(): Promise<SellablePack[]> {
+  const session = await getSession();
+  if (!session) return [];
+  try {
+    const res = await blinkFetch<{ packs: ApiSellablePack[] }>("/pos/sales/packs");
+    return res.packs.map(toSellablePack);
+  } catch {
+    return [];
   }
 }

@@ -10,6 +10,7 @@ import { Minus, Plus, X } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { useTranslation } from 'react-i18next';
 import { useCurrency } from '@/hooks/use-currency';
+import { packContentsLabel } from '@/lib/blink/types/sales';
 
 export function CartItem({ item, cart }: { item: CartItemType, cart: ReturnType<typeof useMultiCart> }) {
   const { toast } = useToast();
@@ -56,6 +57,11 @@ export function CartItem({ item, cart }: { item: CartItemType, cart: ReturnType<
       <div className="flex-grow overflow-hidden">
         <p className="font-medium truncate">{item.name}</p>
         <p className="text-sm text-muted-foreground">{formatCurrency(item.price)} {isWeighted ? `/ ${item.unit}`: ''}</p>
+        {item.packItems && item.packItems.length > 0 && (
+          <p className="text-xs text-muted-foreground truncate" title={packContentsLabel(item.packItems, t('pos.packFree'))}>
+            {packContentsLabel(item.packItems, t('pos.packFree'))}
+          </p>
+        )}
       </div>
       <div className="flex items-center gap-1">
         <Button variant="outline" size="icon" className="h-8 w-8" onClick={decrement} disabled={item.quantity <= (isWeighted ? 0.1 : 1)}>

@@ -3,9 +3,19 @@ import type { CompanyProfile } from "@/lib/blink/types/settings";
 
 export type PaymentType = "CASH" | "CARD" | "CREDIT";
 
+/** One content line of a pack (per ONE pack). */
+export interface ApiPackContent {
+  product_id: string | null;
+  name: string;
+  quantity: number;
+  free_qty: number;
+}
+
 export interface ApiSaleItem {
   id: string;
   product_id: string | null;
+  pack_id?: string | null;
+  pack_items?: ApiPackContent[] | null;
   product_title: string;
   unit: string;
   quantity: number;
@@ -48,6 +58,75 @@ export interface SaleItem {
   discount: number;
   unitCost: number | null;
   product: { name: string; unit: string };
+  /** Pack lines: the pack's id and what ONE pack contains. */
+  packId?: string | null;
+  packItems?: PackContent[] | null;
+}
+
+export interface PackContent {
+  name: string;
+  quantity: number;
+  freeQty: number;
+}
+
+/** A pack the till can sell, priced server-side (GET /pos/sales/packs). */
+export interface ApiSellablePack {
+  id: string;
+  name: string;
+  description: string | null;
+  image: string | null;
+  price: number;
+  original_price: number;
+  savings: number;
+  discount_percent: number;
+  item_count: number;
+  max_sellable: number;
+  items: {
+    product_id: string;
+    name: string;
+    image: string | null;
+    unit_price: number;
+    quantity: number;
+    free_qty: number;
+    stock: number;
+  }[];
+}
+
+export interface SellablePack {
+  id: string;
+  name: string;
+  description: string | null;
+  image: string | null;
+  price: number;
+  originalPrice: number;
+  savings: number;
+  discountPercent: number;
+  /** Packs the current stock can cover. */
+  maxSellable: number;
+  items: PackContent[];
+}
+
+export function toSellablePack(p: ApiSellablePack): SellablePack {
+  return {
+    id: p.id,
+    name: p.name,
+    description: p.description,
+    image: p.image,
+    price: p.price,
+    originalPrice: p.original_price,
+    savings: p.savings,
+    discountPercent: p.discount_percent,
+    maxSellable: p.max_sellable,
+    items: p.items.map((i) => ({ name: i.name, quantity: i.quantity, freeQty: i.free_qty })),
+  };
+}
+
+export const toPackContents = (items: ApiPackContent[] | null | undefined): PackContent[] | null =>
+  items ? items.map((i) => ({ name: i.name, quantity: i.quantity, freeQty: i.free_qty })) : null;
+
+/** "2x Milk +1 free, 1x Bread" — contents of ONE pack on a single line. */
+export function packContentsLabel(items: readonly PackContent[], freeWord = "free"): string {
+  return items.map((i) => `${i.quantity}x ${i.name}${i.freeQty > 0 ? ` +${i.freeQty} ${freeWord}` : ""}`).join(", ");
 }
 
 /** The sale as the receipt and history components use it. */
@@ -112,6 +191,8 @@ export function toSale(s: ApiSale, store?: ApiSaleStore, storeId = ""): Sale {
       discount: i.discount,
       unitCost: i.unit_cost,
       product: { name: i.product_title, unit: i.unit.toUpperCase() },
+      packId: i.pack_id ?? null,
+      packItems: toPackContents(i.pack_items),
     })),
     user: { name: store?.name ?? null, companyProfile: store ? toCompanyProfile(store) : null },
     customer: s.customer ? { name: s.customer.name, phone: s.customer.phone } : null,

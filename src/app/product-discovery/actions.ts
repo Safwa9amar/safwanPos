@@ -3,9 +3,10 @@
 import { revalidatePath } from "next/cache";
 
 import { getSession } from "@/lib/auth";
+import { AuthError, requirePosRole } from "@/lib/blink/session";
 import { blinkFetch } from "@/lib/blink/client";
 import { asApiError, catalogError } from "@/lib/blink/catalog-api";
-import type { ApiLibraryProduct } from "@/lib/blink/types/catalog";
+import type { ApiLibraryList } from "@/lib/blink/types/library";
 
 /**
  * Product discovery over the Blink Library (published catalog items), replacing
@@ -14,15 +15,17 @@ import type { ApiLibraryProduct } from "@/lib/blink/types/catalog";
 export async function searchLibrary(
   query: string,
   category?: string
-): Promise<{ products?: ApiLibraryProduct[]; categories?: string[]; error?: string }> {
+): Promise<Partial<ApiLibraryList> & { error?: string }> {
   const session = await getSession();
   if (!session) return { error: "User not authenticated" };
   try {
-    const res = await blinkFetch<{ products: ApiLibraryProduct[]; categories: string[] }>("/pos/catalog/library", {
+    await requirePosRole("manager");
+    const res = await blinkFetch<ApiLibraryList>("/pos/catalog/library", {
       query: { q: query.trim() || undefined, category: category || undefined },
     });
     return res;
   } catch (error) {
+    if (error instanceof AuthError) return { error: error.message };
     return { error: catalogError(error, "Failed to search the Blink library.") };
   }
 }
@@ -45,6 +48,7 @@ export async function addLibraryProduct(input: AddLibraryInput): Promise<{ succe
   if (!session) return { error: "User not authenticated" };
   if (!(input.onlinePrice > 0)) return { error: "Online price must be greater than 0.", code: "price_invalid" };
   try {
+    await requirePosRole("manager");
     await blinkFetch(`/pos/catalog/library/${encodeURIComponent(input.libraryId)}/add`, {
       method: "POST",
       body: {
@@ -60,6 +64,7 @@ export async function addLibraryProduct(input: AddLibraryInput): Promise<{ succe
     revalidatePath("/product-discovery");
     return { success: true };
   } catch (error) {
+    if (error instanceof AuthError) return { error: error.message, code: "forbidden" };
     const api = asApiError(error);
     if (api) return { error: api.message, code: api.code };
     return { error: catalogError(error, "Could not add the product.") };

@@ -58,5 +58,12 @@
     "pos.lowStock": "Stock bas",
     "pos.inStock": "{{count}} en stock",
     "pos.noProductsFound": "Aucun produit trouvé",
-    "pos.noProductsFoundHint": "Essayez un autre terme de recherche ou une autre catégorie."
+    "pos.noProductsFoundHint": "Essayez un autre terme de recherche ou une autre catégorie.",
+    "pos.packsTitle": "Packs",
+    "pos.packBadge": "Pack",
+    "pos.packFree": "gratuit",
+    "pos.packsAvailable": "{{count}} disponible(s)",
+    "pos.noPacksFound": "Aucun pack trouvé",
+    "pos.noPacksFoundHint": "Seuls les packs actifs dont les produits sont en stock peuvent être vendus ici.",
+    "pos.searchPacksPlaceholder": "Rechercher des packs..."
 }
