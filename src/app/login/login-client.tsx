@@ -37,6 +37,7 @@ const KNOWN_ERRORS = [
   "pick_expired",
   "session_ended",
   "handoff_invalid",
+  "pos_not_configured",
 ];
 
 type Step = "phone" | "otp" | "store";
