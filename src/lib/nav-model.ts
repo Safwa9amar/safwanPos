@@ -1,0 +1,174 @@
+// The POS sidebar's information architecture: 6 areas, their pages, the till
+// roles that may open each page (mirrors the gates in src/middleware.ts) and the
+// live counter each one shows. Pure, so it is unit-tested.
+import {
+  Banknote,
+  BarChart3,
+  Bot,
+  Boxes,
+  ChartColumn,
+  HandCoins,
+  History,
+  Landmark,
+  LayoutGrid,
+  Library,
+  Lightbulb,
+  Package,
+  PackageCheck,
+  ReceiptText,
+  ScanLine,
+  Settings,
+  ShoppingBag,
+  ShoppingCart,
+  Store,
+  Truck,
+  UserCog,
+  Users,
+  Wallet,
+  Wrench,
+  type LucideIcon,
+} from "lucide-react";
+
+import type { PosRole } from "@/lib/blink/types/core";
+
+export type NavCounterKey = "orders_pending" | "low_stock" | "packs_in_review" | "customers_owing" | "repairs_ready";
+export type CounterTone = "red" | "amber" | "grey";
+export interface NavCounter {
+  key: NavCounterKey;
+  tone: CounterTone;
+}
+
+export interface NavPage {
+  href: string;
+  labelKey: string;
+  icon: LucideIcon;
+  roles: PosRole[];
+  /** Only this exact path (plus `also`) lights the page. */
+  exact?: boolean;
+  /** Other path prefixes that belong to this page. */
+  also?: string[];
+  counter?: NavCounter;
+}
+
+export type NavAreaId = "sell" | "catalog" | "customers" | "repairs" | "money" | "store";
+export interface NavArea {
+  id: NavAreaId;
+  labelKey: string;
+  icon: LucideIcon;
+  pages: NavPage[];
+  counter?: NavCounter;
+}
+
+const ALL: PosRole[] = ["owner", "manager", "cashier", "repair"];
+const ADMIN: PosRole[] = ["owner", "manager"];
+const ADMIN_REPAIR: PosRole[] = ["owner", "manager", "repair"];
+
+export const NAV_AREAS: NavArea[] = [
+  {
+    id: "sell",
+    labelKey: "sidebar.area.sell",
+    icon: ShoppingBag,
+    counter: { key: "orders_pending", tone: "red" },
+    pages: [
+      { href: "/pos", labelKey: "sidebar.pos_screen", icon: ShoppingCart, roles: ALL, exact: true },
+      { href: "/home", labelKey: "sidebar.dashboard", icon: LayoutGrid, roles: ALL, exact: true },
+      { href: "/orders", labelKey: "sidebar.orders", icon: PackageCheck, roles: ALL, counter: { key: "orders_pending", tone: "red" } },
+      { href: "/reports/history", labelKey: "sidebar.sales_history", icon: History, roles: ADMIN_REPAIR },
+    ],
+  },
+  {
+    id: "catalog",
+    labelKey: "sidebar.area.catalog",
+    icon: Package,
+    counter: { key: "low_stock", tone: "amber" },
+    pages: [
+      { href: "/inventory", labelKey: "sidebar.products", icon: Package, roles: ALL, counter: { key: "low_stock", tone: "amber" } },
+      { href: "/packs", labelKey: "sidebar.packs", icon: Boxes, roles: ADMIN, counter: { key: "packs_in_review", tone: "grey" } },
+      { href: "/product-discovery", labelKey: "sidebar.library", icon: Library, roles: ALL },
+      { href: "/suppliers", labelKey: "sidebar.suppliers_purchases", icon: Truck, roles: ALL, also: ["/purchases"] },
+    ],
+  },
+  {
+    id: "customers",
+    labelKey: "sidebar.area.customers",
+    icon: Users,
+    counter: { key: "customers_owing", tone: "grey" },
+    pages: [
+      { href: "/customers", labelKey: "sidebar.customers_management", icon: Users, roles: ALL },
+      { href: "/debts", labelKey: "sidebar.debts", icon: HandCoins, roles: ALL, counter: { key: "customers_owing", tone: "grey" } },
+    ],
+  },
+  {
+    id: "repairs",
+    labelKey: "sidebar.area.repairs",
+    icon: Wrench,
+    counter: { key: "repairs_ready", tone: "grey" },
+    pages: [
+      { href: "/repairs", labelKey: "sidebar.repairs", icon: Wrench, roles: ADMIN_REPAIR, counter: { key: "repairs_ready", tone: "grey" } },
+      { href: "/repairs/purchases", labelKey: "sidebar.repair_purchases", icon: ScanLine, roles: ADMIN_REPAIR },
+      { href: "/repairs/stats", labelKey: "sidebar.repair_stats", icon: ChartColumn, roles: ADMIN_REPAIR },
+    ],
+  },
+  {
+    id: "money",
+    labelKey: "sidebar.area.money",
+    icon: Wallet,
+    pages: [
+      { href: "/stats", labelKey: "sidebar.stats", icon: BarChart3, roles: ADMIN_REPAIR },
+      { href: "/income", labelKey: "sidebar.income", icon: Banknote, roles: ADMIN_REPAIR },
+      { href: "/expenses", labelKey: "sidebar.expenses", icon: Landmark, roles: ADMIN_REPAIR },
+      { href: "/reports", labelKey: "sidebar.ai_reports", icon: Bot, roles: ADMIN_REPAIR, exact: true, also: ["/reports/ai-history"] },
+    ],
+  },
+  {
+    id: "store",
+    labelKey: "sidebar.area.store",
+    icon: Store,
+    pages: [
+      { href: "/store", labelKey: "sidebar.store_settings", icon: Store, roles: ADMIN },
+      { href: "/strategy", labelKey: "sidebar.strategy", icon: Lightbulb, roles: ADMIN },
+      { href: "/settings/users", labelKey: "sidebar.staff", icon: UserCog, roles: ADMIN },
+      { href: "/settings/invoice", labelKey: "sidebar.invoice", icon: ReceiptText, roles: ADMIN_REPAIR },
+      { href: "/settings", labelKey: "sidebar.settings", icon: Settings, roles: ADMIN_REPAIR, exact: true, also: ["/settings/profile"] },
+    ],
+  },
+];
+
+/** The areas and pages a till role may open (areas left with no page are dropped). */
+export function navForRole(role: PosRole | undefined | null): NavArea[] {
+  if (!role) return [];
+  return NAV_AREAS.map((a) => ({ ...a, pages: a.pages.filter((p) => p.roles.includes(role)) })).filter(
+    (a) => a.pages.length > 0
+  );
+}
+
+const under = (path: string, prefix: string) => path === prefix || path.startsWith(`${prefix}/`);
+
+/** How strongly `page` matches `path` (0 = no match); the longest match wins. */
+function matchLength(page: NavPage, path: string): number {
+  let best = path === page.href ? page.href.length : 0;
+  const prefixes = page.exact ? page.also ?? [] : [page.href, ...(page.also ?? [])];
+  for (const p of prefixes) if (under(path, p)) best = Math.max(best, p.length);
+  return best;
+}
+
+/** The area and page the current route belongs to. */
+export function activeLocation(
+  areas: NavArea[],
+  pathname: string
+): { areaId: NavAreaId | null; href: string | null } {
+  let hit: { areaId: NavAreaId; href: string; len: number } | null = null;
+  for (const a of areas) {
+    for (const p of a.pages) {
+      const len = matchLength(p, pathname);
+      if (len > 0 && (!hit || len > hit.len)) hit = { areaId: a.id, href: p.href, len };
+    }
+  }
+  return hit ? { areaId: hit.areaId, href: hit.href } : { areaId: null, href: null };
+}
+
+/** Counter text: hidden at 0 / unknown, "99+" above 99. */
+export function formatCount(n: number | null | undefined): string | null {
+  if (!n || n <= 0) return null;
+  return n > 99 ? "99+" : String(n);
+}

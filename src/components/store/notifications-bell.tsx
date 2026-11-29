@@ -24,11 +24,12 @@ import { useNotifications } from "./use-polled";
 type Tx = (k: string, o?: Record<string, unknown>) => string;
 
 /** Header bell: unread count (polled every minute) + a sheet with the merchant's notifications. */
-export function NotificationsBell() {
+/** `variant="sidebar"`: a labelled footer button for the sidebar instead of the header icon. */
+export function NotificationsBell({ variant = "icon" }: { variant?: "icon" | "sidebar" }) {
   const { user } = useAuth();
   const role = user?.posRole;
   if (role !== "owner" && role !== "manager") return null;
-  return <Bell_ />;
+  return <Bell_ variant={variant} />;
 }
 
 function ageLabel(iso: string, lang: string): string {
@@ -41,7 +42,7 @@ function ageLabel(iso: string, lang: string): string {
   return rtf.format(-age.value, unit);
 }
 
-function Bell_() {
+function Bell_({ variant }: { variant: "icon" | "sidebar" }) {
   const { t } = useTranslation();
   const tx = t as unknown as Tx;
   const { language, dir } = useLanguage();
@@ -85,16 +86,25 @@ function Bell_() {
     if ("error" in r) void refresh();
   };
 
+  const onOpen = () => {
+    setOpen(true);
+    void refresh();
+  };
+
   return (
     <>
+      {variant === "sidebar" ? (
+        <button type="button" onClick={onOpen} className={"relative flex flex-1 items-center justify-center gap-1.5 rounded-xl border bg-card px-2 py-2 text-xs font-semibold text-foreground/80 transition-colors hover:bg-muted"} aria-label={tx("store.notif.unread_aria", { count: unread })}>
+          <Bell className="h-4 w-4" />
+          {tx("sidebar.alerts")}
+          {unread > 0 && <span className={cn("absolute -end-1.5 -top-1.5 rounded-full border-2 border-card px-1.5 text-[10px] font-bold leading-4", "bg-primary text-primary-foreground")}>{badgeLabel(unread)}</span>}
+        </button>
+      ) : (
       <Button
         variant="ghost"
         size="icon"
         className="relative"
-        onClick={() => {
-          setOpen(true);
-          void refresh();
-        }}
+        onClick={onOpen}
         aria-label={tx("store.notif.unread_aria", { count: unread })}
       >
         <Bell className={cn("h-5 w-5", unread > 0 && "text-primary")} />
@@ -104,6 +114,7 @@ function Bell_() {
           </span>
         )}
       </Button>
+      )}
       <Sheet open={open} onOpenChange={setOpen}>
         <SheetContent side={dir === "rtl" ? "left" : "right"} className="flex w-full flex-col gap-0 p-0 sm:max-w-md">
           <SheetHeader className="space-y-1 border-b p-4 text-start">

@@ -19,14 +19,15 @@ import { useRequiredActions } from "./use-polled";
  * selling) and a sheet with the list, each item linking to the POS screen that fixes it.
  * Owner / manager only — staff cashiers never see it.
  */
-export function RequiredActionsIndicator() {
+/** `variant="sidebar"`: a labelled footer button for the sidebar instead of the header icon. */
+export function RequiredActionsIndicator({ variant = "icon" }: { variant?: "icon" | "sidebar" }) {
   const { user } = useAuth();
   const role = user?.posRole;
   if (role !== "owner" && role !== "manager") return null;
-  return <Indicator />;
+  return <Indicator variant={variant} />;
 }
 
-function Indicator() {
+function Indicator({ variant }: { variant: "icon" | "sidebar" }) {
   const { t } = useTranslation();
   const tx = t as unknown as (k: string, o?: Record<string, unknown>) => string;
   const { dir } = useLanguage();
@@ -39,6 +40,17 @@ function Indicator() {
 
   return (
     <>
+      {variant === "sidebar" ? (
+        <button type="button" onClick={() => setOpen(true)} className={"relative flex flex-1 items-center justify-center gap-1.5 rounded-xl border bg-card px-2 py-2 text-xs font-semibold text-foreground/80 transition-colors hover:bg-muted"} aria-label={`${tx("store.ra.indicator")}${total ? ` (${total})` : ""}`}>
+          <ListChecks className={cn("h-4 w-4", blocking > 0 && "text-destructive")} />
+          {tx("sidebar.todo")}
+          {total > 0 && (
+            <span className={cn("absolute -end-1.5 -top-1.5 rounded-full border-2 border-card px-1.5 text-[10px] font-bold leading-4", blocking > 0 ? "bg-destructive text-destructive-foreground" : "bg-warning text-warning-foreground")}>
+              {badgeLabel(total)}
+            </span>
+          )}
+        </button>
+      ) : (
       <Button
         variant="ghost"
         size="icon"
@@ -58,6 +70,7 @@ function Indicator() {
           </span>
         )}
       </Button>
+      )}
       <Sheet open={open} onOpenChange={setOpen}>
         <SheetContent side={dir === "rtl" ? "left" : "right"} className="w-full overflow-y-auto sm:max-w-md">
           <SheetHeader className="text-start">
