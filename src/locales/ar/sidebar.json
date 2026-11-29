@@ -24,5 +24,8 @@
     "sidebar.categories": "الفئات",
     "sidebar.core": "الأساسية",
     "sidebar.management": "الإدارة",
-    "sidebar.analytics": "التحليلات والتقارير"
+    "sidebar.analytics": "التحليلات والتقارير",
+    "sidebar.debts": "الديون",
+    "sidebar.repair_purchases": "مشتريات القطع",
+    "sidebar.repair_stats": "إحصائيات الإصلاحات"
 }

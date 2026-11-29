@@ -17,6 +17,17 @@ enum PaymentType {
   CREDIT
 }
 
+enum PaymentKind {
+  PAYMENT
+  WRITE_OFF
+}
+
+enum RepairPaymentKind {
+  DEPOSIT
+  PAYMENT
+  REFUND
+}
+
 enum ProductUnit {
   EACH
   KG

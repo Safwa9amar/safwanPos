@@ -76,11 +76,29 @@ export type Payment = PrismaPayment;
 /** A payment together with the staff member who recorded it, when known. */
 export interface PaymentWithCashier extends PrismaPayment {
     cashier?: { name: string | null } | null;
+    /** Who voided the entry, when it has been voided. */
+    voidedBy?: { name: string | null } | null;
+}
+
+/** A repair as it appears in a customer's history. */
+export interface CustomerRepairSummary {
+    id: string;
+    ticketNumber: number;
+    deviceModel: string;
+    status: string;
+    finalCost: number | null;
+    /** Left on the customer's account at collection. */
+    creditAmount: number;
+    collectedAt: Date | null;
+    dueDate: Date | null;
+    createdAt: Date;
+    updatedAt: Date;
 }
 
 export interface CustomerWithDetails extends Customer {
     sales: SaleWithItemsAndCustomer[];
     payments: PaymentWithCashier[];
+    repairJobs: CustomerRepairSummary[];
 }
 
 export interface DirectPurchaseItem extends PrismaDirectPurchaseItem {

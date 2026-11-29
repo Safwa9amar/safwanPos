@@ -24,6 +24,8 @@ model Product {
   userId String
   user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
 
+  repairParts RepairPart[]
+
   @@index([userId])
 }
 

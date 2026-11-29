@@ -1,0 +1,220 @@
+"use client";
+
+import { useEffect, useRef } from "react";
+import Link from "next/link";
+import Barcode from "react-barcode";
+import { format } from "date-fns";
+import { ArrowLeft, Printer } from "lucide-react";
+
+import { Button } from "@/components/ui/button";
+import { useTranslation } from "@/hooks/use-translation";
+import { useCurrency } from "@/hooks/use-currency";
+import { applyReceiptPageSize, clearReceiptPageSize, RECEIPT_WIDTH_MM } from "@/lib/receipt-print";
+import { formatTicket } from "@/lib/repairs";
+import { sumMoney } from "@/lib/money";
+import { cn } from "@/lib/utils";
+import type { RepairJobDetail } from "@/app/repairs/actions";
+
+interface RepairPrintProps {
+  job: RepairJobDetail;
+  shop: {
+    name: string | null;
+    address: string | null;
+    phone: string | null;
+    logoUrl: string | null;
+    invoiceFooter: string | null;
+  } | null;
+  mode: "ticket" | "label";
+}
+
+/** Sticker size for the device label. */
+const LABEL_WIDTH_MM = 50;
+const LABEL_HEIGHT_MM = 30;
+
+export function RepairPrint({ job, shop, mode }: RepairPrintProps) {
+  const { t } = useTranslation();
+  const ticketRef = useRef<HTMLDivElement>(null);
+  const ticket = formatTicket(job.ticketNumber);
+
+  // The 80mm rule is injected only while printing the ticket, and removed
+  // afterwards so it can never leak onto the label's sticker size.
+  useEffect(() => {
+    const clear = () => clearReceiptPageSize();
+    window.addEventListener("afterprint", clear);
+    return () => {
+      window.removeEventListener("afterprint", clear);
+      clearReceiptPageSize();
+    };
+  }, []);
+
+  const handlePrint = () => {
+    if (mode === "ticket") applyReceiptPageSize(ticketRef.current);
+    else clearReceiptPageSize();
+    window.print();
+  };
+
+  return (
+    <div className="min-h-screen bg-muted/40 py-6 print:bg-white print:py-0">
+      {mode === "label" && (
+        <style>{`@page { size: ${LABEL_WIDTH_MM}mm ${LABEL_HEIGHT_MM}mm; margin: 0; }`}</style>
+      )}
+
+      <div className="mx-auto mb-4 flex max-w-md flex-wrap items-center justify-between gap-2 px-4 print:hidden">
+        <Button variant="outline" asChild>
+          <Link href={`/repairs/${job.id}`}>
+            <ArrowLeft className="mr-2 h-4 w-4" />
+            {ticket}
+          </Link>
+        </Button>
+        <div className="flex gap-1 rounded-md border bg-background p-1">
+          <Button size="sm" variant={mode === "ticket" ? "secondary" : "ghost"} asChild>
+            <Link href={`/repairs/${job.id}/print?type=ticket`} replace>{t("repairPrint.ticket")}</Link>
+          </Button>
+          <Button size="sm" variant={mode === "label" ? "secondary" : "ghost"} asChild>
+            <Link href={`/repairs/${job.id}/print?type=label`} replace>{t("repairPrint.label")}</Link>
+          </Button>
+        </div>
+        <Button onClick={handlePrint}>
+          <Printer className="mr-2 h-4 w-4" />
+          {t("repairPrint.print")}
+        </Button>
+      </div>
+
+      {mode === "ticket" ? (
+        <Ticket job={job} shop={shop} ticket={ticket} containerRef={ticketRef} />
+      ) : (
+        <Label job={job} ticket={ticket} />
+      )}
+    </div>
+  );
+}
+
+function Ticket({
+  job,
+  shop,
+  ticket,
+  containerRef,
+}: {
+  job: RepairJobDetail;
+  shop: RepairPrintProps["shop"];
+  ticket: string;
+  /** Named so because React 18 does not pass `ref` through as a prop. */
+  containerRef: React.Ref<HTMLDivElement>;
+}) {
+  const { t } = useTranslation();
+  const { formatCurrency } = useCurrency();
+  const deposit = sumMoney(job.payments.filter((p) => p.kind === "DEPOSIT").map((p) => p.amount));
+  const collected = job.status === "COLLECTED";
+
+  return (
+    <div
+      ref={containerRef}
+      className="mx-auto bg-white p-3 font-mono text-[11px] leading-snug text-black shadow print:p-0 print:shadow-none"
+      style={{ width: `${RECEIPT_WIDTH_MM}mm` }}
+    >
+      <div className="text-center">
+        {shop?.logoUrl && (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={shop.logoUrl} alt="" className="mx-auto mb-1 h-10 w-auto" />
+        )}
+        <p className="text-sm font-bold">{shop?.name || "SafwanPOS"}</p>
+        {shop?.address && <p>{shop.address}</p>}
+        {shop?.phone && <p>{shop.phone}</p>}
+      </div>
+
+      <Divider />
+      <p className="text-center text-[10px] uppercase">{t("repairPrint.repairTicket")}</p>
+      <p className="text-center text-2xl font-bold tracking-wide">{ticket}</p>
+      <div className="flex justify-center">
+        <Barcode value={ticket} format="CODE128" height={36} width={1.4} fontSize={0} margin={2} displayValue={false} />
+      </div>
+      <Row label={t("repairPrint.received")} value={format(new Date(job.createdAt), "dd/MM/yyyy HH:mm")} />
+      {job.boxNumber !== null && <Row label={t("repairPrint.box")} value={`#${job.boxNumber}`} />}
+
+      <Divider />
+      <Row label={t("repairPrint.customer")} value={job.customerName} />
+      <Row label={t("repairPrint.phone")} value={job.customerPhone} />
+
+      <Divider />
+      <Row label={t("repairPrint.device")} value={job.deviceModel} />
+      {job.imei && <Row label={t("repairPrint.imei")} value={job.imei} />}
+      <Block label={t("repairPrint.problem")} value={job.reportedProblem} />
+      {job.deviceCondition && <Block label={t("repairPrint.condition")} value={job.deviceCondition} />}
+      {job.accessories && <Block label={t("repairPrint.accessories")} value={job.accessories} />}
+
+      <Divider />
+      {job.estimatedCost !== null && (
+        <Row label={t("repairPrint.estimate")} value={formatCurrency(job.estimatedCost)} />
+      )}
+      {deposit > 0 && <Row label={t("repairPrint.deposit")} value={formatCurrency(deposit)} />}
+      <Row
+        label={t("repairPrint.warranty")}
+        value={job.warrantyDays > 0 ? t("repairPrint.warrantyDays", { count: job.warrantyDays }) : t("repairPrint.noWarranty")}
+      />
+
+      {collected && (
+        <>
+          <Divider />
+          <p className="font-bold">{t("repairPrint.collected")}</p>
+          {job.collectedAt && (
+            <Row label={t("repairPrint.collectedOn")} value={format(new Date(job.collectedAt), "dd/MM/yyyy HH:mm")} />
+          )}
+          <Row label={t("repairPrint.total")} value={formatCurrency(job.totals.total)} bold />
+          <Row label={t("repairPrint.paid")} value={formatCurrency(job.totals.paid)} />
+          {job.totals.credit > 0 && (
+            <Row label={t("repairPrint.onAccount")} value={formatCurrency(job.totals.credit)} />
+          )}
+          {job.warranty.until && (
+            <Row label={t("repairPrint.warrantyUntil")} value={format(job.warranty.until, "dd/MM/yyyy")} />
+          )}
+        </>
+      )}
+
+      <Divider />
+      <p className="text-center text-[10px]">{t("repairPrint.terms")}</p>
+      {shop?.invoiceFooter && <p className="mt-1 text-center text-[10px]">{shop.invoiceFooter}</p>}
+    </div>
+  );
+}
+
+function Label({ job, ticket }: { job: RepairJobDetail; ticket: string }) {
+  return (
+    <div
+      className="mx-auto flex flex-col overflow-hidden bg-white px-[1.5mm] py-[1mm] font-sans leading-tight text-black shadow print:shadow-none"
+      style={{ width: `${LABEL_WIDTH_MM}mm`, height: `${LABEL_HEIGHT_MM}mm` }}
+    >
+      <div className="flex items-baseline justify-between">
+        <span className="text-[13px] font-bold">{ticket}</span>
+        {job.boxNumber !== null && <span className="text-[10px] font-bold">#{job.boxNumber}</span>}
+      </div>
+      <div className="-my-[0.5mm] flex justify-center">
+        <Barcode value={ticket} format="CODE128" height={22} width={1.1} margin={0} displayValue={false} />
+      </div>
+      <p className="truncate text-[8px] font-semibold">{job.customerName}</p>
+      <p className="truncate text-[8px]">{job.customerPhone}</p>
+      <p className="truncate text-[8px]">{job.deviceModel}</p>
+    </div>
+  );
+}
+
+function Divider() {
+  return <div className="my-1.5 border-t border-dashed border-black" />;
+}
+
+function Row({ label, value, bold }: { label: string; value: string; bold?: boolean }) {
+  return (
+    <div className={cn("flex justify-between gap-2", bold && "font-bold")}>
+      <span>{label}</span>
+      <span className="text-end">{value}</span>
+    </div>
+  );
+}
+
+function Block({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="mt-0.5">
+      <span className="font-semibold">{label}: </span>
+      <span className="whitespace-pre-wrap break-words">{value}</span>
+    </div>
+  );
+}

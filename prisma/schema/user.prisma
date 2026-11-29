@@ -24,6 +24,7 @@ model User {
   /// Sales and debt payments this individual personally handled.
   salesAsCashier       Sale[]                 @relation("SaleCashier")
   paymentsAsCashier    Payment[]              @relation("PaymentCashier")
+  paymentsVoided       Payment[]              @relation("PaymentVoidedBy")
   reports              Report[]
   products             Product[]
   categories           Category[]
@@ -41,6 +42,11 @@ model User {
   IncomeCategory       IncomeCategory[]
   capitalEntries       CapitalEntry[]
   repairJobs           RepairJob[]
+  repairEvents         RepairStatusEvent[]    @relation("RepairEventBy")
+  repairPayments       RepairPayment[]
+  repairPaymentsTaken  RepairPayment[]        @relation("RepairPaymentCashier")
+  partPurchases        PartPurchase[]
+  partPurchasesEntered PartPurchase[]         @relation("PartPurchaseCreatedBy")
 }
 
 model CompanyProfile {

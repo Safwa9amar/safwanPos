@@ -11,22 +11,178 @@ model Report {
 }
 
 model RepairJob {
-  id              String   @id @default(cuid())
+  id              String    @id @default(cuid())
+  /// Short per-shop number printed on the ticket and the device label, and
+  /// what staff type or scan to find the job. Never reused within a shop.
+  ticketNumber    Int
   customerName    String
   customerPhone   String
+  /// The customer's account. Needed to put an unpaid balance on credit; the
+  /// name and phone above are kept as they were at drop-off.
+  customerId      String?
+  customer        Customer? @relation(fields: [customerId], references: [id], onDelete: SetNull)
   deviceModel     String
   imei            String?
   reportedProblem String
   notes           String?
+  /// One of the values in `REPAIR_STATUSES` (src/lib/repairs.ts).
   status          String
   estimatedCost   Float?
+  /// What the customer was charged, fixed when the device is collected.
   finalCost       Float?
   boxNumber       Int?
-  createdAt       DateTime @default(now())
-  updatedAt       DateTime @updatedAt
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  // --- Intake ---
+  /// Scratches, cracks, dents: what was already wrong when it came in.
+  deviceCondition String? @db.Text
+  /// What the customer left with the device (case, SIM, charger...).
+  accessories     String?
+  /// Unlock code or pattern so the device can be tested. Wiped at collection.
+  passcode        String?
+
+  // --- Charges ---
+  laborCost Float @default(0)
+  discount  Float @default(0)
+
+  // --- Pickup and credit ---
+  readyAt      DateTime?
+  notifiedAt   DateTime?
+  collectedAt  DateTime?
+  /// The part of the bill put on the customer's account at collection.
+  creditAmount Float     @default(0)
+  /// When that credit should be settled.
+  dueDate      DateTime?
+
+  // --- Warranty ---
+  warrantyDays    Int         @default(0)
+  /// Set on a job opened because an earlier repair came back under warranty.
+  warrantyOfId    String?
+  warrantyOf      RepairJob?  @relation("WarrantyReturns", fields: [warrantyOfId], references: [id], onDelete: SetNull)
+  warrantyReturns RepairJob[] @relation("WarrantyReturns")
 
   userId String
   user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
 
+  events   RepairStatusEvent[]
+  parts    RepairPart[]
+  payments RepairPayment[]
+
+  @@unique([userId, ticketNumber])
   @@index([userId])
+  @@index([customerId])
+  @@index([warrantyOfId])
+}
+
+/// One line in a job's history: a status change, a note, a notification.
+model RepairStatusEvent {
+  id        String    @id @default(cuid())
+  jobId     String
+  job       RepairJob @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  status    String
+  note      String?
+  createdAt DateTime  @default(now())
+  byId      String?
+  by        User?     @relation("RepairEventBy", fields: [byId], references: [id], onDelete: SetNull)
+
+  @@index([jobId])
+  @@index([byId])
+}
+
+/// A part fitted during a repair: taken from stock, bought from another store
+/// for this job, or entered by hand.
+model RepairPart {
+  id             String            @id @default(cuid())
+  jobId          String
+  job            RepairJob         @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  description    String
+  quantity       Float
+  /// What the shop paid for one unit.
+  unitCost       Float
+  /// What the customer is charged for one unit.
+  unitPrice      Float
+  /// Set when the part came out of inventory; stock was decremented for it.
+  productId      String?
+  product        Product?          @relation(fields: [productId], references: [id], onDelete: SetNull)
+  /// Set when the part was bought from another store on a receipt.
+  purchaseItemId String?           @unique
+  purchaseItem   PartPurchaseItem? @relation(fields: [purchaseItemId], references: [id], onDelete: SetNull)
+  createdAt      DateTime          @default(now())
+
+  @@index([jobId])
+  @@index([productId])
+}
+
+/// Money taken for a repair at the counter. Credit is not a payment: it is
+/// recorded as `RepairJob.creditAmount` and on the customer's balance.
+model RepairPayment {
+  id        String            @id @default(cuid())
+  jobId     String
+  job       RepairJob         @relation(fields: [jobId], references: [id], onDelete: Restrict)
+  kind      RepairPaymentKind
+  /// Always positive; a REFUND is money given back.
+  amount    Float
+  method    PaymentType
+  createdAt DateTime          @default(now())
+  userId    String
+  user      User              @relation(fields: [userId], references: [id], onDelete: Restrict)
+  cashierId String?
+  cashier   User?             @relation("RepairPaymentCashier", fields: [cashierId], references: [id], onDelete: SetNull)
+
+  @@index([jobId])
+  @@index([userId])
+  @@index([cashierId])
+}
+
+/// Parts bought from another store, usually for a specific repair, as shown on
+/// that store's receipt. The store is a `Supplier`, so anything left unpaid
+/// is added to the supplier's balance and shows on the debts page.
+model PartPurchase {
+  id            String   @id @default(cuid())
+  userId        String
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  supplierId    String
+  supplier      Supplier @relation(fields: [supplierId], references: [id], onDelete: Restrict)
+  receiptNumber String?
+  purchaseDate  DateTime @default(now())
+  totalAmount   Float
+  amountPaid    Float
+  notes         String?
+  /// What the receipt scanner read, kept so a wrong entry can be checked.
+  scanData      Json?
+  createdAt     DateTime @default(now())
+  createdById   String?
+  createdBy     User?    @relation("PartPurchaseCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+
+  items        PartPurchaseItem[]
+  receiptImage ReceiptImage?
+
+  @@index([userId])
+  @@index([supplierId])
+  @@index([createdById])
+}
+
+model PartPurchaseItem {
+  id          String       @id @default(cuid())
+  purchaseId  String
+  purchase    PartPurchase @relation(fields: [purchaseId], references: [id], onDelete: Cascade)
+  description String
+  quantity    Float
+  unitCost    Float
+  repairPart  RepairPart?
+
+  @@index([purchaseId])
+}
+
+/// The photo of a receipt, kept apart from `PartPurchase` so listing purchases
+/// never loads the image bytes.
+model ReceiptImage {
+  id         String       @id @default(cuid())
+  purchaseId String       @unique
+  purchase   PartPurchase @relation(fields: [purchaseId], references: [id], onDelete: Cascade)
+  mimeType   String
+  /// Base64, without the `data:` prefix.
+  data       String       @db.LongText
+  createdAt  DateTime     @default(now())
 }

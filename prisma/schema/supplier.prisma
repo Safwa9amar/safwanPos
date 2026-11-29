@@ -21,6 +21,7 @@ model Supplier {
 
   purchaseOrders PurchaseOrder[]
   payments       SupplierPayment[]
+  partPurchases  PartPurchase[]
   credits        SupplierCredit[]
 
   userId String

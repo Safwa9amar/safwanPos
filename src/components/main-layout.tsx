@@ -20,7 +20,7 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { useAuth } from '@/context/auth-context';
 import { useRouter, usePathname } from 'next/navigation';
-import { CreditCard, FileText, LogOut, Settings, Package, BarChart, Truck, Users, User, History, Landmark, Bot, HomeIcon, ShoppingBag, Banknote, Wallet, FileStack, Contact, LayoutGrid, ShoppingCart, Folder, Wrench, PackagePlus, Telescope } from "lucide-react";
+import { CreditCard, FileText, LogOut, Settings, Package, BarChart, Truck, Users, User, History, Landmark, Bot, HomeIcon, ShoppingBag, Banknote, Wallet, FileStack, Contact, LayoutGrid, ShoppingCart, Folder, Wrench, PackagePlus, Telescope, HandCoins, ScanLine, ChartColumn } from "lucide-react";
 import Link from "next/link";
 import {
   DropdownMenu,
@@ -128,13 +128,43 @@ export function MainLayout({ children }: { children: React.ReactNode }) {
                 </SidebarMenuButton>
               </SidebarMenuItem>
             )}
+            {['ADMIN', 'CASHIER', 'PHONE_REPAIR'].includes(userRole || '') && (
+              <SidebarMenuItem>
+                <SidebarMenuButton asChild isActive={pathname.startsWith('/debts')} tooltip={t('sidebar.debts')}>
+                     <Link href="/debts">
+                        <HandCoins />
+                        {t('sidebar.debts')}
+                    </Link>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+            )}
             
             {['PHONE_REPAIR'].includes(userRole || '') && (
                  <SidebarMenuItem>
-                    <SidebarMenuButton asChild isActive={pathname.startsWith('/repairs')} tooltip={t('sidebar.repairs')}>
+                    <SidebarMenuButton asChild isActive={pathname.startsWith('/repairs') && !pathname.startsWith('/repairs/purchases') && !pathname.startsWith('/repairs/stats')} tooltip={t('sidebar.repairs')}>
                         <Link href="/repairs">
                         <Wrench />
                         {t('sidebar.repairs')}
+                        </Link>
+                    </SidebarMenuButton>
+                </SidebarMenuItem>
+            )}
+            {['PHONE_REPAIR'].includes(userRole || '') && (
+                 <SidebarMenuItem>
+                    <SidebarMenuButton asChild isActive={pathname.startsWith('/repairs/purchases')} tooltip={t('sidebar.repair_purchases')}>
+                        <Link href="/repairs/purchases">
+                        <ScanLine />
+                        {t('sidebar.repair_purchases')}
+                        </Link>
+                    </SidebarMenuButton>
+                </SidebarMenuItem>
+            )}
+            {['PHONE_REPAIR'].includes(userRole || '') && (
+                 <SidebarMenuItem>
+                    <SidebarMenuButton asChild isActive={pathname.startsWith('/repairs/stats')} tooltip={t('sidebar.repair_stats')}>
+                        <Link href="/repairs/stats">
+                        <ChartColumn />
+                        {t('sidebar.repair_stats')}
                         </Link>
                     </SidebarMenuButton>
                 </SidebarMenuItem>
@@ -254,8 +284,10 @@ export function MainLayout({ children }: { children: React.ReactNode }) {
            )}
         </SidebarFooter>
       </Sidebar>
-      <SidebarInset>
-        <header className="flex h-14 items-center gap-4 border-b bg-muted/40 px-6 sticky top-0 z-30">
+      {/* `min-w-0` stops one wide child (a table, a tab strip) from stretching
+          the whole page past the screen on a phone. */}
+      <SidebarInset className="min-w-0">
+        <header className="flex h-14 items-center gap-2 border-b bg-muted/40 px-3 sm:gap-4 sm:px-6 sticky top-0 z-30">
           <SidebarTrigger/>
           <Breadcrumbs />
           <div className="flex-1 flex items-center justify-end gap-2">
@@ -266,10 +298,10 @@ export function MainLayout({ children }: { children: React.ReactNode }) {
                   <Avatar className="h-8 w-8">
                     <AvatarFallback>{getInitials(user?.name)}</AvatarFallback>
                   </Avatar>
-                  <div className="flex flex-col text-sm text-left overflow-hidden">
+                  <div className="hidden sm:flex flex-col text-sm text-left overflow-hidden">
                       <span className="font-medium truncate">{user?.name || user?.email}</span>
                   </div>
-                   {user?.subscriptionStatus === 'ACTIVE' && <Badge variant="secondary" className="text-green-500">PRO</Badge>}
+                   {user?.subscriptionStatus === 'ACTIVE' && <Badge variant="secondary" className="hidden sm:inline-flex text-green-500">PRO</Badge>}
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent className="w-56 mt-2" align="end">

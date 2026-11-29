@@ -30,7 +30,7 @@ const PaymentSchema = z.object({
 
 type PaymentFormValues = z.infer<typeof PaymentSchema>;
 
-export function PaymentSheet({ isOpen, onOpenChange, customer }: { isOpen: boolean, onOpenChange: (open: boolean) => void, customer: Customer }) {
+export function PaymentSheet({ isOpen, onOpenChange, customer }: { isOpen: boolean, onOpenChange: (open: boolean) => void, customer: Pick<Customer, 'id' | 'name' | 'balance'> }) {
     const { t } = useTranslation();
     const { toast } = useToast();
     const [isSaving, setIsSaving] = useState(false);

@@ -109,11 +109,20 @@ export async function getCustomerById(id: string) {
                   },
                   orderBy: { saleDate: 'desc' }
                 },
+                repairJobs: {
+                  select: {
+                    id: true, ticketNumber: true, deviceModel: true, status: true,
+                    finalCost: true, creditAmount: true, collectedAt: true,
+                    dueDate: true, createdAt: true, updatedAt: true,
+                  },
+                  orderBy: { createdAt: 'desc' }
+                },
                 payments: {
                   // Who took the money, so the history can name the cashier
                   // rather than implying the owner received every payment.
                   include: {
-                    cashier: { select: { name: true } }
+                    cashier: { select: { name: true } },
+                    voidedBy: { select: { name: true } }
                   },
                   orderBy: { paymentDate: 'desc' }
                 }
@@ -258,9 +267,174 @@ export async function addPayment(formData: FormData) {
 
         revalidatePath("/customers");
         revalidatePath(`/customers/${customerId}`);
+        revalidatePath("/debts");
         return { success: true };
     } catch (error) {
         console.error("Failed to add payment:", error);
         return { error: "Failed to record payment." };
+    }
+}
+
+/**
+ * Roles that may reverse money already on the books. A cashier can take a
+ * payment, but voiding one or forgiving a debt is the owner's call — otherwise
+ * the till could be short and the history would still balance.
+ */
+const OWNER_ROLES = ["ADMIN", "PHONE_REPAIR"] as const;
+
+function isOwner(role: string) {
+    return (OWNER_ROLES as readonly string[]).includes(role);
+}
+
+const VoidPaymentSchema = z.object({
+    paymentId: z.string().min(1),
+    reason: z.string().trim().min(1, "Give a reason for voiding this entry.").max(190),
+});
+
+/**
+ * Cancels a payment or write-off recorded by mistake.
+ *
+ * The row is kept and marked void rather than deleted, so the history still
+ * shows what was entered, when, and who corrected it. Editing an amount is done
+ * the same way: void the wrong entry and record the right one.
+ */
+export async function voidPayment(input: { paymentId: string; reason: string }) {
+    const session = await getSession();
+    if (!session) return { error: "You are not signed in." };
+    if (!isOwner(session.role)) {
+        return { error: "Only the shop owner can void a payment." };
+    }
+
+    const parsed = VoidPaymentSchema.safeParse(input);
+    if (!parsed.success) {
+        return { error: parsed.error.issues[0]?.message ?? "Invalid request." };
+    }
+    const { paymentId, reason } = parsed.data;
+
+    try {
+        const payment = await prisma.$transaction(async (tx) => {
+            const existing = await tx.payment.findFirst({
+                where: { id: paymentId, userId: session.tenantId },
+                select: { id: true, amount: true, customerId: true, voidedAt: true },
+            });
+            if (!existing) throw new DebtError("Payment not found or access denied.");
+
+            // The `voidedAt: null` guard makes a double submit a no-op instead
+            // of adding the amount back to the balance twice.
+            const { count } = await tx.payment.updateMany({
+                where: { id: existing.id, voidedAt: null },
+                data: { voidedAt: new Date(), voidReason: reason, voidedById: session.id },
+            });
+            if (count === 0) throw new DebtError("This entry has already been voided.");
+
+            await tx.customer.update({
+                where: { id: existing.customerId },
+                data: { balance: { increment: roundMoney(existing.amount) } },
+            });
+            return existing;
+        });
+
+        revalidatePath("/customers");
+        revalidatePath(`/customers/${payment.customerId}`);
+        revalidatePath("/debts");
+        return { success: true };
+    } catch (error) {
+        if (error instanceof DebtError) return { error: error.message };
+        console.error("Failed to void payment:", error);
+        return { error: "Failed to void the payment." };
+    }
+}
+
+const WriteOffSchema = z.object({
+    customerId: z.string().min(1),
+    amount: z.coerce.number().positive("The amount must be positive").finite(),
+    reason: z.string().trim().min(1, "Give a reason for the write-off.").max(190),
+});
+
+/**
+ * Forgives some or all of a customer's debt.
+ *
+ * Recorded as a `WRITE_OFF` entry so it reduces the balance and shows in the
+ * customer's history, but it is never money received and must not be counted
+ * as takings.
+ */
+export async function writeOffDebt(input: { customerId: string; amount: number; reason: string }) {
+    const session = await getSession();
+    if (!session) return { error: "You are not signed in." };
+    if (!isOwner(session.role)) {
+        return { error: "Only the shop owner can write off a debt." };
+    }
+
+    const parsed = WriteOffSchema.safeParse(input);
+    if (!parsed.success) {
+        return { error: parsed.error.issues[0]?.message ?? "Invalid request." };
+    }
+    const { customerId, reason } = parsed.data;
+    const amount = roundMoney(parsed.data.amount);
+
+    try {
+        await prisma.$transaction(async (tx) => {
+            const customer = await tx.customer.findFirst({
+                where: { id: customerId, userId: session.tenantId },
+                select: { id: true, balance: true },
+            });
+            if (!customer) throw new DebtError("Customer not found or access denied.");
+
+            const balance = roundMoney(customer.balance);
+            if (amount > balance) {
+                throw new DebtError(
+                    `You cannot write off more than the customer owes (${balance.toFixed(2)}).`
+                );
+            }
+
+            await tx.payment.create({
+                data: {
+                    customerId,
+                    amount,
+                    kind: "WRITE_OFF",
+                    notes: reason,
+                    userId: session.tenantId,
+                    cashierId: session.id,
+                },
+            });
+            await tx.customer.update({
+                where: { id: customerId },
+                data: { balance: { decrement: amount } },
+            });
+        });
+
+        revalidatePath("/customers");
+        revalidatePath(`/customers/${customerId}`);
+        revalidatePath("/debts");
+        return { success: true };
+    } catch (error) {
+        if (error instanceof DebtError) return { error: error.message };
+        console.error("Failed to write off debt:", error);
+        return { error: "Failed to write off the debt." };
+    }
+}
+
+/** Records that someone has just sent this customer a payment reminder. */
+export async function markCustomerReminded(customerId: string) {
+    const session = await getSession();
+    if (!session) return { error: "You are not signed in." };
+    if (!customerId) return { error: "No customer was specified." };
+
+    const { count } = await prisma.customer.updateMany({
+        where: { id: customerId, userId: session.tenantId },
+        data: { lastRemindedAt: new Date() },
+    });
+    if (count === 0) return { error: "Customer not found or access denied." };
+
+    revalidatePath("/debts");
+    revalidatePath(`/customers/${customerId}`);
+    return { success: true };
+}
+
+/** An expected, user-facing failure that should roll the transaction back. */
+class DebtError extends Error {
+    constructor(message: string) {
+        super(message);
+        this.name = "DebtError";
     }
 }

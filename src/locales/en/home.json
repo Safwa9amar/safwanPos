@@ -1,4 +1,3 @@
-
 {
     "home.title": "Launchpad",
     "home.description": "Welcome, {{name}}! Choose a section to get started.",
@@ -32,5 +31,6 @@
     "home.links.product_discovery.title": "Product Discovery",
     "home.links.product_discovery.description": "Use AI to discover new products to add to your inventory.",
     "home.links.income.description": "Log income from non-sale sources, like capital injections.",
-    "home.links.purchases.description": "Record direct purchases from stores and update stock."
+    "home.links.purchases.description": "Record direct purchases from stores and update stock.",
+    "home.links.debts.description": "See who owes you, what is overdue, and what you owe suppliers."
 }

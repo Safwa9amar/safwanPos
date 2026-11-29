@@ -7,6 +7,7 @@ import { PaymentType, Prisma } from "@prisma/client";
 import prisma from "@/lib/prisma";
 import { getSession } from "@/lib/auth";
 import { roundMoney, sumMoney } from "@/lib/money";
+import { parseDueDateInput } from "@/lib/debt-aging";
 
 /**
  * What the browser is allowed to tell us about a sale.
@@ -32,6 +33,8 @@ const CompleteSaleSchema = z.object({
   /** Amount the customer actually paid toward this sale. */
   amountPaid: z.number().nonnegative().finite().optional(),
   discount: z.number().nonnegative().finite().optional(),
+  /** `YYYY-MM-DD`: when the unpaid part of a credit sale should be settled. */
+  dueDate: z.string().optional(),
 });
 
 export type CompleteSaleInput = z.infer<typeof CompleteSaleSchema>;
@@ -66,6 +69,19 @@ export async function completeSale(input: CompleteSaleInput) {
 
   const { items, paymentType, customerId, amountPaid, discount } = parsed.data;
   const tenantId = session.tenantId;
+
+  let dueDate: Date | null = null;
+  if (paymentType === "CREDIT" && parsed.data.dueDate) {
+    dueDate = parseDueDateInput(parsed.data.dueDate);
+    if (!dueDate) {
+      return { success: false as const, error: "The due date is not a valid date." };
+    }
+    // Compared as calendar days in UTC, the same way the date is stored.
+    const today = parseDueDateInput(new Date().toISOString().slice(0, 10))!;
+    if (dueDate < today) {
+      return { success: false as const, error: "The due date cannot be in the past." };
+    }
+  }
 
   // Merge duplicate lines so the stock guard below sees the true total demand
   // for each product rather than checking each line independently.
@@ -213,6 +229,8 @@ export async function completeSale(input: CompleteSaleInput) {
           paymentType,
           customerId: paymentType === "CREDIT" ? customer!.id : null,
           amountPaid: paidTowardSale,
+          // Only meaningful while something is owed on the sale.
+          dueDate: debt > 0 ? dueDate : null,
           items: {
             create: lines.map((line) => ({
               productId: line.productId,

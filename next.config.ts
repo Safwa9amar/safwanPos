@@ -81,6 +81,15 @@ const nextConfig: NextConfig = {
   images: {
     remotePatterns: imageRemotePatterns,
   },
+
+  experimental: {
+    serverActions: {
+      // Receipt photos are posted to a Server Action. They are resized to a
+      // ~1600px JPEG in the browser first, and `parseImageDataUrl` rejects
+      // anything over 3 MB, so this only needs headroom for base64 (+33%).
+      bodySizeLimit: "5mb",
+    },
+  },
 };
 
 export default nextConfig;

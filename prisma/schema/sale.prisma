@@ -18,6 +18,9 @@ model Sale {
   customerId String?
   customer   Customer? @relation(fields: [customerId], references: [id], onDelete: SetNull)
   amountPaid Float
+  /// When the unpaid part of a credit sale should be settled. Null for cash and
+  /// card sales, and for credit sales recorded before due dates existed.
+  dueDate    DateTime?
 
   @@index([userId])
   @@index([customerId])

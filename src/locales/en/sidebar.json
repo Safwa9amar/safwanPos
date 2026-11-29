@@ -24,5 +24,8 @@
     "sidebar.categories": "Categories",
     "sidebar.core": "Core",
     "sidebar.management": "Management",
-    "sidebar.analytics": "Analytics & Reports"
+    "sidebar.analytics": "Analytics & Reports",
+    "sidebar.debts": "Debts",
+    "sidebar.repair_purchases": "Parts purchases",
+    "sidebar.repair_stats": "Repair stats"
 }

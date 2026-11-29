@@ -258,6 +258,9 @@ export const RATE_LIMITS = {
   /** Each call is one Gemini completion plus 5-20 outbound scrapes. */
   AI_PRODUCT_SEARCH_PER_USER: { limit: 20, windowMs: 60 * 60 * 1000 },
 
+  /** One Gemini vision call per receipt photo. */
+  AI_RECEIPT_SCAN_PER_USER: { limit: 60, windowMs: 60 * 60 * 1000 },
+
   /** Token redemption endpoints — brute-forcing a 32-byte token is hopeless,
    *  but there is no reason to let anyone try at speed. */
   TOKEN_REDEEM_PER_IP: { limit: 20, windowMs: 15 * 60 * 1000 },

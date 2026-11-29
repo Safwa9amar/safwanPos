@@ -1,65 +1,342 @@
-
 "use client";
 
-import { useState } from "react";
-import { RepairJob } from "@prisma/client";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import Link from "next/link";
+import { format, isSameMonth } from "date-fns";
+import { BellRing, ChartColumn, CheckCircle2, PackageSearch, PlusCircle, Search, ShieldCheck, Wallet, Wrench } from "lucide-react";
+
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { PlusCircle } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import { Input } from "@/components/ui/input";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useTranslation } from "@/hooks/use-translation";
-import { RepairJobSheet } from "./repair-job-sheet";
-import { RepairJobTable } from "./repair-job-table";
+import { useCurrency } from "@/hooks/use-currency";
+import { sumMoney } from "@/lib/money";
+import { cn } from "@/lib/utils";
+import { REPAIR_STATUSES, formatTicket, isOpenStatus, parseTicketQuery } from "@/lib/repairs";
+import type { RepairJobListItem } from "@/app/repairs/actions";
+import { RepairStatusBadge } from "./status-badge";
+import { IntakeSheet, type IntakeCustomer } from "./intake-sheet";
 
-interface RepairsPageClientProps {
-  initialJobs: RepairJob[];
-}
+type Filter = "OPEN" | "ALL" | (typeof REPAIR_STATUSES)[number];
 
-export function RepairsPageClient({ initialJobs }: RepairsPageClientProps) {
+export function RepairsPageClient({
+  jobs,
+  customers,
+}: {
+  jobs: RepairJobListItem[];
+  customers: IntakeCustomer[];
+}) {
   const { t } = useTranslation();
-  const [isSheetOpen, setIsSheetOpen] = useState(false);
-  const [editingJob, setEditingJob] = useState<RepairJob | null>(null);
+  const { formatCurrency } = useCurrency();
+  const router = useRouter();
+  const [filter, setFilter] = useState<Filter>("OPEN");
+  const [query, setQuery] = useState("");
+  const [isIntakeOpen, setIsIntakeOpen] = useState(false);
+  const searchRef = useRef<HTMLInputElement>(null);
 
-  const handleAddJob = () => {
-    setEditingJob(null);
-    setIsSheetOpen(true);
+  // Focus the search box for a barcode scanner at the counter, but not on a
+  // touch screen, where it would pop the keyboard up over the page.
+  useEffect(() => {
+    if (window.matchMedia("(pointer: fine)").matches) searchRef.current?.focus();
+  }, []);
+
+  const counts = useMemo(() => {
+    const byStatus: Record<string, number> = {};
+    for (const job of jobs) byStatus[job.status] = (byStatus[job.status] ?? 0) + 1;
+    return byStatus;
+  }, [jobs]);
+
+  const stats = useMemo(() => {
+    const now = new Date();
+    const open = jobs.filter((j) => isOpenStatus(j.status));
+    const ready = jobs.filter((j) => j.status === "READY");
+    const collectedThisMonth = jobs.filter(
+      (j) => j.status === "COLLECTED" && j.collectedAt && isSameMonth(new Date(j.collectedAt), now)
+    );
+    return {
+      open: open.length,
+      ready: ready.length,
+      readyNotNotified: ready.filter((j) => !j.notifiedAt).length,
+      waitingParts: counts.WAITING_PARTS ?? 0,
+      revenue: sumMoney(collectedThisMonth.map((j) => j.totals.total)),
+      profit: sumMoney(collectedThisMonth.map((j) => j.totals.profit)),
+    };
+  }, [jobs, counts]);
+
+  const visible = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    const ticket = parseTicketQuery(q);
+    const digits = q.replace(/\D/g, "");
+    return jobs.filter((job) => {
+      if (q) {
+        // A search looks through every job, whatever tab is selected, so an
+        // old ticket or a warranty lookup is always found.
+        return (
+          (ticket !== null && job.ticketNumber === ticket) ||
+          job.customerName.toLowerCase().includes(q) ||
+          job.deviceModel.toLowerCase().includes(q) ||
+          (job.imei ?? "").toLowerCase().includes(q) ||
+          (digits.length >= 4 && job.customerPhone.replace(/\D/g, "").includes(digits))
+        );
+      }
+      if (filter === "ALL") return true;
+      if (filter === "OPEN") return isOpenStatus(job.status);
+      return job.status === filter;
+    });
+  }, [jobs, filter, query]);
+
+  // A barcode scanner types the ticket and presses Enter: jump straight to it.
+  const handleSearchKey = (event: React.KeyboardEvent<HTMLInputElement>) => {
+    if (event.key !== "Enter") return;
+    const ticket = parseTicketQuery(query);
+    const match = ticket !== null ? jobs.find((j) => j.ticketNumber === ticket) : undefined;
+    if (match) router.push(`/repairs/${match.id}`);
   };
 
-  const handleEditJob = (job: RepairJob) => {
-    setEditingJob(job);
-    setIsSheetOpen(true);
-  };
-  
-  const onSheetClose = () => {
-    setEditingJob(null);
-    setIsSheetOpen(false);
-  }
+  const tabs: Filter[] = ["OPEN", ...REPAIR_STATUSES, "ALL"];
 
   return (
     <div className="p-4 md:p-6 space-y-6">
-      <Card className="shadow-lg">
-        <CardHeader className="flex flex-row items-center justify-between">
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+        <StatCard icon={<Wrench className="h-4 w-4" />} title={t("repairs.stats.open")} value={String(stats.open)} />
+        <StatCard
+          icon={<CheckCircle2 className="h-4 w-4 text-emerald-600" />}
+          title={t("repairs.stats.ready")}
+          value={String(stats.ready)}
+          hint={stats.readyNotNotified > 0 ? t("repairs.stats.readyNotNotified", { count: stats.readyNotNotified }) : undefined}
+          hintClassName="text-amber-600"
+        />
+        <StatCard icon={<PackageSearch className="h-4 w-4" />} title={t("repairs.stats.waitingParts")} value={String(stats.waitingParts)} />
+        <StatCard
+          icon={<Wallet className="h-4 w-4" />}
+          title={t("repairs.stats.revenue")}
+          value={formatCurrency(stats.revenue)}
+          hint={t("repairs.stats.profit", { amount: formatCurrency(stats.profit) })}
+        />
+      </div>
+
+      <Card>
+        <CardHeader className="gap-4 space-y-0 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <CardTitle>{t("repairs.title")}</CardTitle>
-            <CardDescription>{t("repairs.description")}</CardDescription>
+            <p className="text-sm text-muted-foreground">{t("repairs.description")}</p>
           </div>
-          <Button onClick={handleAddJob}>
-            <PlusCircle className="mr-2 h-4 w-4" />
-            {t("repairs.add")}
-          </Button>
+          <div className="grid grid-cols-2 gap-2 sm:flex">
+            <Button variant="outline" asChild>
+              <Link href="/repairs/stats">
+                <ChartColumn className="mr-2 h-4 w-4" />
+                {t("repairs.statsLink")}
+              </Link>
+            </Button>
+            <Button variant="outline" asChild>
+              <Link href="/repairs/purchases">{t("sidebar.repair_purchases")}</Link>
+            </Button>
+            <Button className="col-span-2" onClick={() => setIsIntakeOpen(true)}>
+              <PlusCircle className="mr-2 h-4 w-4" />
+              {t("repairs.add")}
+            </Button>
+          </div>
         </CardHeader>
-        <CardContent>
-          <RepairJobTable 
-            jobs={initialJobs}
-            onEdit={handleEditJob}
-          />
+        <CardContent className="space-y-4">
+          <div className="relative">
+            <Search className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
+            <Input
+              className="h-10 pl-9"
+              placeholder={t("repairs.search")}
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              onKeyDown={handleSearchKey}
+              ref={searchRef}
+            />
+            <p className="mt-1 text-xs text-muted-foreground">{t("repairs.searchHint")}</p>
+          </div>
+
+          {!query && (
+            <div className="-mx-1 overflow-x-auto px-1 pb-1">
+              <Tabs value={filter} onValueChange={(v) => setFilter(v as Filter)}>
+                <TabsList className="w-max">
+                  {tabs.map((tab) => {
+                    const count =
+                      tab === "ALL" ? jobs.length : tab === "OPEN" ? stats.open : counts[tab] ?? 0;
+                    return (
+                      <TabsTrigger key={tab} value={tab} className="gap-1.5">
+                        {tab === "OPEN" ? t("repairs.tabs.open") : tab === "ALL" ? t("repairs.tabs.all") : t(`repairs.statuses.${tab}`)}
+                        <span className="rounded-full bg-muted px-1.5 text-xs tabular-nums">{count}</span>
+                      </TabsTrigger>
+                    );
+                  })}
+                </TabsList>
+              </Tabs>
+            </div>
+          )}
+
+          {visible.length === 0 ? (
+            <p className="py-12 text-center text-muted-foreground">
+              {jobs.length === 0 ? t("repairs.noJobs") : t("repairs.noMatches")}
+            </p>
+          ) : (
+            <>
+              {/* Phones: one tappable card per job. */}
+              <ul className="divide-y rounded-md border md:hidden">
+                {visible.map((job) => (
+                  <li key={job.id}>
+                    <Link href={`/repairs/${job.id}`} className="block space-y-2 p-3 active:bg-muted">
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="min-w-0">
+                          <p className="font-mono text-sm font-semibold">
+                            {formatTicket(job.ticketNumber)}
+                            {job.boxNumber !== null && (
+                              <span className="ml-2 font-sans text-xs font-normal text-muted-foreground">
+                                {t("repairs.boxNumber")} {job.boxNumber}
+                              </span>
+                            )}
+                          </p>
+                          <p className="truncate font-medium">{job.deviceModel}</p>
+                          <p className="truncate text-sm text-muted-foreground">{job.reportedProblem}</p>
+                        </div>
+                        <JobAmount job={job} className="shrink-0 text-sm" />
+                      </div>
+                      <div className="flex items-center justify-between gap-2 text-sm">
+                        <span className="min-w-0 truncate">
+                          {job.customerName} <span className="text-muted-foreground">· {job.customerPhone}</span>
+                        </span>
+                        <span className="shrink-0 text-xs text-muted-foreground">{format(new Date(job.createdAt), "d MMM")}</span>
+                      </div>
+                      <JobBadges job={job} />
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+
+              <div className="hidden overflow-x-auto md:block">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>{t("repairs.ticket")}</TableHead>
+                    <TableHead>{t("repairs.customer")}</TableHead>
+                    <TableHead>{t("repairs.device")}</TableHead>
+                    <TableHead className="hidden lg:table-cell">{t("repairs.received")}</TableHead>
+                    <TableHead>{t("repairs.status")}</TableHead>
+                    <TableHead className="text-right">{t("repairs.balanceDue")}</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {visible.map((job) => (
+                    <TableRow
+                      key={job.id}
+                      className="cursor-pointer"
+                      onClick={() => router.push(`/repairs/${job.id}`)}
+                    >
+                      <TableCell className="whitespace-nowrap">
+                        <Link href={`/repairs/${job.id}`} className="font-mono font-semibold hover:underline" onClick={(e) => e.stopPropagation()}>
+                          {formatTicket(job.ticketNumber)}
+                        </Link>
+                        {job.boxNumber !== null && (
+                          <p className="text-xs text-muted-foreground">
+                            {t("repairs.boxNumber")} {job.boxNumber}
+                          </p>
+                        )}
+                      </TableCell>
+                      <TableCell>
+                        <p className="font-medium">{job.customerName}</p>
+                        <p className="text-xs text-muted-foreground">{job.customerPhone}</p>
+                      </TableCell>
+                      <TableCell className="max-w-[240px]">
+                        <p className="font-medium">{job.deviceModel}</p>
+                        <p className="truncate text-xs text-muted-foreground">{job.reportedProblem}</p>
+                      </TableCell>
+                      <TableCell className="hidden whitespace-nowrap text-muted-foreground lg:table-cell">
+                        {format(new Date(job.createdAt), "PP")}
+                      </TableCell>
+                      <TableCell>
+                        <JobBadges job={job} />
+                      </TableCell>
+                      <TableCell className="text-right">
+                        <JobAmount job={job} />
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+              </div>
+            </>
+          )}
         </CardContent>
       </Card>
-      
-      <RepairJobSheet
-        isOpen={isSheetOpen}
-        onOpenChange={onSheetClose}
-        job={editingJob}
-      />
+
+      <IntakeSheet isOpen={isIntakeOpen} onOpenChange={setIsIntakeOpen} customers={customers} />
     </div>
+  );
+}
+
+/** Status plus the flags that need attention: warranty, not yet notified. */
+function JobBadges({ job }: { job: RepairJobListItem }) {
+  const { t } = useTranslation();
+  return (
+                        <div className="flex flex-wrap items-center gap-1">
+      <RepairStatusBadge status={job.status} />
+      {job.warrantyOfId && (
+        <Badge variant="outline" className="gap-1"><ShieldCheck className="h-3 w-3" />{t("repairs.warrantyReturn")}</Badge>
+      )}
+      {job.status === "READY" && !job.notifiedAt && (
+        <BellRing className="h-4 w-4 text-amber-600" aria-label={t("repairs.stats.readyNotNotified", { count: 1 })} />
+      )}
+      {job.warranty.active && (
+        <Badge variant="secondary" className="gap-1 whitespace-nowrap">
+          <ShieldCheck className="h-3 w-3" />
+          {t("repairs.inWarranty", { date: format(job.warranty.until!, "PP") })}
+        </Badge>
+      )}
+    </div>
+  );
+}
+
+/** What matters about the money: still owed while open, the bill once closed. */
+function JobAmount({ job, className }: { job: RepairJobListItem; className?: string }) {
+  const { t } = useTranslation();
+  const { formatCurrency } = useCurrency();
+  const open = isOpenStatus(job.status);
+  return (
+    <span className={cn("block text-right tabular-nums whitespace-nowrap", job.totals.balanceDue > 0 && open ? "font-semibold" : "text-muted-foreground", className)}>
+      {open
+        ? job.totals.balanceDue > 0
+          ? formatCurrency(job.totals.balanceDue)
+          // A deposit ahead of the charges so far is not a negative debt.
+          : `${t("repairs.paid")} ${formatCurrency(job.totals.paid)}`
+        : job.totals.credit > 0
+          ? `${t("repairs.leftOnAccount")}: ${formatCurrency(job.totals.credit)}`
+          : formatCurrency(job.totals.total)}
+    </span>
+  );
+}
+
+function StatCard({
+  icon,
+  title,
+  value,
+  hint,
+  hintClassName,
+}: {
+  icon: React.ReactNode;
+  title: string;
+  value: string;
+  hint?: string;
+  hintClassName?: string;
+}) {
+  return (
+    <Card>
+      <CardHeader className="flex flex-row items-start justify-between gap-2 space-y-0 p-4 pb-1 sm:p-6 sm:pb-2">
+        <CardTitle className="text-xs font-medium sm:text-sm">{title}</CardTitle>
+        <span className="text-muted-foreground">{icon}</span>
+      </CardHeader>
+      <CardContent className="p-4 pt-0 sm:p-6 sm:pt-0">
+        <div className="text-xl sm:text-2xl font-bold tabular-nums">{value}</div>
+        {hint && <p className={cn("text-xs text-muted-foreground", hintClassName)}>{hint}</p>}
+      </CardContent>
+    </Card>
   );
 }

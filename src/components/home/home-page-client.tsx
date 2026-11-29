@@ -9,7 +9,7 @@ import {
     CreditCard, FileText, Package, BarChart, Truck, Users, Wrench, 
     History, Landmark, Bot, Telescope, Star, Search, HomeIcon, 
     Banknote, PackagePlus, LayoutGrid, ShoppingBag, DollarSign, TrendingUp, ShoppingCart,
-    AlertTriangle
+    AlertTriangle, HandCoins
 } from "lucide-react";
 import Link from 'next/link';
 import { useAuth } from '@/context/auth-context';
@@ -46,6 +46,7 @@ const allSections: LinkSection[] = [
     links: [
       { href: "/inventory", icon: Package, titleKey: "home.links.inventory.title", descriptionKey: "home.links.inventory.description", role: ['ADMIN', 'CASHIER'] },
       { href: "/customers", icon: Users, titleKey: "home.links.customers.title", descriptionKey: "home.links.customers.description", role: ['ADMIN', 'CASHIER'] },
+      { href: "/debts", icon: HandCoins, titleKey: "sidebar.debts", descriptionKey: "home.links.debts.description", role: ['ADMIN', 'CASHIER', 'PHONE_REPAIR'], isNew: true },
       { href: "/repairs", icon: Wrench, titleKey: "home.links.repairs.title", descriptionKey: "home.links.repairs.description", role: ['PHONE_REPAIR'] },
     ]
   },

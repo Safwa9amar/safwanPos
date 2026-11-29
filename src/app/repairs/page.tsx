@@ -1,34 +1,25 @@
+import { redirect } from "next/navigation";
 
 import { AuthGuard } from "@/components/auth-guard";
 import { MainLayout } from "@/components/main-layout";
-import { getRepairJobs } from "./actions";
 import { RepairsPageClient } from "@/components/repairs/repairs-page-client";
-import { redirect } from "next/navigation";
 import { getSession } from "@/lib/auth";
-
+import { getRepairFormOptions, getRepairJobs } from "./actions";
 
 export default async function RepairsPage() {
   const session = await getSession();
-  if (!session) {
-    redirect('/login');
-  }
+  if (!session) redirect("/login");
 
-  const { jobs, error } = await getRepairJobs();
-
-  if (error) {
-    return (
-      <AuthGuard>
-        <MainLayout>
-          <div className="p-4">Error: {error}</div>
-        </MainLayout>
-      </AuthGuard>
-    );
-  }
+  const [result, options] = await Promise.all([getRepairJobs(), getRepairFormOptions()]);
 
   return (
     <AuthGuard>
       <MainLayout>
-        <RepairsPageClient initialJobs={jobs || []} />
+        {"error" in result || "error" in options ? (
+          <div className="p-4">Error: {"error" in result ? result.error : options.error}</div>
+        ) : (
+          <RepairsPageClient jobs={result.jobs} customers={options.customers} />
+        )}
       </MainLayout>
     </AuthGuard>
   );

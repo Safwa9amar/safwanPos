@@ -7,12 +7,17 @@ import Link from 'next/link';
 import { ChevronRight } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Home } from 'lucide-react';
+import { shortId } from '@/lib/short-id';
+
+/** A Prisma cuid, e.g. `cmu72t5490004kln1ligealu6`: shown shortened, not title-cased. */
+const isRecordId = (s: string) => /^c[a-z0-9]{20,}$/.test(s);
 
 export function Breadcrumbs() {
   const pathname = usePathname();
   const segments = pathname.split('/').filter(Boolean);
 
   const capitalize = (s: string) => {
+    if (isRecordId(s)) return `#${shortId(s)}`;
     // Handle special cases
     if (s.toLowerCase() === 'pos') return 'POS';
     if (s.toLowerCase() === 'ai-history') return 'AI History';
@@ -24,8 +29,8 @@ export function Breadcrumbs() {
   };
 
   return (
-    <nav aria-label="Breadcrumb" className="text-sm font-medium">
-      <ol className="flex items-center gap-1.5">
+    <nav aria-label="Breadcrumb" className="min-w-0 text-sm font-medium">
+      <ol className="flex min-w-0 items-center gap-1.5">
         <li>
           <Link href="/home" className="text-muted-foreground hover:text-foreground">
             <Home className="h-4 w-4" />
@@ -38,12 +43,16 @@ export function Breadcrumbs() {
 
           return (
             <React.Fragment key={href}>
-              <li className="flex items-center gap-1.5">
+              {/* On a phone only the last two levels fit; earlier ones hide. */}
+              <li className={cn(
+                "flex min-w-0 items-center gap-1.5",
+                index < segments.length - 2 && "hidden sm:flex"
+              )}>
                 <ChevronRight className="h-3.5 w-3.5 text-muted-foreground" />
                 <Link
                   href={href}
                   className={cn(
-                    "hover:text-foreground",
+                    "truncate hover:text-foreground",
                     isLast ? "text-foreground pointer-events-none" : "text-muted-foreground"
                   )}
                   aria-current={isLast ? "page" : undefined}

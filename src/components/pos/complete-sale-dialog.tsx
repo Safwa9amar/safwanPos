@@ -6,6 +6,7 @@ import { useState } from 'react';
 import { useMultiCart } from '@/hooks/use-multi-cart';
 import { clampDiscount, resolveAmountPaid } from '@/lib/cart-math';
 import { roundMoney } from '@/lib/money';
+import { DEFAULT_CREDIT_TERM_DAYS, defaultDueDate, toDateInputValue } from '@/lib/debt-aging';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -30,7 +31,7 @@ import { Separator } from '../ui/separator';
 type PaymentType = "CASH" | "CARD" | "CREDIT";
 
 interface CompleteSaleDialogProps {
-    onConfirm: (paymentType: PaymentType, customerId?: string, amountPaid?: number, discount?: number) => void;
+    onConfirm: (paymentType: PaymentType, customerId?: string, amountPaid?: number, discount?: number, dueDate?: string) => void;
     cart: ReturnType<typeof useMultiCart>;
     isCompleting: boolean;
     customers: Customer[];
@@ -47,6 +48,8 @@ export function CompleteSaleDialog({ onConfirm, cart, isCompleting, customers }:
   const [amountPaid, setAmountPaid] = useState<number | string>('');
   const [discount, setDiscount] = useState<number | string>('');
   const [selectedCustomer, setSelectedCustomer] = useState<Customer | null>(null);
+  // Defaults to the standard credit term so the usual case needs no typing.
+  const [dueDate, setDueDate] = useState(() => toDateInputValue(defaultDueDate(new Date())));
 
   // Clamped so a mistyped discount cannot produce a negative total.
   const discountValue = clampDiscount(discount, activeCart.totalAmount);
@@ -59,7 +62,13 @@ export function CompleteSaleDialog({ onConfirm, cart, isCompleting, customers }:
 
   const handleConfirm = (event?: React.FormEvent) => {
     event?.preventDefault();
-    onConfirm(paymentType, selectedCustomer?.id, payment.amountPaid, discountValue);
+    onConfirm(
+      paymentType,
+      selectedCustomer?.id,
+      payment.amountPaid,
+      discountValue,
+      paymentType === 'CREDIT' && dueDate ? dueDate : undefined
+    );
   };
 
   const handleOpenChange = (isOpen: boolean) => {
@@ -69,6 +78,7 @@ export function CompleteSaleDialog({ onConfirm, cart, isCompleting, customers }:
         setAmountPaid('');
         setSelectedCustomer(null);
         setDiscount('');
+        setDueDate(toDateInputValue(defaultDueDate(new Date())));
     }
     setOpen(isOpen);
   }
@@ -186,6 +196,13 @@ export function CompleteSaleDialog({ onConfirm, cart, isCompleting, customers }:
                             <Label htmlFor="credit-paid">{t('pos.depositPaid')}</Label>
                             <Input id="credit-paid" type="number" inputMode="decimal" min="0" step="0.01" placeholder="0.00" value={amountPaid} onChange={e => setAmountPaid(e.target.value)} />
                         </div>
+                        {debt > 0 && (
+                            <div className="space-y-2">
+                                <Label htmlFor="credit-due">{t('debts.dueDate')}</Label>
+                                <Input id="credit-due" type="date" min={toDateInputValue(new Date())} value={dueDate} onChange={e => setDueDate(e.target.value)} />
+                                <p className="text-xs text-muted-foreground">{t('debts.dueDateHint', { days: DEFAULT_CREDIT_TERM_DAYS })}</p>
+                            </div>
+                        )}
                         <div className="text-sm space-y-1 rounded-md border p-2">
                             <div className="flex justify-between">
                                 <span className="text-muted-foreground">{t('customers.currentBalance')}</span>

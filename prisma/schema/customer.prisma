@@ -1,19 +1,23 @@
 model Customer {
-  id          String  @id @default(cuid())
-  name        String
-  phone       String?
-  email       String?
-  address     String?
-  balance     Float   @default(0)
+  id             String    @id @default(cuid())
+  name           String
+  phone          String?
+  email          String?
+  address        String?
+  balance        Float     @default(0)
   /// Maximum the customer may owe. Null means no limit.
-  creditLimit Float?
+  creditLimit    Float?
+  /// When someone last sent this customer a payment reminder. Shown on the
+  /// debts page so two staff members do not chase the same person twice.
+  lastRemindedAt DateTime?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  userId String
-  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
-  sales  Sale[]
+  userId     String
+  user       User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  sales      Sale[]
+  repairJobs RepairJob[]
 
   payments Payment[]
 
@@ -37,7 +41,20 @@ model Payment {
   cashierId String?
   cashier   User?   @relation("PaymentCashier", fields: [cashierId], references: [id], onDelete: SetNull)
 
+  /// PAYMENT is money received. WRITE_OFF forgives debt without any money
+  /// changing hands, so it must never be counted as takings.
+  kind PaymentKind @default(PAYMENT)
+
+  /// A voided entry is kept for the audit trail but no longer counts toward the
+  /// customer's balance. Payments are voided rather than deleted or edited, so
+  /// a mistake is always visible along with who corrected it.
+  voidedAt   DateTime?
+  voidReason String?
+  voidedById String?
+  voidedBy   User?     @relation("PaymentVoidedBy", fields: [voidedById], references: [id], onDelete: SetNull)
+
   @@index([customerId])
   @@index([userId])
   @@index([cashierId])
+  @@index([voidedById])
 }

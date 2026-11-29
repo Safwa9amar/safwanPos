@@ -43,6 +43,7 @@ const protectedRoutes: { path: string, roles: UserRole[] }[] = [
     { path: '/reports', roles: ['ADMIN', "PHONE_REPAIR"] },
     { path: '/stats', roles: ['ADMIN', "PHONE_REPAIR"] },
     { path: '/customers', roles: ['ADMIN', 'CASHIER', 'PHONE_REPAIR'] },
+    { path: '/debts', roles: ['ADMIN', 'CASHIER', 'PHONE_REPAIR'] },
     { path: '/suppliers', roles: ['ADMIN', 'CASHIER', 'PHONE_REPAIR'] },
     { path: '/purchases', roles: ['ADMIN', 'CASHIER', 'PHONE_REPAIR'] },
     { path: '/repairs', roles: ['ADMIN', 'PHONE_REPAIR'] },

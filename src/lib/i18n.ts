@@ -18,6 +18,9 @@ import repairsEN from '@/locales/en/repairs.json';
 import expensesEN from '@/locales/en/expenses.json';
 import incomeEN from '@/locales/en/income.json';
 import purchasesEN from '@/locales/en/purchases.json';
+import debtsEN from '@/locales/en/debts.json';
+import repairPurchasesEN from '@/locales/en/repair-purchases.json';
+import repairPrintEN from '@/locales/en/repair-print.json';
 
 // --- Arabic Translations ---
 import commonAR from '@/locales/ar/common.json';
@@ -35,6 +38,9 @@ import repairsAR from '@/locales/ar/repairs.json';
 import expensesAR from '@/locales/ar/expenses.json';
 import incomeAR from '@/locales/ar/income.json';
 import purchasesAR from '@/locales/ar/purchases.json';
+import debtsAR from '@/locales/ar/debts.json';
+import repairPurchasesAR from '@/locales/ar/repair-purchases.json';
+import repairPrintAR from '@/locales/ar/repair-print.json';
 
 const resources = {
   en: {
@@ -54,6 +60,9 @@ const resources = {
       ...expensesEN,
       ...incomeEN,
       ...purchasesEN,
+      ...debtsEN,
+      ...repairPurchasesEN,
+      ...repairPrintEN,
     },
   },
   ar: {
@@ -73,6 +82,9 @@ const resources = {
       ...expensesAR,
       ...incomeAR,
       ...purchasesAR,
+      ...debtsAR,
+      ...repairPurchasesAR,
+      ...repairPrintAR,
     },
   },
 };

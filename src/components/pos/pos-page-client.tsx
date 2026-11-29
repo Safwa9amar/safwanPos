@@ -140,7 +140,7 @@ export function PosPageClient({ initialProducts, categories, customers }: { init
   }
 
 
-  const handleCompleteSale = async (paymentType: "CASH" | "CARD" | "CREDIT", customerId?: string, amountPaid?: number, discount?: number) => {
+  const handleCompleteSale = async (paymentType: "CASH" | "CARD" | "CREDIT", customerId?: string, amountPaid?: number, discount?: number, dueDate?: string) => {
     if (!user) return toast({ variant: "destructive", title: "Authentication Error" });
 
     if (cart.activeCart.items.length === 0) {
@@ -167,6 +167,7 @@ export function PosPageClient({ initialProducts, categories, customers }: { init
         customerId,
         amountPaid,
         discount,
+        dueDate,
       });
 
       if (result.success && result.sale) {
