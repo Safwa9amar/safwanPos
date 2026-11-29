@@ -48,7 +48,16 @@ export function LockButton() {
   );
 }
 
-export function UserMenu({ user }: { user: AuthUser }) {
+export function UserMenu({
+  user,
+  trigger,
+  side,
+}: {
+  user: AuthUser;
+  /** Custom trigger (the sidebar's user card); the header avatar chip otherwise. */
+  trigger?: React.ReactNode;
+  side?: "top" | "bottom" | "left" | "right";
+}) {
   const { t } = useTranslation();
   const { logout } = useAuth();
   const router = useRouter();
@@ -58,6 +67,7 @@ export function UserMenu({ user }: { user: AuthUser }) {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
+        {trigger ?? (
         <Button variant="ghost" className="h-auto w-auto justify-start gap-2 rounded-full p-1">
           <Avatar className="h-8 w-8">
             {user.avatar && !user.staff ? <AvatarImage src={user.avatar} alt="" /> : null}
@@ -70,8 +80,9 @@ export function UserMenu({ user }: { user: AuthUser }) {
             {t(`roles.${user.posRole}` as never)}
           </Badge>
         </Button>
+        )}
       </DropdownMenuTrigger>
-      <DropdownMenuContent className="mt-2 w-60" align="end">
+      <DropdownMenuContent className="mt-2 w-60" align="end" side={side}>
         <DropdownMenuLabel className="font-normal">
           <p className="text-xs text-muted-foreground">{t("user.signedInAs")}</p>
           <p className="truncate font-medium">{user.name ?? user.phone}</p>
