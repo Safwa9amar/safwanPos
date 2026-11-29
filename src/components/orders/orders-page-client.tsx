@@ -18,6 +18,7 @@ import { toLocaleTag } from "@/lib/money";
 import { playSound } from "@/lib/sounds";
 import { cn } from "@/lib/utils";
 import { OrderDetailDialog } from "./order-detail-dialog";
+import { useDeepLink } from "@/hooks/use-deep-link";
 import { OrderStatusChip } from "./order-status-chip";
 import { ORDERS_POLL_MS } from "./use-orders-count";
 
@@ -38,6 +39,11 @@ export function OrdersPageClient({
   const [busyId, setBusyId] = useState<string | null>(null);
   const [selected, setSelected] = useState<OrderView | null>(null);
   const [rejecting, setRejecting] = useState<OrderView | null>(null);
+  // /orders?order=<id>: open that order's detail dialog
+  useDeepLink("order", (id) => {
+    const o = orders.find((x) => x.id === id);
+    if (o) setSelected(o);
+  });
   const scopeRef = useRef(scope);
   useEffect(() => {
     scopeRef.current = scope;

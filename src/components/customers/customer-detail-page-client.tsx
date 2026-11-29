@@ -15,6 +15,7 @@ import { useCurrency } from "@/hooks/use-currency";
 import { roundMoney } from "@/lib/money";
 import { Badge } from "../ui/badge";
 import { PaymentSheet } from "./payment-sheet";
+import { useDeepLink } from "@/hooks/use-deep-link";
 import { cn } from "@/lib/utils";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ScrollArea } from "../ui/scroll-area";
@@ -38,6 +39,8 @@ export function CustomerDetailPageClient({ initialCustomer, shopName }: { initia
   const [isCustomerSheetOpen, setIsCustomerSheetOpen] = useState(false);
   const [isPaymentSheetOpen, setIsPaymentSheetOpen] = useState(false);
   const [isWriteOffOpen, setIsWriteOffOpen] = useState(false);
+  // Search palette "Record payment" (/customers/<id>?pay=1)
+  useDeepLink("pay", () => setIsPaymentSheetOpen(true));
   const [paymentToVoid, setPaymentToVoid] = useState<{ id: string; amount: number } | null>(null);
 
   const getStatusVariant = (status: string) => {

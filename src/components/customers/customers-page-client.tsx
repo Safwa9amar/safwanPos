@@ -10,6 +10,7 @@ import { useTranslation } from "@/hooks/use-translation";
 import { CustomerSheet } from "./customer-sheet";
 import { CustomerTable } from "./customer-table";
 import { useRouter } from "next/navigation";
+import { useDeepLink } from "@/hooks/use-deep-link";
 import { useCurrency } from "@/hooks/use-currency";
 
 interface CustomersPageClientProps {
@@ -34,6 +35,9 @@ export function CustomersPageClient({ initialCustomers, totalDebt }: CustomersPa
     setIsSheetOpen(true);
   };
   
+  // Search palette "New customer" (/customers?new=1)
+  useDeepLink("new", () => handleAddCustomer());
+
   const onSheetClose = () => {
     setEditingCustomer(null);
     setIsSheetOpen(false);

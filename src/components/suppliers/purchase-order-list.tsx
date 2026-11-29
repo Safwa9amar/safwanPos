@@ -18,6 +18,7 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import { deletePurchaseOrder } from '@/app/suppliers/actions';
 import { useRouter } from 'next/navigation';
 import { shortId } from '@/lib/short-id';
+import { useDeepLink } from '@/hooks/use-deep-link';
 
 export type PurchaseOrderItemWithProduct = PurchaseOrderItem;
 export type PurchaseOrderWithItems = PurchaseOrder;
@@ -38,6 +39,14 @@ export function PurchaseOrderList({ purchaseOrders, onEditPayment, onEditCredit 
     const { t } = useTranslation();
     const router = useRouter();
     const { toast } = useToast();
+    // /suppliers/<id>?po=<id>: scroll to that purchase order and highlight it
+    const [flashPo, setFlashPo] = useState<string | null>(null);
+    useDeepLink('po', (id) => {
+        setFlashPo(id);
+        setTimeout(() => document.getElementById(`po-${id}`)?.scrollIntoView({ block: 'center', behavior: 'smooth' }), 50);
+        setTimeout(() => setFlashPo(null), 3000);
+    });
+
     const { formatCurrency } = useCurrency();
     const [receivingOrder, setReceivingOrder] = useState<PurchaseOrderWithItems | null>(null);
     const [isAlertOpen, setIsAlertOpen] = useState(false);
@@ -107,7 +116,7 @@ export function PurchaseOrderList({ purchaseOrders, onEditPayment, onEditCredit 
     return (
         <div className="space-y-4">
             {purchaseOrders.map((entry, index) => (
-                <Card key={index} ref={printRef}>
+                <Card key={index} ref={printRef} id={entry.type === 'purchase' ? `po-${entry.data.id}` : undefined} className={entry.type === 'purchase' && entry.data.id === flashPo ? 'ring-2 ring-primary' : undefined}>
                     <CardHeader>
                         <div className="flex justify-between items-start">
                             <div className="flex items-center gap-3">

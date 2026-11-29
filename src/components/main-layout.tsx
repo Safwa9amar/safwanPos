@@ -1,6 +1,8 @@
 "use client";
 
 import { Breadcrumbs } from "@/components/breadcrumbs";
+import { SearchPaletteProvider } from "@/components/search/search-palette-provider";
+import { SearchTrigger } from "@/components/search/search-trigger";
 import { OrdersHeaderLink } from "@/components/orders/orders-header-link";
 import { AppSidebar } from "@/components/shell/app-sidebar";
 import { LockButton } from "@/components/shell/user-menu";
@@ -15,6 +17,7 @@ export function MainLayout({ children }: { children: React.ReactNode }) {
   const { user } = useAuth();
 
   return (
+    <SearchPaletteProvider>
     <SidebarProvider style={SIDEBAR_WIDTHS}>
       <AppSidebar />
       {/* `min-w-0` stops one wide child (a table, a tab strip) from stretching
@@ -24,6 +27,7 @@ export function MainLayout({ children }: { children: React.ReactNode }) {
           <SidebarTrigger className="md:hidden" />
           <Breadcrumbs />
           <div className="flex flex-1 items-center justify-end gap-1 sm:gap-2">
+            {user && <SearchTrigger />}
             {user && <OrdersHeaderLink />}
             <ThemeToggle />
             {user && <LockButton />}
@@ -32,5 +36,6 @@ export function MainLayout({ children }: { children: React.ReactNode }) {
         {children}
       </SidebarInset>
     </SidebarProvider>
+    </SearchPaletteProvider>
   );
 }

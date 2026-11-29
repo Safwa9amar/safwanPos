@@ -23,6 +23,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "../ui/alert-dialog";
 import { useToast } from "@/hooks/use-toast";
 import { roundMoney } from "@/lib/money";
+import { useDeepLink } from "@/hooks/use-deep-link";
 
 
 export function SalesHistoryClient({ initialSales }: { initialSales: SaleHistoryRow[] }) {
@@ -41,6 +42,15 @@ export function SalesHistoryClient({ initialSales }: { initialSales: SaleHistory
   const [saleToDelete, setSaleToDelete] = useState<SaleHistoryRow | null>(null);
   const [isAlertOpen, setIsAlertOpen] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
+
+  // /reports/history?sale=<id>: open that sale (when it is in the loaded date range)
+  useDeepLink("sale", (id) => {
+    const s = sales.find((x) => x.id === id);
+    if (s) {
+      setSelectedSale(s);
+      setIsDetailOpen(true);
+    }
+  });
 
   useEffect(() => {
     if (user) {

@@ -1,0 +1,592 @@
+"use client";
+
+import { ChevronRight, CornerDownLeft, Loader2, Search as SearchIcon, X } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+
+import { searchAll } from "@/app/search/actions";
+import {
+  INTENT_ICON,
+  KIND_ICON,
+  PREFIXES,
+  assembleItems,
+  detectIntent,
+  isNewSection,
+  keyCommand,
+  moveIndex,
+  parseQuery,
+  type PaletteItem,
+} from "@/components/search/palette-model";
+import { RecordPeek } from "@/components/search/record-peek";
+import { actionsForRole } from "@/components/search/search-actions";
+import { statusLabel, formatPeekValue } from "@/components/search/search-format";
+import { startNavigationProgress } from "@/components/shell/navigation-progress";
+import { useAuth } from "@/context/auth-context";
+import { useLanguage } from "@/context/language-context";
+import { useToast } from "@/hooks/use-toast";
+import { useTranslation } from "@/hooks/use-translation";
+import { lockTill, switchStore } from "@/lib/blink/auth-actions";
+import type { SearchResponse } from "@/lib/blink/types/search";
+import { navForRole } from "@/lib/nav-model";
+import { normalizeSearch } from "@/lib/search-normalize";
+import {
+  pushRecentPage,
+  pushRecentRecord,
+  readRecentPages,
+  readRecentRecords,
+} from "@/lib/search-recent";
+import { cn } from "@/lib/utils";
+
+const DEBOUNCE_MS = 200;
+const MIN_CHARS = 2;
+
+type Loaded = { key: string; data: SearchResponse | null };
+
+/** The palette body. Mounted only while open, so every opening starts from fresh state. */
+export function SearchPaletteDialog({ close }: { close: () => void }) {
+  const { t, i18n, language } = useTranslation();
+  const tt = t as unknown as (k: string, o?: Record<string, unknown>) => string;
+  const { dir } = useLanguage();
+  const rtl = dir === "rtl";
+  const router = useRouter();
+  const { toast } = useToast();
+  const { user } = useAuth();
+  const inputRef = useRef<HTMLInputElement>(null);
+  const listRef = useRef<HTMLUListElement>(null);
+
+  const [query, setQuery] = useState("");
+  const [active, setActive] = useState(0);
+  const [peekOpen, setPeekOpen] = useState(false);
+  const [loaded, setLoaded] = useState<Loaded | null>(null);
+  const [recents] = useState(() => ({ pages: readRecentPages(), records: readRecentRecords() }));
+
+  /* -------- static index: pages and actions (instant, client-side) -------- */
+  const enT = useMemo(() => i18n.getFixedT("en"), [i18n]);
+  const { pages, actions } = useMemo(() => {
+    const pageItems: PaletteItem[] = [];
+    for (const area of navForRole(user?.posRole)) {
+      for (const p of area.pages) {
+        const label = tt(p.labelKey);
+        pageItems.push({
+          id: `page:${p.href}`,
+          section: "pages",
+          icon: p.icon,
+          title: label,
+          subtitle: tt(area.labelKey),
+          href: p.href,
+          haystack: normalizeSearch(`${label} ${enT(p.labelKey as never)} ${tt(area.labelKey)} ${enT(area.labelKey as never)}`),
+        });
+      }
+    }
+    const actionItems: PaletteItem[] = actionsForRole(user?.posRole).map((a) => {
+      const label = tt(a.labelKey);
+      return {
+        id: `action:${a.id}`,
+        section: "actions",
+        icon: a.icon,
+        title: label,
+        href: a.href,
+        run: a.run === "lock" ? { type: "lock" } : undefined,
+        haystack: normalizeSearch(`${label} ${enT(a.labelKey as never)}`),
+      };
+    });
+    if (user?.posRole === "owner" && user.stores.length > 1) {
+      for (const s of user.stores) {
+        if (s.id === user.storeId) continue;
+        const label = tt("search.switch_store", { name: s.name });
+        actionItems.push({
+          id: `action:switch:${s.id}`,
+          section: "actions",
+          icon: actionsForRole("owner").find((a) => a.id === "create_store")!.icon,
+          title: label,
+          run: { type: "switch_store", storeId: s.id },
+          haystack: normalizeSearch(`${label} ${enT("search.switch_store" as never, { name: s.name })}`),
+        });
+      }
+    }
+    return { pages: pageItems, actions: actionItems };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user?.posRole, user?.storeId, user?.stores, language, enT]);
+
+  const recentPageItems = useMemo(() => {
+    const byHref = new Map(pages.map((p) => [p.href, p]));
+    return recents.pages.flatMap((h) => (byHref.has(h) ? [byHref.get(h)!] : []));
+  }, [pages, recents.pages]);
+
+  const recentRecordItems = useMemo<PaletteItem[]>(
+    () =>
+      recents.records.map((r) => ({
+        id: `recent:${r.kind}:${r.id}`,
+        section: "recent",
+        icon: KIND_ICONS(r.kind),
+        title: r.title,
+        subtitle: r.subtitle,
+        href: r.href,
+        record: { kind: r.kind as never, id: r.id },
+      })),
+    [recents.records]
+  );
+
+  /* ---------------------- debounced server search ----------------------- */
+  const parsed = useMemo(() => parseQuery(query), [query]);
+  const searchKey = `${parsed.prefix ?? ""}|${parsed.text}`;
+  const wantsServer = parsed.text.length >= MIN_CHARS;
+
+  useEffect(() => {
+    if (!wantsServer) return;
+    let live = true;
+    const timer = setTimeout(() => {
+      searchAll(parsed.text, parsed.kinds)
+        .then((data) => live && setLoaded({ key: searchKey, data }))
+        .catch(() => live && setLoaded({ key: searchKey, data: null }));
+    }, DEBOUNCE_MS);
+    return () => {
+      live = false; // a stale response (older query) is dropped
+      clearTimeout(timer);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [searchKey, wantsServer]);
+
+  const current = wantsServer && loaded?.key === searchKey ? loaded : null;
+  const response = current?.data ?? null;
+  const searching = wantsServer && !current;
+  const unavailable = !!current && current.data === null;
+  const intent = response?.intent ?? detectIntent(parsed.text);
+
+  const items = useMemo(
+    () =>
+      assembleItems({
+        query,
+        actions,
+        pages,
+        recentPages: recentPageItems,
+        recentRecords: recentRecordItems,
+        response,
+      }),
+    [query, actions, pages, recentPageItems, recentRecordItems, response]
+  );
+  const activeIdx = Math.min(active, Math.max(0, items.length - 1));
+  const activeItem: PaletteItem | undefined = items[activeIdx];
+
+  useEffect(() => {
+    const id = requestAnimationFrame(() => inputRef.current?.focus());
+    return () => cancelAnimationFrame(id);
+  }, []);
+  useEffect(() => {
+    listRef.current?.querySelector<HTMLElement>(`[data-idx="${activeIdx}"]`)?.scrollIntoView({ block: "nearest" });
+  }, [activeIdx]);
+
+  /* ------------------------------ navigation ---------------------------- */
+  const go = useCallback(
+    (item: PaletteItem, href: string) => {
+      if (item.record) {
+        pushRecentRecord({
+          kind: item.record.kind,
+          id: item.record.id,
+          title: item.title,
+          subtitle: item.subtitle,
+          href: item.href ?? href,
+        });
+      } else if (item.section === "pages" || item.id.startsWith("page:")) {
+        pushRecentPage(href);
+      }
+      close();
+      startNavigationProgress();
+      router.push(href);
+    },
+    [close, router]
+  );
+
+  const goHref = useCallback(
+    (href: string) => {
+      if (activeItem) go(activeItem, href);
+      else {
+        close();
+        startNavigationProgress();
+        router.push(href);
+      }
+    },
+    [activeItem, go, close, router]
+  );
+
+  const run = useCallback(
+    (item: PaletteItem | undefined, secondary: boolean) => {
+      if (!item) return;
+      if (secondary) {
+        if (item.secondary) go(item, item.secondary.href);
+        return;
+      }
+      if (item.run?.type === "lock") {
+        close();
+        void lockTill();
+        return;
+      }
+      if (item.run?.type === "switch_store") {
+        const id = item.run.storeId;
+        close();
+        void switchStore(id).then((res) => {
+          if (!res.ok) {
+            toast({ variant: "destructive", title: tt("user.storeSwitchFailed"), description: res.error });
+            return;
+          }
+          startNavigationProgress();
+          router.replace("/pos");
+          router.refresh();
+        });
+        return;
+      }
+      if (item.href) go(item, item.href);
+    },
+    [go, close, router, toast, tt]
+  );
+
+  /* ------------------------------- keyboard ----------------------------- */
+  const onKeyDown = (e: React.KeyboardEvent) => {
+    const el = inputRef.current;
+    const caretAtEnd = !el || (el.selectionStart === el.value.length && el.selectionEnd === el.value.length);
+    const cmd = keyCommand(e, { rtl, peekOpen, caretAtEnd, canPeek: !!activeItem?.record });
+    if (cmd === "none") {
+      if (e.key === "Tab") e.preventDefault(); // focus trap: the input is the only tab stop
+      return;
+    }
+    e.preventDefault();
+    switch (cmd) {
+      case "next":
+      case "prev":
+        setActive(moveIndex(activeIdx, items.length, cmd));
+        break;
+      case "run":
+        run(activeItem, false);
+        break;
+      case "run_secondary":
+        run(activeItem, true);
+        break;
+      case "peek":
+        setPeekOpen(true);
+        break;
+      case "close_peek":
+        setPeekOpen(false);
+        break;
+      case "close":
+        close();
+        break;
+    }
+  };
+
+  const setPrefix = (key: string) => {
+    setQuery(`${key}: `);
+    setActive(0);
+    inputRef.current?.focus();
+  };
+
+  const prefixDef = PREFIXES.find((p) => p.key === parsed.prefix);
+  const peekTarget = peekOpen ? activeItem?.record : undefined;
+  const listId = "search-palette-list";
+
+  return (
+    <div className="fixed inset-0 z-[70] flex items-start justify-center sm:px-4 sm:pt-[8vh]" onKeyDown={onKeyDown}>
+      <div className="absolute inset-0 bg-foreground/40 backdrop-blur-[2px]" onClick={close} aria-hidden />
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label={tt("search.open_search")}
+        className={cn(
+          "relative z-10 flex h-full w-full flex-col overflow-hidden bg-card shadow-2xl",
+          "sm:h-auto sm:max-h-[78vh] sm:rounded-2xl sm:border",
+          peekOpen ? "sm:max-w-4xl" : "sm:max-w-2xl"
+        )}
+      >
+        {/* input */}
+        <div className="flex items-center gap-2 border-b px-4">
+          <SearchIcon className="h-4 w-4 shrink-0 text-muted-foreground" />
+          {prefixDef && (
+            <button
+              type="button"
+              onClick={() => setQuery(parsed.text)}
+              className="inline-flex shrink-0 items-center gap-1 rounded-full bg-accent px-2.5 py-1 text-xs font-semibold text-primary"
+              title={tt(`search.prefix.${prefixDef.key}`)}
+            >
+              {tt(prefixDef.labelKey)}
+              <X className="h-3 w-3" />
+            </button>
+          )}
+          <input
+            ref={inputRef}
+            value={prefixDef ? parsed.text : query}
+            onChange={(e) => {
+              setQuery(prefixDef ? `${prefixDef.key}: ${e.target.value}` : e.target.value);
+              setActive(0);
+            }}
+            onKeyDown={(e) => {
+              // Backspace on an empty filtered input drops the prefix chip.
+              if (e.key === "Backspace" && prefixDef && !parsed.text) {
+                e.preventDefault();
+                setQuery("");
+              }
+            }}
+            placeholder={tt("search.placeholder")}
+            aria-label={tt("search.placeholder")}
+            role="combobox"
+            aria-expanded="true"
+            aria-controls={listId}
+            aria-activedescendant={activeItem ? `search-item-${activeIdx}` : undefined}
+            autoComplete="off"
+            spellCheck={false}
+            enterKeyHint="search"
+            className="h-12 min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground"
+          />
+          {intent !== "text" && parsed.text && (
+            <IntentBadge intent={intent} label={tt(`search.intent.${intent}`)} />
+          )}
+          {searching && <Loader2 className="h-4 w-4 shrink-0 animate-spin text-muted-foreground" />}
+          <button
+            type="button"
+            onClick={close}
+            className="shrink-0 rounded-full border px-2 py-0.5 text-[11px] font-semibold text-muted-foreground transition hover:text-foreground"
+          >
+            {tt("search.esc")}
+          </button>
+        </div>
+
+        <div className="flex min-h-0 flex-1 flex-col md:flex-row">
+          {/* results */}
+          <ul id={listId} ref={listRef} role="listbox" className="min-h-0 flex-1 overflow-y-auto p-2">
+            {!parsed.text && (
+              <li role="presentation" className="px-2 pb-2 pt-1">
+                <PrefixChips onPick={setPrefix} activeKey={parsed.prefix} tt={tt} />
+              </li>
+            )}
+            {items.map((item, idx) => (
+              <li key={item.id} role="presentation">
+                {isNewSection(items, idx) && (
+                  <p className="px-2.5 pb-1 pt-3 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                    {tt(`search.groups.${item.section}`)}
+                  </p>
+                )}
+                <Row
+                  item={item}
+                  idx={idx}
+                  active={idx === activeIdx}
+                  peeked={peekOpen && idx === activeIdx}
+                  onHover={() => setActive(idx)}
+                  onRun={() => run(item, false)}
+                  onSecondary={() => run(item, true)}
+                  onPeek={() => {
+                    setActive(idx);
+                    setPeekOpen(true);
+                  }}
+                  tt={tt}
+                  has={(k) => i18n.exists(k)}
+                  language={language}
+                />
+              </li>
+            ))}
+
+            {items.length === 0 && (
+              <li role="presentation" className="px-3 py-10 text-center text-sm text-muted-foreground">
+                {parsed.prefix && !parsed.text
+                  ? tt("search.prefix_type_more", { kind: tt(prefixDef!.labelKey) })
+                  : !parsed.text
+                    ? tt("search.hint")
+                    : searching
+                      ? tt("search.searching")
+                      : tt("search.empty", { query: parsed.text })}
+              </li>
+            )}
+            {items.length > 0 && searching && (
+              <li role="presentation" className="px-3 py-2 text-xs text-muted-foreground">
+                {tt("search.searching")}
+              </li>
+            )}
+            {unavailable && (
+              <li role="presentation" className="px-3 py-2 text-xs text-muted-foreground">
+                {tt("search.records_unavailable")}
+              </li>
+            )}
+          </ul>
+
+          {peekTarget && (
+            <RecordPeek
+              kind={peekTarget.kind}
+              id={peekTarget.id}
+              onClose={() => {
+                setPeekOpen(false);
+                inputRef.current?.focus();
+              }}
+              onOpen={goHref}
+            />
+          )}
+        </div>
+
+        {/* footer hints (hidden on touch-size screens) */}
+        <div className="hidden items-center gap-4 border-t px-4 py-2 text-[11px] text-muted-foreground sm:flex">
+          <span className="inline-flex items-center gap-1">
+            <CornerDownLeft className="h-3 w-3 rtl:-scale-x-100" />
+            {tt("search.hint_run")}
+          </span>
+          {activeItem?.secondary && <span>{tt("search.hint_secondary")}</span>}
+          {activeItem?.record && <span>{tt("search.hint_peek")}</span>}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function KIND_ICONS(kind: string) {
+  return KIND_ICON[kind as keyof typeof KIND_ICON] ?? SearchIcon;
+}
+
+function IntentBadge({ intent, label }: { intent: "barcode" | "phone" | "ref"; label: string }) {
+  const Icon = INTENT_ICON[intent];
+  return (
+    <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-accent px-2.5 py-1 text-[11px] font-semibold text-primary">
+      <Icon className="h-3 w-3" />
+      {label}
+    </span>
+  );
+}
+
+function PrefixChips({
+  onPick,
+  activeKey,
+  tt,
+}: {
+  onPick: (key: string) => void;
+  activeKey: string | null;
+  tt: (k: string, o?: Record<string, unknown>) => string;
+}) {
+  return (
+    <div>
+      <p className="px-0.5 pb-1.5 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+        {tt("search.prefix_title")}
+      </p>
+      <div className="flex flex-wrap gap-1.5">
+        {PREFIXES.map((p) => (
+          <button
+            key={p.key}
+            type="button"
+            onClick={() => onPick(p.key)}
+            className={cn(
+              "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs transition hover:border-primary/40 hover:text-primary",
+              activeKey === p.key && "border-primary/40 bg-accent text-primary"
+            )}
+          >
+            <kbd className="rounded bg-muted px-1 font-sans text-[10px] font-bold" dir="ltr">
+              {p.key}:
+            </kbd>
+            {tt(`search.prefix.${p.key}`)}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function Row({
+  item,
+  idx,
+  active,
+  peeked,
+  onHover,
+  onRun,
+  onSecondary,
+  onPeek,
+  tt,
+  has,
+  language,
+}: {
+  item: PaletteItem;
+  idx: number;
+  active: boolean;
+  peeked: boolean;
+  onHover: () => void;
+  onRun: () => void;
+  onSecondary: () => void;
+  onPeek: () => void;
+  tt: (k: string, o?: Record<string, unknown>) => string;
+  has: (k: string) => boolean;
+  language: string;
+}) {
+  const Icon = item.icon;
+  return (
+    <div
+      id={`search-item-${idx}`}
+      role="option"
+      aria-selected={active}
+      data-idx={idx}
+      onMouseMove={onHover}
+      onClick={onRun}
+      className={cn(
+        "group flex cursor-pointer items-center gap-3 rounded-2xl px-2.5 py-2 transition-colors",
+        active ? "bg-accent" : "hover:bg-muted/60",
+        peeked && "ring-1 ring-primary/30"
+      )}
+    >
+      {item.image ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={item.image} alt="" className="h-9 w-9 shrink-0 rounded-xl border object-cover" />
+      ) : (
+        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-accent text-primary">
+          <Icon className="h-4 w-4" />
+        </span>
+      )}
+      <span className="min-w-0 flex-1">
+        <span className="flex items-center gap-2">
+          <span className="truncate text-[13px] font-medium" dir="auto">
+            {item.title}
+          </span>
+          {item.fuzzy && (
+            <span className="shrink-0 rounded-full border border-dashed px-1.5 py-px text-[10px] text-muted-foreground">
+              {tt("search.close_match")}
+            </span>
+          )}
+        </span>
+        {item.subtitle && (
+          <span className="block truncate text-xs text-muted-foreground" dir="auto">
+            {item.subtitle}
+          </span>
+        )}
+      </span>
+
+      {item.amount !== undefined && (
+        <span className="shrink-0 text-xs font-semibold tabular-nums" dir="ltr">
+          {formatPeekValue({ type: "money", value: item.amount }, language, tt, has).text}
+        </span>
+      )}
+      {item.status && (
+        <span className="shrink-0 rounded-full bg-muted px-2.5 py-0.5 text-[11px] font-semibold text-muted-foreground">
+          {statusLabel(tt, has, item.status)}
+        </span>
+      )}
+      {item.secondary && (
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            onSecondary();
+          }}
+          className={cn(
+            "shrink-0 rounded-full border bg-card px-2.5 py-1 text-[11px] font-semibold transition hover:border-primary/40 hover:text-primary",
+            active ? "opacity-100" : "opacity-100 sm:opacity-0 sm:group-hover:opacity-100"
+          )}
+        >
+          {tt(`search.secondary.${item.secondary.id}`)}
+        </button>
+      )}
+      {item.record && (
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            onPeek();
+          }}
+          aria-label={tt("search.peek")}
+          title={tt("search.peek")}
+          className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-muted-foreground transition hover:bg-card hover:text-foreground"
+        >
+          <ChevronRight className="h-4 w-4 rtl:-scale-x-100" />
+        </button>
+      )}
+    </div>
+  );
+}

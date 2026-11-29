@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { useDeepLink } from "@/hooks/use-deep-link";
 import Link from "next/link";
 import { format, isSameMonth } from "date-fns";
 import { BellRing, ChartColumn, CheckCircle2, PackageSearch, PlusCircle, Search, ShieldCheck, Wallet, Wrench } from "lucide-react";
@@ -37,6 +38,8 @@ export function RepairsPageClient({
   const [query, setQuery] = useState("");
   const [isIntakeOpen, setIsIntakeOpen] = useState(false);
   const searchRef = useRef<HTMLInputElement>(null);
+  // Search palette "New repair" (/repairs?new=1)
+  useDeepLink("new", () => setIsIntakeOpen(true));
 
   // Focus the search box for a barcode scanner at the counter, but not on a
   // touch screen, where it would pop the keyboard up over the page.

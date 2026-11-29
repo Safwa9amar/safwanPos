@@ -28,6 +28,7 @@ import purchasesEN from '@/locales/en/purchases.json';
 import repairPrintEN from '@/locales/en/repair-print.json';
 import repairPurchasesEN from '@/locales/en/repair-purchases.json';
 import repairsEN from '@/locales/en/repairs.json';
+import searchNSEN from '@/locales/en/search.json';
 import reportsEN from '@/locales/en/reports.json';
 import settingsEN from '@/locales/en/settings.json';
 import sidebarEN from '@/locales/en/sidebar.json';
@@ -58,6 +59,7 @@ import purchasesFR from '@/locales/fr/purchases.json';
 import repairPrintFR from '@/locales/fr/repair-print.json';
 import repairPurchasesFR from '@/locales/fr/repair-purchases.json';
 import repairsFR from '@/locales/fr/repairs.json';
+import searchNSFR from '@/locales/fr/search.json';
 import reportsFR from '@/locales/fr/reports.json';
 import settingsFR from '@/locales/fr/settings.json';
 import sidebarFR from '@/locales/fr/sidebar.json';
@@ -88,6 +90,7 @@ import purchasesAR from '@/locales/ar/purchases.json';
 import repairPrintAR from '@/locales/ar/repair-print.json';
 import repairPurchasesAR from '@/locales/ar/repair-purchases.json';
 import repairsAR from '@/locales/ar/repairs.json';
+import searchNSAR from '@/locales/ar/search.json';
 import reportsAR from '@/locales/ar/reports.json';
 import settingsAR from '@/locales/ar/settings.json';
 import sidebarAR from '@/locales/ar/sidebar.json';
@@ -121,6 +124,7 @@ const resources = {
       ...repairPurchasesEN,
       ...repairsEN,
       ...reportsEN,
+      ...searchNSEN,
       ...settingsEN,
       ...sidebarEN,
       ...statsEN,
@@ -153,6 +157,7 @@ const resources = {
       ...repairPurchasesFR,
       ...repairsFR,
       ...reportsFR,
+      ...searchNSFR,
       ...settingsFR,
       ...sidebarFR,
       ...statsFR,
@@ -185,6 +190,7 @@ const resources = {
       ...repairPurchasesAR,
       ...repairsAR,
       ...reportsAR,
+      ...searchNSAR,
       ...settingsAR,
       ...sidebarAR,
       ...statsAR,

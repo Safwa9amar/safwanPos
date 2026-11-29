@@ -12,6 +12,7 @@ import { ProductTable } from "./product-table";
 import { ProductSheet } from "./product-sheet";
 import { useTranslation } from "@/hooks/use-translation";
 import { useRouter } from "next/navigation";
+import { useDeepLink } from "@/hooks/use-deep-link";
 import { ProductWithCategoryAndBarcodes } from "@/types";
 import { Pagination, PaginationContent, PaginationItem, PaginationLink, PaginationNext, PaginationPrevious, PaginationEllipsis } from "@/components/ui/pagination";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "../ui/dropdown-menu";
@@ -76,6 +77,14 @@ export function InventoryPageClient({ initialProducts, categories }: { initialPr
     setIsSheetOpen(true);
   };
   
+  // Search palette "Add product" (/inventory?new=1)
+  useDeepLink("new", () => handleAddProduct());
+  // /inventory?product=<id>: open that product's edit sheet
+  useDeepLink("product", (id) => {
+    const p = initialProducts.find((x) => x.id === id);
+    if (p) handleEditProduct(p);
+  });
+
   const onSheetClose = () => {
     setEditingProduct(null);
     setIsSheetOpen(false);

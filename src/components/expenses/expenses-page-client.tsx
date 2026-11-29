@@ -10,6 +10,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ExpenseTable } from "./expense-table";
 import { ExpenseCategoryManager } from "./expense-category-manager";
 import { ExpenseSheet } from "./expense-sheet";
+import { useDeepLink } from "@/hooks/use-deep-link";
 import { PeopleSummary } from "@/components/finance/people";
 import { personKey, type PersonTotals } from "@/lib/people";
 
@@ -39,6 +40,14 @@ export function ExpensesPageClient({ initialExpenses, initialCategories, people 
     setEditingExpense(expense);
     setIsSheetOpen(true);
   };
+
+  // Search palette "Add expense" (/expenses?new=1)
+  useDeepLink("new", () => handleAddExpense());
+  // /expenses?expense=<id>: open that expense
+  useDeepLink("expense", (id) => {
+    const e = initialExpenses.find((x) => x.id === id);
+    if (e) handleEditExpense(e);
+  });
 
   const onSheetClose = () => {
     setEditingExpense(null);

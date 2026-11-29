@@ -26,6 +26,7 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/comp
 import { WeightInputDialog } from './weight-input-dialog';
 import { useAuth } from '@/context/auth-context';
 import { useCurrency } from '@/hooks/use-currency';
+import { useDeepLink } from '@/hooks/use-deep-link';
 
 /** A catalogue product as the POS page receives it, with its barcodes. */
 type PosProduct = ProductWithCategory & { barcodes?: { code: string }[] };
@@ -224,6 +225,20 @@ export function PosPageClient({ initialProducts, categories, customers, packs = 
   useEffect(() => {
     focusBarcode();
   }, [cart.activeCartIndex, focusBarcode]);
+
+  // Search palette quick actions: /pos?add=<product_id> and /pos?pack=<pack_id> add the item once.
+  useDeepLink('add', (id) => {
+    const product = initialProducts.find((p) => p.id === id);
+    if (product) acceptProduct(product);
+    else toast({ variant: 'destructive', sound: 'warning', title: t('pos.scanError'), description: t('pos.productNotFound') });
+  });
+  useDeepLink('pack', (id) => {
+    const pack = packs.find((p) => p.id === id);
+    if (pack) {
+      setView('packs');
+      handleAddPack(pack);
+    }
+  });
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {

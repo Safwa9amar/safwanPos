@@ -2,6 +2,7 @@
 
 import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
+import { useDeepLink } from "@/hooks/use-deep-link";
 import { Plus, Search } from "lucide-react";
 
 import { deletePack, setPackStatus, type PacksPageData } from "@/app/packs/actions";
@@ -82,6 +83,18 @@ export function PacksPageClient({ data }: { data: PacksPageData }) {
     setInitial(draft);
     setFormOpen(true);
   };
+
+  // Search palette "Create pack" (/packs?new=1); same guard as the Create button.
+  useDeepLink("new", () => data.products.length > 0 && openCreate());
+  // /packs?pack=<id>: open that pack in the form, on the tab it lives in
+  useDeepLink("pack", (id) => {
+    const p = data.packs.find((x) => x.id === id);
+    if (!p) return;
+    setTab(packListTab(p.status));
+    setEditing(p);
+    setInitial(null);
+    setFormOpen(true);
+  });
 
   const notifySaved = (saved: Pack, before: Pack["status"] | undefined, created: boolean) => {
     if (packSentForReview(before, saved.status)) {
