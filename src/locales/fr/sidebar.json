@@ -62,5 +62,6 @@
     "sidebar.my_stores": "Mes boutiques",
     "sidebar.store_dashboard": "Tableau de bord boutique",
     "sidebar.riders": "Livreurs",
-    "sidebar.private_customers": "Clients privés"
+    "sidebar.private_customers": "Clients privés",
+    "sidebar.inbox_see_all_todo": "Tout voir"
 }

@@ -62,5 +62,6 @@
     "sidebar.my_stores": "My stores",
     "sidebar.store_dashboard": "Store dashboard",
     "sidebar.riders": "Riders",
-    "sidebar.private_customers": "Private customers"
+    "sidebar.private_customers": "Private customers",
+    "sidebar.inbox_see_all_todo": "See all"
 }

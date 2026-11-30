@@ -5,13 +5,10 @@ import { Lock } from "lucide-react";
 
 import { LanguageSwitcher } from "@/components/shell/language-switcher";
 import { UserMenu } from "@/components/shell/user-menu";
-import { NotificationsBell } from "@/components/store/notifications-bell";
-import { RequiredActionsIndicator } from "@/components/store/required-actions-indicator";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { useTranslation } from "@/hooks/use-translation";
 import { lockTill } from "@/lib/blink/auth-actions";
 import type { AuthUser } from "@/lib/blink/types/core";
-import { cn } from "@/lib/utils";
 
 const initials = (name: string | null | undefined) =>
   (name ?? "U")
@@ -36,7 +33,6 @@ export function SidebarFooter({ user, collapsed }: { user: AuthUser; collapsed: 
   if (collapsed) {
     return (
       <div className="flex flex-col items-center gap-2 border-t pt-3">
-        <NotificationsBell />
         <UserMenu
           user={user}
           side="right"
@@ -50,15 +46,11 @@ export function SidebarFooter({ user, collapsed }: { user: AuthUser; collapsed: 
     );
   }
 
-  const isAdmin = user.posRole === "owner" || user.posRole === "manager";
   return (
     <div className="flex flex-col gap-2 border-t pt-3">
-      <div className="flex items-center gap-2">
-        {isAdmin && <NotificationsBell variant="sidebar" />}
-        {isAdmin && <RequiredActionsIndicator variant="sidebar" />}
-        <div className={cn(!isAdmin && "flex-1")}>
-          <LanguageSwitcher />
-        </div>
+      {/* Notifications + to-dos live in the header's bell (HeaderInbox). */}
+      <div className="flex items-center justify-end">
+        <LanguageSwitcher />
       </div>
       <div className="flex items-center gap-2 rounded-2xl bg-muted/60 p-2">
         <UserMenu

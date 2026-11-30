@@ -33,7 +33,7 @@ export function NotificationsBell({ variant = "icon" }: { variant?: "icon" | "si
   return <Bell_ variant={variant} />;
 }
 
-function ageLabel(iso: string, lang: string): string {
+export function ageLabel(iso: string, lang: string): string {
   const age = relativeAge(iso);
   const tag = toLocaleTag(lang);
   if (!age) return new Date(iso).toLocaleDateString(tag, { day: "numeric", month: "short" });

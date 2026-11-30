@@ -3,6 +3,7 @@
 import { Breadcrumbs } from "@/components/breadcrumbs";
 import { SearchPaletteProvider } from "@/components/search/search-palette-provider";
 import { SearchTrigger } from "@/components/search/search-trigger";
+import { HeaderInbox } from "@/components/shell/header-inbox";
 import { OrdersHeaderLink } from "@/components/orders/orders-header-link";
 import { AppSidebar } from "@/components/shell/app-sidebar";
 import { LockButton } from "@/components/shell/user-menu";
@@ -29,6 +30,7 @@ export function MainLayout({ children }: { children: React.ReactNode }) {
           <div className="flex flex-1 items-center justify-end gap-1 sm:gap-2">
             {user && <SearchTrigger />}
             {user && <OrdersHeaderLink />}
+            {user && <HeaderInbox />}
             <ThemeToggle />
             {user && <LockButton />}
           </div>
