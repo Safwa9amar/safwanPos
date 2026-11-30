@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { activeLocation, formatCount, navForRole } from "@/lib/nav-model";
 
-const ids = (role: Parameters<typeof navForRole>[0]) => navForRole(role).map((a) => a.id);
+const WITH_REPAIRS = { repairs: true };
+
+const ids = (role: Parameters<typeof navForRole>[0]) => navForRole(role, WITH_REPAIRS).map((a) => a.id);
 const hrefs = (role: Parameters<typeof navForRole>[0], area: string) =>
-  navForRole(role).find((a) => a.id === area)?.pages.map((p) => p.href) ?? [];
+  navForRole(role, WITH_REPAIRS).find((a) => a.id === area)?.pages.map((p) => p.href) ?? [];
 
 describe("navForRole", () => {
   it("gives the owner all six areas", () => {
@@ -24,13 +26,17 @@ describe("navForRole", () => {
     expect(hrefs("owner", "store")).toContain("/stores");
     expect(hrefs("owner", "money")).toEqual(expect.arrayContaining(["/blink-cash", "/earnings"]));
   });
+  it("hides switched-off features (repairs) by default", () => {
+    expect(navForRole("owner").map((a) => a.id)).not.toContain("repairs");
+    expect(navForRole("repair").map((a) => a.id)).not.toContain("repairs");
+  });
   it("returns nothing without a role", () => {
     expect(navForRole(undefined)).toEqual([]);
   });
 });
 
 describe("activeLocation", () => {
-  const areas = navForRole("owner");
+  const areas = navForRole("owner", WITH_REPAIRS);
   it.each([
     ["/pos", "sell", "/pos"],
     ["/orders/123", "sell", "/orders"],

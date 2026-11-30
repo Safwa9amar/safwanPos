@@ -1,6 +1,7 @@
 // Pure model of the search palette: prefix filters, client-side intent hint,
 // ranking of pages/actions, record quick actions, section assembly and the
 // keyboard command mapping. No React, so it is unit-tested.
+import { FEATURES } from "@/lib/features";
 import {
   Boxes,
   Building2,
@@ -78,7 +79,7 @@ export const INTENT_ICON: Record<Exclude<SearchIntent, "text">, LucideIcon> = {
 
 /* -------------------------------------------------------------- prefixes */
 
-export const PREFIXES: { key: string; kinds: SearchKind[]; labelKey: string }[] = [
+const ALL_PREFIXES: { key: string; kinds: SearchKind[]; labelKey: string }[] = [
   { key: "p", kinds: ["product"], labelKey: "search.groups.product" },
   { key: "k", kinds: ["pack"], labelKey: "search.groups.pack" },
   { key: "c", kinds: ["customer"], labelKey: "search.groups.customer" },
@@ -88,6 +89,9 @@ export const PREFIXES: { key: string; kinds: SearchKind[]; labelKey: string }[] 
   { key: "f", kinds: ["supplier", "purchase_order"], labelKey: "search.groups.supplier" },
   { key: "e", kinds: ["expense"], labelKey: "search.groups.expense" },
 ];
+
+/** Filters offered in the palette (none for switched-off features, e.g. repairs). */
+export const PREFIXES = ALL_PREFIXES.filter((p) => !(p.kinds.includes("repair") && !FEATURES.repairs));
 
 export interface ParsedQuery {
   /** The text to search (prefix removed, trimmed). */

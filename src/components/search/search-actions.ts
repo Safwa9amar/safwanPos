@@ -1,5 +1,6 @@
 // The palette's quick actions, role-filtered with the same lists as
 // src/lib/nav-model.ts / src/middleware.ts.
+import { isRouteEnabled } from "@/lib/features";
 import {
   Boxes,
   Building2,
@@ -51,6 +52,8 @@ export const SEARCH_ACTIONS: SearchActionDef[] = [
 ];
 
 export function actionsForRole(role: PosRole | null | undefined): SearchActionDef[] {
-  if (!role) return [];
+  // Actions of a switched-off feature (e.g. "New repair") never show.
+  const enabled = (a: SearchActionDef) => !a.href || isRouteEnabled(a.href.split("?")[0]);
+  if (!role) return ([]).filter(enabled);
   return SEARCH_ACTIONS.filter((a) => a.roles.includes(role));
 }

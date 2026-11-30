@@ -37,6 +37,7 @@ import {
 } from "lucide-react";
 
 import type { PosRole } from "@/lib/blink/types/core";
+import { FEATURES, isRouteEnabled, type Features } from "@/lib/features";
 
 export type NavCounterKey = "orders_pending" | "low_stock" | "packs_in_review" | "customers_owing" | "repairs_ready";
 export type CounterTone = "red" | "amber" | "grey";
@@ -150,9 +151,12 @@ export const NAV_AREAS: NavArea[] = [
 ];
 
 /** The areas and pages a till role may open (areas left with no page are dropped). */
-export function navForRole(role: PosRole | undefined | null): NavArea[] {
+export function navForRole(role: PosRole | undefined | null, features: Features = FEATURES): NavArea[] {
   if (!role) return [];
-  return NAV_AREAS.map((a) => ({ ...a, pages: a.pages.filter((p) => p.roles.includes(role)) })).filter(
+  return NAV_AREAS.map((a) => ({
+    ...a,
+    pages: a.pages.filter((p) => p.roles.includes(role) && isRouteEnabled(p.href, features)),
+  })).filter(
     (a) => a.pages.length > 0
   );
 }

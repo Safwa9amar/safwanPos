@@ -1,6 +1,7 @@
 
 "use client";
 
+import { isRouteEnabled } from "@/lib/features";
 import { useState, useMemo } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -126,7 +127,7 @@ export function HomePageClient({ todayStats, lowStockCount }: HomePageClientProp
     return allSections
       .map(section => {
         const filteredLinks = section.links.filter(link => {
-          if (!link.role.includes(user.role as UserRole)) {
+          if (!link.role.includes(user.role as UserRole) || !isRouteEnabled(link.href)) {
             return false;
           }
           if (searchTerm) {

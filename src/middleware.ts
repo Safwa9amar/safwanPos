@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { isRouteEnabled } from "@/lib/features";
 import { decodeJwt } from "jose";
 
 import {
@@ -159,6 +160,11 @@ export async function middleware(request: NextRequest) {
   const locked = request.cookies.get(POS_LOCK_COOKIE)?.value === "1";
   if (locked && pathname !== "/lock") {
     return finish(redirectTo(request, "/lock"));
+  }
+
+  // A switched-off feature (src/lib/features.ts) sends its URLs back to the till.
+  if (!isRouteEnabled(pathname)) {
+    return finish(redirectTo(request, "/pos"));
   }
 
   const role = roleOf(claims!);
