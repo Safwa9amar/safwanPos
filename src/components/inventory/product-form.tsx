@@ -15,9 +15,10 @@ import { CalendarIcon, Loader2, PlusCircle, Trash2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { ProductWithCategoryAndBarcodes } from "@/types";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { PRODUCT_UNITS } from "@/lib/blink/types/catalog";
+import { ProductImagePicker } from "./product-image-picker";
 import { ProductPricingPanel } from "./product-pricing-panel";
 import { decidePrice, referencePrice } from "@/lib/blink/pricing";
 
@@ -132,6 +133,7 @@ export function ProductForm({ product, categories, onFinished, initialData }: Pr
   }, [initialData, form.reset]);
 
 
+  const [imageBusy, setImageBusy] = useState(false);
   const { control, formState, register, handleSubmit, setValue, watch } = form;
   const watchedOnline = watch("onlinePrice");
 
@@ -307,8 +309,13 @@ export function ProductForm({ product, categories, onFinished, initialData }: Pr
         </div>
 
         <div className="space-y-2">
-            <Label htmlFor="image">{t('inventory.imageUrl')}</Label>
-            <Input id="image" {...register("image")} placeholder="https://example.com/image.png"/>
+            <Label>{t('inventory.image.label')}</Label>
+            <input type="hidden" {...register("image")} />
+            <ProductImagePicker
+              value={watch("image") ?? ""}
+              onChange={(url) => setValue("image", url, { shouldDirty: true, shouldValidate: true })}
+              onBusyChange={setImageBusy}
+            />
             {formState.errors.image && <p className="text-sm text-destructive">{formState.errors.image.message}</p>}
         </div>
 
@@ -333,7 +340,7 @@ export function ProductForm({ product, categories, onFinished, initialData }: Pr
         </div>
       </div>
 
-      <Button type="submit" disabled={formState.isSubmitting} className="w-full">
+      <Button type="submit" disabled={formState.isSubmitting || imageBusy} className="w-full">
         {formState.isSubmitting && <Loader2 className="me-2 h-4 w-4 animate-spin" />}
         {formState.isSubmitting ? t("inventory.saving") : t("inventory.save")}
       </Button>
