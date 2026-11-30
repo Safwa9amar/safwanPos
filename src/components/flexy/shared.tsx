@@ -42,7 +42,7 @@ export function ErrorNote({ code, message }: { code?: string | null; message?: s
         {code === "insufficient_balance" && (
           <p className="text-muted-foreground">
             {user?.posRole === "owner" ? (
-              <Link href="/blink-cash" className="font-semibold text-primary underline-offset-2 hover:underline">
+              <Link href="/flexy/wallet" className="font-semibold text-primary underline-offset-2 hover:underline">
                 {t("flexy.error.topUpLink")}
               </Link>
             ) : (

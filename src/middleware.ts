@@ -30,6 +30,7 @@ const protectedRoutes: { path: string; roles: PosRole[] }[] = [
   // Account-wide (owner only) — listed before "/store" because "/stores" shares its prefix.
   { path: "/stores", roles: OWNER },
   { path: "/blink-cash", roles: OWNER },
+  { path: "/flexy/wallet", roles: OWNER },
   { path: "/earnings", roles: OWNER },
   { path: "/account", roles: OWNER },
   { path: "/dashboard", roles: ADMIN },

@@ -1,12 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { History, RefreshCw, Smartphone, Ticket, Wallet } from "lucide-react";
+import { History, Plus, RefreshCw, Smartphone, Ticket, Wallet } from "lucide-react";
 import { useCallback, useState } from "react";
 
 import { getFlexyBalance, type FlexyResult, type FlexyOverview } from "@/app/flexy/actions";
 import { LoadError, PageHeader } from "@/components/blink-cash/shared";
 import { Button } from "@/components/ui/button";
+import { useAuth } from "@/context/auth-context";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { useCurrency } from "@/hooks/use-currency";
 import { useTranslation } from "@/hooks/use-translation";
@@ -27,6 +28,7 @@ type View =
 export function FlexyPageClient({ result }: { result: FlexyResult<FlexyOverview> }) {
   const { t } = useTranslation();
   const { formatCurrency } = useCurrency();
+  const { user } = useAuth();
   const [balance, setBalance] = useState<FlexyBalance | null>(result.ok ? result.data.balance : null);
   const [view, setView] = useState<View>({ kind: "sell" });
   const [tab, setTab] = useState("flexy");
@@ -63,6 +65,14 @@ export function FlexyPageClient({ result }: { result: FlexyResult<FlexyOverview>
               <Ltr className="tabular-nums">{formatCurrency(balance.available)}</Ltr>
               <RefreshCw className="h-3.5 w-3.5 text-muted-foreground" aria-hidden />
             </button>
+            {user?.posRole === "owner" && (
+              <Button asChild size="sm">
+                <Link href="/flexy/wallet">
+                  <Plus className="me-1.5 h-4 w-4" aria-hidden />
+                  {t("flexy.wallet.topUp")}
+                </Link>
+              </Button>
+            )}
             <Button asChild variant="outline" size="sm">
               <Link href="/flexy/history">
                 <History className="me-1.5 h-4 w-4" aria-hidden />

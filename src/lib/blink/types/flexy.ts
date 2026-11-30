@@ -105,3 +105,60 @@ export type FlexyErrorCode =
   | "rate_limited"
   | "mode_inactive"
   | "order_failed";
+
+// ─── Flexy wallet (owner) — /pos/flexy/wallet/* ──────────────────────
+
+export type WalletMethodId = "edahabia" | "cib" | "card";
+
+export interface WalletTopupOptions {
+  min: number;
+  max: number;
+  quick_amounts: number[];
+  methods: { id: WalletMethodId; label: string; min_amount: number | null }[];
+}
+
+export interface WalletTopupQuote {
+  /** What the wallet receives. */
+  amount: number;
+  fees: number;
+  /** What the merchant pays (amount + fees). */
+  total: number;
+}
+
+export interface WalletTopupStart extends WalletTopupQuote {
+  payment_id: string;
+  checkout_url: string;
+}
+
+export type WalletPaymentStatus = "pending" | "paid" | "failed" | "canceled" | "expired";
+
+export interface WalletTopupStatus extends WalletTopupQuote {
+  payment_id: string;
+  status: WalletPaymentStatus;
+  method: string;
+  failure_reason: string | null;
+  created_at: string;
+  paid_at: string | null;
+  balance: number;
+}
+
+export interface WalletEntry {
+  id: string;
+  /** topup_online | adjustment | flexy_purchase | flexy_refund | deposit | withdrawal | reversal | opening_balance … */
+  kind: string;
+  /** Signed: + credit, - debit. */
+  amount: number;
+  balance_after: number;
+  /** adjustment: the staff's reason. */
+  memo: string | null;
+  created_at: string;
+  order: { kind: string; operator: string | null; phone: string | null; voucher_name: string | null } | null;
+}
+
+export interface WalletEntriesPage {
+  items: WalletEntry[];
+  total: number;
+  page: number;
+  limit: number;
+  balance: number;
+}

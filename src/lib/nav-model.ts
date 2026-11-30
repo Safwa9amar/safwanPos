@@ -99,6 +99,7 @@ export const NAV_AREAS: NavArea[] = [
     pages: [
       { href: "/flexy", labelKey: "sidebar.flexy", icon: Smartphone, roles: TILL, exact: true },
       { href: "/flexy/history", labelKey: "sidebar.flexy_history", icon: History, roles: TILL },
+      { href: "/flexy/wallet", labelKey: "sidebar.flexy_wallet", icon: Wallet, roles: OWNER },
     ],
   },
   {
