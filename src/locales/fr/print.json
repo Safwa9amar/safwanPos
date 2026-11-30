@@ -1,0 +1,17 @@
+{
+  "print.title": "Imprimante et papier",
+  "print.description": "Comment les tickets et documents s'impriment sur cet appareil. Ces réglages sont enregistrés sur cet appareil uniquement, car chaque caisse a sa propre imprimante.",
+  "print.paperLabel": "Papier du ticket",
+  "print.paper.80mm": "Rouleau 80 mm (par défaut)",
+  "print.paper.58mm": "Rouleau 58 mm",
+  "print.paper.A4": "Feuille A4",
+  "print.paper.A5": "Feuille A5",
+  "print.paperHint": "Les relevés et bons de commande s'impriment en A4 ou A5 ; les tickets de réparation sur rouleau.",
+  "print.autoPrint": "Imprimer automatiquement après chaque vente",
+  "print.autoPrintHint": "La fenêtre d'impression s'ouvre dès qu'une vente est terminée.",
+  "print.copies": "Exemplaires par ticket",
+  "print.copiesHint": "Tous les exemplaires sont envoyés dans une seule impression.",
+  "print.showLogo": "Afficher le logo du magasin",
+  "print.showFooter": "Afficher le message de remerciement",
+  "print.showFooterHint": "Le texte de fin défini dans les détails de la facture ci-dessus."
+}

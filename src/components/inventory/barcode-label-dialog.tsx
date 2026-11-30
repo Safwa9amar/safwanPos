@@ -13,8 +13,9 @@ import {
 import { Button } from "@/components/ui/button";
 import Barcode from "react-barcode";
 import { useCurrency } from "@/hooks/use-currency";
-import { useReactToPrint } from "react-to-print";
 import { useTranslation } from "react-i18next";
+import { LABEL_50x30, printDocument } from "@/lib/print";
+import { stickerBody } from "@/lib/print/templates/repair";
 import { Printer } from "lucide-react";
 
 /**
@@ -44,19 +45,30 @@ function BarcodeLabel({ product }: { product: PrintableProduct }) {
 }
 
 export function BarcodeLabelDialog({ product, onOpenChange }: BarcodeLabelDialogProps) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const { formatCurrency } = useCurrency();
   const labelRef = useRef<HTMLDivElement>(null);
 
-  const handlePrint = useReactToPrint({
-    contentRef: labelRef,
-    pageStyle: `@page { size: auto; margin: 5mm; } @media print { body { -webkit-print-color-adjust: exact; } }`,
-  });
+  /** Prints the product as a 50 x 30 mm sticker through the shared pipeline. */
+  const handlePrint = () => {
+    if (!product) return;
+    printDocument({
+      body: stickerBody({
+        headline: formatCurrency(product.price),
+        barcodeSvg: labelRef.current?.querySelector("svg")?.outerHTML ?? "",
+        lines: [product.name],
+      }),
+      paper: LABEL_50x30,
+      lang: i18n.language,
+      title: `${t("inventory.printBarcode")} — ${product.name}`,
+    }).catch((e) => console.error("Failed to print the label:", e));
+  };
 
   const isOpen = !!product;
 
   return (
     <Dialog open={isOpen} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-xs printable-area">
+      <DialogContent className="sm:max-w-xs">
         <DialogHeader>
           <DialogTitle>{t("inventory.printBarcode")}</DialogTitle>
         </DialogHeader>
@@ -67,7 +79,7 @@ export function BarcodeLabelDialog({ product, onOpenChange }: BarcodeLabelDialog
           <Button variant="outline" onClick={() => onOpenChange(false)}>
             {t("history.close")}
           </Button>
-          <Button onClick={() => handlePrint()}>
+          <Button onClick={handlePrint}>
             <Printer className="me-2 h-4 w-4" />
             {t("receipt.printButton")}
           </Button>

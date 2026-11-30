@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { format } from "date-fns";
-import { ArrowLeft, Printer } from "lucide-react";
+import { ArrowLeft, Download, Printer } from "lucide-react";
+import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -12,6 +13,9 @@ import type { CustomerWithDetails, StatementDto } from "@/lib/blink/types/custom
 import { ageCustomerDebt } from "@/lib/debt-aging";
 import { cn } from "@/lib/utils";
 import { formatTicket, repairCreditAsCharge } from "@/lib/repairs";
+import { downloadPdf, loadPrintSettings, printDocument, sheetPaperFor } from "@/lib/print";
+import { statementBody, type StatementModel } from "@/lib/print/templates/statement";
+import type { TFn } from "@/lib/print/templates/types";
 
 interface CustomerStatementProps {
   customer: CustomerWithDetails;
@@ -23,8 +27,9 @@ interface CustomerStatementProps {
 }
 
 export function CustomerStatement({ customer, statement, from, to }: CustomerStatementProps) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { formatCurrency } = useCurrency();
+  const [isExporting, setIsExporting] = useState(false);
   const now = new Date();
   const shop = statement.shop;
 
@@ -63,6 +68,66 @@ export function CustomerStatement({ customer, statement, from, to }: CustomerSta
     now
   );
 
+  /** The statement as the print pipeline lays it out (A4/A5, never a till roll). */
+  const buildRequest = () => {
+    const settings = loadPrintSettings();
+    const fmtDate = (d: Date) => format(d, "dd/MM/yyyy");
+    const model: StatementModel = {
+      t: t as unknown as TFn,
+      shop: { name: shop.name, address: shop.address ?? null, phone: shop.phone ?? null, email: shop.email ?? null, logo: shop.logo ?? null },
+      showLogo: settings.showLogo,
+      dateText: format(now, "PPP"),
+      rangeText: from || to ? `${from ? fmtDate(new Date(`${from}T00:00:00`)) : "…"} – ${to ? fmtDate(new Date(`${to}T00:00:00`)) : "…"}` : null,
+      customer: { name: customer.name, phone: customer.phone ?? null, address: customer.address ?? null },
+      balanceDue: formatCurrency(Math.max(0, customer.balance)),
+      overdueText: aging.overdueAmount > 0 ? t("debts.overdueAmount", { amount: formatCurrency(aging.overdueAmount) }) : null,
+      opening: formatCurrency(opening),
+      lines: lines.map((l) => ({
+        date: fmtDate(l.date),
+        description: l.description,
+        charge: l.charge ? formatCurrency(l.charge) : "",
+        credit: l.credit ? formatCurrency(l.credit) : "",
+        balance: formatCurrency(l.balance),
+      })),
+      closing:
+        from || to
+          ? { charge: formatCurrency(statement.total_charges), credit: formatCurrency(statement.total_credits), balance: formatCurrency(statement.closing_balance) }
+          : null,
+      unpaid: aging.entries.map((entry) => ({
+        description: !entry.saleId
+          ? t("debts.openingBalance")
+          : repairById.has(entry.saleId)
+            ? `${t("repairs.repair")} ${formatTicket(repairById.get(entry.saleId)!.ticketNumber)}`
+            : `${t("customers.sale")} #${saleById.get(entry.saleId)?.receiptNo ?? ""}`,
+        date: fmtDate(entry.date),
+        due: `${t("debts.dueOn", { date: fmtDate(entry.dueDate) })}${entry.overdue ? ` · ${t("debts.overdue")}` : ""}`,
+        amount: formatCurrency(entry.amount),
+        overdue: entry.overdue,
+      })),
+    };
+    return {
+      body: statementBody(model),
+      paper: sheetPaperFor(settings.paper),
+      lang: i18n.language,
+      title: `${t("debts.statementTitle")} — ${customer.name}`,
+    };
+  };
+
+  const handlePrint = () => {
+    printDocument(buildRequest()).catch((e) => console.error("Failed to print the statement:", e));
+  };
+
+  const handlePdf = async () => {
+    setIsExporting(true);
+    try {
+      await downloadPdf({ ...buildRequest(), filename: `Statement-${customer.name}.pdf` });
+    } catch (e) {
+      console.error("Failed to build the statement PDF:", e);
+    } finally {
+      setIsExporting(false);
+    }
+  };
+
   return (
     <div className="min-h-screen bg-muted/40 print:bg-white py-6 print:py-0">
       <div className="mx-auto mb-4 flex max-w-3xl justify-between px-4 print:hidden">
@@ -72,10 +137,16 @@ export function CustomerStatement({ customer, statement, from, to }: CustomerSta
             {customer.name}
           </Link>
         </Button>
-        <Button onClick={() => window.print()}>
-          <Printer className="me-2 h-4 w-4" />
-          {t("debts.print")}
-        </Button>
+        <div className="flex gap-2">
+          <Button variant="outline" onClick={handlePdf} disabled={isExporting}>
+            <Download className="me-2 h-4 w-4" />
+            {t("receipt.downloadPdfButton")}
+          </Button>
+          <Button onClick={handlePrint}>
+            <Printer className="me-2 h-4 w-4" />
+            {t("debts.print")}
+          </Button>
+        </div>
       </div>
 
       <form method="get" className="mx-auto mb-4 flex max-w-3xl flex-wrap items-end gap-3 px-4 print:hidden">

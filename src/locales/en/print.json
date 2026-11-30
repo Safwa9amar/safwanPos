@@ -1,0 +1,17 @@
+{
+  "print.title": "Printer & paper",
+  "print.description": "How receipts and documents print on this device. These settings are saved on this device only, since each till has its own printer.",
+  "print.paperLabel": "Receipt paper",
+  "print.paper.80mm": "80 mm roll (default)",
+  "print.paper.58mm": "58 mm roll",
+  "print.paper.A4": "A4 sheet",
+  "print.paper.A5": "A5 sheet",
+  "print.paperHint": "Statements and purchase orders print on A4 or A5; repair tickets print on a roll.",
+  "print.autoPrint": "Print automatically after each sale",
+  "print.autoPrintHint": "The print dialog opens as soon as a sale is completed.",
+  "print.copies": "Copies per receipt",
+  "print.copiesHint": "All copies are sent as one print job.",
+  "print.showLogo": "Show the shop logo",
+  "print.showFooter": "Show the thank-you line",
+  "print.showFooterHint": "The closing text set in the invoice details above."
+}

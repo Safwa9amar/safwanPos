@@ -1,15 +1,17 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useRef, useState } from "react";
 import Link from "next/link";
 import Barcode from "react-barcode";
 import { format } from "date-fns";
-import { ArrowLeft, Printer } from "lucide-react";
+import { ArrowLeft, Download, Printer } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { useTranslation } from "@/hooks/use-translation";
 import { useCurrency } from "@/hooks/use-currency";
-import { applyReceiptPageSize, clearReceiptPageSize, RECEIPT_WIDTH_MM } from "@/lib/receipt-print";
+import { LABEL_50x30, downloadPdf, loadPrintSettings, printDocument, rollPaperFor } from "@/lib/print";
+import { repairTicketBody, stickerBody } from "@/lib/print/templates/repair";
+import type { TFn } from "@/lib/print/templates/types";
 import { formatTicket } from "@/lib/repairs";
 import { sumMoney } from "@/lib/money";
 import { cn } from "@/lib/utils";
@@ -32,32 +34,87 @@ const LABEL_WIDTH_MM = 50;
 const LABEL_HEIGHT_MM = 30;
 
 export function RepairPrint({ job, shop, mode }: RepairPrintProps) {
-  const { t } = useTranslation();
-  const ticketRef = useRef<HTMLDivElement>(null);
+  const { t, i18n } = useTranslation();
+  const { formatCurrency } = useCurrency();
+  const pageRef = useRef<HTMLDivElement>(null);
+  const [isExporting, setIsExporting] = useState(false);
   const ticket = formatTicket(job.ticketNumber);
 
-  // The 80mm rule is injected only while printing the ticket, and removed
-  // afterwards so it can never leak onto the label's sticker size.
-  useEffect(() => {
-    const clear = () => clearReceiptPageSize();
-    window.addEventListener("afterprint", clear);
-    return () => {
-      window.removeEventListener("afterprint", clear);
-      clearReceiptPageSize();
+  /** The barcode the preview already drew, reused so print and screen match. */
+  const barcodeSvg = () => pageRef.current?.querySelector<SVGElement>("[data-pd-barcode] svg")?.outerHTML ?? "";
+
+  const buildRequest = () => {
+    const settings = loadPrintSettings();
+    const lang = i18n.language;
+    if (mode === "label") {
+      return {
+        body: stickerBody({
+          headline: ticket,
+          headlineEnd: job.boxNumber !== null ? `#${job.boxNumber}` : undefined,
+          barcodeSvg: barcodeSvg(),
+          lines: [job.customerName, job.customerPhone, job.deviceModel],
+        }),
+        paper: LABEL_50x30,
+        lang,
+        title: `${t("repairPrint.label")} ${ticket}`,
+      };
+    }
+    const deposit = sumMoney(job.payments.filter((p) => p.kind === "DEPOSIT").map((p) => p.amount));
+    const dt = (d: Date | string) => format(new Date(d), "dd/MM/yyyy HH:mm");
+    return {
+      body: repairTicketBody({
+        t: t as unknown as TFn,
+        shop,
+        showLogo: settings.showLogo,
+        showFooter: settings.showFooter,
+        ticket,
+        barcodeSvg: barcodeSvg(),
+        receivedAt: dt(job.createdAt),
+        boxNumber: job.boxNumber,
+        customerName: job.customerName,
+        customerPhone: job.customerPhone,
+        deviceModel: job.deviceModel,
+        imei: job.imei,
+        reportedProblem: job.reportedProblem,
+        deviceCondition: job.deviceCondition,
+        accessories: job.accessories,
+        estimate: job.estimatedCost !== null ? formatCurrency(job.estimatedCost) : null,
+        deposit: deposit > 0 ? formatCurrency(deposit) : null,
+        warranty: job.warrantyDays > 0 ? t("repairPrint.warrantyDays", { count: job.warrantyDays }) : t("repairPrint.noWarranty"),
+        collected:
+          job.status === "COLLECTED"
+            ? {
+                on: job.collectedAt ? dt(job.collectedAt) : null,
+                total: formatCurrency(job.totals.total),
+                paid: formatCurrency(job.totals.paid),
+                onAccount: job.totals.credit > 0 ? formatCurrency(job.totals.credit) : null,
+                warrantyUntil: job.warranty.until ? format(job.warranty.until, "dd/MM/yyyy") : null,
+              }
+            : null,
+      }),
+      paper: rollPaperFor(settings.paper),
+      lang,
+      title: `${t("repairPrint.repairTicket")} ${ticket}`,
     };
-  }, []);
+  };
 
   const handlePrint = () => {
-    if (mode === "ticket") applyReceiptPageSize(ticketRef.current);
-    else clearReceiptPageSize();
-    window.print();
+    printDocument({ ...buildRequest(), copies: 1 }).catch((e) => console.error("Failed to print:", e));
+  };
+
+  const handlePdf = async () => {
+    setIsExporting(true);
+    try {
+      await downloadPdf({ ...buildRequest(), filename: `${mode === "label" ? "Label" : "Ticket"}-${ticket}.pdf` });
+    } catch (e) {
+      console.error("Failed to build the PDF:", e);
+    } finally {
+      setIsExporting(false);
+    }
   };
 
   return (
-    <div className="min-h-screen bg-muted/40 py-6 print:bg-white print:py-0">
-      {mode === "label" && (
-        <style>{`@page { size: ${LABEL_WIDTH_MM}mm ${LABEL_HEIGHT_MM}mm; margin: 0; }`}</style>
-      )}
+    <div ref={pageRef} className="min-h-screen bg-muted/40 py-6">
 
       <div className="mx-auto mb-4 flex max-w-md flex-wrap items-center justify-between gap-2 px-4 print:hidden">
         <Button variant="outline" asChild>
@@ -74,14 +131,20 @@ export function RepairPrint({ job, shop, mode }: RepairPrintProps) {
             <Link href={`/repairs/${job.id}/print?type=label`} replace>{t("repairPrint.label")}</Link>
           </Button>
         </div>
-        <Button onClick={handlePrint}>
-          <Printer className="me-2 h-4 w-4" />
-          {t("repairPrint.print")}
-        </Button>
+        <div className="flex gap-2">
+          <Button variant="outline" onClick={handlePdf} disabled={isExporting}>
+            <Download className="me-2 h-4 w-4" />
+            {t("receipt.downloadPdfButton")}
+          </Button>
+          <Button onClick={handlePrint}>
+            <Printer className="me-2 h-4 w-4" />
+            {t("repairPrint.print")}
+          </Button>
+        </div>
       </div>
 
       {mode === "ticket" ? (
-        <Ticket job={job} shop={shop} ticket={ticket} containerRef={ticketRef} />
+        <Ticket job={job} shop={shop} ticket={ticket} />
       ) : (
         <Label job={job} ticket={ticket} />
       )}
@@ -93,13 +156,10 @@ function Ticket({
   job,
   shop,
   ticket,
-  containerRef,
 }: {
   job: RepairJobDetail;
   shop: RepairPrintProps["shop"];
   ticket: string;
-  /** Named so because React 18 does not pass `ref` through as a prop. */
-  containerRef: React.Ref<HTMLDivElement>;
 }) {
   const { t } = useTranslation();
   const { formatCurrency } = useCurrency();
@@ -108,9 +168,8 @@ function Ticket({
 
   return (
     <div
-      ref={containerRef}
       className="mx-auto bg-white p-3 font-mono text-[11px] leading-snug text-black shadow print:p-0 print:shadow-none"
-      style={{ width: `${RECEIPT_WIDTH_MM}mm` }}
+      style={{ width: "80mm" }}
     >
       <div className="text-center">
         {shop?.logoUrl && (
@@ -125,7 +184,7 @@ function Ticket({
       <Divider />
       <p className="text-center text-[10px] uppercase">{t("repairPrint.repairTicket")}</p>
       <p className="text-center text-2xl font-bold tracking-wide">{ticket}</p>
-      <div className="flex justify-center">
+      <div className="flex justify-center" data-pd-barcode>
         <Barcode value={ticket} format="CODE128" height={36} width={1.4} fontSize={0} margin={2} displayValue={false} />
       </div>
       <Row label={t("repairPrint.received")} value={format(new Date(job.createdAt), "dd/MM/yyyy HH:mm")} />
@@ -187,7 +246,7 @@ function Label({ job, ticket }: { job: RepairJobDetail; ticket: string }) {
         <span className="text-[13px] font-bold">{ticket}</span>
         {job.boxNumber !== null && <span className="text-[10px] font-bold">#{job.boxNumber}</span>}
       </div>
-      <div className="-my-[0.5mm] flex justify-center">
+      <div className="-my-[0.5mm] flex justify-center" data-pd-barcode>
         <Barcode value={ticket} format="CODE128" height={22} width={1.1} margin={0} displayValue={false} />
       </div>
       <p className="truncate text-[8px] font-semibold">{job.customerName}</p>

@@ -23,6 +23,7 @@ import ridersNSEN from '@/locales/en/riders.json';
 import moneyNSEN from '@/locales/en/money.json';
 import accountNSEN from '@/locales/en/account.json';
 import pricingNSEN from '@/locales/en/pricing.json';
+import printNSEN from '@/locales/en/print.json';
 import posEN from '@/locales/en/pos.json';
 import purchasesEN from '@/locales/en/purchases.json';
 import repairPrintEN from '@/locales/en/repair-print.json';
@@ -55,6 +56,7 @@ import ridersNSFR from '@/locales/fr/riders.json';
 import moneyNSFR from '@/locales/fr/money.json';
 import accountNSFR from '@/locales/fr/account.json';
 import pricingNSFR from '@/locales/fr/pricing.json';
+import printNSFR from '@/locales/fr/print.json';
 import posFR from '@/locales/fr/pos.json';
 import purchasesFR from '@/locales/fr/purchases.json';
 import repairPrintFR from '@/locales/fr/repair-print.json';
@@ -87,6 +89,7 @@ import ridersNSAR from '@/locales/ar/riders.json';
 import moneyNSAR from '@/locales/ar/money.json';
 import accountNSAR from '@/locales/ar/account.json';
 import pricingNSAR from '@/locales/ar/pricing.json';
+import printNSAR from '@/locales/ar/print.json';
 import posAR from '@/locales/ar/pos.json';
 import purchasesAR from '@/locales/ar/purchases.json';
 import repairPrintAR from '@/locales/ar/repair-print.json';
@@ -122,6 +125,7 @@ const resources = {
       ...accountNSEN,
       ...pricingNSEN,
       ...posEN,
+      ...printNSEN,
       ...purchasesEN,
       ...repairPrintEN,
       ...repairPurchasesEN,
@@ -156,6 +160,7 @@ const resources = {
       ...accountNSFR,
       ...pricingNSFR,
       ...posFR,
+      ...printNSFR,
       ...purchasesFR,
       ...repairPrintFR,
       ...repairPurchasesFR,
@@ -190,6 +195,7 @@ const resources = {
       ...accountNSAR,
       ...pricingNSAR,
       ...posAR,
+      ...printNSAR,
       ...purchasesAR,
       ...repairPrintAR,
       ...repairPurchasesAR,

@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useState, useRef } from 'react';
+import { useState } from 'react';
 import type { PurchaseOrder, PurchaseOrderItem, SupplierCredit, SupplierPayment } from "@/lib/blink/types/suppliers";
 import { useTranslation } from "react-i18next";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "../ui/card";
@@ -12,7 +12,9 @@ import { useCurrency } from '@/hooks/use-currency';
 import { Truck, HandCoins, DollarSign, Printer, MoreVertical, Pencil, Trash2 } from 'lucide-react';
 import { ReceiveStockDialog } from './receive-stock-dialog';
 import { format } from 'date-fns';
-import { useReactToPrint } from 'react-to-print';
+import { loadPrintSettings, printDocument, sheetPaperFor } from '@/lib/print';
+import { purchaseOrderBody } from '@/lib/print/templates/purchase-order';
+import type { TFn } from '@/lib/print/templates/types';
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator } from '../ui/dropdown-menu';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '../ui/alert-dialog';
 import { deletePurchaseOrder } from '@/app/suppliers/actions';
@@ -36,7 +38,7 @@ interface PurchaseOrderListProps {
 }
 
 export function PurchaseOrderList({ purchaseOrders, onEditPayment, onEditCredit }: PurchaseOrderListProps) {
-    const { t } = useTranslation();
+    const { t, i18n } = useTranslation();
     const router = useRouter();
     const { toast } = useToast();
     // /suppliers/<id>?po=<id>: scroll to that purchase order and highlight it
@@ -53,10 +55,33 @@ export function PurchaseOrderList({ purchaseOrders, onEditPayment, onEditCredit 
     const [isDeleting, setIsDeleting] = useState(false);
     const [selectedPo, setSelectedPo] = useState<PurchaseOrderWithItems | null>(null);
     
-    const printRef = useRef(null);
-    const handlePrint = useReactToPrint({
-      contentRef: printRef,
-    });
+    /** Prints one purchase order as an A4/A5 sheet through the shared pipeline. */
+    const handlePrint = (po: PurchaseOrderWithItems) => {
+      const settings = loadPrintSettings();
+      const day = (d: Date | string) => format(new Date(d), 'PPP');
+      printDocument({
+        body: purchaseOrderBody({
+          t: t as unknown as TFn,
+          shop: null,
+          showLogo: settings.showLogo,
+          orderNo: shortId(po.id),
+          orderDate: day(po.orderDate),
+          expectedDate: po.expectedDeliveryDate ? day(po.expectedDeliveryDate) : null,
+          status: t(`po.statuses.${po.status}` as any),
+          notes: po.notes,
+          items: po.items.map((i) => ({
+            name: i.product.name,
+            quantity: String(i.quantity),
+            cost: formatCurrency(i.costPrice),
+            total: formatCurrency(i.costPrice * i.quantity),
+          })),
+          totalCost: formatCurrency(po.totalCost),
+        }),
+        paper: sheetPaperFor(settings.paper),
+        lang: i18n.language,
+        title: `${t('po.order')} #${shortId(po.id)}`,
+      }).catch((e) => console.error('Failed to print the purchase order:', e));
+    };
 
 
     const handleDeleteClick = (po: PurchaseOrderWithItems) => {
@@ -116,7 +141,7 @@ export function PurchaseOrderList({ purchaseOrders, onEditPayment, onEditCredit 
     return (
         <div className="space-y-4">
             {purchaseOrders.map((entry, index) => (
-                <Card key={index} ref={printRef} id={entry.type === 'purchase' ? `po-${entry.data.id}` : undefined} className={entry.type === 'purchase' && entry.data.id === flashPo ? 'ring-2 ring-primary' : undefined}>
+                <Card key={index} id={entry.type === 'purchase' ? `po-${entry.data.id}` : undefined} className={entry.type === 'purchase' && entry.data.id === flashPo ? 'ring-2 ring-primary' : undefined}>
                     <CardHeader>
                         <div className="flex justify-between items-start">
                             <div className="flex items-center gap-3">
@@ -141,7 +166,7 @@ export function PurchaseOrderList({ purchaseOrders, onEditPayment, onEditCredit 
                                     <DropdownMenuContent>
                                         {entry.type === 'purchase' && (
                                             <>
-                                                <DropdownMenuItem onSelect={() => handlePrint()}>
+                                                <DropdownMenuItem onSelect={() => handlePrint(entry.data)}>
                                                     <Printer className="me-2 h-4 w-4" /> {t('actions.print')}
                                                 </DropdownMenuItem>
                                                 <DropdownMenuItem 

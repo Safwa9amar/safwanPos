@@ -3,6 +3,7 @@
 import type { CompanyProfile } from "@/lib/blink/types/settings";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { InvoiceSettingsForm } from "./invoice-settings-form";
+import { PrinterSettings } from "./printer-settings";
 import { useTranslation } from "@/hooks/use-translation";
 
 interface InvoiceSettingsClientProps {
@@ -25,6 +26,7 @@ export function InvoiceSettingsClient({ initialProfile }: InvoiceSettingsClientP
           <InvoiceSettingsForm initialProfile={initialProfile} />
         </CardContent>
       </Card>
+      <PrinterSettings />
     </div>
   );
 }

@@ -16,6 +16,7 @@ import { completeSale } from '@/app/pos/actions';
 import { Receipt } from './receipt';
 import { Loader2, Scan, PackageSearch, Search, X, PlusCircle } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { usePrintSettings } from '@/lib/print';
 import { Sale, ProductWithCategory } from '@/types';
 import { ProductGrid } from './product-grid';
 import { PackGrid } from './pack-grid';
@@ -36,6 +37,7 @@ export function PosPageClient({ initialProducts, categories, customers, packs = 
   const cart = useMultiCart();
   const { toast } = useToast();
   const { t } = useTranslation("translation");
+  const { settings: printSettings } = usePrintSettings();
   const { formatCurrency } = useCurrency();
   const [barcode, setBarcode] = useState('');
   const [isSearching, setIsSearching] = useState(false);
@@ -266,7 +268,7 @@ export function PosPageClient({ initialProducts, categories, customers, packs = 
 
 
   if (showReceipt && lastSale) {
-    return <Receipt sale={lastSale} onDone={() => {
+    return <Receipt sale={lastSale} autoPrint={printSettings.autoPrint} onDone={() => {
         setShowReceipt(false);
         setLastSale(null);
         focusBarcode();
