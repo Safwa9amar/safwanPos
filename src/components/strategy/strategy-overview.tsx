@@ -182,9 +182,9 @@ function ActionPlan({ actions, onGoal, className }: { actions: StrategyAction[];
                 {t(`strategy.${PRIORITY_KEY[a.priority]}`)}
               </span>
               <div className="min-w-0 flex-1">
-                <p className="font-medium">{a.title}</p>
-                <p className="text-sm text-muted-foreground">{a.detail}</p>
-                <p className="mt-1 text-xs font-medium text-success">{a.impact}</p>
+                <p className="font-medium"><bdi>{a.title}</bdi></p>
+                <p className="text-sm text-muted-foreground"><bdi>{a.detail}</bdi></p>
+                <p className="mt-1 text-xs font-medium text-success"><bdi>{a.impact}</bdi></p>
               </div>
               {"href" in target ? (
                 <Button size="sm" variant="outline" asChild>
@@ -238,7 +238,7 @@ function WeeklyGoalCard({ wg, onEdit, money }: { wg: StrategyData["weekly_goal"]
         ) : (
           <p className="text-sm text-muted-foreground">{t("strategy.goal_unset_sub")}</p>
         )}
-        <div className="h-36">
+        <div dir="ltr" className="h-36">
           <ResponsiveContainer width="100%" height="100%">
             <BarChart data={wg.days} margin={{ top: 4, right: 4, left: 4, bottom: 0 }}>
               <XAxis dataKey="label" tickLine={false} axisLine={false} fontSize={11} />
@@ -300,8 +300,8 @@ function Pricing({ rows, money }: { rows: StrategyData["pricing"]; money: (n: nu
                       <div className="flex items-center gap-3">
                         {r.image && <img src={r.image} alt="" className="h-9 w-9 rounded-md object-cover" />}
                         <div>
-                          <p className="font-medium">{r.title}</p>
-                          <p className="text-xs text-muted-foreground">{r.reason}</p>
+                          <p className="font-medium"><bdi>{r.title}</bdi></p>
+                          <p className="text-xs text-muted-foreground"><bdi>{r.reason}</bdi></p>
                         </div>
                       </div>
                     </TableCell>
@@ -313,7 +313,7 @@ function Pricing({ rows, money }: { rows: StrategyData["pricing"]; money: (n: nu
                         {money(r.suggested_price)}
                       </span>
                     </TableCell>
-                    <TableCell className="text-sm text-success">{r.impact}</TableCell>
+                    <TableCell className="text-sm text-success"><bdi>{r.impact}</bdi></TableCell>
                     <TableCell>
                       <Button size="sm" variant="outline" asChild>
                         <Link href="/inventory">{t("strategy.review_pricing")}</Link>
@@ -345,9 +345,9 @@ function Promotions({ items }: { items: StrategyData["promotions"] }) {
             <div className="flex items-start justify-between gap-2">
               <div>
                 <Badge variant="secondary" className="mb-1">{t(`strategy.${PROMO_KEY[p.kind] ?? "promo_other"}` as never)}</Badge>
-                <p className="font-medium">{p.title}</p>
-                <p className="text-sm text-muted-foreground">{p.detail}</p>
-                <p className="mt-1 text-xs font-medium text-success">{p.impact}</p>
+                <p className="font-medium"><bdi>{p.title}</bdi></p>
+                <p className="text-sm text-muted-foreground"><bdi>{p.detail}</bdi></p>
+                <p className="mt-1 text-xs font-medium text-success"><bdi>{p.impact}</bdi></p>
               </div>
               <Button size="sm" variant="outline" asChild>
                 <Link href="/packs">
@@ -389,7 +389,7 @@ function Benchmark({ data, money }: { data: StrategyData; money: (n: number) => 
           <Empty title={t("strategy.bench_empty_title")} sub={t("strategy.bench_empty")} />
         ) : (
           <>
-            <div className="h-64">
+            <div dir="ltr" className="h-64">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={chart} layout="vertical" margin={{ left: 8, right: 8 }}>
                   <CartesianGrid horizontal={false} strokeDasharray="3 3" stroke="hsl(var(--border))" />
@@ -438,7 +438,7 @@ function MissedDemand({ items }: { items: StrategyData["missed_demand"] }) {
           <div key={m.library_product_id} className="flex items-center gap-3 rounded-lg border p-3">
             {m.image && <img src={m.image} alt="" className="h-10 w-10 rounded-md object-cover" />}
             <div className="min-w-0 flex-1">
-              <p className="truncate font-medium">{m.title}</p>
+              <p className="truncate font-medium"><bdi>{m.title}</bdi></p>
               <p className="text-xs text-muted-foreground">
                 {m.reason === "out_of_stock" ? t("strategy.oos_line") : t("strategy.missed_sub", { count: m.stores_stocking })}
               </p>
@@ -497,12 +497,12 @@ function Reputation({ data }: { data: StrategyData }) {
                 {r.reviews.slice(0, 4).map((rv) => (
                   <div key={rv.order_id} className="rounded-lg border p-3 text-sm">
                     <div className="flex items-center justify-between">
-                      <span className="font-medium">{rv.customer_name}</span>
+                      <span className="font-medium"><bdi>{rv.customer_name}</bdi></span>
                       <span className="flex items-center gap-1">{rv.rating}<Star className="h-3 w-3 fill-warning text-warning" /></span>
                     </div>
-                    <p className="text-muted-foreground">{rv.review || t("strategy.no_comment")}</p>
+                    <p dir="auto" className="text-start text-muted-foreground">{rv.review || t("strategy.no_comment")}</p>
                     {rv.reply ? (
-                      <p className="mt-1 text-xs"><span className="font-medium">{t("strategy.your_reply")}: </span>{rv.reply}</p>
+                      <p className="mt-1 text-xs"><span className="font-medium">{t("strategy.your_reply")}: </span><bdi>{rv.reply}</bdi></p>
                     ) : (
                       rv.rating <= 3 && <Badge variant="secondary" className="mt-1">{t("strategy.needs_reply")}</Badge>
                     )}

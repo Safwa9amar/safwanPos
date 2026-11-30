@@ -9,10 +9,10 @@ const hrefs = (role: Parameters<typeof navForRole>[0], area: string) =>
 
 describe("navForRole", () => {
   it("gives the owner all six areas", () => {
-    expect(ids("owner")).toEqual(["sell", "catalog", "customers", "repairs", "money", "store"]);
+    expect(ids("owner")).toEqual(["sell", "online", "catalog", "customers", "repairs", "money", "store"]);
   });
   it("hides owner-only pages and empty areas from a cashier", () => {
-    expect(ids("cashier")).toEqual(["sell", "catalog", "customers"]);
+    expect(ids("cashier")).toEqual(["sell", "online", "catalog", "customers"]);
     expect(hrefs("cashier", "catalog")).not.toContain("/packs");
     expect(hrefs("cashier", "sell")).not.toContain("/reports/history");
   });
@@ -30,6 +30,17 @@ describe("navForRole", () => {
     expect(navForRole("owner").map((a) => a.id)).not.toContain("repairs");
     expect(navForRole("repair").map((a) => a.id)).not.toContain("repairs");
   });
+  it("groups everything about online orders in one area", () => {
+    expect(hrefs("owner", "online")).toEqual(["/orders", "/store/riders", "/store?tab=delivery", "/store/customers"]);
+    expect(hrefs("cashier", "online")).toEqual(["/orders"]);
+    expect(hrefs("owner", "sell")).not.toContain("/orders");
+  });
+  it("offers Backup & restore to the owner only", () => {
+    expect(hrefs("owner", "store")).toContain("/settings/backup");
+    for (const r of ["manager", "cashier", "repair"] as const) {
+      expect(navForRole(r).flatMap((a) => a.pages.map((p) => p.href))).not.toContain("/settings/backup");
+    }
+  });
   it("returns nothing without a role", () => {
     expect(navForRole(undefined)).toEqual([]);
   });
@@ -39,7 +50,7 @@ describe("activeLocation", () => {
   const areas = navForRole("owner", WITH_REPAIRS);
   it.each([
     ["/pos", "sell", "/pos"],
-    ["/orders/123", "sell", "/orders"],
+    ["/orders/123", "online", "/orders"],
     ["/purchases", "catalog", "/suppliers"],
     ["/suppliers/new-purchase-order", "catalog", "/suppliers"],
     ["/repairs/stats", "repairs", "/repairs/stats"],
@@ -52,8 +63,8 @@ describe("activeLocation", () => {
     ["/stores", "store", "/stores"],
     ["/stores/new", "store", "/stores"],
     ["/store", "store", "/store"],
-    ["/store/riders/abc", "store", "/store/riders"],
-    ["/store/customers", "store", "/store/customers"],
+    ["/store/riders/abc", "online", "/store/riders"],
+    ["/store/customers", "online", "/store/customers"],
     ["/blink-cash/pay", "money", "/blink-cash"],
     ["/pricing/p1", "catalog", "/pricing"],
   ])("%s -> %s %s", (path, area, href) => {

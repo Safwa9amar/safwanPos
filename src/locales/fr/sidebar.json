@@ -63,5 +63,8 @@
     "sidebar.store_dashboard": "Tableau de bord boutique",
     "sidebar.riders": "Livreurs",
     "sidebar.private_customers": "Clients privés",
-    "sidebar.inbox_see_all_todo": "Tout voir"
+    "sidebar.inbox_see_all_todo": "Tout voir",
+    "sidebar.area.online": "Commandes en ligne",
+    "sidebar.delivery_settings": "Paramètres de livraison",
+    "sidebar.backup": "Sauvegarde et restauration"
 }

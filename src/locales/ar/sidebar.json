@@ -63,5 +63,8 @@
     "sidebar.store_dashboard": "لوحة تحكم المتجر",
     "sidebar.riders": "السائقون",
     "sidebar.private_customers": "الزبائن الخاصون",
-    "sidebar.inbox_see_all_todo": "عرض الكل"
+    "sidebar.inbox_see_all_todo": "عرض الكل",
+    "sidebar.area.online": "الطلبات عبر الإنترنت",
+    "sidebar.delivery_settings": "إعدادات التوصيل",
+    "sidebar.backup": "النسخ الاحتياطي والاستعادة"
 }

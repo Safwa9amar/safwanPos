@@ -10,7 +10,9 @@ import {
   Coins,
   CreditCard,
   Boxes,
+  DatabaseBackup,
   ChartColumn,
+  Globe,
   HandCoins,
   History,
   Landmark,
@@ -26,6 +28,7 @@ import {
   ShoppingBag,
   ShoppingCart,
   Tags,
+  Timer,
   Store,
   Truck,
   UserCheck,
@@ -58,7 +61,7 @@ export interface NavPage {
   counter?: NavCounter;
 }
 
-export type NavAreaId = "sell" | "catalog" | "customers" | "repairs" | "money" | "store";
+export type NavAreaId = "sell" | "online" | "catalog" | "customers" | "repairs" | "money" | "store";
 export interface NavArea {
   id: NavAreaId;
   labelKey: string;
@@ -77,12 +80,24 @@ export const NAV_AREAS: NavArea[] = [
     id: "sell",
     labelKey: "sidebar.area.sell",
     icon: ShoppingBag,
-    counter: { key: "orders_pending", tone: "red" },
     pages: [
       { href: "/pos", labelKey: "sidebar.pos_screen", icon: ShoppingCart, roles: ALL, exact: true },
       { href: "/home", labelKey: "sidebar.dashboard", icon: LayoutGrid, roles: ALL, exact: true },
-      { href: "/orders", labelKey: "sidebar.orders", icon: PackageCheck, roles: ALL, counter: { key: "orders_pending", tone: "red" } },
       { href: "/reports/history", labelKey: "sidebar.sales_history", icon: History, roles: ADMIN_REPAIR },
+    ],
+  },
+  {
+    // Everything about Blink online orders: the orders, who delivers them, the
+    // delivery terms, and who may order from a private store.
+    id: "online",
+    labelKey: "sidebar.area.online",
+    icon: Globe,
+    counter: { key: "orders_pending", tone: "red" },
+    pages: [
+      { href: "/orders", labelKey: "sidebar.orders", icon: PackageCheck, roles: ALL, counter: { key: "orders_pending", tone: "red" } },
+      { href: "/store/riders", labelKey: "sidebar.riders", icon: Bike, roles: ADMIN },
+      { href: "/store?tab=delivery", labelKey: "sidebar.delivery_settings", icon: Timer, roles: ADMIN },
+      { href: "/store/customers", labelKey: "sidebar.private_customers", icon: UserCheck, roles: ADMIN },
     ],
   },
   {
@@ -140,11 +155,10 @@ export const NAV_AREAS: NavArea[] = [
       { href: "/stores", labelKey: "sidebar.my_stores", icon: Building2, roles: OWNER },
       { href: "/dashboard", labelKey: "sidebar.store_dashboard", icon: LineChart, roles: ADMIN },
       { href: "/store", labelKey: "sidebar.store_settings", icon: Store, roles: ADMIN },
-      { href: "/store/riders", labelKey: "sidebar.riders", icon: Bike, roles: ADMIN },
-      { href: "/store/customers", labelKey: "sidebar.private_customers", icon: UserCheck, roles: ADMIN },
       { href: "/strategy", labelKey: "sidebar.strategy", icon: Lightbulb, roles: ADMIN },
       { href: "/settings/users", labelKey: "sidebar.staff", icon: UserCog, roles: ADMIN },
       { href: "/settings/invoice", labelKey: "sidebar.invoice", icon: ReceiptText, roles: ADMIN_REPAIR },
+      { href: "/settings/backup", labelKey: "sidebar.backup", icon: DatabaseBackup, roles: OWNER },
       { href: "/settings", labelKey: "sidebar.settings", icon: Settings, roles: ADMIN_REPAIR, exact: true, also: ["/settings/profile"] },
     ],
   },

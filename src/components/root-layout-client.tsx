@@ -1,6 +1,7 @@
 "use client";
 
 import React, { Suspense, useEffect } from "react";
+import { DirectionProvider } from "@radix-ui/react-direction";
 
 import { AuthProvider } from "@/context/auth-context";
 import { CurrencyProvider } from "@/context/currency-context";
@@ -39,7 +40,10 @@ export const AppWithDirection = ({
     document.body.className = ["h-full", bodyClass, ...fontVars].join(" ");
   }, [language, dir]);
 
-  return <>{children}</>;
+  // Radix primitives (Tabs, ScrollArea, menus, RadioGroup, Slider…) stamp
+  // dir="ltr" on their root unless a DirectionProvider says otherwise — that
+  // forced whole tab panels (e.g. /strategy) left-to-right in Arabic.
+  return <DirectionProvider dir={dir}>{children}</DirectionProvider>;
 };
 
 /**

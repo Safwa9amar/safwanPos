@@ -53,8 +53,8 @@ export function SuggestionCard({
           <span className="text-xs text-muted-foreground">{t("strategy.suggestion_dismissed")}</span>
         )}
       </div>
-      <p className="text-sm font-semibold">{suggestion.title}</p>
-      <p className="mt-1 whitespace-pre-wrap text-sm text-muted-foreground">{suggestion.body}</p>
+      <p className="text-sm font-semibold"><bdi>{suggestion.title}</bdi></p>
+      <p dir="auto" className="mt-1 whitespace-pre-wrap text-start text-sm text-muted-foreground">{suggestion.body}</p>
       <div className="mt-3 flex flex-wrap gap-2">
         {suggestion.status === "new" && (
           <>
@@ -151,7 +151,7 @@ export function BlinkAiChat({
         )}
         {messages.map((m) => (
           <Bubble key={m.id} role={m.role}>
-            <span className="whitespace-pre-wrap">{stripSuggestionBlock(m.content)}</span>
+            <span dir="auto" className="block whitespace-pre-wrap text-start">{stripSuggestionBlock(m.content)}</span>
             {m.suggestion && <SuggestionCard suggestion={m.suggestion} onChange={patchSuggestion} />}
           </Bubble>
         ))}

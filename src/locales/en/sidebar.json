@@ -63,5 +63,8 @@
     "sidebar.store_dashboard": "Store dashboard",
     "sidebar.riders": "Riders",
     "sidebar.private_customers": "Private customers",
-    "sidebar.inbox_see_all_todo": "See all"
+    "sidebar.inbox_see_all_todo": "See all",
+    "sidebar.area.online": "Online orders",
+    "sidebar.delivery_settings": "Delivery settings",
+    "sidebar.backup": "Backup & restore"
 }
