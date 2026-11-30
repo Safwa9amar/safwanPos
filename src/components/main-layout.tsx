@@ -4,6 +4,7 @@ import { Breadcrumbs } from "@/components/breadcrumbs";
 import { SearchPaletteProvider } from "@/components/search/search-palette-provider";
 import { SearchTrigger } from "@/components/search/search-trigger";
 import { HeaderInbox } from "@/components/shell/header-inbox";
+import { LanguageSwitcher } from "@/components/shell/language-switcher";
 import { OrdersHeaderLink } from "@/components/orders/orders-header-link";
 import { AppSidebar } from "@/components/shell/app-sidebar";
 import { LockButton } from "@/components/shell/user-menu";
@@ -31,6 +32,7 @@ export function MainLayout({ children }: { children: React.ReactNode }) {
             {user && <SearchTrigger />}
             {user && <OrdersHeaderLink />}
             {user && <HeaderInbox />}
+            <LanguageSwitcher />
             <ThemeToggle />
             {user && <LockButton />}
           </div>

@@ -3,9 +3,9 @@
 import { useTransition } from "react";
 import { Lock } from "lucide-react";
 
-import { LanguageSwitcher } from "@/components/shell/language-switcher";
 import { UserMenu } from "@/components/shell/user-menu";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { useLanguage } from "@/context/language-context";
 import { useTranslation } from "@/hooks/use-translation";
 import { lockTill } from "@/lib/blink/auth-actions";
 import type { AuthUser } from "@/lib/blink/types/core";
@@ -18,9 +18,10 @@ const initials = (name: string | null | undefined) =>
     .join("")
     .toUpperCase();
 
-/** Alerts, To do and language; then who is at the till, their role and "Lock till". */
+/** Who is at the till, their role and "Lock till". */
 export function SidebarFooter({ user, collapsed }: { user: AuthUser; collapsed: boolean }) {
   const { t } = useTranslation();
+  const { dir } = useLanguage();
   const [pending, startTransition] = useTransition();
 
   const avatar = (
@@ -35,7 +36,7 @@ export function SidebarFooter({ user, collapsed }: { user: AuthUser; collapsed: 
       <div className="flex flex-col items-center gap-2 border-t pt-3">
         <UserMenu
           user={user}
-          side="right"
+          side={dir === "rtl" ? "left" : "right"}
           trigger={
             <button type="button" className="rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring">
               {avatar}
@@ -48,10 +49,7 @@ export function SidebarFooter({ user, collapsed }: { user: AuthUser; collapsed: 
 
   return (
     <div className="flex flex-col gap-2 border-t pt-3">
-      {/* Notifications + to-dos live in the header's bell (HeaderInbox). */}
-      <div className="flex items-center justify-end">
-        <LanguageSwitcher />
-      </div>
+      {/* Notifications, to-dos and the language live in the top header. */}
       <div className="flex items-center gap-2 rounded-2xl bg-muted/60 p-2">
         <UserMenu
           user={user}
