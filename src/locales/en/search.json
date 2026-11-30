@@ -192,5 +192,6 @@
     "search.status.merchant_rejected": "Rejected by store",
     "search.status.processing": "Processing",
     "search.status.waiting_parts": "Waiting for parts",
-    "search.status.in_repair": "In repair"
+    "search.status.in_repair": "In repair",
+    "search.fields.cancelled": "Cancelled"
 }

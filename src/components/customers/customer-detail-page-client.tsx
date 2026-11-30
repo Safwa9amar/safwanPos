@@ -57,7 +57,7 @@ export function CustomerDetailPageClient({ initialCustomer, shopName }: { initia
   const aging = ageCustomerDebt(
     customer.balance,
     [
-      ...customer.sales.filter(s => s.paymentType === 'CREDIT'),
+      ...customer.sales.filter(s => s.paymentType === 'CREDIT' && !s.cancelledAt),
       ...customer.repairJobs.map(repairCreditAsCharge).filter(r => r !== null),
     ],
     customer.createdAt
@@ -169,9 +169,14 @@ export function CustomerDetailPageClient({ initialCustomer, shopName }: { initia
                                 <CardHeader>
                                     <div className="flex justify-between items-center">
                                         <CardTitle className="text-lg flex items-center gap-2">
-                                            <Receipt /> {t('customers.sale')} #{entry.data.receiptNo}
+                                            <Receipt /> {t('customers.sale')} <bdi>#{entry.data.receiptNo}</bdi>
                                         </CardTitle>
-                                        <Badge variant={getStatusVariant(entry.data.paymentType)}>{entry.data.paymentType}</Badge>
+                                        <div className="flex items-center gap-2">
+                                            {entry.data.cancelledAt && (
+                                                <Badge variant="outline" className="border-destructive text-destructive">{t('history.cancelled')}</Badge>
+                                            )}
+                                            <Badge variant={getStatusVariant(entry.data.paymentType)}>{entry.data.paymentType}</Badge>
+                                        </div>
                                     </div>
                                     <CardDescription>{format(new Date(entry.date), "PPP p")}</CardDescription>
                                     {(() => {
@@ -213,7 +218,7 @@ export function CustomerDetailPageClient({ initialCustomer, shopName }: { initia
                                       * raw overstated every discounted sale on this page and
                                       * disagreed with the customer's actual balance.
                                       */}
-                                    <div className="font-bold text-lg">
+                                    <div className={cn("font-bold text-lg", entry.data.cancelledAt && "line-through text-muted-foreground")}>
                                         {t('pos.total')}: {formatCurrency(roundMoney(entry.data.totalAmount - entry.data.discount))}
                                     </div>
                                 </CardFooter>

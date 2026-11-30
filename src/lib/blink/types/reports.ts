@@ -1,5 +1,7 @@
 /** Wire shapes of blink-server `/pos/reports/*` (snake_case). */
 
+export type SaleCancelReason = "mistake" | "customer_return" | "wrong_items" | "duplicate" | "other";
+
 export interface ApiSalesHistoryItem {
   id: string;
   product_id: string | null;
@@ -26,6 +28,13 @@ export interface ApiSalesHistorySale {
   customer: { name: string; phone: string | null } | null;
   staff_id: string | null;
   cashier_name: string | null;
+  /** Cancel / refund audit (all null while the sale stands). */
+  cancelled_at: string | null;
+  cancelled_by_name: string | null;
+  cancel_reason: SaleCancelReason | null;
+  cancel_note: string | null;
+  refund_cash: number | null;
+  refund_credit: number | null;
   items: ApiSalesHistoryItem[];
 }
 

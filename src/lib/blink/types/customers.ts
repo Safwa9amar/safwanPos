@@ -36,6 +36,7 @@ export interface CustomerDetailDto {
     amount_paid: number;
     due_date: string | null;
     customer_name: string | null;
+    cancelled_at: string | null;
     items: {
       id: string;
       product_id: string | null;
@@ -166,6 +167,8 @@ export interface CustomerSale {
   discount: number;
   amountPaid: number;
   dueDate: Date | null;
+  /** Set when the sale was cancelled / refunded: it no longer counts as debt. */
+  cancelledAt: Date | null;
   items: CustomerSaleItem[];
   customer: { name: string } | null;
 }
@@ -235,6 +238,7 @@ export function toCustomerWithDetails(dto: CustomerDetailDto): CustomerWithDetai
       discount: s.discount,
       amountPaid: s.amount_paid,
       dueDate: d(s.due_date),
+      cancelledAt: d(s.cancelled_at),
       items: s.items.map((i) => ({
         id: i.id,
         quantity: i.quantity,

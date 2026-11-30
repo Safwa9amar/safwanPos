@@ -8,7 +8,7 @@ import type { SaleHistoryRow } from "@/components/reports/sale-history-types";
 import { BlinkApiError, blinkFetch } from "@/lib/blink/client";
 import { apiMessage } from "@/lib/blink/finance";
 import { getSession } from "@/lib/blink/session";
-import type { ApiReport, ApiSalesHistory } from "@/lib/blink/types/reports";
+import type { ApiReport, ApiSalesHistory, SaleCancelReason } from "@/lib/blink/types/reports";
 import { packContentsLabel, toPackContents } from "@/lib/blink/types/sales";
 
 /** Report languages blink-server writes in. Anything else falls back to English. */
@@ -94,6 +94,16 @@ export async function getSalesHistory(options: { dateFrom?: Date; dateTo?: Date;
             amountPaid: s.amount_paid,
             dueDate: s.due_date ? new Date(s.due_date) : null,
             customerId: s.customer_id,
+            cancellation: s.cancelled_at
+                ? {
+                    at: new Date(s.cancelled_at),
+                    byName: s.cancelled_by_name,
+                    reason: s.cancel_reason,
+                    note: s.cancel_note,
+                    refundCash: s.refund_cash ?? 0,
+                    refundCredit: s.refund_credit ?? 0,
+                }
+                : null,
             items: s.items.map((i) => ({
                 id: i.id,
                 productId: i.product_id,
@@ -152,26 +162,54 @@ export async function deleteReport(reportId: string) {
     }
 }
 
+/** What the server did for a cancelled sale (`POST /pos/sales/{id}/cancel`). */
+export interface CancelSaleResult {
+    receiptNo: string;
+    restockedItems: number;
+    refundCash: number;
+    refundCredit: number;
+}
+
 /**
- * Deletes a sale, restoring stock and reversing any credit it created.
+ * Cancels (refunds) a sale: stock goes back, the credit debt it created is reversed and the cash
+ * to hand back is recorded. The sale stays in the history, flagged, and leaves every revenue and
+ * stats figure.
  *
- * Stock and the customer balance are changed only inside a SQL function owned by the sales domain
- * (`DELETE /pos/sales/{id}`, owner/manager only) — this action is just the gate + revalidation.
+ * Stock, balances and the audit trail are written by one SQL function behind
+ * `POST /pos/sales/{id}/cancel` (owner/manager only) — this action is just the gate +
+ * revalidation. `code` lets the client show a translated message.
  */
-export async function deleteSale(saleId: string) {
+export async function cancelSale(saleId: string, reason: SaleCancelReason, note?: string) {
     const session = await getSession();
-    if (!session) return { error: "You are not signed in." };
+    if (!session) return { error: "You are not signed in.", code: "unauthenticated" as const };
     if (session.role !== 'ADMIN') {
-        return { error: "You are not authorized to perform this action." };
+        return { error: "You are not authorized to perform this action.", code: "forbidden" as const };
     }
 
     try {
-        await blinkFetch(`/pos/sales/${saleId}`, { method: "DELETE" });
-        revalidatePath('/reports/history');
-        revalidatePath('/inventory');
-        revalidatePath('/stats');
-        return { success: true };
+        const res = await blinkFetch<{
+            receipt_no: string;
+            restocked_items: number;
+            refund_cash: number;
+            refund_credit: number;
+        }>(`/pos/sales/${saleId}/cancel`, {
+            method: "POST",
+            body: { reason, note: note?.trim() || undefined },
+        });
+        for (const path of ['/reports/history', '/inventory', '/stats', '/dashboard', '/home', '/', '/customers', '/debts']) {
+            revalidatePath(path);
+        }
+        const result: CancelSaleResult = {
+            receiptNo: res.receipt_no,
+            restockedItems: res.restocked_items,
+            refundCash: res.refund_cash,
+            refundCredit: res.refund_credit,
+        };
+        return { success: true as const, result };
     } catch (error) {
-        return { error: apiMessage(error, "Failed to delete sale.") };
+        if (error instanceof BlinkApiError && error.status === 409) {
+            return { error: error.message, code: "already_cancelled" as const };
+        }
+        return { error: apiMessage(error, "Failed to cancel sale."), code: "failed" as const };
     }
 }

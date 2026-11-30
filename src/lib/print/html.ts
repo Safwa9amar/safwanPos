@@ -69,6 +69,7 @@ img{max-width:100%}
 .pd-center{text-align:center}
 .pd-bold{font-weight:700}
 .pd-small{font-size:.86em}
+.pd-stamp{text-align:center;font-weight:700;font-size:1.15em;border:.5mm solid #000;padding:1mm 2mm;margin:1.5mm 0;break-inside:avoid;page-break-inside:avoid}
 .pd-title{font-size:1.25em;font-weight:700;line-height:1.2}
 .pd-row{display:flex;justify-content:space-between;align-items:baseline;gap:2mm;break-inside:avoid;page-break-inside:avoid}
 .pd-row>:first-child{min-width:0;overflow-wrap:anywhere}

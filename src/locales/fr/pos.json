@@ -65,5 +65,6 @@
     "pos.packsAvailable": "{{count}} disponible(s)",
     "pos.noPacksFound": "Aucun pack trouvé",
     "pos.noPacksFoundHint": "Seuls les packs actifs dont les produits sont en stock peuvent être vendus ici.",
-    "pos.searchPacksPlaceholder": "Rechercher des packs..."
+    "pos.searchPacksPlaceholder": "Rechercher des packs...",
+    "receipt.cancelled": "ANNULÉE"
 }

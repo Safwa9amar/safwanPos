@@ -19,6 +19,8 @@ export interface ReceiptSale {
   user?: { name: string | null; companyProfile: ShopHeader | null } | null;
   customer?: { name: string | null; phone?: string | null } | null;
   cashier?: { name: string | null } | null;
+  /** Set on a cancelled / refunded sale: the receipt carries a CANCELLED stamp. */
+  cancellation?: { at: Date | string } | null;
 }
 
 export interface ReceiptOptions {
@@ -38,6 +40,13 @@ export const receiptTitle = (sale: ReceiptSale, t: TFn): string =>
 const minus = (amount: string) => `<bdi dir="ltr">-</bdi>${isolate(amount)}`;
 
 const unitSuffix = (unit: string) => (unit !== "EACH" ? unit : "");
+
+/** "CANCELLED / ANNULÉE / ملغاة" stamp for a refunded sale (empty for a normal one). */
+function cancelStamp(o: ReceiptOptions): string {
+  const c = o.sale.cancellation;
+  if (!c) return "";
+  return `<div class="pd-stamp">${esc(o.t("receipt.cancelled"))}<div class="pd-small">${ltr(formatDateTime(c.at))}</div></div>`;
+}
 
 function header(o: ReceiptOptions, sheet: boolean): string {
   const shop = o.sale.user?.companyProfile;
@@ -90,6 +99,7 @@ function thermalBody(o: ReceiptOptions): string {
     : "";
 
   return `${header(o, false)}
+${cancelStamp(o)}
 <div class="pd-sep"></div>
 ${row(t("receipt.saleId"), ltr("#" + sale.receiptNo))}
 ${row(t("receipt.date"), ltr(date))}
@@ -138,7 +148,7 @@ function sheetBody(o: ReceiptOptions): string {
     ? `<div class="pd-foot pd-avoid pd-wrap">${esc(sale.user?.companyProfile?.invoiceFooter || t("receipt.thankYou"))}</div>`
     : "";
 
-  return `${header(o, true)}${parties}
+  return `${header(o, true)}${cancelStamp(o)}${parties}
 <table><thead><tr><th>${esc(t("receipt.item"))}</th><th class="pd-num">${esc(t("receipt.qty"))}</th>
 <th class="pd-num">${esc(t("receipt.price"))}</th><th class="pd-num">${esc(t("pos.total"))}</th></tr></thead>
 <tbody>${rows}</tbody></table>

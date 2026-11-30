@@ -61,7 +61,7 @@ export function CustomerStatement({ customer, statement, from, to }: CustomerSta
   const aging = ageCustomerDebt(
     customer.balance,
     [
-      ...customer.sales.filter((s) => s.paymentType === "CREDIT"),
+      ...customer.sales.filter((s) => s.paymentType === "CREDIT" && !s.cancelledAt),
       ...customer.repairJobs.map(repairCreditAsCharge).filter((r) => r !== null),
     ],
     customer.createdAt,

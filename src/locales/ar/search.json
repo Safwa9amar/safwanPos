@@ -192,5 +192,6 @@
     "search.status.merchant_rejected": "رفضها المتجر",
     "search.status.processing": "قيد المعالجة",
     "search.status.waiting_parts": "بانتظار القطع",
-    "search.status.in_repair": "قيد التصليح"
+    "search.status.in_repair": "قيد التصليح",
+    "search.fields.cancelled": "ملغى"
 }

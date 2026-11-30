@@ -2,10 +2,11 @@
 "use client";
 
 import { useState, useMemo, useEffect } from "react";
-import { SaleHistoryRow } from "./sale-history-types";
+import { SaleHistoryRow, type SaleCancelReason } from "./sale-history-types";
+import { CancelSaleDialog } from "./cancel-sale-dialog";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { CalendarIcon, Search, Eye, Download, MoreHorizontal, Trash2 } from "lucide-react";
+import { CalendarIcon, Search, Eye, Download, MoreHorizontal, Ban } from "lucide-react";
 import { useTranslation } from "@/hooks/use-translation";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useCurrency } from "@/hooks/use-currency";
@@ -16,11 +17,10 @@ import { DateRange } from "react-day-picker";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
 import { Calendar } from "@/components/ui/calendar";
-import { getSalesHistory, deleteSale } from "@/app/reports/actions";
+import { getSalesHistory, type CancelSaleResult } from "@/app/reports/actions";
 import { SaleDetailDialog } from "./sale-detail-dialog";
 import { useAuth } from "@/context/auth-context";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, DropdownMenuSeparator } from "../ui/dropdown-menu";
-import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "../ui/alert-dialog";
 import { useToast } from "@/hooks/use-toast";
 import { roundMoney } from "@/lib/money";
 import { useDeepLink } from "@/hooks/use-deep-link";
@@ -39,9 +39,8 @@ export function SalesHistoryClient({ initialSales }: { initialSales: SaleHistory
   });
   const [selectedSale, setSelectedSale] = useState<SaleHistoryRow | null>(null);
   const [isDetailOpen, setIsDetailOpen] = useState(false);
-  const [saleToDelete, setSaleToDelete] = useState<SaleHistoryRow | null>(null);
-  const [isAlertOpen, setIsAlertOpen] = useState(false);
-  const [isDeleting, setIsDeleting] = useState(false);
+  const [saleToCancel, setSaleToCancel] = useState<SaleHistoryRow | null>(null);
+  const [statusFilter, setStatusFilter] = useState<"all" | "completed" | "cancelled">("all");
 
   // /reports/history?sale=<id>: open that sale (when it is in the loaded date range)
   useDeepLink("sale", (id) => {
@@ -62,16 +61,18 @@ export function SalesHistoryClient({ initialSales }: { initialSales: SaleHistory
         });
         if (fetchedSales) setSales(fetchedSales);
         if (error) {
-          toast({ variant: 'destructive', title: 'Error', description: error });
+          toast({ variant: 'destructive', title: t('history.error'), description: error });
         }
         setIsLoading(false);
       };
       fetchSales();
     }
-  }, [date, user, toast]);
+  }, [date, user, toast, t]);
 
   const filteredSales = useMemo(() => {
     return sales.filter(sale => {
+      if (statusFilter === "completed" && sale.cancellation) return false;
+      if (statusFilter === "cancelled" && !sale.cancellation) return false;
       const search = searchTerm.toLowerCase();
       return (
         sale.receiptNo.toLowerCase().includes(search) ||
@@ -79,32 +80,27 @@ export function SalesHistoryClient({ initialSales }: { initialSales: SaleHistory
         sale.paymentType.toLowerCase().includes(search)
       );
     });
-  }, [sales, searchTerm]);
+  }, [sales, searchTerm, statusFilter]);
   
   const handleViewDetails = (sale: SaleHistoryRow) => {
     setSelectedSale(sale);
     setIsDetailOpen(true);
   };
   
-  const handleDeleteClick = (sale: SaleHistoryRow) => {
-    setSaleToDelete(sale);
-    setIsAlertOpen(true);
+  /** The server cancelled it: flag the row in place (it stays in the list). */
+  const handleCancelled = (saleId: string, reason: SaleCancelReason, note: string, result: CancelSaleResult) => {
+    const cancellation = {
+      at: new Date(),
+      byName: user?.name ?? null,
+      reason,
+      note: note || null,
+      refundCash: result.refundCash,
+      refundCredit: result.refundCredit,
+    };
+    setSales(prev => prev.map(s => (s.id === saleId ? { ...s, cancellation } : s)));
+    setSelectedSale(prev => (prev && prev.id === saleId ? { ...prev, cancellation } : prev));
   };
 
-  const handleConfirmDelete = async () => {
-      if (!saleToDelete || !user) return;
-      setIsDeleting(true);
-      const result = await deleteSale(saleToDelete.id);
-      setIsDeleting(false);
-      if (result.success) {
-          toast({ title: "Sale Deleted", description: `Sale #${saleToDelete.receiptNo} has been deleted.` });
-          setSales(prev => prev.filter(s => s.id !== saleToDelete.id));
-          setIsAlertOpen(false);
-      } else {
-          toast({ variant: 'destructive', title: 'Error', description: result.error });
-      }
-  }
-  
   const getStatusVariant = (status: string) => {
     switch (status) {
       case 'CREDIT': return 'destructive';
@@ -150,6 +146,7 @@ export function SalesHistoryClient({ initialSales }: { initialSales: SaleHistory
       t('receipt.discount'),
       t('history.total'),
       t('pos.amountPaid'),
+      t('history.status'),
     ];
 
     const rows = filteredSales.map(sale => [
@@ -164,6 +161,7 @@ export function SalesHistoryClient({ initialSales }: { initialSales: SaleHistory
       sale.discount,
       roundMoney(sale.totalAmount - sale.discount),
       sale.amountPaid,
+      sale.cancellation ? t('history.cancelled') : t('history.completed'),
     ]);
 
     const csv = [headers, ...rows].map(row => row.map(csvField).join(",")).join("\r\n");
@@ -207,7 +205,22 @@ export function SalesHistoryClient({ initialSales }: { initialSales: SaleHistory
                 onChange={(e) => setSearchTerm(e.target.value)}
               />
             </div>
-            <div className="flex gap-2">
+            <div className="flex flex-wrap gap-2">
+                <div className="flex rounded-md border p-0.5" role="group" aria-label={t('history.status')}>
+                  {(["all", "completed", "cancelled"] as const).map((f) => (
+                    <Button
+                      key={f}
+                      type="button"
+                      size="sm"
+                      variant={statusFilter === f ? "secondary" : "ghost"}
+                      className="h-8 px-3"
+                      aria-pressed={statusFilter === f}
+                      onClick={() => setStatusFilter(f)}
+                    >
+                      {t(`history.filter.${f}`)}
+                    </Button>
+                  ))}
+                </div>
                 <Popover>
                     <PopoverTrigger asChild>
                     <Button
@@ -260,8 +273,13 @@ export function SalesHistoryClient({ initialSales }: { initialSales: SaleHistory
             </TableHeader>
             <TableBody>
               {filteredSales.map((sale) => (
-                <TableRow key={sale.id}>
-                  <TableCell className="font-mono text-xs">#{sale.receiptNo}</TableCell>
+                <TableRow key={sale.id} className={cn(sale.cancellation && "text-muted-foreground bg-muted/30")}>
+                  <TableCell className="font-mono text-xs">
+                    <bdi>#{sale.receiptNo}</bdi>
+                    {sale.cancellation && (
+                      <Badge variant="outline" className="ms-2 border-destructive text-destructive">{t('history.cancelled')}</Badge>
+                    )}
+                  </TableCell>
                   <TableCell>{format(new Date(sale.saleDate), "PPp")}</TableCell>
                   <TableCell>{sale.customer?.name || t('history.walkInCustomer')}</TableCell>
                   {/* Null for sales made before cashier attribution existed,
@@ -272,7 +290,7 @@ export function SalesHistoryClient({ initialSales }: { initialSales: SaleHistory
                   </TableCell>
                   {/* `totalAmount` is the pre-discount subtotal; what the shop
                       actually took is net of the sale-level discount. */}
-                  <TableCell className="text-end font-medium">{formatCurrency(roundMoney(sale.totalAmount - sale.discount))}</TableCell>
+                  <TableCell className={cn("text-end font-medium", sale.cancellation && "line-through")}>{formatCurrency(roundMoney(sale.totalAmount - sale.discount))}</TableCell>
                   <TableCell className="text-end">
                     <DropdownMenu>
                       <DropdownMenuTrigger asChild>
@@ -283,17 +301,17 @@ export function SalesHistoryClient({ initialSales }: { initialSales: SaleHistory
                       <DropdownMenuContent align="end">
                         <DropdownMenuItem onClick={() => handleViewDetails(sale)}>
                           <Eye className="me-2 h-4 w-4" />
-                          View Details
+                          {t('history.viewDetails')}
                         </DropdownMenuItem>
-                        {user?.role === 'ADMIN' && (
+                        {user?.role === 'ADMIN' && !sale.cancellation && (
                           <>
                             <DropdownMenuSeparator />
-                            <DropdownMenuItem 
-                              onClick={() => handleDeleteClick(sale)}
+                            <DropdownMenuItem
+                              onClick={() => setSaleToCancel(sale)}
                               className="text-destructive focus:text-destructive focus:bg-destructive/10"
                             >
-                              <Trash2 className="me-2 h-4 w-4" />
-                              Delete Sale
+                              <Ban className="me-2 h-4 w-4" />
+                              {t('history.cancelSale')}
                             </DropdownMenuItem>
                           </>
                         )}
@@ -319,22 +337,11 @@ export function SalesHistoryClient({ initialSales }: { initialSales: SaleHistory
           onOpenChange={setIsDetailOpen}
       />
 
-       <AlertDialog open={isAlertOpen} onOpenChange={setIsAlertOpen}>
-            <AlertDialogContent>
-                <AlertDialogHeader>
-                    <AlertDialogTitle>Are you sure you want to delete this sale?</AlertDialogTitle>
-                    <AlertDialogDescription>
-                        This will permanently delete sale #{saleToDelete?.receiptNo}. This action will restore product stock levels and reverse any customer balance changes. This cannot be undone.
-                    </AlertDialogDescription>
-                </AlertDialogHeader>
-                <AlertDialogFooter>
-                    <AlertDialogCancel disabled={isDeleting}>Cancel</AlertDialogCancel>
-                    <AlertDialogAction onClick={handleConfirmDelete} disabled={isDeleting} className="bg-destructive hover:bg-destructive/90">
-                        {isDeleting ? t('inventory.saving') : t('inventory.delete')}
-                    </AlertDialogAction>
-                </AlertDialogFooter>
-            </AlertDialogContent>
-        </AlertDialog>
+      <CancelSaleDialog
+          sale={saleToCancel}
+          onOpenChange={(open) => { if (!open) setSaleToCancel(null); }}
+          onCancelled={handleCancelled}
+      />
     </div>
   );
 }

@@ -31,6 +31,20 @@ export interface SaleHistoryItem {
   product: { name: string; unit: string };
 }
 
+export type SaleCancelReason = "mistake" | "customer_return" | "wrong_items" | "duplicate" | "other";
+
+/** Who cancelled a sale, when, why, and the money that went back. */
+export interface SaleCancellation {
+  at: Date;
+  byName: string | null;
+  reason: SaleCancelReason | null;
+  note: string | null;
+  /** Cash handed back to the customer. */
+  refundCash: number;
+  /** Debt removed from the customer's balance. */
+  refundCredit: number;
+}
+
 export interface SaleHistoryRow {
   id: string;
   /** Short reference printed on the receipt (unique per store). */
@@ -42,6 +56,8 @@ export interface SaleHistoryRow {
   amountPaid: number;
   dueDate: Date | null;
   customerId: string | null;
+  /** Set once the sale is cancelled / refunded (the row stays, flagged). */
+  cancellation: SaleCancellation | null;
   items: SaleHistoryItem[];
   customer: { name: string; phone: string | null } | null;
   cashier: { name: string } | null;

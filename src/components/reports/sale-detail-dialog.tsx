@@ -18,9 +18,10 @@ import { Separator } from "../ui/separator";
 import { format } from "date-fns";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableFooter } from "../ui/table";
 import { Badge } from "../ui/badge";
-import { Download, Loader2, Printer } from "lucide-react";
+import { Ban, Download, Loader2, Printer } from "lucide-react";
 import { ScrollArea } from "../ui/scroll-area";
 import { useState } from "react";
+import { cn } from "@/lib/utils";
 import { usePrintReceipt } from "@/hooks/use-print-receipt";
 import type { ReceiptSale } from "@/lib/print/templates/receipt";
 
@@ -60,6 +61,8 @@ export function SaleDetailDialog({ isOpen, onOpenChange, sale }: SaleDetailDialo
   const netTotal = roundMoney(sale.totalAmount - sale.discount);
   const balanceDue = roundMoney(netTotal - sale.amountPaid);
 
+  const cancellation = sale.cancellation;
+
   const getStatusVariant = (status: string) => {
     switch (status) {
       case 'CREDIT': return 'destructive';
@@ -75,13 +78,34 @@ export function SaleDetailDialog({ isOpen, onOpenChange, sale }: SaleDetailDialo
       <Dialog open={isOpen} onOpenChange={onOpenChange}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>{t('history.saleDetailTitle')} #{sale.receiptNo}</DialogTitle>
+            <DialogTitle>{t('history.saleDetailTitle')} <bdi>#{sale.receiptNo}</bdi></DialogTitle>
             <DialogDescription>
               {format(new Date(sale.saleDate), "PPPP p")}
             </DialogDescription>
           </DialogHeader>
 
           <div className="space-y-4">
+              {cancellation && (
+                <div role="status" className="rounded-md border border-destructive/40 bg-destructive/5 p-3 text-sm space-y-1">
+                  <p className="flex items-center gap-2 font-semibold text-destructive">
+                    <Ban className="h-4 w-4" />
+                    {t('history.cancel.bannerTitle')}
+                  </p>
+                  <p>
+                    {cancellation.byName
+                      ? t('history.cancel.bannerBy', { name: cancellation.byName, date: format(cancellation.at, "PPp") })
+                      : format(cancellation.at, "PPp")}
+                  </p>
+                  {cancellation.reason && (
+                    <p>{t('history.cancel.reason')}: {t(`history.cancel.reasons.${cancellation.reason}`)}</p>
+                  )}
+                  {cancellation.note && <p className="text-muted-foreground break-words">{cancellation.note}</p>}
+                  <p>{t('history.cancel.bannerRefundCash', { amount: formatCurrency(cancellation.refundCash) })}</p>
+                  {cancellation.refundCredit > 0 && (
+                    <p>{t('history.cancel.bannerRefundCredit', { amount: formatCurrency(cancellation.refundCredit) })}</p>
+                  )}
+                </div>
+              )}
               <div className="flex flex-wrap items-center gap-4 text-sm">
                   <div><span className="font-semibold">{t('history.customer')}:</span> {sale.customer?.name || t('history.walkInCustomer')}</div>
                   <div><span className="font-semibold">{t('history.cashier')}:</span> {sale.cashier?.name || "—"}</div>
@@ -129,7 +153,7 @@ export function SaleDetailDialog({ isOpen, onOpenChange, sale }: SaleDetailDialo
                       )}
                       <TableRow>
                           <TableCell colSpan={3} className="text-end font-bold text-lg">{t('pos.total')}</TableCell>
-                          <TableCell className="text-end font-bold text-lg">{formatCurrency(netTotal)}</TableCell>
+                          <TableCell className={cn("text-end font-bold text-lg", cancellation && "line-through text-muted-foreground")}>{formatCurrency(netTotal)}</TableCell>
                       </TableRow>
                           <TableRow>
                           <TableCell colSpan={3} className="text-end font-semibold">{t('pos.amountPaid')}</TableCell>

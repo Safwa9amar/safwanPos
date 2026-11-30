@@ -65,5 +65,6 @@
     "pos.packsAvailable": "متوفر: {{count}}",
     "pos.noPacksFound": "لا توجد باقات",
     "pos.noPacksFoundHint": "لا تُباع هنا إلا الباقات النشطة التي منتجاتها متوفرة في المخزون.",
-    "pos.searchPacksPlaceholder": "ابحث في الباقات..."
+    "pos.searchPacksPlaceholder": "ابحث في الباقات...",
+    "receipt.cancelled": "ملغاة"
 }
