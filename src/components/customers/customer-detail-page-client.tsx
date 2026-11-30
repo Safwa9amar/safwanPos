@@ -128,7 +128,7 @@ export function CustomerDetailPageClient({ initialCustomer, shopName }: { initia
             </CardContent>
             <CardFooter className="flex flex-col gap-2">
                  <Button className="w-full" onClick={() => setIsPaymentSheetOpen(true)}>
-                    <DollarSign className="mr-2 h-4 w-4" />
+                    <DollarSign className="me-2 h-4 w-4" />
                     {t('customers.addPayment')}
                 </Button>
                 {customer.balance > 0 && (
@@ -136,7 +136,7 @@ export function CustomerDetailPageClient({ initialCustomer, shopName }: { initia
                         <ReminderMenu customer={customer} shopName={shopName} size="default" />
                         {isOwner && (
                             <Button variant="outline" onClick={() => setIsWriteOffOpen(true)}>
-                                <HandCoins className="mr-2 h-4 w-4" />
+                                <HandCoins className="me-2 h-4 w-4" />
                                 {t('debts.writeOff')}
                             </Button>
                         )}

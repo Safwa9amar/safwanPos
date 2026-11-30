@@ -68,7 +68,7 @@ export function IncomePageClient({ initialEntries, initialCategories, people }: 
             <CardDescription>{t('income.addDescription')}</CardDescription>
           </div>
           <Button onClick={handleAddEntry}>
-            <PlusCircle className="mr-2 h-4 w-4" />
+            <PlusCircle className="me-2 h-4 w-4" />
             {t("income.add")}
           </Button>
         </CardHeader>

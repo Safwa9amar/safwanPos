@@ -79,7 +79,7 @@ export function CartItem({ item, cart }: { item: CartItemType, cart: ReturnType<
           <Plus className="h-4 w-4" />
         </Button>
       </div>
-      <p className="w-24 text-right font-semibold">{formatCurrency(item.price * item.quantity)}</p>
+      <p className="w-24 text-end font-semibold">{formatCurrency(item.price * item.quantity)}</p>
       <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:bg-destructive/10 hover:text-destructive" onClick={() => cart.removeItem(item.productId)}>
         <X className="h-4 w-4" />
       </Button>

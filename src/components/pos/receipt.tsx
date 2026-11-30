@@ -22,7 +22,7 @@ type ReceiptProps = {
 };
 
 export function Receipt({ sale, onDone }: ReceiptProps) {
-  const { t } = useTranslation("translation");
+  const { t, i18n } = useTranslation("translation");
   const { formatCurrency } = useCurrency();
   const receiptRef = useRef<HTMLDivElement>(null);
   const [isExporting, setIsExporting] = useState(false);
@@ -91,6 +91,12 @@ export function Receipt({ sale, onDone }: ReceiptProps) {
 
       const pageWidth = doc.internal.pageSize.getWidth();
       const pageCenter = pageWidth / 2;
+      // Mirror the PDF layout in Arabic: the "start" column hugs the right edge.
+      const rtl = i18n.language === 'ar';
+      const startX = rtl ? pageWidth - 14 : 14;
+      const endX = rtl ? 14 : pageWidth - 14;
+      const startAlign = rtl ? 'right' : 'left';
+      const endAlign = rtl ? 'left' : 'right';
       let currentY = 15;
 
       if (companyProfile?.logoUrl) {
@@ -111,31 +117,33 @@ export function Receipt({ sale, onDone }: ReceiptProps) {
       currentY += 10;
 
       doc.setFontSize(8);
-      doc.text(`${t('receipt.saleId')}: #${sale.receiptNo}`, 14, currentY);
-      doc.text(`${t('receipt.date')}: ${new Date(sale.saleDate).toLocaleString()}`, pageWidth - 14, currentY, { align: 'right' });
+      doc.text(`${t('receipt.saleId')}: #${sale.receiptNo}`, startX, currentY, { align: startAlign });
+      doc.text(`${t('receipt.date')}: ${new Date(sale.saleDate).toLocaleString()}`, endX, currentY, { align: endAlign });
       currentY += 5;
-      doc.text(`${t('receipt.soldBy')}: ${soldBy}`, 14, currentY);
+      doc.text(`${t('receipt.soldBy')}: ${soldBy}`, startX, currentY, { align: startAlign });
       currentY += 5;
       if (sale.customer) {
-        doc.text(`${t('receipt.customer')}: ${sale.customer.name}`, 14, currentY);
+        doc.text(`${t('receipt.customer')}: ${sale.customer.name}`, startX, currentY, { align: startAlign });
         currentY += 5;
       }
       currentY += 5;
 
+      const mirror = <T,>(cells: T[]): T[] => (rtl ? [...cells].reverse() : cells);
+
       const result = autoTable(doc, {
-        head: [[t('receipt.item'), t('receipt.qty'), t('receipt.price'), t('pos.total')]],
-        body: sale.items.map(item => [
+        head: [mirror([t('receipt.item'), t('receipt.qty'), t('receipt.price'), t('pos.total')])],
+        body: sale.items.map(item => mirror([
           item.packItems && item.packItems.length > 0
             ? `${item.product.name}\n${packContentsLabel(item.packItems, t('pos.packFree'))}`
             : item.product.name,
           String(item.quantity),
           formatCurrency(item.price),
           formatCurrency(item.price * item.quantity),
-        ]),
+        ])),
         startY: currentY,
         theme: 'striped',
         headStyles: { fillColor: [22, 163, 74] },
-        styles: { font: 'Cairo-Regular', fontStyle: 'normal' },
+        styles: { font: 'Cairo-Regular', fontStyle: 'normal', halign: rtl ? 'right' : 'left' },
       });
 
       currentY = ((result as unknown as { finalY?: number })?.finalY
@@ -145,8 +153,8 @@ export function Receipt({ sale, onDone }: ReceiptProps) {
       const addTotalLine = (label: string, value: string, isBold = false) => {
         doc.setFontSize(isBold ? 12 : 10);
         doc.setFont('Cairo-Regular', isBold ? 'bold' : 'normal');
-        doc.text(label, 14, currentY);
-        doc.text(value, pageWidth - 14, currentY, { align: 'right' });
+        doc.text(label, startX, currentY, { align: startAlign });
+        doc.text(value, endX, currentY, { align: endAlign });
         currentY += (isBold ? 8 : 6);
       };
 
@@ -172,10 +180,10 @@ export function Receipt({ sale, onDone }: ReceiptProps) {
 
   return (
     <div className="flex flex-col items-center justify-center p-4 bg-muted/40 min-h-screen">
-      <div className="fixed top-4 right-4 no-print space-x-2 z-50">
-            <Button onClick={onDone}><CheckCircle className="mr-2 h-4 w-4"/> {t('receipt.newSaleButton')}</Button>
-            <Button variant="outline" onClick={() => handlePrint()}><Printer className="mr-2 h-4 w-4"/> {t('receipt.printButton')}</Button>
-            <Button variant="outline" onClick={handleDownloadPdf} disabled={isExporting}><Download className="mr-2 h-4 w-4"/> {t('receipt.downloadPdfButton')}</Button>
+      <div className="fixed top-4 end-4 no-print space-x-2 rtl:space-x-reverse z-50">
+            <Button onClick={onDone}><CheckCircle className="me-2 h-4 w-4"/> {t('receipt.newSaleButton')}</Button>
+            <Button variant="outline" onClick={() => handlePrint()}><Printer className="me-2 h-4 w-4"/> {t('receipt.printButton')}</Button>
+            <Button variant="outline" onClick={handleDownloadPdf} disabled={isExporting}><Download className="me-2 h-4 w-4"/> {t('receipt.downloadPdfButton')}</Button>
       </div>
       <div ref={receiptRef} className="receipt-paper w-[80mm] max-w-full mx-auto bg-background p-[4mm] rounded-lg shadow-lg printable-area">
          <Card className="shadow-none border-none">
@@ -210,7 +218,7 @@ export function Receipt({ sale, onDone }: ReceiptProps) {
                     </div>
                     <div className="flex justify-between gap-2">
                         <span>{t('receipt.date')}</span>
-                        <span className="text-right">{new Date(sale.saleDate).toLocaleString()}</span>
+                        <span className="text-end">{new Date(sale.saleDate).toLocaleString()}</span>
                     </div>
                 </div>
                  <div className="text-xs text-muted-foreground mb-4">

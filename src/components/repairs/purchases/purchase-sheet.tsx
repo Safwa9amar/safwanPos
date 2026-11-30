@@ -248,7 +248,7 @@ export function PurchaseSheet({
             />
             <div className="flex flex-wrap items-center gap-3">
               <Button type="button" variant="secondary" onClick={() => fileRef.current?.click()} disabled={isScanning}>
-                {isScanning ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Camera className="mr-2 h-4 w-4" />}
+                {isScanning ? <Loader2 className="me-2 h-4 w-4 animate-spin" /> : <Camera className="me-2 h-4 w-4" />}
                 {isScanning
                   ? t("repairPurchases.scanning")
                   : image
@@ -327,7 +327,7 @@ export function PurchaseSheet({
             <div className="flex items-center justify-between">
               <Label>{t("repairPurchases.items")}</Label>
               <Button type="button" variant="outline" size="sm" onClick={() => setItems((rows) => [...rows, emptyRow()])}>
-                <Plus className="mr-1 h-4 w-4" />
+                <Plus className="me-1 h-4 w-4" />
                 {t("repairPurchases.addItem")}
               </Button>
             </div>
@@ -476,7 +476,7 @@ export function PurchaseSheet({
               {t("pos.cancelButton")}
             </Button>
             <Button type="submit" disabled={isSaving || isScanning || paid > total}>
-              {isSaving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+              {isSaving && <Loader2 className="me-2 h-4 w-4 animate-spin" />}
               {t("repairPurchases.save")}
             </Button>
           </SheetFooter>

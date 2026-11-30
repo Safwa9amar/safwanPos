@@ -80,7 +80,7 @@ export function PricingFilterSheet({
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent side={dir === "rtl" ? "left" : "right"} className="flex w-full flex-col gap-0 p-0 sm:max-w-md">
+      <SheetContent side="end" className="flex w-full flex-col gap-0 p-0 sm:max-w-md">
         <SheetHeader className="space-y-1 border-b p-4 text-start">
           <SheetTitle>{tx("pricing.filter_title")}</SheetTitle>
           <SheetDescription className="sr-only">{tx("pricing.filter_title")}</SheetDescription>

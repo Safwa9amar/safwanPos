@@ -62,7 +62,7 @@ export function RepairPrint({ job, shop, mode }: RepairPrintProps) {
       <div className="mx-auto mb-4 flex max-w-md flex-wrap items-center justify-between gap-2 px-4 print:hidden">
         <Button variant="outline" asChild>
           <Link href={`/repairs/${job.id}`}>
-            <ArrowLeft className="mr-2 h-4 w-4" />
+            <ArrowLeft className="me-2 h-4 w-4 rtl:rotate-180" />
             {ticket}
           </Link>
         </Button>
@@ -75,7 +75,7 @@ export function RepairPrint({ job, shop, mode }: RepairPrintProps) {
           </Button>
         </div>
         <Button onClick={handlePrint}>
-          <Printer className="mr-2 h-4 w-4" />
+          <Printer className="me-2 h-4 w-4" />
           {t("repairPrint.print")}
         </Button>
       </div>

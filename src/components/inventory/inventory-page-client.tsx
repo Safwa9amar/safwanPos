@@ -269,18 +269,18 @@ export function InventoryPageClient({ initialProducts, categories }: { initialPr
           <div className="flex flex-col sm:flex-row gap-2 w-full md:w-auto">
             {selectedProductIds.length > 0 && (
               <Button variant="destructive" onClick={() => setIsMultiDeleteAlertOpen(true)}>
-                <Trash2 className="mr-2 h-4 w-4" />
+                <Trash2 className="me-2 h-4 w-4" />
                 Delete ({selectedProductIds.length})
               </Button>
             )}
             <Button variant="outline" onClick={() => setIsImportOpen(true)} className="justify-center">
-              <Upload className="mr-2 h-4 w-4" />
+              <Upload className="me-2 h-4 w-4" />
               Import
             </Button>
              <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button variant="outline" className="justify-center">
-                    <Download className="mr-2 h-4 w-4" />
+                    <Download className="me-2 h-4 w-4" />
                     Export
                 </Button>
               </DropdownMenuTrigger>
@@ -290,11 +290,11 @@ export function InventoryPageClient({ initialProducts, categories }: { initialPr
               </DropdownMenuContent>
             </DropdownMenu>
             <Button variant="outline" onClick={() => router.push('/inventory/categories')} className="justify-center">
-                <Folder className="mr-2 h-4 w-4" />
+                <Folder className="me-2 h-4 w-4" />
                 {t('inventory.manageCategories')}
             </Button>
             <Button onClick={handleAddProduct} className="justify-center">
-              <PlusCircle className="mr-2 h-4 w-4" />
+              <PlusCircle className="me-2 h-4 w-4" />
               {t("inventory.addProduct")}
             </Button>
           </div>
@@ -308,7 +308,7 @@ export function InventoryPageClient({ initialProducts, categories }: { initialPr
               <button
                 type="button"
                 onClick={() => setStockFilter('low')}
-                className="mb-4 flex w-full items-center gap-2 rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-left text-sm font-medium text-amber-700 transition-colors hover:bg-amber-500/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:text-amber-400 md:w-auto"
+                className="mb-4 flex w-full items-center gap-2 rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-start text-sm font-medium text-amber-700 transition-colors hover:bg-amber-500/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:text-amber-400 md:w-auto"
               >
                 <AlertTriangle className="h-4 w-4 shrink-0" />
                 <span>{t('inventory.lowStockCount', { count: lowStockCount })}</span>
@@ -316,10 +316,10 @@ export function InventoryPageClient({ initialProducts, categories }: { initialPr
             )}
             <div className="flex flex-col md:flex-row gap-4 mb-4">
                 <div className="relative flex-grow">
-                    <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+                    <Search className="absolute start-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
                     <Input 
                         placeholder={t('inventory.searchPlaceholder')}
-                        className="pl-9 w-full"
+                        className="ps-9 w-full"
                         value={searchTerm}
                         onChange={(e) => setSearchTerm(e.target.value)}
                     />

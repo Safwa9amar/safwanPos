@@ -142,25 +142,25 @@ export function PurchaseOrderList({ purchaseOrders, onEditPayment, onEditCredit 
                                         {entry.type === 'purchase' && (
                                             <>
                                                 <DropdownMenuItem onSelect={() => handlePrint()}>
-                                                    <Printer className="mr-2 h-4 w-4" /> {t('actions.print')}
+                                                    <Printer className="me-2 h-4 w-4" /> {t('actions.print')}
                                                 </DropdownMenuItem>
                                                 <DropdownMenuItem 
                                                     onSelect={() => handleDeleteClick(entry.data)} 
                                                     disabled={entry.data.status !== 'PENDING'}
                                                     className="text-destructive"
                                                 >
-                                                    <Trash2 className="mr-2 h-4 w-4" /> {t('actions.delete')}
+                                                    <Trash2 className="me-2 h-4 w-4" /> {t('actions.delete')}
                                                 </DropdownMenuItem>
                                             </>
                                         )}
                                         {entry.type === 'payment' && (
                                             <DropdownMenuItem onSelect={() => onEditPayment(entry.data)}>
-                                                <Pencil className="mr-2 h-4 w-4"/> {t('actions.edit')}
+                                                <Pencil className="me-2 h-4 w-4"/> {t('actions.edit')}
                                             </DropdownMenuItem>
                                         )}
                                          {entry.type === 'credit' && (
                                             <DropdownMenuItem onSelect={() => onEditCredit(entry.data)}>
-                                                <Pencil className="mr-2 h-4 w-4"/> {t('actions.edit')}
+                                                <Pencil className="me-2 h-4 w-4"/> {t('actions.edit')}
                                             </DropdownMenuItem>
                                         )}
                                     </DropdownMenuContent>
@@ -170,13 +170,13 @@ export function PurchaseOrderList({ purchaseOrders, onEditPayment, onEditCredit 
                     </CardHeader>
                     {entry.type === 'purchase' && entry.data.status !== 'CANCELLED' && (
                          <CardContent>
-                            <p className="font-semibold text-right">{t('po.totalCost')}: {formatCurrency(entry.data.totalCost)}</p>
+                            <p className="font-semibold text-end">{t('po.totalCost')}: {formatCurrency(entry.data.totalCost)}</p>
                         </CardContent>
                     )}
                     {entry.type === 'purchase' && (entry.data.status === 'PENDING' || entry.data.status === 'PARTIALLY_RECEIVED') && (
                         <CardFooter className="no-print">
                             <Button className="w-full" onClick={() => setReceivingOrder(entry.data)}>
-                                <Truck className="mr-2 h-4 w-4" />
+                                <Truck className="me-2 h-4 w-4" />
                                 {t('po.receiveStock')}
                             </Button>
                         </CardFooter>

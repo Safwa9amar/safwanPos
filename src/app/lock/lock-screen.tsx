@@ -119,7 +119,7 @@ export function LockScreen({ options }: { options: LockOptions }) {
         <LanguageSwitcher />
         <ThemeToggle />
         <Button variant="ghost" size="sm" onClick={() => logout()}>
-          <LogOut className="h-4 w-4" />
+          <LogOut className="h-4 w-4 rtl:rotate-180" />
           <span className="hidden sm:inline">{t("lock.signOut")}</span>
         </Button>
       </div>

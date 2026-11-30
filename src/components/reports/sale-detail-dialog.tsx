@@ -243,8 +243,8 @@ export function SaleDetailDialog({ isOpen, onOpenChange, sale }: SaleDetailDialo
                           <TableRow>
                               <TableHead>{t('po.item')}</TableHead>
                               <TableHead className="text-center">{t('po.quantity')}</TableHead>
-                              <TableHead className="text-right">{t('inventory.price')}</TableHead>
-                              <TableHead className="text-right">{t('po.total')}</TableHead>
+                              <TableHead className="text-end">{t('inventory.price')}</TableHead>
+                              <TableHead className="text-end">{t('po.total')}</TableHead>
                           </TableRow>
                       </TableHeader>
                       <TableBody>
@@ -252,8 +252,8 @@ export function SaleDetailDialog({ isOpen, onOpenChange, sale }: SaleDetailDialo
                               <TableRow key={item.id}>
                                   <TableCell>{item.product.name}</TableCell>
                                   <TableCell className="text-center">{item.quantity} {item.product.unit !== 'EACH' && `(${item.product.unit})`}</TableCell>
-                                  <TableCell className="text-right">{formatCurrency(item.price)}</TableCell>
-                                  <TableCell className="text-right">{formatCurrency(item.price * item.quantity)}</TableCell>
+                                  <TableCell className="text-end">{formatCurrency(item.price)}</TableCell>
+                                  <TableCell className="text-end">{formatCurrency(item.price * item.quantity)}</TableCell>
                               </TableRow>
                           ))}
                       </TableBody>
@@ -265,26 +265,26 @@ export function SaleDetailDialog({ isOpen, onOpenChange, sale }: SaleDetailDialo
                       {sale.discount > 0 && (
                           <>
                               <TableRow>
-                                  <TableCell colSpan={3} className="text-right font-semibold">{t('pos.subtotal')}</TableCell>
-                                  <TableCell className="text-right font-semibold">{formatCurrency(sale.totalAmount)}</TableCell>
+                                  <TableCell colSpan={3} className="text-end font-semibold">{t('pos.subtotal')}</TableCell>
+                                  <TableCell className="text-end font-semibold">{formatCurrency(sale.totalAmount)}</TableCell>
                               </TableRow>
                               <TableRow>
-                                  <TableCell colSpan={3} className="text-right font-semibold">{t('receipt.discount')}</TableCell>
-                                  <TableCell className="text-right font-semibold">-{formatCurrency(sale.discount)}</TableCell>
+                                  <TableCell colSpan={3} className="text-end font-semibold">{t('receipt.discount')}</TableCell>
+                                  <TableCell className="text-end font-semibold">-{formatCurrency(sale.discount)}</TableCell>
                               </TableRow>
                           </>
                       )}
                       <TableRow>
-                          <TableCell colSpan={3} className="text-right font-bold text-lg">{t('pos.total')}</TableCell>
-                          <TableCell className="text-right font-bold text-lg">{formatCurrency(netTotal)}</TableCell>
+                          <TableCell colSpan={3} className="text-end font-bold text-lg">{t('pos.total')}</TableCell>
+                          <TableCell className="text-end font-bold text-lg">{formatCurrency(netTotal)}</TableCell>
                       </TableRow>
                           <TableRow>
-                          <TableCell colSpan={3} className="text-right font-semibold">{t('pos.amountPaid')}</TableCell>
-                          <TableCell className="text-right font-semibold">{formatCurrency(sale.amountPaid)}</TableCell>
+                          <TableCell colSpan={3} className="text-end font-semibold">{t('pos.amountPaid')}</TableCell>
+                          <TableCell className="text-end font-semibold">{formatCurrency(sale.amountPaid)}</TableCell>
                       </TableRow>
                           <TableRow>
-                          <TableCell colSpan={3} className="text-right font-semibold">{t('customers.balance')}</TableCell>
-                          <TableCell className="text-right font-semibold">{formatCurrency(balanceDue)}</TableCell>
+                          <TableCell colSpan={3} className="text-end font-semibold">{t('customers.balance')}</TableCell>
+                          <TableCell className="text-end font-semibold">{formatCurrency(balanceDue)}</TableCell>
                       </TableRow>
                   </TableFooter>
               </Table>
@@ -294,11 +294,11 @@ export function SaleDetailDialog({ isOpen, onOpenChange, sale }: SaleDetailDialo
               {t('history.close')}
             </Button>
             <Button type="button" variant="outline" onClick={handleDownloadPdf} disabled={isExporting}>
-                {isExporting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Download className="mr-2 h-4 w-4" />}
+                {isExporting ? <Loader2 className="me-2 h-4 w-4 animate-spin" /> : <Download className="me-2 h-4 w-4" />}
                 {t('receipt.downloadPdfButton')}
             </Button>
             <Button type="button" onClick={handlePrint}>
-                <Printer className="mr-2 h-4 w-4" />
+                <Printer className="me-2 h-4 w-4" />
                 {t('receipt.printButton')}
             </Button>
           </DialogFooter>

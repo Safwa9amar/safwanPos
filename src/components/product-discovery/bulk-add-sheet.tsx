@@ -228,7 +228,7 @@ export function BulkAddSheet({ items, categories, open, onOpenChange, onAdded, o
           </ul>
         </ScrollArea>
 
-        <SheetFooter className="flex-col gap-3 border-t p-6 sm:flex-col sm:space-x-0">
+        <SheetFooter className="flex-col gap-3 border-t p-6 sm:flex-col sm:space-x-0 rtl:space-x-reverse">
           {(running || doneCount + failed > 0) && (
             <div className="space-y-1">
               <Progress value={progress} aria-label={t("inventory.discovery.bulk.progress")} />

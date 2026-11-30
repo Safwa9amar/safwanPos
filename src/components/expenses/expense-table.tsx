@@ -80,8 +80,8 @@ export function ExpenseTable({ expenses, onEdit }: ExpenseTableProps) {
             <TableHead>{t("people.person")}</TableHead>
             <TableHead>{t("expenses.descriptionLabel")}</TableHead>
             <TableHead>{t("expenses.category")}</TableHead>
-            <TableHead className="text-right">{t("expenses.amount")}</TableHead>
-            <TableHead className="w-[80px] text-right">{t("inventory.actions")}</TableHead>
+            <TableHead className="text-end">{t("expenses.amount")}</TableHead>
+            <TableHead className="w-[80px] text-end">{t("inventory.actions")}</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -93,8 +93,8 @@ export function ExpenseTable({ expenses, onEdit }: ExpenseTableProps) {
               <TableCell>
                 <Badge variant="secondary">{expense.category.name}</Badge>
               </TableCell>
-              <TableCell className="text-right font-mono">{formatCurrency(expense.amount)}</TableCell>
-              <TableCell className="text-right">
+              <TableCell className="text-end font-mono">{formatCurrency(expense.amount)}</TableCell>
+              <TableCell className="text-end">
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
                     <Button variant="ghost" className="h-8 w-8 p-0">
@@ -104,14 +104,14 @@ export function ExpenseTable({ expenses, onEdit }: ExpenseTableProps) {
                   </DropdownMenuTrigger>
                   <DropdownMenuContent align="end">
                     <DropdownMenuItem onClick={() => onEdit(expense)}>
-                      <Pencil className="mr-2 h-4 w-4" />
+                      <Pencil className="me-2 h-4 w-4" />
                       {t("inventory.edit")}
                     </DropdownMenuItem>
                     {user?.role === 'ADMIN' && (
                         <>
                             <DropdownMenuSeparator />
                             <DropdownMenuItem onClick={() => handleDeleteClick(expense)} className="text-destructive focus:bg-destructive/10 focus:text-destructive">
-                                <Trash2 className="mr-2 h-4 w-4" />
+                                <Trash2 className="me-2 h-4 w-4" />
                                 {t("inventory.delete")}
                             </DropdownMenuItem>
                         </>

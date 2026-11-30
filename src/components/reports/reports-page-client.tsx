@@ -66,9 +66,9 @@ export function ReportsPageClient() {
                 <CardContent className="flex flex-wrap gap-2">
                     <Button onClick={handleGenerateReport} disabled={isLoading}>
                         {isLoading ? (
-                            <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                            <Loader2 className="me-2 h-4 w-4 animate-spin" />
                         ) : (
-                            <FileText className="mr-2 h-4 w-4" />
+                            <FileText className="me-2 h-4 w-4" />
                         )}
                         {t('reports.generateButton')}
                     </Button>
@@ -76,7 +76,7 @@ export function ReportsPageClient() {
                         used to link to. */}
                     <Button variant="outline" asChild>
                         <Link href="/reports/ai-history">
-                            <History className="mr-2 h-4 w-4" />
+                            <History className="me-2 h-4 w-4" />
                             {t('reports.history.viewButton')}
                         </Link>
                     </Button>
@@ -87,7 +87,7 @@ export function ReportsPageClient() {
                 <Card>
                     <CardContent className="p-6">
                         <div className="space-y-4">
-                            <div className="flex items-center space-x-4">
+                            <div className="flex items-center space-x-4 rtl:space-x-reverse">
                                 <Loader2 className="h-8 w-8 animate-spin text-primary" />
                                 <div>
                                     <p className="font-semibold">{t('reports.loadingTitle')}</p>

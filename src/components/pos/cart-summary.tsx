@@ -19,7 +19,7 @@ export function CartSummary({ cart }: { cart: ReturnType<typeof useMultiCart> })
   return (
     <>
       <CardContent className="flex-grow p-0 relative">
-        <div className="absolute top-0 left-0 right-0 bottom-0">
+        <div className="absolute top-0 start-0 end-0 bottom-0">
           {activeCart.items.length === 0 ? (
             <div className="flex flex-col items-center justify-center h-full text-muted-foreground p-6 text-center">
               <PackageOpen className="h-16 w-16 mb-4" />

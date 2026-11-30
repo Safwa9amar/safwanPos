@@ -106,7 +106,7 @@ export function CompleteSaleDialog({ onConfirm, cart, isCompleting, customers }:
     <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogTrigger asChild>
         <Button className="w-full mt-4" size="lg" disabled={activeCart.items.length === 0 || isCompleting}>
-          <CreditCard className="mr-2 h-5 w-5" />
+          <CreditCard className="me-2 h-5 w-5" />
           {isCompleting ? t('pos.processing') : t('pos.completeSaleButton')}
         </Button>
       </DialogTrigger>
@@ -126,7 +126,7 @@ export function CompleteSaleDialog({ onConfirm, cart, isCompleting, customers }:
                     placeholder="0.00" 
                     value={discount} 
                     onChange={e => setDiscount(e.target.value)}
-                    className="h-9 max-w-[120px] text-right"
+                    className="h-9 max-w-[120px] text-end"
                 />
               </div>
               <Separator />
@@ -140,9 +140,9 @@ export function CompleteSaleDialog({ onConfirm, cart, isCompleting, customers }:
         <form onSubmit={handleConfirm}>
         <Tabs value={paymentType} onValueChange={(value) => setPaymentType(value as PaymentType)} className="w-full">
             <TabsList className="grid w-full grid-cols-3">
-                <TabsTrigger value="CASH"><Banknote className="mr-2 h-4 w-4"/>{t('pos.payment.cash')}</TabsTrigger>
-                <TabsTrigger value="CARD"><CreditCard className="mr-2 h-4 w-4"/>{t('pos.payment.card')}</TabsTrigger>
-                <TabsTrigger value="CREDIT"><User className="mr-2 h-4 w-4"/>{t('pos.payment.credit')}</TabsTrigger>
+                <TabsTrigger value="CASH"><Banknote className="me-2 h-4 w-4"/>{t('pos.payment.cash')}</TabsTrigger>
+                <TabsTrigger value="CARD"><CreditCard className="me-2 h-4 w-4"/>{t('pos.payment.card')}</TabsTrigger>
+                <TabsTrigger value="CREDIT"><User className="me-2 h-4 w-4"/>{t('pos.payment.credit')}</TabsTrigger>
             </TabsList>
             <TabsContent value="CASH" className="space-y-4 pt-4">
                 <Label htmlFor="cash-paid">{t('pos.amountTendered')}</Label>
@@ -243,7 +243,7 @@ export function CompleteSaleDialog({ onConfirm, cart, isCompleting, customers }:
         <DialogFooter>
           <Button type="button" variant="outline" onClick={() => handleOpenChange(false)} disabled={isCompleting}>{t('pos.cancelButton')}</Button>
           <Button type="submit" disabled={isCompleting || (paymentType === 'CREDIT' && !selectedCustomer) || exceedsCreditLimit}>
-            {isCompleting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+            {isCompleting && <Loader2 className="me-2 h-4 w-4 animate-spin" />}
             {t('pos.confirmAndPrintButton')}
           </Button>
         </DialogFooter>

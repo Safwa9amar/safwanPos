@@ -103,7 +103,7 @@ export function PeopleSummary({
                 onClick={() => onSelect(isSelected ? null : person.name)}
                 aria-pressed={isSelected}
                 className={cn(
-                  "rounded-lg border p-3 text-left transition-colors hover:bg-muted/60",
+                  "rounded-lg border p-3 text-start transition-colors hover:bg-muted/60",
                   isSelected && "border-primary ring-1 ring-primary"
                 )}
               >

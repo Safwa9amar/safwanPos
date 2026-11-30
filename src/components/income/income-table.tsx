@@ -77,8 +77,8 @@ export function IncomeTable({ entries, onEdit }: IncomeTableProps) {
             <TableHead>{t("people.person")}</TableHead>
             <TableHead>{t("income.details")}</TableHead>
             <TableHead>{t("income.category")}</TableHead>
-            <TableHead className="text-right">{t("income.amount")}</TableHead>
-            <TableHead className="w-[80px] text-right">{t("inventory.actions")}</TableHead>
+            <TableHead className="text-end">{t("income.amount")}</TableHead>
+            <TableHead className="w-[80px] text-end">{t("inventory.actions")}</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -94,8 +94,8 @@ export function IncomeTable({ entries, onEdit }: IncomeTableProps) {
                   <span className="text-muted-foreground text-xs">N/A</span>
                 )}
               </TableCell>
-              <TableCell className="text-right font-mono">{formatCurrency(entry.amount)}</TableCell>
-              <TableCell className="text-right">
+              <TableCell className="text-end font-mono">{formatCurrency(entry.amount)}</TableCell>
+              <TableCell className="text-end">
                  <DropdownMenu>
                   <DropdownMenuTrigger asChild>
                     <Button variant="ghost" className="h-8 w-8 p-0">
@@ -105,11 +105,11 @@ export function IncomeTable({ entries, onEdit }: IncomeTableProps) {
                   </DropdownMenuTrigger>
                   <DropdownMenuContent align="end">
                     <DropdownMenuItem onClick={() => onEdit(entry)}>
-                      <Pencil className="mr-2 h-4 w-4" />
+                      <Pencil className="me-2 h-4 w-4" />
                       {t("inventory.edit")}
                     </DropdownMenuItem>
                     <DropdownMenuItem onClick={() => handleDeleteClick(entry)} className="text-destructive focus:bg-destructive/10 focus:text-destructive">
-                      <Trash2 className="mr-2 h-4 w-4" />
+                      <Trash2 className="me-2 h-4 w-4" />
                       {t("inventory.delete")}
                     </DropdownMenuItem>
                   </DropdownMenuContent>

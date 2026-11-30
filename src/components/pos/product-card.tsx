@@ -42,7 +42,7 @@ function ProductCardComponent({ product, onProductSelect }: ProductCardProps) {
             onClick={() => onProductSelect(product)}
             aria-label={`${product.name}, ${formatCurrency(product.price)}`}
             className={cn(
-                "text-left rounded-lg transition-all",
+                "text-start rounded-lg transition-all",
                 "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
                 isOutOfStock
                     ? "opacity-50 cursor-not-allowed"
@@ -65,21 +65,21 @@ function ProductCardComponent({ product, onProductSelect }: ProductCardProps) {
                         </div>
                     )}
                     {isOutOfStock && (
-                        <Badge variant="destructive" className="absolute top-2 right-2">
+                        <Badge variant="destructive" className="absolute top-2 end-2">
                             {t('pos.outOfStock')}
                         </Badge>
                     )}
                     {isLowStock && (
                         <Badge
                             variant="outline"
-                            className="absolute top-2 right-2 gap-1 border-amber-500 bg-amber-500/90 text-white"
+                            className="absolute top-2 end-2 gap-1 border-amber-500 bg-amber-500/90 text-white"
                         >
                             <AlertTriangle className="h-3 w-3" />
                             {t('pos.lowStock')}
                         </Badge>
                     )}
                     {isWeighted && !isOutOfStock && (
-                        <Badge variant="secondary" className="absolute top-2 left-2 flex items-center gap-1">
+                        <Badge variant="secondary" className="absolute top-2 start-2 flex items-center gap-1">
                             <Weight className="h-3 w-3"/>
                             <span>{product.unit}</span>
                         </Badge>

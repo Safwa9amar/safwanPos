@@ -257,3 +257,8 @@
   .animate-nav-progress-loading { animation: none; transform: scaleX(0.6); }
   .animate-nav-progress-done { animation: none; opacity: 0; }
 }
+
+/* Numbers/amounts inside Arabic text keep their own LTR order. */
+[dir="rtl"] .tabular-nums {
+  unicode-bidi: isolate;
+}

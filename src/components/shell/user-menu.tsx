@@ -124,7 +124,7 @@ export function UserMenu({
           <span>{t("lock.switchUser")}</span>
         </DropdownMenuItem>
         <DropdownMenuItem onClick={() => logout()}>
-          <LogOut className="me-2 h-4 w-4" />
+          <LogOut className="me-2 h-4 w-4 rtl:rotate-180" />
           <span>{t("user.logout")}</span>
         </DropdownMenuItem>
       </DropdownMenuContent>

@@ -122,9 +122,9 @@ export function DebtsPageClient({ overview }: { overview: DebtsOverview }) {
             </TabsTrigger>
           </TabsList>
           <div className="relative sm:w-64">
-            <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+            <Search className="absolute start-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
             <Input
-              className="pl-8"
+              className="ps-8"
               placeholder={t("debts.search")}
               value={query}
               onChange={(e) => setQuery(e.target.value)}
@@ -161,7 +161,7 @@ export function DebtsPageClient({ overview }: { overview: DebtsOverview }) {
                             <p className="truncate font-medium">{c.name}</p>
                             <p className="text-xs text-muted-foreground">{c.phone || "—"}</p>
                           </Link>
-                          <div className="shrink-0 text-right">
+                          <div className="shrink-0 text-end">
                             <p className="font-semibold tabular-nums">{formatCurrency(c.balance)}</p>
                             {c.overdueAmount > 0 && (
                               <p className="text-xs font-medium text-destructive tabular-nums">
@@ -181,7 +181,7 @@ export function DebtsPageClient({ overview }: { overview: DebtsOverview }) {
                         </div>
                         <div className="grid grid-cols-2 gap-2">
                           <Button size="sm" onClick={() => setPayingCustomer(c)}>
-                            <DollarSign className="mr-1 h-4 w-4" />
+                            <DollarSign className="me-1 h-4 w-4" />
                             {t("debts.recordPayment")}
                           </Button>
                           <ReminderMenu customer={c} shopName={overview.shopName} labelAlways />
@@ -195,12 +195,12 @@ export function DebtsPageClient({ overview }: { overview: DebtsOverview }) {
                     <TableHeader>
                       <TableRow>
                         <TableHead>{t("customers.name")}</TableHead>
-                        <TableHead className="text-right">{t("customers.balance")}</TableHead>
-                        <TableHead className="text-right">{t("debts.overdue")}</TableHead>
+                        <TableHead className="text-end">{t("customers.balance")}</TableHead>
+                        <TableHead className="text-end">{t("debts.overdue")}</TableHead>
                         <TableHead>{t("debts.oldest")}</TableHead>
                         <TableHead>{t("debts.nextDue")}</TableHead>
                         <TableHead>{t("debts.lastPayment")}</TableHead>
-                        <TableHead className="text-right">{t("inventory.actions")}</TableHead>
+                        <TableHead className="text-end">{t("inventory.actions")}</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
@@ -221,13 +221,13 @@ export function DebtsPageClient({ overview }: { overview: DebtsOverview }) {
                                 </p>
                               )}
                             </TableCell>
-                            <TableCell className="text-right font-semibold tabular-nums">
+                            <TableCell className="text-end font-semibold tabular-nums">
                               {formatCurrency(c.balance)}
                               {overLimit && (
-                                <Badge variant="destructive" className="ml-2">{t("debts.overLimit")}</Badge>
+                                <Badge variant="destructive" className="ms-2">{t("debts.overLimit")}</Badge>
                               )}
                             </TableCell>
-                            <TableCell className={cn("text-right tabular-nums", c.overdueAmount > 0 ? "font-semibold text-destructive" : "text-muted-foreground")}>
+                            <TableCell className={cn("text-end tabular-nums", c.overdueAmount > 0 ? "font-semibold text-destructive" : "text-muted-foreground")}>
                               {c.overdueAmount > 0 ? formatCurrency(c.overdueAmount) : "—"}
                             </TableCell>
                             <TableCell className="whitespace-nowrap">
@@ -242,7 +242,7 @@ export function DebtsPageClient({ overview }: { overview: DebtsOverview }) {
                             <TableCell>
                               <div className="flex justify-end gap-2">
                                 <Button size="sm" onClick={() => setPayingCustomer(c)}>
-                                  <DollarSign className="h-4 w-4 sm:mr-1" />
+                                  <DollarSign className="h-4 w-4 sm:me-1" />
                                   <span className="hidden sm:inline">{t("debts.recordPayment")}</span>
                                 </Button>
                                 <ReminderMenu customer={c} shopName={overview.shopName} />
@@ -301,9 +301,9 @@ export function DebtsPageClient({ overview }: { overview: DebtsOverview }) {
                     <TableHeader>
                       <TableRow>
                         <TableHead>{t("debts.supplier")}</TableHead>
-                        <TableHead className="text-right">{t("debts.amountOwed")}</TableHead>
+                        <TableHead className="text-end">{t("debts.amountOwed")}</TableHead>
                         <TableHead>{t("debts.lastPayment")}</TableHead>
-                        <TableHead className="text-right">{t("inventory.actions")}</TableHead>
+                        <TableHead className="text-end">{t("inventory.actions")}</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
@@ -313,14 +313,14 @@ export function DebtsPageClient({ overview }: { overview: DebtsOverview }) {
                             <p className="font-medium">{s.name}</p>
                             <p className="text-xs text-muted-foreground">{s.phone || "—"}</p>
                           </TableCell>
-                          <TableCell className="text-right font-semibold tabular-nums">{formatCurrency(s.balance)}</TableCell>
+                          <TableCell className="text-end font-semibold tabular-nums">{formatCurrency(s.balance)}</TableCell>
                           <TableCell className="text-muted-foreground">
                             {s.lastPaymentDate ? format(new Date(s.lastPaymentDate), "PP") : t("debts.never")}
                           </TableCell>
-                          <TableCell className="text-right">
+                          <TableCell className="text-end">
                             <Button size="sm" variant="outline" asChild>
                               <Link href={`/suppliers/${s.id}`}>
-                                <Truck className="mr-1 h-4 w-4" />
+                                <Truck className="me-1 h-4 w-4" />
                                 {t("debts.paySupplier")}
                               </Link>
                             </Button>

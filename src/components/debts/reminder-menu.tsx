@@ -1,5 +1,6 @@
 "use client";
 
+import { plainText } from "@/lib/i18n";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { BellRing, FileText, MessageCircle, MessageSquare } from "lucide-react";
@@ -54,7 +55,7 @@ export function ReminderMenu({ customer, shopName, size = "sm", labelAlways }: R
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <Button variant="outline" size={size}>
-          <BellRing className={labelAlways ? "mr-2 h-4 w-4" : "h-4 w-4 sm:mr-2"} />
+          <BellRing className={labelAlways ? "me-2 h-4 w-4" : "h-4 w-4 sm:me-2"} />
           <span className={labelAlways ? undefined : "hidden sm:inline"}>{t("debts.remind")}</span>
         </Button>
       </DropdownMenuTrigger>
@@ -62,17 +63,17 @@ export function ReminderMenu({ customer, shopName, size = "sm", labelAlways }: R
         <DropdownMenuItem
           disabled={!whatsappNumber}
           onSelect={() =>
-            send(`https://wa.me/${whatsappNumber}?text=${encodeURIComponent(message)}`)
+            send(`https://wa.me/${whatsappNumber}?text=${encodeURIComponent(plainText(message))}`)
           }
         >
-          <MessageCircle className="mr-2 h-4 w-4" />
+          <MessageCircle className="me-2 h-4 w-4" />
           {t("debts.remindWhatsApp")}
         </DropdownMenuItem>
         <DropdownMenuItem
           disabled={!smsNumber}
-          onSelect={() => send(`sms:${smsNumber}?body=${encodeURIComponent(message)}`)}
+          onSelect={() => send(`sms:${smsNumber}?body=${encodeURIComponent(plainText(message))}`)}
         >
-          <MessageSquare className="mr-2 h-4 w-4" />
+          <MessageSquare className="me-2 h-4 w-4" />
           {t("debts.remindSms")}
         </DropdownMenuItem>
         {!customer.phone && (
@@ -81,7 +82,7 @@ export function ReminderMenu({ customer, shopName, size = "sm", labelAlways }: R
         <DropdownMenuSeparator />
         <DropdownMenuItem asChild>
           <Link href={`/customers/${customer.id}/statement`} target="_blank">
-            <FileText className="mr-2 h-4 w-4" />
+            <FileText className="me-2 h-4 w-4" />
             {t("debts.printStatement")}
           </Link>
         </DropdownMenuItem>

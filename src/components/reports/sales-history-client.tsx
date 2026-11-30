@@ -198,11 +198,11 @@ export function SalesHistoryClient({ initialSales }: { initialSales: SaleHistory
         <CardContent>
           <div className="flex flex-col md:flex-row justify-between items-center gap-4 mb-4">
             <div className="relative w-full md:w-1/3">
-              <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+              <Search className="absolute start-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
               <Input
                 type="search"
                 placeholder={t('history.searchPlaceholder')}
-                className="pl-9"
+                className="ps-9"
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
               />
@@ -214,11 +214,11 @@ export function SalesHistoryClient({ initialSales }: { initialSales: SaleHistory
                         id="date"
                         variant={"outline"}
                         className={cn(
-                        "w-[300px] justify-start text-left font-normal",
+                        "w-[300px] justify-start text-start font-normal",
                         !date && "text-muted-foreground"
                         )}
                     >
-                        <CalendarIcon className="mr-2 h-4 w-4" />
+                        <CalendarIcon className="me-2 h-4 w-4" />
                         {date?.from ? (
                         date.to ? (
                             <>{format(date.from, "LLL dd, y")} - {format(date.to, "LLL dd, y")}</>
@@ -254,8 +254,8 @@ export function SalesHistoryClient({ initialSales }: { initialSales: SaleHistory
                 <TableHead>{t('history.customer')}</TableHead>
                 <TableHead>{t('history.cashier')}</TableHead>
                 <TableHead>{t('history.paymentType')}</TableHead>
-                <TableHead className="text-right">{t('history.total')}</TableHead>
-                <TableHead className="w-[80px] text-right">{t("inventory.actions")}</TableHead>
+                <TableHead className="text-end">{t('history.total')}</TableHead>
+                <TableHead className="w-[80px] text-end">{t("inventory.actions")}</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -272,8 +272,8 @@ export function SalesHistoryClient({ initialSales }: { initialSales: SaleHistory
                   </TableCell>
                   {/* `totalAmount` is the pre-discount subtotal; what the shop
                       actually took is net of the sale-level discount. */}
-                  <TableCell className="text-right font-medium">{formatCurrency(roundMoney(sale.totalAmount - sale.discount))}</TableCell>
-                  <TableCell className="text-right">
+                  <TableCell className="text-end font-medium">{formatCurrency(roundMoney(sale.totalAmount - sale.discount))}</TableCell>
+                  <TableCell className="text-end">
                     <DropdownMenu>
                       <DropdownMenuTrigger asChild>
                         <Button variant="ghost" size="icon" className="h-8 w-8 p-0">
@@ -282,7 +282,7 @@ export function SalesHistoryClient({ initialSales }: { initialSales: SaleHistory
                       </DropdownMenuTrigger>
                       <DropdownMenuContent align="end">
                         <DropdownMenuItem onClick={() => handleViewDetails(sale)}>
-                          <Eye className="mr-2 h-4 w-4" />
+                          <Eye className="me-2 h-4 w-4" />
                           View Details
                         </DropdownMenuItem>
                         {user?.role === 'ADMIN' && (
@@ -292,7 +292,7 @@ export function SalesHistoryClient({ initialSales }: { initialSales: SaleHistory
                               onClick={() => handleDeleteClick(sale)}
                               className="text-destructive focus:text-destructive focus:bg-destructive/10"
                             >
-                              <Trash2 className="mr-2 h-4 w-4" />
+                              <Trash2 className="me-2 h-4 w-4" />
                               Delete Sale
                             </DropdownMenuItem>
                           </>

@@ -153,11 +153,11 @@ export function IntakeSheet({
                               setPickerOpen(false);
                             }}
                           >
-                            <Check className={cn("mr-2 h-4 w-4", customer?.id === c.id ? "opacity-100" : "opacity-0")} />
+                            <Check className={cn("me-2 h-4 w-4", customer?.id === c.id ? "opacity-100" : "opacity-0")} />
                             <span className="flex-1">{c.name}</span>
                             <span className="text-xs text-muted-foreground">{c.phone}</span>
                             {c.balance > 0 && (
-                              <span className="ml-2 text-xs text-destructive">{formatCurrency(c.balance)}</span>
+                              <span className="ms-2 text-xs text-destructive">{formatCurrency(c.balance)}</span>
                             )}
                           </CommandItem>
                         ))}
@@ -245,7 +245,7 @@ export function IntakeSheet({
               {t("repairs.cancel")}
             </Button>
             <Button type="submit" disabled={isSaving || (mode === "existing" && !customer)}>
-              {isSaving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+              {isSaving && <Loader2 className="me-2 h-4 w-4 animate-spin" />}
               {t("repairs.create")}
             </Button>
           </div>

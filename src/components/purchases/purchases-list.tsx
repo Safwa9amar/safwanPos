@@ -88,7 +88,7 @@ export function PurchasesList({ purchases }: PurchasesListProps) {
                                         </DropdownMenuTrigger>
                                         <DropdownMenuContent>
                                             <DropdownMenuItem onSelect={() => handleDeleteClick(purchase)} className="text-destructive">
-                                                <Trash2 className="mr-2 h-4 w-4" /> {t('actions.delete')}
+                                                <Trash2 className="me-2 h-4 w-4" /> {t('actions.delete')}
                                             </DropdownMenuItem>
                                         </DropdownMenuContent>
                                     </DropdownMenu>
@@ -103,8 +103,8 @@ export function PurchasesList({ purchases }: PurchasesListProps) {
                                         <TableRow>
                                             <TableHead>Product</TableHead>
                                             <TableHead className="text-center">Quantity</TableHead>
-                                            <TableHead className="text-right">Cost</TableHead>
-                                            <TableHead className="text-right">Total</TableHead>
+                                            <TableHead className="text-end">Cost</TableHead>
+                                            <TableHead className="text-end">Total</TableHead>
                                         </TableRow>
                                     </TableHeader>
                                     <TableBody>
@@ -112,8 +112,8 @@ export function PurchasesList({ purchases }: PurchasesListProps) {
                                             <TableRow key={item.id}>
                                                 <TableCell>{item.product.name}</TableCell>
                                                 <TableCell className="text-center">{item.quantity}</TableCell>
-                                                <TableCell className="text-right">{formatCurrency(item.costPrice)}</TableCell>
-                                                <TableCell className="text-right">{formatCurrency(item.quantity * item.costPrice)}</TableCell>
+                                                <TableCell className="text-end">{formatCurrency(item.costPrice)}</TableCell>
+                                                <TableCell className="text-end">{formatCurrency(item.quantity * item.costPrice)}</TableCell>
                                             </TableRow>
                                         ))}
                                     </TableBody>

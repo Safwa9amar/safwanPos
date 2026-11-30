@@ -119,7 +119,7 @@ export function CustomerForm({ customer, onFinished }: { customer: Customer | nu
         {formState.errors.creditLimit && <p className="text-sm text-destructive">{formState.errors.creditLimit.message}</p>}
       </div>
       <Button type="submit" disabled={formState.isSubmitting} className="w-full">
-        {formState.isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+        {formState.isSubmitting && <Loader2 className="me-2 h-4 w-4 animate-spin" />}
         {t("inventory.save")}
       </Button>
     </form>

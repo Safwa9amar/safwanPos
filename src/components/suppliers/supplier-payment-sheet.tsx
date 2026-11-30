@@ -119,7 +119,7 @@ export function SupplierPaymentSheet({ isOpen, onOpenChange, supplier, payment =
                         <div>
                              {payment && (
                                 <Button type="button" variant="destructive" onClick={() => setIsAlertOpen(true)} disabled={isSubmitting}>
-                                    <Trash2 className="mr-2 h-4 w-4" /> Delete
+                                    <Trash2 className="me-2 h-4 w-4" /> Delete
                                 </Button>
                             )}
                         </div>
@@ -128,7 +128,7 @@ export function SupplierPaymentSheet({ isOpen, onOpenChange, supplier, payment =
                                 {t('pos.cancelButton')}
                             </Button>
                             <Button type="submit" disabled={isSubmitting}>
-                                {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                                {isSubmitting && <Loader2 className="me-2 h-4 w-4 animate-spin" />}
                                 {t('inventory.save')}
                             </Button>
                         </div>
@@ -147,7 +147,7 @@ export function SupplierPaymentSheet({ isOpen, onOpenChange, supplier, payment =
                 <AlertDialogFooter>
                     <AlertDialogCancel disabled={isDeleting}>Cancel</AlertDialogCancel>
                     <AlertDialogAction onClick={handleDelete} disabled={isDeleting} className="bg-destructive hover:bg-destructive/90">
-                         {isDeleting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                         {isDeleting && <Loader2 className="me-2 h-4 w-4 animate-spin" />}
                         Delete
                     </AlertDialogAction>
                 </AlertDialogFooter>

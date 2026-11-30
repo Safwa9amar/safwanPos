@@ -150,9 +150,9 @@ export function ProductTable({ products, onEdit, lastElementRef, selectedProduct
             <TableHead>{t("inventory.category")}</TableHead>
             <TableHead>{t("inventory.barcode")}</TableHead>
             <TableHead>{t("inventory.expiryDate")}</TableHead>
-            <TableHead className="text-right">{t("inventory.price")}</TableHead>
-            <TableHead className="text-right">{t("inventory.stock")}</TableHead>
-            <TableHead className="w-[80px] text-right">{t("inventory.actions")}</TableHead>
+            <TableHead className="text-end">{t("inventory.price")}</TableHead>
+            <TableHead className="text-end">{t("inventory.stock")}</TableHead>
+            <TableHead className="w-[80px] text-end">{t("inventory.actions")}</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -203,7 +203,7 @@ export function ProductTable({ products, onEdit, lastElementRef, selectedProduct
               <TableCell>
                 {getExpiryBadge(product.expiryDate)}
               </TableCell>
-              <TableCell className="text-right">
+              <TableCell className="text-end">
                 <div>{formatCurrency(product.price)}</div>
                 {Math.round(product.onlinePrice * 100) !== Math.round(product.price * 100) && (
                   <div className="text-xs text-muted-foreground">
@@ -211,13 +211,13 @@ export function ProductTable({ products, onEdit, lastElementRef, selectedProduct
                   </div>
                 )}
               </TableCell>
-              <TableCell className="text-right">
+              <TableCell className="text-end">
                 <div className="flex items-center justify-end gap-2">
                   {getStockBadge(product)}
                   <span>{product.stock} {t(`units.${product.unit}`)}</span>
                 </div>
               </TableCell>
-              <TableCell className="text-right">
+              <TableCell className="text-end">
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
                     <Button variant="ghost" className="h-8 w-8 p-0">
@@ -227,16 +227,16 @@ export function ProductTable({ products, onEdit, lastElementRef, selectedProduct
                   </DropdownMenuTrigger>
                   <DropdownMenuContent align="end">
                     <DropdownMenuItem onClick={() => onEdit(product)}>
-                      <Pencil className="mr-2 h-4 w-4" />
+                      <Pencil className="me-2 h-4 w-4" />
                       {t("inventory.edit")}
                     </DropdownMenuItem>
                      <DropdownMenuItem onClick={() => handlePrintClick(product)}>
-                      <Printer className="mr-2 h-4 w-4" />
+                      <Printer className="me-2 h-4 w-4" />
                       {t("inventory.printBarcode")}
                     </DropdownMenuItem>
                     <DropdownMenuSeparator />
                     <DropdownMenuItem onClick={() => handleDeleteClick(product)} className="text-destructive focus:bg-destructive/10 focus:text-destructive">
-                      <Trash2 className="mr-2 h-4 w-4" />
+                      <Trash2 className="me-2 h-4 w-4" />
                       {t("inventory.delete")}
                     </DropdownMenuItem>
                   </DropdownMenuContent>

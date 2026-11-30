@@ -76,7 +76,7 @@ export function PurchaseOrderForm({ products, items, setItems }: PurchaseOrderFo
                 <PopoverTrigger asChild>
                     <Button variant="outline" role="combobox" aria-expanded={open} className="w-full justify-between">
                         {t('po.addProduct')}
-                        <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                        <ChevronsUpDown className="ms-2 h-4 w-4 shrink-0 opacity-50" />
                     </Button>
                 </PopoverTrigger>
                 <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
@@ -111,7 +111,7 @@ export function PurchaseOrderForm({ products, items, setItems }: PurchaseOrderFo
                             <TableHead>{t('po.item')}</TableHead>
                             <TableHead className="w-24">{t('po.quantity')}</TableHead>
                             <TableHead className="w-32">{t('po.costPrice')}</TableHead>
-                            <TableHead className="w-32 text-right">{t('po.total')}</TableHead>
+                            <TableHead className="w-32 text-end">{t('po.total')}</TableHead>
                             <TableHead className="w-12"></TableHead>
                         </TableRow>
                     </TableHeader>
@@ -137,7 +137,7 @@ export function PurchaseOrderForm({ products, items, setItems }: PurchaseOrderFo
                                         className="h-8"
                                     />
                                 </TableCell>
-                                <TableCell className="text-right">
+                                <TableCell className="text-end">
                                     {formatCurrency(Number(item.quantity) * Number(item.costPrice))}
                                 </TableCell>
                                 <TableCell>
@@ -150,8 +150,8 @@ export function PurchaseOrderForm({ products, items, setItems }: PurchaseOrderFo
                     </TableBody>
                     <TableFooter>
                         <TableRow>
-                            <TableCell colSpan={3} className="text-right font-bold">{t('po.totalCost')}</TableCell>
-                            <TableCell className="text-right font-bold">{formatCurrency(totalCost)}</TableCell>
+                            <TableCell colSpan={3} className="text-end font-bold">{t('po.totalCost')}</TableCell>
+                            <TableCell className="text-end font-bold">{formatCurrency(totalCost)}</TableCell>
                             <TableCell></TableCell>
                         </TableRow>
                     </TableFooter>

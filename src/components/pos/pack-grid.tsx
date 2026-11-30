@@ -23,7 +23,7 @@ function PackCardComponent({ pack, onSelect }: { pack: SellablePack; onSelect: (
             onClick={() => onSelect(pack)}
             aria-label={`${pack.name}, ${formatCurrency(pack.price)}`}
             className={cn(
-                "text-left rounded-lg transition-all",
+                "text-start rounded-lg transition-all",
                 "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
                 out ? "opacity-50 cursor-not-allowed" : "cursor-pointer hover:shadow-lg hover:-translate-y-1"
             )}
@@ -37,17 +37,17 @@ function PackCardComponent({ pack, onSelect }: { pack: SellablePack; onSelect: (
                             <Boxes className="w-12 h-12 text-muted-foreground" />
                         </div>
                     )}
-                    <Badge variant="secondary" className="absolute top-2 left-2 gap-1">
+                    <Badge variant="secondary" className="absolute top-2 start-2 gap-1">
                         <Boxes className="h-3 w-3" />
                         {t("pos.packBadge")}
                     </Badge>
                     {out && (
-                        <Badge variant="destructive" className="absolute top-2 right-2">
+                        <Badge variant="destructive" className="absolute top-2 end-2">
                             {t("pos.outOfStock")}
                         </Badge>
                     )}
                     {!out && pack.discountPercent > 0 && (
-                        <Badge className="absolute top-2 right-2">-{pack.discountPercent}%</Badge>
+                        <Badge className="absolute top-2 end-2">-{pack.discountPercent}%</Badge>
                     )}
                 </CardHeader>
                 <CardContent className="p-3 flex-grow space-y-1">

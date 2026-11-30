@@ -113,25 +113,25 @@ export function SupplierDetailPageClient({ initialSupplier, allProducts }: Suppl
             </div>
             <div className="flex flex-col sm:flex-row gap-2 w-full md:w-auto shrink-0">
                  <Button onClick={() => router.push('/suppliers/new-purchase-order')}>
-                    <FilePlus2 className="mr-2 h-4 w-4" />
+                    <FilePlus2 className="me-2 h-4 w-4" />
                     {t('suppliers.createPurchaseOrder')}
                 </Button>
                 <DropdownMenu>
                     <DropdownMenuTrigger asChild>
                         <Button variant="outline">
-                            <MoreVertical className="mr-2 h-4 w-4" /> {t('actions.actions')}
+                            <MoreVertical className="me-2 h-4 w-4" /> {t('actions.actions')}
                         </Button>
                     </DropdownMenuTrigger>
                     <DropdownMenuContent>
                         <DropdownMenuItem onSelect={() => { setEditingPayment(null); setIsPaymentSheetOpen(true);}}>
-                            <DollarSign className="mr-2 h-4 w-4"/> {t('actions.make_payment')}
+                            <DollarSign className="me-2 h-4 w-4"/> {t('actions.make_payment')}
                         </DropdownMenuItem>
                         <DropdownMenuItem onSelect={() => { setEditingCredit(null); setIsCreditSheetOpen(true);}}>
-                             <HandCoins className="mr-2 h-4 w-4"/> {t('actions.add_credit_debt')}
+                             <HandCoins className="me-2 h-4 w-4"/> {t('actions.add_credit_debt')}
                         </DropdownMenuItem>
                          <DropdownMenuSeparator />
                         <DropdownMenuItem onSelect={() => setIsSupplierSheetOpen(true)}>
-                            <Pencil className="mr-2 h-4 w-4"/> {t('actions.edit')} {t('suppliers.title')}
+                            <Pencil className="me-2 h-4 w-4"/> {t('actions.edit')} {t('suppliers.title')}
                         </DropdownMenuItem>
                     </DropdownMenuContent>
                 </DropdownMenu>

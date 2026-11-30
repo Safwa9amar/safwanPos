@@ -139,7 +139,7 @@ export function AddPartDialog({ open, onOpenChange, jobId, products }: DialogPro
                               setPickerOpen(false);
                             }}
                           >
-                            <Check className={cn("mr-2 h-4 w-4", product?.id === p.id ? "opacity-100" : "opacity-0")} />
+                            <Check className={cn("me-2 h-4 w-4", product?.id === p.id ? "opacity-100" : "opacity-0")} />
                             <span className="flex-1">{p.name}</span>
                             <span className="text-xs text-muted-foreground">{t("repairs.inStock", { count: p.stock })}</span>
                           </CommandItem>
@@ -179,7 +179,7 @@ export function AddPartDialog({ open, onOpenChange, jobId, products }: DialogPro
           <DialogFooter>
             <Button type="button" variant="outline" onClick={close} disabled={isSaving}>{t("repairs.cancel")}</Button>
             <Button type="submit" disabled={isSaving || (tab === "inventory" ? !product : !description.trim())}>
-              {isSaving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+              {isSaving && <Loader2 className="me-2 h-4 w-4 animate-spin" />}
               {t("repairs.addPart")}
             </Button>
           </DialogFooter>
@@ -236,7 +236,7 @@ export function DepositDialog({ open, onOpenChange, jobId }: DialogProps & { job
           <DialogFooter>
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)} disabled={isSaving}>{t("repairs.cancel")}</Button>
             <Button type="submit" disabled={isSaving || !(num(amount) > 0)}>
-              {isSaving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+              {isSaving && <Loader2 className="me-2 h-4 w-4 animate-spin" />}
               {t("repairs.save")}
             </Button>
           </DialogFooter>
@@ -340,7 +340,7 @@ export function CollectDialog({ open, onOpenChange, job }: DialogProps & { job: 
           <DialogFooter>
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)} disabled={isSaving}>{t("repairs.cancel")}</Button>
             <Button type="submit" disabled={isSaving || overLimit || (credit > 0 && !customer)}>
-              {isSaving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+              {isSaving && <Loader2 className="me-2 h-4 w-4 animate-spin" />}
               {t("repairs.collect")}
             </Button>
           </DialogFooter>
@@ -397,7 +397,7 @@ export function WarrantyDialog({ open, onOpenChange, job }: DialogProps & { job:
           <DialogFooter>
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)} disabled={isSaving}>{t("repairs.cancel")}</Button>
             <Button type="submit" disabled={isSaving || !problem.trim()}>
-              {isSaving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+              {isSaving && <Loader2 className="me-2 h-4 w-4 animate-spin" />}
               {t("repairs.openWarranty")}
             </Button>
           </DialogFooter>
@@ -488,7 +488,7 @@ export function EditRepairSheet({ open, onOpenChange, job }: DialogProps & { job
           <div className="flex justify-end gap-2">
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)} disabled={isSaving}>{t("repairs.cancel")}</Button>
             <Button type="submit" disabled={isSaving}>
-              {isSaving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+              {isSaving && <Loader2 className="me-2 h-4 w-4 animate-spin" />}
               {t("repairs.save")}
             </Button>
           </div>

@@ -95,7 +95,7 @@ export function DirectPurchaseSheet({ isOpen, onOpenChange, products }: DirectPu
                 <SheetFooter>
                     <Button variant="outline" onClick={handleClose} disabled={isSaving}>{t('pos.cancelButton')}</Button>
                     <Button onClick={handleSave} disabled={isSaving}>
-                        {isSaving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                        {isSaving && <Loader2 className="me-2 h-4 w-4 animate-spin" />}
                         {t('purchases.log_and_update_stock')}
                     </Button>
                 </SheetFooter>

@@ -68,7 +68,7 @@ export function BarcodeLabelDialog({ product, onOpenChange }: BarcodeLabelDialog
             {t("history.close")}
           </Button>
           <Button onClick={() => handlePrint()}>
-            <Printer className="mr-2 h-4 w-4" />
+            <Printer className="me-2 h-4 w-4" />
             {t("receipt.printButton")}
           </Button>
         </DialogFooter>

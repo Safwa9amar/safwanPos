@@ -155,10 +155,10 @@ export function HomePageClient({ todayStats, lowStockCount }: HomePageClientProp
         </CardHeader>
         <CardContent>
           <div className="relative mb-6 max-w-lg mx-auto">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
+            <Search className="absolute start-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
             <Input 
               placeholder={t('home.searchPlaceholder')}
-              className="pl-10 h-12 text-lg"
+              className="ps-10 h-12 text-lg"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
             />
@@ -257,7 +257,7 @@ export function HomePageClient({ todayStats, lowStockCount }: HomePageClientProp
                             <Link href={link.href} passHref>
                                 <Card className="hover:shadow-lg hover:border-primary transition-all cursor-pointer h-full flex flex-col relative bg-card/60 dark:bg-card/40 backdrop-blur-sm">
                                     {link.isNew && (
-                                        <div className="absolute -top-2 -right-2 bg-primary text-primary-foreground rounded-full p-1">
+                                        <div className="absolute -top-2 -end-2 bg-primary text-primary-foreground rounded-full p-1">
                                             <Star className="h-4 w-4" />
                                         </div>
                                     )}

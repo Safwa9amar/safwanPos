@@ -100,7 +100,7 @@ export function IncomeCategoryManager({ initialCategories }: { initialCategories
                         <CardDescription>{t('income.categoriesDescription')}</CardDescription>
                     </div>
                     <Button variant="outline" onClick={() => handleOpenSheet(null)}>
-                        <Plus className="mr-2 h-4 w-4" /> {t('income.addCategory')}
+                        <Plus className="me-2 h-4 w-4" /> {t('income.addCategory')}
                     </Button>
                 </CardHeader>
                 <CardContent className="px-1">
@@ -108,14 +108,14 @@ export function IncomeCategoryManager({ initialCategories }: { initialCategories
                         <TableHeader>
                             <TableRow>
                                 <TableHead>{t('income.categoryName')}</TableHead>
-                                <TableHead className="text-right w-24">{t('inventory.actions')}</TableHead>
+                                <TableHead className="text-end w-24">{t('inventory.actions')}</TableHead>
                             </TableRow>
                         </TableHeader>
                         <TableBody>
                             {initialCategories.map(cat => (
                                 <TableRow key={cat.id}>
                                     <TableCell>{cat.name}</TableCell>
-                                    <TableCell className="text-right">
+                                    <TableCell className="text-end">
                                          <DropdownMenu>
                                             <DropdownMenuTrigger asChild>
                                                 <Button variant="ghost" className="h-8 w-8 p-0">
@@ -125,10 +125,10 @@ export function IncomeCategoryManager({ initialCategories }: { initialCategories
                                             </DropdownMenuTrigger>
                                             <DropdownMenuContent align="end">
                                                 <DropdownMenuItem onClick={() => handleOpenSheet(cat)}>
-                                                    <Pencil className="mr-2 h-4 w-4" /> {t('inventory.edit')}
+                                                    <Pencil className="me-2 h-4 w-4" /> {t('inventory.edit')}
                                                 </DropdownMenuItem>
                                                 <DropdownMenuItem onClick={() => handleDeleteClick(cat)} className="text-destructive focus:text-destructive">
-                                                    <Trash2 className="mr-2 h-4 w-4" /> {t('inventory.delete')}
+                                                    <Trash2 className="me-2 h-4 w-4" /> {t('inventory.delete')}
                                                 </DropdownMenuItem>
                                             </DropdownMenuContent>
                                         </DropdownMenu>
@@ -160,7 +160,7 @@ export function IncomeCategoryManager({ initialCategories }: { initialCategories
                                 <Button type="button" variant="outline" disabled={isSubmitting}>{t('pos.cancelButton')}</Button>
                             </DialogClose>
                             <Button type="submit" disabled={isSubmitting}>
-                                {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                                {isSubmitting && <Loader2 className="me-2 h-4 w-4 animate-spin" />}
                                 {t('inventory.save')}
                             </Button>
                         </DialogFooter>

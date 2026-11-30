@@ -100,7 +100,7 @@ export function ReportHistoryClient() {
               <TableRow>
                 <TableHead>{t('reports.history.title')}</TableHead>
                 <TableHead>{t('reports.history.date')}</TableHead>
-                <TableHead className="w-[80px] text-right">{t("inventory.actions")}</TableHead>
+                <TableHead className="w-[80px] text-end">{t("inventory.actions")}</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -108,7 +108,7 @@ export function ReportHistoryClient() {
                 <TableRow key={report.id}>
                   <TableCell className="font-medium">{report.title}</TableCell>
                   <TableCell>{format(new Date(report.createdAt), "PPp")}</TableCell>
-                  <TableCell className="text-right">
+                  <TableCell className="text-end">
                     <Button variant="ghost" size="icon" onClick={() => handleViewDetails(report)}>
                         <Eye className="h-4 w-4"/>
                     </Button>

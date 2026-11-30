@@ -183,7 +183,7 @@ export function NewPurchaseOrderClient({ suppliers, products }: { suppliers: Sup
                 {selectedSupplierId && (
                     <CardContent>
                         <Button onClick={handleSaveOrder} disabled={isSaving || items.length === 0} className="w-full">
-                            {isSaving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                            {isSaving && <Loader2 className="me-2 h-4 w-4 animate-spin" />}
                             {t('po.saveOrder')}
                         </Button>
                     </CardContent>

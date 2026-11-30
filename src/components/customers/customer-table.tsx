@@ -85,9 +85,9 @@ export function CustomerTable({ customers, onEdit, onView }: CustomerTableProps)
             <TableHead>{t("customers.name")}</TableHead>
             <TableHead>{t("customers.phone")}</TableHead>
             <TableHead>{t("customers.email")}</TableHead>
-            <TableHead className="text-right">{t("customers.creditLimit")}</TableHead>
-            <TableHead className="text-right">{t("customers.balance")}</TableHead>
-            <TableHead className="w-[80px] text-right">{t("inventory.actions")}</TableHead>
+            <TableHead className="text-end">{t("customers.creditLimit")}</TableHead>
+            <TableHead className="text-end">{t("customers.balance")}</TableHead>
+            <TableHead className="w-[80px] text-end">{t("inventory.actions")}</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -97,18 +97,18 @@ export function CustomerTable({ customers, onEdit, onView }: CustomerTableProps)
               <TableCell>{customer.phone || 'N/A'}</TableCell>
               <TableCell>{customer.email || 'N/A'}</TableCell>
               {/* Null means no ceiling; 0 is a real limit meaning no credit. */}
-              <TableCell className="text-right text-muted-foreground">
+              <TableCell className="text-end text-muted-foreground">
                 {customer.creditLimit === null
                   ? t("customers.noCreditLimit")
                   : formatCurrency(customer.creditLimit)}
               </TableCell>
               <TableCell className={cn(
-                  "text-right font-semibold",
+                  "text-end font-semibold",
                   customer.balance > 0 ? "text-destructive" : "text-green-600"
               )}>
                 {formatCurrency(customer.balance)}
               </TableCell>
-              <TableCell className="text-right">
+              <TableCell className="text-end">
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
                     <Button variant="ghost" className="h-8 w-8 p-0">
@@ -118,15 +118,15 @@ export function CustomerTable({ customers, onEdit, onView }: CustomerTableProps)
                   </DropdownMenuTrigger>
                   <DropdownMenuContent align="end">
                     <DropdownMenuItem onClick={() => onView(customer.id)}>
-                      <Eye className="mr-2 h-4 w-4" />
+                      <Eye className="me-2 h-4 w-4" />
                       {t('actions.view')}
                     </DropdownMenuItem>
                     <DropdownMenuItem onClick={() => onEdit(customer)}>
-                      <Pencil className="mr-2 h-4 w-4" />
+                      <Pencil className="me-2 h-4 w-4" />
                       {t("inventory.edit")}
                     </DropdownMenuItem>
                     <DropdownMenuItem onClick={() => handleDeleteClick(customer)} className="text-destructive focus:bg-destructive/10 focus:text-destructive">
-                      <Trash2 className="mr-2 h-4 w-4" />
+                      <Trash2 className="me-2 h-4 w-4" />
                       {t("inventory.delete")}
                     </DropdownMenuItem>
                   </DropdownMenuContent>

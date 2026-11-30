@@ -127,7 +127,7 @@ export function StaffForm({ member, onFinished }: { member: StaffMember | null; 
       )}
 
       <Button type="submit" disabled={formState.isSubmitting} className="w-full !mt-8">
-        {formState.isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+        {formState.isSubmitting && <Loader2 className="me-2 h-4 w-4 animate-spin" />}
         {t("inventory.save")}
       </Button>
     </form>

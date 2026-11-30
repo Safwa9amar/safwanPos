@@ -196,6 +196,7 @@ export function LoginClient() {
                       inputMode="tel"
                       autoComplete="tel"
                       autoFocus
+                      className="rtl:text-start"
                       placeholder={t("login.phonePlaceholder")}
                       {...phoneForm.register("phone")}
                     />

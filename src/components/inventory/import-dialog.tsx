@@ -125,14 +125,14 @@ export function ImportDialog({ isOpen, onOpenChange }: ImportDialogProps) {
             </div>
             <div className="text-xs text-muted-foreground p-2 border rounded-md">
               <p className="font-semibold">Required columns:</p>
-              <ul className="list-disc pl-4">
+              <ul className="list-disc ps-4">
                 <li>name (string)</li>
                 <li>barcode (string, unique)</li>
                 <li>price (number)</li>
                 <li>stock (number)</li>
               </ul>
               <p className="font-semibold mt-2">Optional columns:</p>
-              <ul className="list-disc pl-4">
+              <ul className="list-disc ps-4">
                 <li>costPrice (number)</li>
                 <li>minStock (number; 0 turns the low stock alert off, omit the column to keep the current level)</li>
                 <li>unit (EACH, KG, G, L, ML, M, BOX, PACK)</li>
@@ -146,7 +146,7 @@ export function ImportDialog({ isOpen, onOpenChange }: ImportDialogProps) {
         {(status === 'parsing' || status === 'uploading') && (
             <div className="flex items-center justify-center py-10">
                 <Loader2 className="h-8 w-8 animate-spin text-primary" />
-                <p className="ml-4 text-muted-foreground">{status === 'parsing' ? 'Parsing file...' : 'Uploading data...'}</p>
+                <p className="ms-4 text-muted-foreground">{status === 'parsing' ? 'Parsing file...' : 'Uploading data...'}</p>
             </div>
         )}
 
@@ -160,7 +160,7 @@ export function ImportDialog({ isOpen, onOpenChange }: ImportDialogProps) {
                         <div className="mt-4">
                             <p className="font-semibold">{errorDetails.length} rows had errors:</p>
                             <ScrollArea className="h-24 mt-2">
-                                <ul className="text-xs list-disc pl-5">
+                                <ul className="text-xs list-disc ps-5">
                                     {errorDetails.map((e, i) => <li key={i}>Row {e.row}: {e.error}</li>)}
                                 </ul>
                             </ScrollArea>

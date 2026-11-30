@@ -36,7 +36,7 @@ export function ProductSheet({ isOpen, onOpenChange, product, categories, initia
           <SheetDescription>{description}</SheetDescription>
         </SheetHeader>
         <ScrollArea className="h-[calc(100vh-80px)]">
-            <div className="py-4 pr-6">
+            <div className="py-4 pe-6">
                 <ProductForm 
                   product={product} 
                   categories={categories} 

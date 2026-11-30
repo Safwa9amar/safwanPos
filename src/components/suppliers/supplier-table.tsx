@@ -86,7 +86,7 @@ export function SupplierTable({ suppliers, onEdit, onView }: SupplierTableProps)
             <TableHead>{t("suppliers.contactName")}</TableHead>
             <TableHead>{t("suppliers.phone")}</TableHead>
             <TableHead>Status</TableHead>
-            <TableHead className="w-[80px] text-right">{t("inventory.actions")}</TableHead>
+            <TableHead className="w-[80px] text-end">{t("inventory.actions")}</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -111,7 +111,7 @@ export function SupplierTable({ suppliers, onEdit, onView }: SupplierTableProps)
                       {supplier.status}
                   </Badge>
               </TableCell>
-              <TableCell className="text-right">
+              <TableCell className="text-end">
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
                     <Button variant="ghost" className="h-8 w-8 p-0" onClick={(e) => e.stopPropagation()}>
@@ -121,15 +121,15 @@ export function SupplierTable({ suppliers, onEdit, onView }: SupplierTableProps)
                   </DropdownMenuTrigger>
                   <DropdownMenuContent align="end">
                     <DropdownMenuItem onClick={(e) => { e.stopPropagation(); onView(supplier.id)}}>
-                      <Eye className="mr-2 h-4 w-4" />
+                      <Eye className="me-2 h-4 w-4" />
                       View
                     </DropdownMenuItem>
                     <DropdownMenuItem onClick={(e) => { e.stopPropagation(); onEdit(supplier)}}>
-                      <Pencil className="mr-2 h-4 w-4" />
+                      <Pencil className="me-2 h-4 w-4" />
                       {t("inventory.edit")}
                     </DropdownMenuItem>
                     <DropdownMenuItem onClick={(e) => { e.stopPropagation(); handleDeleteClick(supplier)}} className="text-destructive focus:bg-destructive/10 focus:text-destructive">
-                      <Trash2 className="mr-2 h-4 w-4" />
+                      <Trash2 className="me-2 h-4 w-4" />
                       {t("inventory.delete")}
                     </DropdownMenuItem>
                   </DropdownMenuContent>

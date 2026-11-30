@@ -72,7 +72,7 @@ function Indicator({ variant }: { variant: "icon" | "sidebar" }) {
       </Button>
       )}
       <Sheet open={open} onOpenChange={setOpen}>
-        <SheetContent side={dir === "rtl" ? "left" : "right"} className="w-full overflow-y-auto sm:max-w-md">
+        <SheetContent side="end" className="w-full overflow-y-auto sm:max-w-md">
           <SheetHeader className="text-start">
             <SheetTitle>{tx("store.ra.panel_title")}</SheetTitle>
             <SheetDescription>

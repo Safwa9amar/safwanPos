@@ -156,20 +156,20 @@ export function PurchasesPageClient({ data }: { data: PartPurchaseList }) {
           </div>
           <div className="grid grid-cols-2 gap-2 sm:flex">
             <Button onClick={() => setSheet({ open: true, scan: true })}>
-              <Camera className="mr-2 h-4 w-4" />
+              <Camera className="me-2 h-4 w-4" />
               {t("repairPurchases.scanReceipt")}
             </Button>
             <Button variant="outline" onClick={() => setSheet({ open: true, scan: false })}>
-              <Plus className="mr-2 h-4 w-4" />
+              <Plus className="me-2 h-4 w-4" />
               {t("repairPurchases.addPurchase")}
             </Button>
           </div>
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="relative sm:max-w-xs">
-            <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+            <Search className="absolute start-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
             <Input
-              className="pl-8"
+              className="ps-8"
               placeholder={t("repairPurchases.search")}
               value={query}
               onChange={(e) => setQuery(e.target.value)}
@@ -197,7 +197,7 @@ export function PurchasesPageClient({ data }: { data: PartPurchaseList }) {
                           {p.createdBy?.name && ` · ${p.createdBy.name}`}
                         </p>
                       </div>
-                      <div className="text-right">
+                      <div className="text-end">
                         <p className="font-bold tabular-nums">{formatCurrency(p.totalAmount)}</p>
                         {unpaid > 0 ? (
                           <Badge variant="destructive">{t("repairPurchases.unpaidBadge", { amount: formatCurrency(unpaid) })}</Badge>
@@ -248,7 +248,7 @@ export function PurchasesPageClient({ data }: { data: PartPurchaseList }) {
                       <div className="flex gap-2">
                         {p.receiptImage && (
                           <Button size="sm" variant="ghost" onClick={() => setPhotoFor(p)}>
-                            <ImageIcon className="mr-1 h-4 w-4" />
+                            <ImageIcon className="me-1 h-4 w-4" />
                             {t("repairPurchases.viewPhoto")}
                           </Button>
                         )}
@@ -258,7 +258,7 @@ export function PurchasesPageClient({ data }: { data: PartPurchaseList }) {
                           className="text-destructive hover:text-destructive"
                           onClick={() => setDeleting(p)}
                         >
-                          <Trash2 className="mr-1 h-4 w-4" />
+                          <Trash2 className="me-1 h-4 w-4" />
                           {t("repairPurchases.delete")}
                         </Button>
                       </div>
@@ -300,7 +300,7 @@ export function PurchasesPageClient({ data }: { data: PartPurchaseList }) {
           <AlertDialogFooter>
             <AlertDialogCancel disabled={isDeleting}>{t("pos.cancelButton")}</AlertDialogCancel>
             <AlertDialogAction onClick={handleDelete} disabled={isDeleting}>
-              {isDeleting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+              {isDeleting && <Loader2 className="me-2 h-4 w-4 animate-spin" />}
               {t("repairPurchases.delete")}
             </AlertDialogAction>
           </AlertDialogFooter>
@@ -385,7 +385,7 @@ function AssignDialog({
               {t("pos.cancelButton")}
             </Button>
             <Button type="submit" disabled={isSaving || !jobId}>
-              {isSaving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+              {isSaving && <Loader2 className="me-2 h-4 w-4 animate-spin" />}
               {t("repairPurchases.assignToJob")}
             </Button>
           </DialogFooter>

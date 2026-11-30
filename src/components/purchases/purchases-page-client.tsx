@@ -59,7 +59,7 @@ export function PurchasesPageClient({ initialPurchases, allProducts }: Purchases
             <CardDescription>{t('purchases.description')}</CardDescription>
           </div>
           <Button onClick={() => setIsSheetOpen(true)}>
-            <PlusCircle className="mr-2 h-4 w-4" />
+            <PlusCircle className="me-2 h-4 w-4" />
             {t("purchases.log_purchase")}
           </Button>
         </CardHeader>

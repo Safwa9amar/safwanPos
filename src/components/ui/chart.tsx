@@ -3,6 +3,7 @@
 import * as React from "react"
 import * as RechartsPrimitive from "recharts"
 
+import { useLanguage } from "@/context/language-context"
 import { cn } from "@/lib/utils"
 
 // Format: { THEME_NAME: CSS_SELECTOR }
@@ -48,7 +49,10 @@ const ChartContainer = React.forwardRef<
 
   return (
     <ChartContext.Provider value={{ config }}>
+      {/* Plot area stays LTR (time axes read left to right, Recharts is
+          physical); tooltip and legend below re-apply the page direction. */}
       <div
+        dir="ltr"
         data-chart={chartId}
         ref={ref}
         className={cn(
@@ -132,6 +136,7 @@ const ChartTooltipContent = React.forwardRef<
     ref
   ) => {
     const { config } = useChart()
+    const { dir } = useLanguage()
 
     const tooltipLabel = React.useMemo(() => {
       if (hideLabel || !payload?.length) {
@@ -178,6 +183,7 @@ const ChartTooltipContent = React.forwardRef<
     return (
       <div
         ref={ref}
+        dir={dir}
         className={cn(
           "grid min-w-[8rem] items-start gap-1.5 rounded-lg border border-border/50 bg-background px-2.5 py-1.5 text-xs shadow-xl",
           className
@@ -271,6 +277,7 @@ const ChartLegendContent = React.forwardRef<
     ref
   ) => {
     const { config } = useChart()
+    const { dir } = useLanguage()
 
     if (!payload?.length) {
       return null
@@ -279,6 +286,7 @@ const ChartLegendContent = React.forwardRef<
     return (
       <div
         ref={ref}
+        dir={dir}
         className={cn(
           "flex items-center justify-center gap-4",
           verticalAlign === "top" ? "pb-3" : "pt-3",

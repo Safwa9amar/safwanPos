@@ -117,7 +117,7 @@ function Bell_({ variant }: { variant: "icon" | "sidebar" }) {
       </Button>
       )}
       <Sheet open={open} onOpenChange={setOpen}>
-        <SheetContent side={dir === "rtl" ? "left" : "right"} className="flex w-full flex-col gap-0 p-0 sm:max-w-md">
+        <SheetContent side="end" className="flex w-full flex-col gap-0 p-0 sm:max-w-md">
           <SheetHeader className="space-y-1 border-b p-4 text-start">
             <div className="flex items-center justify-between gap-2 pe-8">
               <SheetTitle>{tx("store.notif.title")}</SheetTitle>

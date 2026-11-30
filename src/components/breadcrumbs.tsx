@@ -48,7 +48,7 @@ export function Breadcrumbs() {
                 "flex min-w-0 items-center gap-1.5",
                 index < segments.length - 2 && "hidden sm:flex"
               )}>
-                <ChevronRight className="h-3.5 w-3.5 text-muted-foreground" />
+                <ChevronRight className="h-3.5 w-3.5 text-muted-foreground rtl:rotate-180" />
                 <Link
                   href={href}
                   className={cn(

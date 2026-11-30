@@ -67,7 +67,7 @@ export function SuppliersPageClient({ initialSuppliers }: SuppliersPageClientPro
               onChange={(e) => setSearchTerm(e.target.value)}
             />
             <Button onClick={handleAddSupplier} className="shrink-0">
-              <PlusCircle className="mr-2 h-4 w-4" />
+              <PlusCircle className="me-2 h-4 w-4" />
               {t("suppliers.add")}
             </Button>
           </div>

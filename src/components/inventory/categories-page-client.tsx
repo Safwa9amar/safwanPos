@@ -127,13 +127,13 @@ export function CategoriesPageClient({ initialCategories }: { initialCategories:
                     </div>
                     <div className="flex gap-2">
                         <Button variant="outline" onClick={() => setIsImportOpen(true)} className="justify-center">
-                            <Upload className="mr-2 h-4 w-4" />
+                            <Upload className="me-2 h-4 w-4" />
                             Import
                         </Button>
                         <DropdownMenu>
                             <DropdownMenuTrigger asChild>
                                 <Button variant="outline" className="justify-center">
-                                    <Download className="mr-2 h-4 w-4" />
+                                    <Download className="me-2 h-4 w-4" />
                                     Export
                                 </Button>
                             </DropdownMenuTrigger>
@@ -143,7 +143,7 @@ export function CategoriesPageClient({ initialCategories }: { initialCategories:
                             </DropdownMenuContent>
                         </DropdownMenu>
                         <Button onClick={() => handleOpenSheet(null)}>
-                            <Plus className="mr-2 h-4 w-4" /> {t('inventory.addCategory')}
+                            <Plus className="me-2 h-4 w-4" /> {t('inventory.addCategory')}
                         </Button>
                     </div>
                 </CardHeader>
@@ -152,14 +152,14 @@ export function CategoriesPageClient({ initialCategories }: { initialCategories:
                         <TableHeader>
                             <TableRow>
                                 <TableHead>{t('inventory.categoryName')}</TableHead>
-                                <TableHead className="text-right w-24">{t('inventory.actions')}</TableHead>
+                                <TableHead className="text-end w-24">{t('inventory.actions')}</TableHead>
                             </TableRow>
                         </TableHeader>
                         <TableBody>
                             {initialCategories.map(cat => (
                                 <TableRow key={cat.id}>
                                     <TableCell>{cat.name}</TableCell>
-                                    <TableCell className="text-right">
+                                    <TableCell className="text-end">
                                          <DropdownMenu>
                                             <DropdownMenuTrigger asChild>
                                                 <Button variant="ghost" className="h-8 w-8 p-0">
@@ -169,10 +169,10 @@ export function CategoriesPageClient({ initialCategories }: { initialCategories:
                                             </DropdownMenuTrigger>
                                             <DropdownMenuContent align="end">
                                                 <DropdownMenuItem onClick={() => handleOpenSheet(cat)}>
-                                                    <Pencil className="mr-2 h-4 w-4" /> {t('inventory.edit')}
+                                                    <Pencil className="me-2 h-4 w-4" /> {t('inventory.edit')}
                                                 </DropdownMenuItem>
                                                 <DropdownMenuItem onClick={() => handleDeleteClick(cat)} className="text-destructive focus:text-destructive">
-                                                    <Trash2 className="mr-2 h-4 w-4" /> {t('inventory.delete')}
+                                                    <Trash2 className="me-2 h-4 w-4" /> {t('inventory.delete')}
                                                 </DropdownMenuItem>
                                             </DropdownMenuContent>
                                         </DropdownMenu>
@@ -206,7 +206,7 @@ export function CategoriesPageClient({ initialCategories }: { initialCategories:
                                 <Button type="button" variant="outline" disabled={isSubmitting}>{t('pos.cancelButton')}</Button>
                             </DialogClose>
                             <Button type="submit" disabled={isSubmitting}>
-                                {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                                {isSubmitting && <Loader2 className="me-2 h-4 w-4 animate-spin" />}
                                 {t('inventory.save')}
                             </Button>
                         </DialogFooter>

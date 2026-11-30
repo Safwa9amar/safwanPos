@@ -89,7 +89,7 @@ export function PaymentSheet({ isOpen, onOpenChange, customer }: { isOpen: boole
                             {t('pos.cancelButton')}
                         </Button>
                         <Button type="submit" disabled={isSaving}>
-                            {isSaving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                            {isSaving && <Loader2 className="me-2 h-4 w-4 animate-spin" />}
                             {t('inventory.save')}
                         </Button>
                     </SheetFooter>

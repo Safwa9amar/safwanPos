@@ -72,7 +72,7 @@ export function CustomersPageClient({ initialCustomers, totalDebt }: CustomersPa
             <CardDescription>{t("customers.description")}</CardDescription>
           </div>
           <Button onClick={handleAddCustomer}>
-            <PlusCircle className="mr-2 h-4 w-4" />
+            <PlusCircle className="me-2 h-4 w-4" />
             {t("customers.add")}
           </Button>
         </CardHeader>

@@ -1,5 +1,6 @@
 "use client"
 
+import { useLanguage } from "@/context/language-context"
 import { useToast } from "@/hooks/use-toast"
 import {
   Toast,
@@ -12,9 +13,10 @@ import {
 
 export function Toaster() {
   const { toasts } = useToast()
+  const { dir } = useLanguage()
 
   return (
-    <ToastProvider>
+    <ToastProvider swipeDirection={dir === "rtl" ? "left" : "right"}>
       {toasts.map(function ({ id, title, description, action, ...props }) {
         return (
           <Toast key={id} {...props}>

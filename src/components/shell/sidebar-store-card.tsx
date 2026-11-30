@@ -16,6 +16,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { useToast } from "@/hooks/use-toast";
+import { useLanguage } from "@/context/language-context";
 import { useTranslation } from "@/hooks/use-translation";
 import { switchStore } from "@/lib/blink/auth-actions";
 import type { AuthUser } from "@/lib/blink/types/core";
@@ -37,6 +38,7 @@ export function SidebarStoreCard({
   collapsed: boolean;
 }) {
   const { t } = useTranslation();
+  const { dir } = useLanguage();
   const { toast } = useToast();
   const router = useRouter();
   const [pending, startTransition] = useTransition();
@@ -105,7 +107,7 @@ export function SidebarStoreCard({
             {card}
           </button>
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="start" side={collapsed ? "right" : "bottom"} className="w-64">
+        <DropdownMenuContent align="start" side={collapsed ? (dir === "rtl" ? "left" : "right") : "bottom"} className="w-64">
           <DropdownMenuLabel>{t("user.switchStore")}</DropdownMenuLabel>
           <DropdownMenuSeparator />
           {user.stores.map((s) => (

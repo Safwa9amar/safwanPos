@@ -209,7 +209,7 @@ export function ProductForm({ product, categories, onFinished, initialData }: Pr
             </div>
         ))}
          <Button type="button" variant="outline" size="sm" onClick={() => append({ value: "" })}>
-            <PlusCircle className="mr-2 h-4 w-4"/> Add Barcode
+            <PlusCircle className="me-2 h-4 w-4"/> Add Barcode
         </Button>
         {formState.errors.barcodes && <p className="text-sm text-destructive">{formState.errors.barcodes.message || formState.errors.barcodes.root?.message}</p>}
       </div>
@@ -334,7 +334,7 @@ export function ProductForm({ product, categories, onFinished, initialData }: Pr
       </div>
 
       <Button type="submit" disabled={formState.isSubmitting} className="w-full">
-        {formState.isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+        {formState.isSubmitting && <Loader2 className="me-2 h-4 w-4 animate-spin" />}
         {formState.isSubmitting ? t("inventory.saving") : t("inventory.save")}
       </Button>
     </form>

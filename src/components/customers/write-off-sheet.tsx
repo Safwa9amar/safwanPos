@@ -99,7 +99,7 @@ export function WriteOffSheet({ isOpen, onOpenChange, customer }: WriteOffSheetP
               {t("pos.cancelButton")}
             </Button>
             <Button type="submit" variant="destructive" disabled={isSaving || invalid}>
-              {isSaving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+              {isSaving && <Loader2 className="me-2 h-4 w-4 animate-spin" />}
               {t("debts.writeOff")}
             </Button>
           </SheetFooter>

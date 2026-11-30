@@ -94,7 +94,7 @@ export function SettingsPageClient() {
                      <div className="space-y-4">
                         <div className="space-y-0.5">
                             <Label className="text-base flex items-center">
-                                <Palette className="mr-2 h-5 w-5" />
+                                <Palette className="me-2 h-5 w-5" />
                                 {t('settings.theme')}
                             </Label>
                             <p className="text-sm text-muted-foreground">
@@ -116,7 +116,7 @@ export function SettingsPageClient() {
                     <div className="rounded-lg border p-4 space-y-4">
                         <div className="space-y-0.5">
                             <Label htmlFor="nav-style" className="text-base flex items-center">
-                                <LayoutGrid className="mr-2 h-5 w-5" />
+                                <LayoutGrid className="me-2 h-5 w-5" />
                                 {t('settings.navStyle')}
                             </Label>
                             <p className="text-sm text-muted-foreground">
@@ -138,7 +138,7 @@ export function SettingsPageClient() {
                     <div className="flex items-center justify-between rounded-lg border p-4">
                         <div className="space-y-0.5">
                             <Label htmlFor="language" className="text-base flex items-center">
-                                <Languages className="mr-2 h-5 w-5" />
+                                <Languages className="me-2 h-5 w-5" />
                                 {t('settings.language')}
                             </Label>
                             <p className="text-sm text-muted-foreground">
@@ -159,7 +159,7 @@ export function SettingsPageClient() {
                     <div className="flex items-center justify-between rounded-lg border p-4">
                         <div className="space-y-0.5">
                             <Label htmlFor="currency" className="text-base flex items-center">
-                                <Milestone className="mr-2 h-5 w-5" />
+                                <Milestone className="me-2 h-5 w-5" />
                                 {t('settings.currency')}
                             </Label>
                             <p className="text-sm text-muted-foreground">
@@ -181,8 +181,8 @@ export function SettingsPageClient() {
                             <div className="space-y-0.5">
                                 <Label htmlFor="sound-enabled" className="text-base flex items-center">
                                     {soundEnabled
-                                        ? <Volume2 className="mr-2 h-5 w-5" />
-                                        : <VolumeX className="mr-2 h-5 w-5" />}
+                                        ? <Volume2 className="me-2 h-5 w-5" />
+                                        : <VolumeX className="me-2 h-5 w-5" />}
                                     {t('settings.sound')}
                                 </Label>
                                 <p className="text-sm text-muted-foreground">
@@ -216,7 +216,7 @@ export function SettingsPageClient() {
                     <Link href="/settings/users" className="flex items-center justify-between rounded-lg border p-4 hover:bg-accent transition-colors">
                         <div className="space-y-0.5">
                             <Label className="text-base flex items-center cursor-pointer">
-                                <Users className="mr-2 h-5 w-5" />
+                                <Users className="me-2 h-5 w-5" />
                                 {t('settings.userManagement')}
                             </Label>
                             <p className="text-sm text-muted-foreground">

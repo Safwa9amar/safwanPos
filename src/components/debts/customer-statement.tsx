@@ -68,12 +68,12 @@ export function CustomerStatement({ customer, statement, from, to }: CustomerSta
       <div className="mx-auto mb-4 flex max-w-3xl justify-between px-4 print:hidden">
         <Button variant="outline" asChild>
           <Link href={`/customers/${customer.id}`}>
-            <ArrowLeft className="mr-2 h-4 w-4" />
+            <ArrowLeft className="me-2 h-4 w-4 rtl:rotate-180" />
             {customer.name}
           </Link>
         </Button>
         <Button onClick={() => window.print()}>
-          <Printer className="mr-2 h-4 w-4" />
+          <Printer className="me-2 h-4 w-4" />
           {t("debts.print")}
         </Button>
       </div>

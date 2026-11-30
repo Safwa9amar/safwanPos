@@ -213,10 +213,24 @@ i18n.use(initReactI18next).init({
   fallbackLng: 'en',
   interpolation: {
     escapeValue: false, // react already safes from xss
+    // In Arabic, wrap interpolated values (phones, "#A1B2C3" codes, amounts,
+    // "2×") in Unicode first-strong isolates so the bidi algorithm does not
+    // reorder them against the surrounding RTL sentence.
+    alwaysFormat: true,
+    format: (value: unknown, _format: string | undefined, lng: string | undefined) =>
+      lng === 'ar' && (typeof value === 'string' || typeof value === 'number')
+        ? `\u2068${value}\u2069`
+        : (value as string),
   },
   react: {
     useSuspense: false, // this is important for server-side rendering
   },
 });
+
+/**
+ * Removes the bidi isolates the Arabic formatter adds, for text that leaves the
+ * screen (WhatsApp / SMS messages, clipboard): older phones may show them as boxes.
+ */
+export const plainText = (s: string) => s.replace(/[\u2066-\u2069]/g, "");
 
 export default i18n;

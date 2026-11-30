@@ -294,7 +294,7 @@ export function PosPageClient({ initialProducts, categories, customers, packs = 
                   aria-label={t('pos.scanPlaceholder')}
                 />
                 <Button type="submit" disabled={isSearching || !barcode} className="min-w-[100px]">
-                  {isSearching ? <Loader2 className="h-4 w-4 animate-spin"/> : <Scan className="mr-2 h-4 w-4" />}
+                  {isSearching ? <Loader2 className="h-4 w-4 animate-spin"/> : <Scan className="me-2 h-4 w-4" />}
                   {isSearching ? '' : t('pos.addButton')}
                 </Button>
               </div>
@@ -319,11 +319,11 @@ export function PosPageClient({ initialProducts, categories, customers, packs = 
                     </div>
                     <div className="flex gap-2">
                         <div className="relative w-64">
-                            <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+                            <Search className="absolute start-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
                             <Input 
                                 type="search"
                                 placeholder={view === 'packs' ? t('pos.searchPacksPlaceholder') : t('pos.searchProductsPlaceholder')}
-                                className="pl-9"
+                                className="ps-9"
                                 value={searchTerm}
                                 onChange={(e) => setSearchTerm(e.target.value)}
                             />
@@ -366,7 +366,7 @@ export function PosPageClient({ initialProducts, categories, customers, packs = 
                               <Button
                                 variant={cart.activeCartIndex === index ? 'secondary' : 'ghost'}
                                 size="sm"
-                                className="relative pr-2"
+                                className="relative pe-2"
                                 onClick={(e) => {
                                   if ((e.target as HTMLElement).closest('.delete-cart-btn')) {
                                     return;
@@ -377,7 +377,7 @@ export function PosPageClient({ initialProducts, categories, customers, packs = 
                                 Cart {index + 1}
                                 {cart.carts.length > 1 && (
                                   <div
-                                    className="delete-cart-btn absolute -top-1 -right-1 p-0.5 rounded-full bg-muted-foreground/30 hover:bg-destructive"
+                                    className="delete-cart-btn absolute -top-1 -end-1 p-0.5 rounded-full bg-muted-foreground/30 hover:bg-destructive"
                                     onClick={(e) => {
                                       e.stopPropagation();
                                       cart.removeCart(index);

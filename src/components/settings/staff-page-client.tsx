@@ -37,7 +37,7 @@ export function StaffPageClient({ initialStaff }: { initialStaff: StaffMember[] 
             <CardDescription>{t("staff.description")}</CardDescription>
           </div>
           <Button onClick={openNew}>
-            <PlusCircle className="mr-2 h-4 w-4" />
+            <PlusCircle className="me-2 h-4 w-4" />
             {t("staff.add")}
           </Button>
         </CardHeader>

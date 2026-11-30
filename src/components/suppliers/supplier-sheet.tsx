@@ -30,8 +30,8 @@ export function SupplierSheet({ isOpen, onOpenChange, supplier }: SupplierDialog
           <DialogTitle>{title}</DialogTitle>
           <DialogDescription>{description}</DialogDescription>
         </DialogHeader>
-        <div className="max-h-[70vh] overflow-hidden pr-2">
-            <ScrollArea className="h-full pr-4">
+        <div className="max-h-[70vh] overflow-hidden pe-2">
+            <ScrollArea className="h-full pe-4">
                 <SupplierForm supplier={supplier} onFinished={() => onOpenChange(false)} />
             </ScrollArea>
         </div>

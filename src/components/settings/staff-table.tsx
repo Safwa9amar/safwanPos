@@ -76,7 +76,7 @@ export function StaffTable({ staff, onEdit }: StaffTableProps) {
             <TableHead>{t("staff.role")}</TableHead>
             <TableHead>{t("staff.status")}</TableHead>
             <TableHead>{t("staff.added")}</TableHead>
-            <TableHead className="w-[80px] text-right">{t("inventory.actions")}</TableHead>
+            <TableHead className="w-[80px] text-end">{t("inventory.actions")}</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -94,7 +94,7 @@ export function StaffTable({ staff, onEdit }: StaffTableProps) {
                 </Badge>
               </TableCell>
               <TableCell>{format(member.createdAt, "PP")}</TableCell>
-              <TableCell className="text-right">
+              <TableCell className="text-end">
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
                     <Button variant="ghost" className="h-8 w-8 p-0">
@@ -104,15 +104,15 @@ export function StaffTable({ staff, onEdit }: StaffTableProps) {
                   </DropdownMenuTrigger>
                   <DropdownMenuContent align="end">
                     <DropdownMenuItem onClick={() => onEdit(member)}>
-                      <Pencil className="mr-2 h-4 w-4" />
+                      <Pencil className="me-2 h-4 w-4" />
                       {t("inventory.edit")}
                     </DropdownMenuItem>
                     <DropdownMenuItem onClick={() => onEdit(member)}>
-                      <KeyRound className="mr-2 h-4 w-4" />
+                      <KeyRound className="me-2 h-4 w-4" />
                       {t("staff.resetPin")}
                     </DropdownMenuItem>
                     <DropdownMenuItem onClick={() => toggleActive(member)}>
-                      <Power className="mr-2 h-4 w-4" />
+                      <Power className="me-2 h-4 w-4" />
                       {member.isActive ? t("staff.deactivate") : t("staff.activate")}
                     </DropdownMenuItem>
                     <DropdownMenuItem
@@ -122,7 +122,7 @@ export function StaffTable({ staff, onEdit }: StaffTableProps) {
                       }}
                       className="text-destructive focus:text-destructive"
                     >
-                      <Trash2 className="mr-2 h-4 w-4" />
+                      <Trash2 className="me-2 h-4 w-4" />
                       {t("inventory.delete")}
                     </DropdownMenuItem>
                   </DropdownMenuContent>

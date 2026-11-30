@@ -1,5 +1,6 @@
 "use client";
 
+import { plainText } from "@/lib/i18n";
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -108,7 +109,7 @@ export function RepairDetailClient({
       <div className="flex flex-col gap-4 2xl:flex-row 2xl:items-start 2xl:justify-between">
         <div className="space-y-1">
           <Link href="/repairs" className="inline-flex items-center text-sm text-muted-foreground hover:underline">
-            <ArrowLeft className="mr-1 h-4 w-4" />
+            <ArrowLeft className="me-1 h-4 w-4 rtl:rotate-180" />
             {t("repairs.title")}
           </Link>
           <div className="flex flex-wrap items-center gap-2">
@@ -144,7 +145,7 @@ export function RepairDetailClient({
               onClick={() => setOpen("collect")}
               disabled={busy}
             >
-              <HandCoins className="mr-2 h-4 w-4" />
+              <HandCoins className="me-2 h-4 w-4" />
               {t("repairs.collect")}
             </Button>
           )}
@@ -153,7 +154,7 @@ export function RepairDetailClient({
               <DropdownMenuTrigger asChild>
                 <Button variant="outline" disabled={busy}>
                   {t("repairs.changeStatus")}
-                  <ChevronDown className="ml-2 h-4 w-4" />
+                  <ChevronDown className="ms-2 h-4 w-4" />
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">
@@ -172,22 +173,22 @@ export function RepairDetailClient({
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button variant="outline">
-                <BellRing className="mr-2 h-4 w-4" />
+                <BellRing className="me-2 h-4 w-4" />
                 {t("repairs.notify")}
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
-              <DropdownMenuItem disabled={!whatsapp} onSelect={() => notify(`https://wa.me/${whatsapp}?text=${encodeURIComponent(readyMessage)}`)}>
-                <MessageCircle className="mr-2 h-4 w-4" />
+              <DropdownMenuItem disabled={!whatsapp} onSelect={() => notify(`https://wa.me/${whatsapp}?text=${encodeURIComponent(plainText(readyMessage))}`)}>
+                <MessageCircle className="me-2 h-4 w-4" />
                 {t("repairs.notifyWhatsApp")}
               </DropdownMenuItem>
-              <DropdownMenuItem disabled={!smsNumber} onSelect={() => notify(`sms:${smsNumber}?body=${encodeURIComponent(readyMessage)}`)}>
-                <MessageSquare className="mr-2 h-4 w-4" />
+              <DropdownMenuItem disabled={!smsNumber} onSelect={() => notify(`sms:${smsNumber}?body=${encodeURIComponent(plainText(readyMessage))}`)}>
+                <MessageSquare className="me-2 h-4 w-4" />
                 {t("repairs.notifySms")}
               </DropdownMenuItem>
               <DropdownMenuItem asChild disabled={!smsNumber}>
                 <a href={`tel:${smsNumber}`}>
-                  <Phone className="mr-2 h-4 w-4" />
+                  <Phone className="me-2 h-4 w-4" />
                   {t("repairs.notifyCall")}
                 </a>
               </DropdownMenuItem>
@@ -205,29 +206,29 @@ export function RepairDetailClient({
             <DropdownMenuTrigger asChild>
               <Button variant="outline" className="sm:w-10 sm:px-0" aria-label={t("repairs.edit")}>
                 <MoreHorizontal className="h-4 w-4" />
-                <span className="ml-2 sm:hidden">{t("repairs.more")}</span>
+                <span className="ms-2 sm:hidden">{t("repairs.more")}</span>
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
               <DropdownMenuItem asChild>
                 <Link href={`/repairs/${job.id}/print?type=ticket`} target="_blank">
-                  <Printer className="mr-2 h-4 w-4" />
+                  <Printer className="me-2 h-4 w-4" />
                   {t("repairs.printTicket")}
                 </Link>
               </DropdownMenuItem>
               <DropdownMenuItem asChild>
                 <Link href={`/repairs/${job.id}/print?type=label`} target="_blank">
-                  <Tag className="mr-2 h-4 w-4" />
+                  <Tag className="me-2 h-4 w-4" />
                   {t("repairs.printLabel")}
                 </Link>
               </DropdownMenuItem>
               <DropdownMenuSeparator />
               <DropdownMenuItem onSelect={() => setOpen("edit")}>
-                <Pencil className="mr-2 h-4 w-4" />
+                <Pencil className="me-2 h-4 w-4" />
                 {t("repairs.edit")}
               </DropdownMenuItem>
               <DropdownMenuItem className="text-destructive focus:text-destructive" onSelect={() => setOpen("delete")}>
-                <Trash2 className="mr-2 h-4 w-4" />
+                <Trash2 className="me-2 h-4 w-4" />
                 {t("repairs.delete")}
               </DropdownMenuItem>
             </DropdownMenuContent>
@@ -339,12 +340,12 @@ export function RepairDetailClient({
                 <div className="flex gap-2">
                   <Button variant="outline" size="sm" asChild>
                     <Link href={`/repairs/purchases?new=1&job=${job.id}`}>
-                      <ShoppingCart className="mr-1 h-4 w-4" />
+                      <ShoppingCart className="me-1 h-4 w-4" />
                       {t("repairs.buyPart")}
                     </Link>
                   </Button>
                   <Button size="sm" onClick={() => setOpen("part")}>
-                    <Plus className="mr-1 h-4 w-4" />
+                    <Plus className="me-1 h-4 w-4" />
                     {t("repairs.addPart")}
                   </Button>
                 </div>
@@ -403,7 +404,7 @@ export function RepairDetailClient({
               </div>
               {isOpen && (
                 <Button variant="link" size="sm" className="h-auto p-0" onClick={() => setOpen("edit")}>
-                  <Pencil className="mr-1 h-3 w-3" />
+                  <Pencil className="me-1 h-3 w-3" />
                   {t("repairs.laborCost")} / {t("repairs.discount")}
                 </Button>
               )}

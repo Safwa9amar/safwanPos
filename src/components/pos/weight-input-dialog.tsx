@@ -80,7 +80,7 @@ export function WeightInputDialog({ isOpen, onOpenChange, product, onConfirm }: 
                         {t('pos.cancelButton')}
                     </Button>
                     <Button onClick={handleConfirm} disabled={isLoading || !weight || parseFloat(weight) <= 0}>
-                        {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                        {isLoading && <Loader2 className="me-2 h-4 w-4 animate-spin" />}
                         Add to Cart
                     </Button>
                 </DialogFooter>

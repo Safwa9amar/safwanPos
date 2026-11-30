@@ -65,7 +65,7 @@ export function ExpensesPageClient({ initialExpenses, initialCategories, people 
             <CardDescription>{t("expenses.description")}</CardDescription>
           </div>
           <Button onClick={handleAddExpense}>
-            <PlusCircle className="mr-2 h-4 w-4" />
+            <PlusCircle className="me-2 h-4 w-4" />
             {t("expenses.add")}
           </Button>
         </CardHeader>

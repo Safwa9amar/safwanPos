@@ -131,7 +131,7 @@ export function RepairsPageClient({
           <div className="grid grid-cols-2 gap-2 sm:flex">
             <Button variant="outline" asChild>
               <Link href="/repairs/stats">
-                <ChartColumn className="mr-2 h-4 w-4" />
+                <ChartColumn className="me-2 h-4 w-4" />
                 {t("repairs.statsLink")}
               </Link>
             </Button>
@@ -139,16 +139,16 @@ export function RepairsPageClient({
               <Link href="/repairs/purchases">{t("sidebar.repair_purchases")}</Link>
             </Button>
             <Button className="col-span-2" onClick={() => setIsIntakeOpen(true)}>
-              <PlusCircle className="mr-2 h-4 w-4" />
+              <PlusCircle className="me-2 h-4 w-4" />
               {t("repairs.add")}
             </Button>
           </div>
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="relative">
-            <Search className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
+            <Search className="absolute start-3 top-3 h-4 w-4 text-muted-foreground" />
             <Input
-              className="h-10 pl-9"
+              className="h-10 ps-9"
               placeholder={t("repairs.search")}
               value={query}
               onChange={(e) => setQuery(e.target.value)}
@@ -193,7 +193,7 @@ export function RepairsPageClient({
                           <p className="font-mono text-sm font-semibold">
                             {formatTicket(job.ticketNumber)}
                             {job.boxNumber !== null && (
-                              <span className="ml-2 font-sans text-xs font-normal text-muted-foreground">
+                              <span className="ms-2 font-sans text-xs font-normal text-muted-foreground">
                                 {t("repairs.boxNumber")} {job.boxNumber}
                               </span>
                             )}
@@ -224,7 +224,7 @@ export function RepairsPageClient({
                     <TableHead>{t("repairs.device")}</TableHead>
                     <TableHead className="hidden lg:table-cell">{t("repairs.received")}</TableHead>
                     <TableHead>{t("repairs.status")}</TableHead>
-                    <TableHead className="text-right">{t("repairs.balanceDue")}</TableHead>
+                    <TableHead className="text-end">{t("repairs.balanceDue")}</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -258,7 +258,7 @@ export function RepairsPageClient({
                       <TableCell>
                         <JobBadges job={job} />
                       </TableCell>
-                      <TableCell className="text-right">
+                      <TableCell className="text-end">
                         <JobAmount job={job} />
                       </TableCell>
                     </TableRow>
@@ -304,7 +304,7 @@ function JobAmount({ job, className }: { job: RepairJobListItem; className?: str
   const { formatCurrency } = useCurrency();
   const open = isOpenStatus(job.status);
   return (
-    <span className={cn("block text-right tabular-nums whitespace-nowrap", job.totals.balanceDue > 0 && open ? "font-semibold" : "text-muted-foreground", className)}>
+    <span className={cn("block text-end tabular-nums whitespace-nowrap", job.totals.balanceDue > 0 && open ? "font-semibold" : "text-muted-foreground", className)}>
       {open
         ? job.totals.balanceDue > 0
           ? formatCurrency(job.totals.balanceDue)
