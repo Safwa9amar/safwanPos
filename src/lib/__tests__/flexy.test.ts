@@ -107,3 +107,11 @@ describe("status + errors", () => {
     expect(groupKey("AA BB")).toBe("AABB");
   });
 });
+
+describe("live Chargily operator shapes", () => {
+  it("accepts 0697 19 97 74 for Mobilis when lengths come as strings", () => {
+    const mobilis = { key: "mobilis", first_number: ["6"], number_length: ["9"] as unknown as number[] };
+    expect(numberMatchesOperator("0697 19 97 74", mobilis)).toBe(true);
+    expect(numberMatchesOperator("0797 19 97 74", mobilis)).toBe(false);
+  });
+});

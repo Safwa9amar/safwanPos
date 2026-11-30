@@ -35,7 +35,7 @@ export function detectOperator(input: string, operators: Pick<FlexyOperator, "ke
   const national = nationalDigits(input);
   if (!national) return null;
   for (const o of operators) {
-    const prefixes = (o.first_number.length ? o.first_number : FALLBACK[o.key] ?? []).map(stripZero).filter(Boolean);
+    const prefixes = (o.first_number.length ? o.first_number : FALLBACK[o.key] ?? []).map((p) => stripZero(String(p))).filter(Boolean);
     if (prefixes.some((p) => national.startsWith(p) || (national.length < p.length && p.startsWith(national)))) return o.key;
   }
   return null;
@@ -45,10 +45,11 @@ export function detectOperator(input: string, operators: Pick<FlexyOperator, "ke
 export function numberMatchesOperator(input: string, op: Pick<FlexyOperator, "key" | "first_number" | "number_length">): boolean {
   const national = nationalDigits(input);
   if (!isCompleteNumber(national)) return false;
-  const prefixes = (op.first_number.length ? op.first_number : FALLBACK[op.key] ?? []).map(stripZero).filter(Boolean);
+  const prefixes = (op.first_number.length ? op.first_number : FALLBACK[op.key] ?? []).map((p) => stripZero(String(p))).filter(Boolean);
   if (!prefixes.some((p) => national.startsWith(p))) return false;
-  const lengths = op.number_length.length ? op.number_length : [9];
-  return lengths.some((l) => l === national.length || l === national.length + 1);
+  // Chargily sends lengths as strings ("9"): compare as numbers.
+  const lengths = (op.number_length.length ? op.number_length : [9]).map(Number).filter((n) => n > 0);
+  return (lengths.length ? lengths : [9]).some((l) => l === national.length || l === national.length + 1);
 }
 
 /** 0XXX XX XX XX for display. */
