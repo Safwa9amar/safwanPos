@@ -32,6 +32,7 @@ import searchNSEN from '@/locales/en/search.json';
 import reportsEN from '@/locales/en/reports.json';
 import settingsEN from '@/locales/en/settings.json';
 import sidebarEN from '@/locales/en/sidebar.json';
+import backupEN from '@/locales/en/backup.json';
 import statsEN from '@/locales/en/stats.json';
 import suppliersEN from '@/locales/en/suppliers.json';
 
@@ -63,6 +64,7 @@ import searchNSFR from '@/locales/fr/search.json';
 import reportsFR from '@/locales/fr/reports.json';
 import settingsFR from '@/locales/fr/settings.json';
 import sidebarFR from '@/locales/fr/sidebar.json';
+import backupFR from '@/locales/fr/backup.json';
 import statsFR from '@/locales/fr/stats.json';
 import suppliersFR from '@/locales/fr/suppliers.json';
 
@@ -94,6 +96,7 @@ import searchNSAR from '@/locales/ar/search.json';
 import reportsAR from '@/locales/ar/reports.json';
 import settingsAR from '@/locales/ar/settings.json';
 import sidebarAR from '@/locales/ar/sidebar.json';
+import backupAR from '@/locales/ar/backup.json';
 import statsAR from '@/locales/ar/stats.json';
 import suppliersAR from '@/locales/ar/suppliers.json';
 
@@ -127,6 +130,7 @@ const resources = {
       ...searchNSEN,
       ...settingsEN,
       ...sidebarEN,
+      ...backupEN,
       ...statsEN,
       ...suppliersEN,
     },
@@ -160,6 +164,7 @@ const resources = {
       ...searchNSFR,
       ...settingsFR,
       ...sidebarFR,
+      ...backupFR,
       ...statsFR,
       ...suppliersFR,
     },
@@ -193,6 +198,7 @@ const resources = {
       ...searchNSAR,
       ...settingsAR,
       ...sidebarAR,
+      ...backupAR,
       ...statsAR,
       ...suppliersAR,
     },
