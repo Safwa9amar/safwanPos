@@ -66,5 +66,8 @@
     "sidebar.inbox_see_all_todo": "Tout voir",
     "sidebar.area.online": "Commandes en ligne",
     "sidebar.delivery_settings": "Paramètres de livraison",
-    "sidebar.backup": "Sauvegarde et restauration"
+    "sidebar.backup": "Sauvegarde et restauration",
+    "sidebar.area.flexy": "Flexy et cartes",
+    "sidebar.flexy": "Flexy et cartes",
+    "sidebar.flexy_history": "Historique Flexy"
 }

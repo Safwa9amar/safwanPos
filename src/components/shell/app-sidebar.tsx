@@ -16,6 +16,7 @@ import { Sidebar, SidebarContent, SidebarFooter as UiSidebarFooter, SidebarHeade
 import { useAuth } from "@/context/auth-context";
 import { useTranslation } from "@/hooks/use-translation";
 import type { NavStatus } from "@/lib/blink/types/nav";
+import { FEATURES } from "@/lib/features";
 import { activeLocation, navForRole, type NavAreaId } from "@/lib/nav-model";
 
 /**
@@ -32,7 +33,8 @@ export function AppSidebar({ status: statusOverride }: { /** Fixed data instead 
   const status = statusOverride !== undefined ? statusOverride : polled;
   const collapsed = state === "collapsed" && !isMobile;
 
-  const areas = useMemo(() => navForRole(user?.posRole), [user?.posRole]);
+  const flexyOn = status?.flexy === true;
+  const areas = useMemo(() => navForRole(user?.posRole, FEATURES, { flexy: flexyOn }), [user?.posRole, flexyOn]);
   const { areaId, href } = activeLocation(areas, pathname);
   const [openAreas, setOpenAreas] = useState<Set<NavAreaId>>(() => new Set(areaId ? [areaId] : []));
 

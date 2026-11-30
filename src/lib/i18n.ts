@@ -10,6 +10,7 @@ import commonEN from '@/locales/en/common.json';
 import customersEN from '@/locales/en/customers.json';
 import debtsEN from '@/locales/en/debts.json';
 import expensesEN from '@/locales/en/expenses.json';
+import flexyEN from '@/locales/en/flexy.json';
 import homeEN from '@/locales/en/home.json';
 import incomeEN from '@/locales/en/income.json';
 import inventoryEN from '@/locales/en/inventory.json';
@@ -43,6 +44,7 @@ import commonFR from '@/locales/fr/common.json';
 import customersFR from '@/locales/fr/customers.json';
 import debtsFR from '@/locales/fr/debts.json';
 import expensesFR from '@/locales/fr/expenses.json';
+import flexyFR from '@/locales/fr/flexy.json';
 import homeFR from '@/locales/fr/home.json';
 import incomeFR from '@/locales/fr/income.json';
 import inventoryFR from '@/locales/fr/inventory.json';
@@ -76,6 +78,7 @@ import commonAR from '@/locales/ar/common.json';
 import customersAR from '@/locales/ar/customers.json';
 import debtsAR from '@/locales/ar/debts.json';
 import expensesAR from '@/locales/ar/expenses.json';
+import flexyAR from '@/locales/ar/flexy.json';
 import homeAR from '@/locales/ar/home.json';
 import incomeAR from '@/locales/ar/income.json';
 import inventoryAR from '@/locales/ar/inventory.json';
@@ -111,6 +114,7 @@ const resources = {
       ...customersEN,
       ...debtsEN,
       ...expensesEN,
+      ...flexyEN,
       ...homeEN,
       ...incomeEN,
       ...inventoryEN,
@@ -146,6 +150,7 @@ const resources = {
       ...customersFR,
       ...debtsFR,
       ...expensesFR,
+      ...flexyFR,
       ...homeFR,
       ...incomeFR,
       ...inventoryFR,
@@ -181,6 +186,7 @@ const resources = {
       ...customersAR,
       ...debtsAR,
       ...expensesAR,
+      ...flexyAR,
       ...homeAR,
       ...incomeAR,
       ...inventoryAR,

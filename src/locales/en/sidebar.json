@@ -66,5 +66,8 @@
     "sidebar.inbox_see_all_todo": "See all",
     "sidebar.area.online": "Online orders",
     "sidebar.delivery_settings": "Delivery settings",
-    "sidebar.backup": "Backup & restore"
+    "sidebar.backup": "Backup & restore",
+    "sidebar.area.flexy": "Flexy & cards",
+    "sidebar.flexy": "Flexy & cards",
+    "sidebar.flexy_history": "Flexy history"
 }

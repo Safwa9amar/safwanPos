@@ -25,6 +25,7 @@ import {
   ReceiptText,
   ScanLine,
   Settings,
+  Smartphone,
   ShoppingBag,
   ShoppingCart,
   Tags,
@@ -61,9 +62,11 @@ export interface NavPage {
   counter?: NavCounter;
 }
 
-export type NavAreaId = "sell" | "online" | "catalog" | "customers" | "repairs" | "money" | "store";
+export type NavAreaId = "sell" | "flexy" | "online" | "catalog" | "customers" | "repairs" | "money" | "store";
 export interface NavArea {
   id: NavAreaId;
+  /** Server-side capability that must be on (GET /pos/nav) for the area to show. */
+  requires?: "flexy";
   labelKey: string;
   icon: LucideIcon;
   pages: NavPage[];
@@ -74,6 +77,7 @@ const ALL: PosRole[] = ["owner", "manager", "cashier", "repair"];
 const ADMIN: PosRole[] = ["owner", "manager"];
 const ADMIN_REPAIR: PosRole[] = ["owner", "manager", "repair"];
 const OWNER: PosRole[] = ["owner"];
+const TILL: PosRole[] = ["owner", "manager", "cashier"];
 
 export const NAV_AREAS: NavArea[] = [
   {
@@ -84,6 +88,17 @@ export const NAV_AREAS: NavArea[] = [
       { href: "/pos", labelKey: "sidebar.pos_screen", icon: ShoppingCart, roles: ALL, exact: true },
       { href: "/home", labelKey: "sidebar.dashboard", icon: LayoutGrid, roles: ALL, exact: true },
       { href: "/reports/history", labelKey: "sidebar.sales_history", icon: History, roles: ADMIN_REPAIR },
+    ],
+  },
+  {
+    // Mobile top-ups and prepaid cards through Chargily Pro. Shown only when the server has Flexy switched on.
+    id: "flexy",
+    labelKey: "sidebar.area.flexy",
+    icon: Smartphone,
+    requires: "flexy",
+    pages: [
+      { href: "/flexy", labelKey: "sidebar.flexy", icon: Smartphone, roles: TILL, exact: true },
+      { href: "/flexy/history", labelKey: "sidebar.flexy_history", icon: History, roles: TILL },
     ],
   },
   {
@@ -164,10 +179,17 @@ export const NAV_AREAS: NavArea[] = [
   },
 ];
 
+/** What the server reports as switched on (GET /pos/nav). Absent = off. */
+export type NavCapabilities = { flexy?: boolean };
+
 /** The areas and pages a till role may open (areas left with no page are dropped). */
-export function navForRole(role: PosRole | undefined | null, features: Features = FEATURES): NavArea[] {
+export function navForRole(
+  role: PosRole | undefined | null,
+  features: Features = FEATURES,
+  capabilities: NavCapabilities = {}
+): NavArea[] {
   if (!role) return [];
-  return NAV_AREAS.map((a) => ({
+  return NAV_AREAS.filter((a) => !a.requires || capabilities[a.requires]).map((a) => ({
     ...a,
     pages: a.pages.filter((p) => p.roles.includes(role) && isRouteEnabled(p.href, features)),
   })).filter(

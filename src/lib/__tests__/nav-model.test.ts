@@ -41,6 +41,17 @@ describe("navForRole", () => {
       expect(navForRole(r).flatMap((a) => a.pages.map((p) => p.href))).not.toContain("/settings/backup");
     }
   });
+  it("shows the Flexy area only when the server has it on, to owner / manager / cashier, next to Sell", () => {
+    const on = { flexy: true };
+    const areaIds = (role: Parameters<typeof navForRole>[0], caps: { flexy?: boolean } = on) => navForRole(role, WITH_REPAIRS, caps).map((a) => a.id);
+    expect(areaIds("owner", {})).not.toContain("flexy");
+    expect(areaIds("owner").slice(0, 2)).toEqual(["sell", "flexy"]);
+    expect(areaIds("cashier")).toContain("flexy");
+    expect(areaIds("manager")).toContain("flexy");
+    expect(areaIds("repair")).not.toContain("flexy");
+    const pages = navForRole("cashier", WITH_REPAIRS, on).find((a) => a.id === "flexy")?.pages.map((p) => p.href);
+    expect(pages).toEqual(["/flexy", "/flexy/history"]);
+  });
   it("returns nothing without a role", () => {
     expect(navForRole(undefined)).toEqual([]);
   });
