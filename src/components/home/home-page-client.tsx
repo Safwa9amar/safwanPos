@@ -30,7 +30,7 @@ import { cn } from '@/lib/utils';
 import { motion } from 'framer-motion';
 import { useCurrency } from '@/hooks/use-currency';
 import { Button } from '../ui/button';
-import { IlBag, IlBoxes, IlCoins, IlIncome, IlReceipt, IlShop, LINK_ILLUSTRATIONS } from './illustrations';
+import { IlBag, IlBoxes, IlCoins, IlDefs, IlIncome, IlReceipt, IlShop, LINK_ILLUSTRATIONS } from './illustrations';
 
 type LinkItem = {
   href: string;
@@ -157,6 +157,7 @@ export function HomePageClient({ todayStats, lowStockCount }: HomePageClientProp
 
   return (
     <div className="space-y-6 p-4 md:p-6">
+      <IlDefs />
       {/* Welcome banner — Blink gradient + storefront illustration. */}
       <section
         className="relative overflow-hidden rounded-[20px] p-5 text-primary-foreground shadow-[0_10px_24px_hsl(var(--primary)/0.3)] md:p-7"
@@ -175,7 +176,7 @@ export function HomePageClient({ todayStats, lowStockCount }: HomePageClientProp
             onChange={(e) => setSearchTerm(e.target.value)}
           />
         </div>
-        <IlShop className="pointer-events-none absolute -bottom-1 end-4 hidden w-[36%] max-w-[260px] sm:block" />
+        <IlShop className="pointer-events-none absolute -bottom-1 end-4 hidden w-[36%] max-w-[260px] drop-shadow-[0_6px_10px_hsl(var(--primary)/0.35)] sm:block" />
       </section>
 
       {todayStats && (
