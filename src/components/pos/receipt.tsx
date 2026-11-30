@@ -71,8 +71,8 @@ export function Receipt({ sale, onDone, autoPrint = false }: ReceiptProps) {
   };
 
   return (
-    <div className="flex flex-col items-center justify-center p-4 bg-muted/40 min-h-screen">
-      <div className="fixed top-4 end-4 no-print space-x-2 rtl:space-x-reverse z-50">
+    <div className="flex min-h-full flex-col items-center gap-6 bg-muted/40 p-4 sm:p-6">
+      <div className="no-print flex w-full max-w-3xl flex-wrap items-center justify-center gap-2 sm:justify-end">
             <Button onClick={onDone}><CheckCircle className="me-2 h-4 w-4"/> {t('receipt.newSaleButton')}</Button>
             <Button variant="outline" onClick={handlePrint}><Printer className="me-2 h-4 w-4"/> {t('receipt.printButton')}</Button>
             <Button variant="outline" onClick={handleDownloadPdf} disabled={isExporting}><Download className="me-2 h-4 w-4"/> {t('receipt.downloadPdfButton')}</Button>
