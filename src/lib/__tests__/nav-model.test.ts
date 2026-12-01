@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { activeLocation, formatCount, navForRole } from "@/lib/nav-model";
 
-const WITH_REPAIRS = { repairs: true };
+const WITH_REPAIRS = { repairs: true, flexy: true };
 
 const ids = (role: Parameters<typeof navForRole>[0]) => navForRole(role, WITH_REPAIRS).map((a) => a.id);
 const hrefs = (role: Parameters<typeof navForRole>[0], area: string) =>
@@ -51,6 +51,9 @@ describe("navForRole", () => {
     expect(areaIds("repair")).not.toContain("flexy");
     const pages = navForRole("cashier", WITH_REPAIRS, on).find((a) => a.id === "flexy")?.pages.map((p) => p.href);
     expect(pages).toEqual(["/flexy", "/flexy/history"]);
+  });
+  it("hides Flexy while its feature switch is off, even when the server has it on", () => {
+    expect(navForRole("owner", undefined, { flexy: true }).map((a) => a.id)).not.toContain("flexy");
   });
   it("returns nothing without a role", () => {
     expect(navForRole(undefined)).toEqual([]);
