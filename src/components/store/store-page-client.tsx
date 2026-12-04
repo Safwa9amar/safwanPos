@@ -99,7 +99,7 @@ export function StorePageClient({
               <HoursTab key={`h${version}`} store={store} onStore={setStore} editable />
             </TabsContent>
             <TabsContent value="delivery" className="mt-4">
-              <DeliveryTab key={`d${version}`} store={store} onStore={setStore} editable />
+              <DeliveryTab key={`d${version}`} store={store} />
             </TabsContent>
             <TabsContent value="documents" className="mt-4">
               <DocumentsTab store={store} />

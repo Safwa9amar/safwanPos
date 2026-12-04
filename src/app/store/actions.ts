@@ -11,7 +11,6 @@ import type {
   ApiNotificationList,
   ApiRequiredActions,
 } from "@/lib/blink/types/store";
-import { normalizeDeliveryTime } from "@/lib/store-delivery";
 import { type RequiredActionView, toRequiredAction } from "@/lib/store-required-actions";
 
 // The Blink app's merchant endpoints, called with the POS token (blink-server accepts it for the
@@ -67,20 +66,14 @@ const PatchSchema = z.object({
   hours: Hours.optional(),
   is_open: z.boolean().optional(),
   manual_override: z.boolean().optional(),
-  delivery_fee: z.number().min(0).max(1_000_000).optional(),
-  min_order: z.number().min(0).max(1_000_000).optional(),
-  delivery_time: z.string().nullable().optional(),
 });
 export type StorePatch = z.input<typeof PatchSchema>;
 
 export async function updateStore(patch: StorePatch): Promise<{ store: ApiMerchantStore } | Failure> {
   const parsed = PatchSchema.safeParse(patch);
   if (!parsed.success) return { error: "Invalid store settings.", code: "invalid" };
+  // Delivery fee / minimum order / time are Blink-controlled and never sent.
   const body = { ...parsed.data };
-  // Same canonical shape the app stores ("15-25 min"); unparsable legacy text is kept as is.
-  if (typeof body.delivery_time === "string") {
-    body.delivery_time = normalizeDeliveryTime(body.delivery_time) ?? (body.delivery_time.trim() || null);
-  }
   try {
     await requirePosRole("manager");
     const res = await blinkFetch<{ store: ApiMerchantStore }>(await storePath(), { method: "PATCH", body });
