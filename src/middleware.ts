@@ -59,7 +59,7 @@ const protectedRoutes: { path: string; roles: PosRole[] }[] = [
   { path: "/income", roles: ADMIN_REPAIR },
 ];
 
-const PUBLIC_PATHS = ["/login", "/auth/handoff"];
+const PUBLIC_PATHS = ["/login", "/signup", "/auth/handoff", "/auth/callback"];
 /** Refresh when fewer than this many seconds are left on the access token. */
 const REFRESH_WINDOW_S = 10 * 60;
 

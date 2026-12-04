@@ -3,15 +3,21 @@
 import { redirect } from "next/navigation";
 
 import {
+  clearOnboardingToken,
   clearSessionCookies,
+  getOnboardingToken,
   setLocked,
+  setOnboardingToken,
   setSessionCookies,
 } from "@/lib/blink/auth-cookies";
 import { BlinkApiError, blinkFetch } from "@/lib/blink/client";
 import { dzPhoneToE164, isAlgerianMobile } from "@/lib/blink/phone";
 import { getPosProfile, getPosSession } from "@/lib/blink/session";
+import { CreateStoreSchema, type ApiOwnedStore } from "@/lib/blink/types/stores";
 import {
+  isOnboardingResponse,
   isPickResponse,
+  type PosOnboardingState,
   type PosStaffDto,
   type PosStoreDto,
   type PosTokenResponse,
@@ -75,7 +81,34 @@ export async function sendOtp(
 export type VerifyOtpResult =
   | { ok: true; status: "signed_in" }
   | { ok: true; status: "pick_store"; stores: PosStoreDto[]; pickToken: string }
+  | { ok: true; status: "onboarding" }
   | ActionError;
+
+/**
+ * Turns a sign-in outcome (verify-otp / oauth / onboarding*) into cookies + a
+ * result: tokens → session cookies (and the onboarding cookie goes away),
+ * onboarding → the fresh onboarding token is stored.
+ */
+async function applyOutcome(
+  res: PosVerifyOtpResponse
+): Promise<
+  | { ok: true; status: "signed_in" }
+  | { ok: true; status: "pick_store"; stores: PosStoreDto[]; pickToken: string }
+  | { ok: true; status: "onboarding"; state: PosOnboardingState }
+> {
+  if (isPickResponse(res)) {
+    await clearOnboardingToken();
+    return { ok: true, status: "pick_store", stores: res.stores, pickToken: res.pick_token };
+  }
+  if (isOnboardingResponse(res)) {
+    await setOnboardingToken(res.onboarding_token);
+    return { ok: true, status: "onboarding", state: res.onboarding };
+  }
+  await setSessionCookies(res.tokens);
+  await setLocked(false);
+  await clearOnboardingToken();
+  return { ok: true, status: "signed_in" };
+}
 
 export async function verifyOtp(
   phone: string,
@@ -87,20 +120,149 @@ export async function verifyOtp(
       body: { phone: dzPhoneToE164(phone), token: code.trim() },
       anonymous: true,
     });
-    if (isPickResponse(res)) {
-      return {
-        ok: true,
-        status: "pick_store",
-        stores: res.stores,
-        pickToken: res.pick_token,
-      };
-    }
-    await setSessionCookies(res.tokens);
-    await setLocked(false);
-    return { ok: true, status: "signed_in" };
+    const out = await applyOutcome(res);
+    return out.status === "onboarding" ? { ok: true, status: "onboarding" } : out;
   } catch (e) {
     return fail(e);
   }
+}
+
+/** "Continue with Google / Apple": exchanges the Supabase access token for a POS outcome. */
+export async function oauthSignIn(accessToken: string): Promise<VerifyOtpResult> {
+  try {
+    const res = await blinkFetch<PosVerifyOtpResponse>("/pos/auth/oauth", {
+      method: "POST",
+      bearer: accessToken,
+    });
+    const out = await applyOutcome(res);
+    return out.status === "onboarding" ? { ok: true, status: "onboarding" } : out;
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+// --- Merchant sign-up (onboarding) ------------------------------------------
+
+export type OnboardingResult =
+  | { ok: true; status: "signed_in" }
+  | { ok: true; status: "pick_store"; stores: PosStoreDto[]; pickToken: string }
+  | { ok: true; status: "onboarding"; state: PosOnboardingState }
+  | ActionError;
+
+const EXPIRED: ActionError = { ok: false, error: "onboarding_expired", code: "onboarding_expired", status: 401 };
+
+/** Runs an onboarding call with the cookie's bearer and re-stores the refreshed token. */
+async function onboardingCall<T>(
+  run: (bearer: string) => Promise<T>,
+  apply: (res: T) => Promise<OnboardingResult>
+): Promise<OnboardingResult> {
+  const bearer = await getOnboardingToken();
+  if (!bearer) return EXPIRED;
+  try {
+    return await apply(await run(bearer));
+  } catch (e) {
+    if (e instanceof BlinkApiError && e.code === "onboarding_expired") {
+      await clearOnboardingToken();
+    }
+    return fail(e);
+  }
+}
+
+const outcome = (bearer: string, path: string, body?: unknown, method: "GET" | "POST" = "POST") =>
+  blinkFetch<PosVerifyOtpResponse>(path, { method, body, bearer });
+
+export async function getOnboarding(): Promise<OnboardingResult> {
+  return onboardingCall((b) => outcome(b, "/pos/auth/onboarding", undefined, "GET"), applyOutcome);
+}
+
+export interface OnboardingAccountValues {
+  firstName: string;
+  middleName?: string;
+  lastName: string;
+  email?: string;
+}
+
+/** Account step. For an existing Blink account pass nothing: it only gains the merchant role. */
+export async function submitOnboardingAccount(
+  values?: OnboardingAccountValues
+): Promise<OnboardingResult> {
+  const body = values
+    ? {
+        first_name: values.firstName.trim(),
+        ...(values.middleName?.trim() ? { middle_name: values.middleName.trim() } : {}),
+        last_name: values.lastName.trim(),
+        ...(values.email?.trim() ? { email: values.email.trim() } : {}),
+      }
+    : {};
+  return onboardingCall((b) => outcome(b, "/pos/auth/onboarding/account", body), applyOutcome);
+}
+
+const UPLOAD_TYPES: Record<"image" | "document", Set<string>> = {
+  image: new Set(["image/jpeg", "image/png", "image/webp"]),
+  document: new Set(["image/jpeg", "image/png", "image/webp", "application/pdf"]),
+};
+const MAX_DATA_URL = 11_500_000;
+
+type OnboardingFailure = { error: string; code?: string };
+
+async function onboardingBearer(): Promise<string | OnboardingFailure> {
+  const b = await getOnboardingToken();
+  return b ?? { error: "onboarding_expired", code: "onboarding_expired" };
+}
+
+async function failureOf(e: unknown): Promise<OnboardingFailure> {
+  if (e instanceof BlinkApiError) {
+    if (e.code === "onboarding_expired") await clearOnboardingToken();
+    return { error: e.message, code: e.code };
+  }
+  throw e;
+}
+
+/** Same contract as `uploadMerchantFile`, authenticated with the onboarding bearer. */
+export async function onboardingUpload(
+  dataUrl: string,
+  kind: "image" | "document"
+): Promise<{ url: string } | OnboardingFailure> {
+  const m = /^data:([\w/+.-]+);base64,([A-Za-z0-9+/=]+)$/.exec(dataUrl);
+  if (!m || !UPLOAD_TYPES[kind]?.has(m[1])) return { error: "Unsupported file.", code: "invalid" };
+  if (dataUrl.length > MAX_DATA_URL) return { error: "File too large (max 8MB).", code: "too_large" };
+  const bearer = await onboardingBearer();
+  if (typeof bearer !== "string") return bearer;
+  try {
+    const res = await blinkFetch<{ url: string }>("/pos/auth/onboarding/uploads", {
+      method: "POST",
+      body: { base64: m[2], content_type: m[1], kind },
+      bearer,
+    });
+    return { url: res.url };
+  } catch (e) {
+    return await failureOf(e);
+  }
+}
+
+/** Same contract as `createStore`, authenticated with the onboarding bearer. */
+export async function onboardingCreateStore(
+  input: unknown
+): Promise<{ store: ApiOwnedStore } | OnboardingFailure> {
+  const parsed = CreateStoreSchema.safeParse(input);
+  if (!parsed.success) return { error: "Invalid store details.", code: "invalid" };
+  const bearer = await onboardingBearer();
+  if (typeof bearer !== "string") return bearer;
+  try {
+    const res = await blinkFetch<{ store: ApiOwnedStore }>("/pos/auth/onboarding/stores", {
+      method: "POST",
+      body: parsed.data,
+      bearer,
+    });
+    return { store: res.store };
+  } catch (e) {
+    return await failureOf(e);
+  }
+}
+
+/** Abandon the sign-up ("use another number"). */
+export async function cancelOnboarding(): Promise<void> {
+  await clearOnboardingToken();
 }
 
 export async function selectStore(

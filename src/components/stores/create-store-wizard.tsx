@@ -63,8 +63,26 @@ const initialExtra = (): WizardExtra => {
   return rest;
 };
 
+export type WizardUploadResult = { url: string } | { error: string; code?: string };
+export type WizardCreateResult = { store: { id: string; name: string } } | { error: string; code?: string };
+
+export interface CreateStoreWizardProps {
+  /** Defaults to the owner's `createStore`; the sign-up flow injects the onboarding one. */
+  createStore?: (input: unknown) => Promise<WizardCreateResult>;
+  uploadFile?: (dataUrl: string, kind: "image" | "document") => Promise<WizardUploadResult>;
+  /** Called after the store is created. When set, the built-in success card is not shown. */
+  onCreated?: (store: { id: string; name: string }) => void;
+  /** Hide the page title row + cancel link (the host page has its own shell). */
+  embedded?: boolean;
+}
+
 /** The app's create-store flow: six steps, a review, then the store lands under Blink's review. */
-export function CreateStoreWizard() {
+export function CreateStoreWizard({
+  createStore: createStoreAction = createStore,
+  uploadFile = uploadMerchantFile,
+  onCreated,
+  embedded = false,
+}: CreateStoreWizardProps = {}) {
   const { t } = useTranslation();
   const tx = t as unknown as Tx;
   const { toast } = useToast();
@@ -133,7 +151,7 @@ export function CreateStoreWizard() {
     for (const { slot, file } of plan) {
       let url = uploaded.current.get(file.dataUrl);
       if (!url) {
-        const res = await uploadMerchantFile(file.dataUrl, file.kind);
+        const res = await uploadFile(file.dataUrl, file.kind);
         if ("error" in res) {
           setProgress(null);
           toast({ variant: "destructive", title: tx("stores.wizard.upload_failed"), description: res.error });
@@ -153,10 +171,14 @@ export function CreateStoreWizard() {
     }
 
     setProgress({ phase: "creating" });
-    const res = await createStore(buildCreateBody(draft, urls, normalizeHours(draft.hours)));
+    const res = await createStoreAction(buildCreateBody(draft, urls, normalizeHours(draft.hours)));
     setProgress(null);
     if ("error" in res) {
       toast({ variant: "destructive", title: tx("stores.wizard.create_failed"), description: res.error });
+      return;
+    }
+    if (onCreated) {
+      onCreated({ id: res.store.id, name: res.store.name });
       return;
     }
     setCreated({ id: res.store.id, name: res.store.name });
@@ -237,9 +259,11 @@ export function CreateStoreWizard() {
           <h1 className="text-2xl font-bold">{onReview ? tx("stores.wizard.review.title") : tx("stores.wizard.title")}</h1>
           <p className="text-sm text-muted-foreground">{tx("stores.wizard.subtitle")}</p>
         </div>
-        <Button asChild variant="ghost">
-          <Link href="/stores">{tx("stores.wizard.cancel")}</Link>
-        </Button>
+        {!embedded && (
+          <Button asChild variant="ghost">
+            <Link href="/stores">{tx("stores.wizard.cancel")}</Link>
+          </Button>
+        )}
       </div>
 
       <ol className="flex items-start" aria-label={tx("stores.wizard.title")}>

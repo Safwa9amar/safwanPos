@@ -33,6 +33,8 @@ export interface BlinkFetchOptions {
   body?: unknown;
   /** Explicit bearer (used right after login, before the cookie exists). */
   token?: string;
+  /** Bearer sent as-is (e.g. a Supabase or onboarding token); never redirects on 401. */
+  bearer?: string;
   /** Public endpoint: send no Authorization and never redirect on 401. */
   anonymous?: boolean;
   signal?: AbortSignal;
@@ -58,11 +60,13 @@ export async function blinkFetch<T = unknown>(
   path: string,
   options: BlinkFetchOptions = {}
 ): Promise<T> {
-  const { method = "GET", query, body, token, anonymous, signal } = options;
+  const { method = "GET", query, body, token, bearer: rawBearer, anonymous, signal } = options;
 
   const headers: Record<string, string> = { Accept: "application/json" };
   if (body !== undefined) headers["Content-Type"] = "application/json";
-  if (!anonymous) {
+  if (rawBearer) {
+    headers.Authorization = `Bearer ${rawBearer}`;
+  } else if (!anonymous) {
     const bearer = token ?? (await cookies()).get(POS_AT_COOKIE)?.value;
     if (bearer) headers.Authorization = `Bearer ${bearer}`;
   }
@@ -84,12 +88,12 @@ export async function blinkFetch<T = unknown>(
     );
   }
 
-  if (res.status === 401 && !anonymous) {
+  if (res.status === 401 && !anonymous && !rawBearer) {
     redirect("/login");
   }
   // The till is locked server-side (POST /pos/staff/lock-screen): only the lock
   // screen's endpoints answer until a PIN unlocks it, whatever the cookies say.
-  if (res.status === 423 && !anonymous) {
+  if (res.status === 423 && !anonymous && !rawBearer) {
     redirect("/lock");
   }
 

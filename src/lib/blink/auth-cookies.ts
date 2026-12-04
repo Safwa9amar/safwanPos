@@ -5,9 +5,11 @@ import { cookies } from "next/headers";
 import {
   POS_AT_COOKIE,
   POS_LOCK_COOKIE,
+  POS_ONBOARD_COOKIE,
   POS_RT_COOKIE,
   atCookieOptions,
   lockCookieOptions,
+  onboardCookieOptions,
   rtCookieOptions,
 } from "@/lib/blink/cookies";
 import type { PosTokenResponse } from "@/lib/blink/types/core";
@@ -32,4 +34,16 @@ export async function setLocked(locked: boolean) {
   const jar = await cookies();
   if (locked) jar.set(POS_LOCK_COOKIE, "1", lockCookieOptions);
   else jar.delete(POS_LOCK_COOKIE);
+}
+
+export async function setOnboardingToken(token: string) {
+  (await cookies()).set(POS_ONBOARD_COOKIE, token, onboardCookieOptions);
+}
+
+export async function getOnboardingToken(): Promise<string | undefined> {
+  return (await cookies()).get(POS_ONBOARD_COOKIE)?.value;
+}
+
+export async function clearOnboardingToken() {
+  (await cookies()).delete(POS_ONBOARD_COOKIE);
 }

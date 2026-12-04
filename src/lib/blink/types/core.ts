@@ -58,10 +58,38 @@ export interface PosSignedInResponse {
   tokens: PosTokenResponse;
 }
 
-export type PosVerifyOtpResponse = PosSignedInResponse | PosPickResponse;
+/** Phone/OAuth sign-in for someone who is not a merchant (yet): finish the sign-up first. */
+export interface PosOnboardingResponse {
+  needs_store: false;
+  needs_onboarding: true;
+  /** 60-minute bearer for `/pos/auth/onboarding*`; every outcome returns a fresh one. */
+  onboarding_token: string;
+  onboarding: PosOnboardingState;
+}
+
+export interface PosOnboardingState {
+  step: "account" | "store" | "review";
+  /** A Blink account already exists for this identity (it only needs the merchant role). */
+  account_exists: boolean;
+  prefill: {
+    first_name: string | null;
+    middle_name: string | null;
+    last_name: string | null;
+    email: string | null;
+    phone: string | null;
+  };
+  stores: PosStoreDto[];
+}
+
+/** Outcome of `verify-otp`, `oauth` and every `onboarding*` call. */
+export type PosVerifyOtpResponse = PosSignedInResponse | PosPickResponse | PosOnboardingResponse;
 
 export function isPickResponse(r: PosVerifyOtpResponse): r is PosPickResponse {
   return r.needs_store === true;
+}
+
+export function isOnboardingResponse(r: PosVerifyOtpResponse): r is PosOnboardingResponse {
+  return r.needs_store === false && "needs_onboarding" in r && r.needs_onboarding === true;
 }
 
 /** `GET /pos/me` */
