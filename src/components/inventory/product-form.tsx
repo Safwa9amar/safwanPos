@@ -219,7 +219,11 @@ export function ProductForm({ product, categories, onFinished, initialData }: Pr
       {product && (
         <div className="flex flex-wrap items-center gap-2 rounded-md border bg-muted/40 p-3 text-sm">
           <Badge variant={product.reviewStatus === "approved" ? "default" : "secondary"}>{t("inventory.online.title")}</Badge>
-          <span>{t(`inventory.online.${product.reviewStatus}` as any)}</span>
+          <span>
+            {product.reviewStatus === "approved" && !(Number(product.onlinePrice) > 0)
+              ? t("inventory.online.unpriced")
+              : t(`inventory.online.${product.reviewStatus}` as any)}
+          </span>
           {product.suggestionStatus === "pending" && product.suggestedPrice != null && (
             <span className="text-muted-foreground">{t("inventory.online.priceReview", { price: product.suggestedPrice })}</span>
           )}
