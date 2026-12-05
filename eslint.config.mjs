@@ -10,6 +10,8 @@ export default tseslint.config(
       ".next/**",
       "node_modules/**",
       "next-env.d.ts",
+      "public/sw*.js",
+      "public/swe-worker*.js",
       "src/components/ui/**", // vendored shadcn/ui primitives
     ],
   },

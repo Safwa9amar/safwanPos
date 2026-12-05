@@ -63,7 +63,7 @@ const protectedRoutes: { path: string; roles: PosRole[] }[] = [
 ];
 
 // `/scan/<token>`: the phone page of "send an invoice from your phone" — the link token is its credential.
-const PUBLIC_PATHS = ["/login", "/signup", "/auth/handoff", "/auth/callback", "/scan"];
+const PUBLIC_PATHS = ["/login", "/signup", "/auth/handoff", "/auth/callback", "/scan", "/~offline"];
 /** Refresh when fewer than this many seconds are left on the access token. */
 const REFRESH_WINDOW_S = 10 * 60;
 

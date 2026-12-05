@@ -46,3 +46,7 @@ firebase-debug.log
 firestore-debug.log
 .env*.local
 .superpowers/
+
+# serwist
+/public/sw*.js
+/public/swe-worker*.js

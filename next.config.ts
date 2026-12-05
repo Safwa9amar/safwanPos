@@ -1,3 +1,5 @@
+import { randomUUID } from "node:crypto";
+import withSerwistInit from "@serwist/next";
 import type { NextConfig } from "next";
 
 /**
@@ -100,4 +102,13 @@ const nextConfig: NextConfig = {
   },
 };
 
-export default nextConfig;
+const withSerwist = withSerwistInit({
+  swSrc: "src/app/sw.ts",
+  swDest: "public/sw.js",
+  // `next dev` uses Turbopack, which Serwist does not support: test offline with `npm run build && npm start`.
+  disable: process.env.NODE_ENV === "development",
+  // Pages are dynamic (the root layout reads cookies), so the fallback is fetched when the worker installs.
+  additionalPrecacheEntries: [{ url: "/~offline", revision: process.env.VERCEL_GIT_COMMIT_SHA ?? randomUUID() }],
+});
+
+export default withSerwist(nextConfig);
