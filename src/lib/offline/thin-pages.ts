@@ -33,7 +33,8 @@ export function shellKeyOf(pathname: string): string | null {
 export function shellCacheable(pathname: string, kind: string): boolean {
   const key = shellKeyOf(pathname);
   if (key === null) return false;
-  return kind === "" || LIST_PAGES.has(key);
+  // Documents only: a navigation payload (RSC) carries the auth state and is never cached (hotfix auth-api-unreachable).
+  return kind === "";
 }
 
 /** Fetched once per session, online, so each shell is in the cache before the internet goes. "shell" stands for any id. */

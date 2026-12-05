@@ -5,6 +5,7 @@ import { cookies } from "next/headers";
 import { decodeJwt } from "jose";
 
 import { blinkFetch } from "@/lib/blink/client";
+import { reasonFromApiFailure, type AuthReason } from "@/lib/blink/auth-state";
 import { POS_AT_COOKIE } from "@/lib/blink/cookies";
 import type {
   LegacyRole,
@@ -186,11 +187,15 @@ export async function requireActiveSubscription(): Promise<SessionUser> {
  * `GET /pos/me`, memoised per request: user, current store, all owned stores
  * and the unlocked staff member. Use for display names / the store switcher.
  */
-export const getPosProfile = cache(async (): Promise<PosMeResponse | null> => {
-  if (!(await getPosSession())) return null;
-  try {
-    return await blinkFetch<PosMeResponse>("/pos/me");
-  } catch {
-    return null;
+export const getPosProfileResult = cache(
+  async (): Promise<{ me: PosMeResponse } | { me: null; reason: AuthReason }> => {
+    if (!(await getPosSession())) return { me: null, reason: "signed_out" };
+    try {
+      return { me: await blinkFetch<PosMeResponse>("/pos/me") };
+    } catch (e) {
+      return { me: null, reason: reasonFromApiFailure(e) };
+    }
   }
-});
+);
+
+export const getPosProfile = cache(async (): Promise<PosMeResponse | null> => (await getPosProfileResult()).me);

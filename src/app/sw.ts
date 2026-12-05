@@ -1,4 +1,5 @@
 import type { PrecacheEntry, SerwistGlobalConfig } from "serwist";
+import { SHELL_PREFIX_BYTES, shouldCacheShell } from "@/lib/blink/auth-state";
 import { CacheFirst, ExpirationPlugin, NetworkFirst, NetworkOnly, Serwist, StaleWhileRevalidate } from "serwist";
 
 import { shellCacheable, shellKeyOf } from "../lib/offline/thin-pages";
@@ -13,9 +14,23 @@ declare const self: ServiceWorkerGlobalScope;
 
 const DAY = 24 * 60 * 60;
 
-/** Document, RSC payload and RSC prefetch are different answers for the same path. */
-const shellKind = (request: Request) =>
-  request.headers.get("RSC") === "1" ? (request.headers.get("Next-Router-Prefetch") === "1" ? "?__prefetch" : "?__rsc") : "";
+/** First bytes of a response body (a clone), decoded; the `<html data-auth>` marker is among them. */
+async function bodyPrefix(response: Response): Promise<string> {
+  const reader = response.clone().body?.getReader();
+  if (!reader) return "";
+  const decoder = new TextDecoder();
+  let text = "";
+  try {
+    while (text.length < SHELL_PREFIX_BYTES) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      text += decoder.decode(value, { stream: true });
+    }
+  } finally {
+    void reader.cancel().catch(() => {});
+  }
+  return text;
+}
 
 const shellStrategy = new NetworkFirst({
   cacheName: "page-shells",
@@ -25,18 +40,20 @@ const shellStrategy = new NetworkFirst({
     {
       cacheKeyWillBeUsed: async ({ request }) => {
         const url = new URL(request.url);
-        // Every customer's page shares one cached shell: key it by the route, not by the id.
-        return url.origin + (shellKeyOf(url.pathname) ?? url.pathname) + shellKind(request);
+        // Every item page (a customer, a supplier…) shares one cached shell: key it by the route, not by the id.
+        return url.origin + (shellKeyOf(url.pathname) ?? url.pathname);
       },
-      // Never keep a redirect (sign-in, lock) or an error as the shell.
-      cacheWillUpdate: async ({ response }) => (response.status === 200 && !response.redirected ? response : null),
+      // Never keep a redirect (sign-in, lock) or an error as the shell, nor a page the server rendered without a
+      // signed-in user (API unreachable / signed out): it would replace the good shell.
+      cacheWillUpdate: async ({ response }) =>
+        response.status === 200 && !response.redirected && shouldCacheShell(await bodyPrefix(response)) ? response : null,
     },
   ],
 });
 
 /**
- * Only static, user-independent files and the thin page shells above are cached. Other pages, RSC
- * payloads, /api/* and /sync-api/* are server-rendered or authenticated and must always come from the network.
+ * Only static, user-independent files and the thin page DOCUMENT shells above are cached (never RSC payloads: they carry the
+ * auth state). Other pages, /api/* and /sync-api/* are server-rendered or authenticated and must always come from the network.
  */
 const serwist = new Serwist({
   precacheEntries: self.__SW_MANIFEST,
@@ -44,7 +61,8 @@ const serwist = new Serwist({
   clientsClaim: true,
   navigationPreload: true,
   runtimeCaching: [
-    { matcher: ({ url, sameOrigin, request }) => sameOrigin && request.method === "GET" && shellCacheable(url.pathname, shellKind(request)), handler: shellStrategy },
+    // Thin page DOCUMENTS only: a navigation payload (RSC) carries the auth state and is never cached.
+    { matcher: ({ url, sameOrigin, request }) => sameOrigin && request.method === "GET" && request.headers.get("RSC") !== "1" && shellCacheable(url.pathname, ""), handler: shellStrategy },
     {
       matcher: ({ url, sameOrigin }) => sameOrigin && url.pathname.startsWith("/_next/static/"),
       handler: new CacheFirst({ cacheName: "next-static" }),

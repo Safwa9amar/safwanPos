@@ -1,3 +1,4 @@
+import { clearLastUser } from "@/lib/offline/last-user";
 import { clearActingStaff } from "@/lib/offline/acting-staff";
 import { setLocallyLocked } from "@/lib/offline/local-lock";
 
@@ -10,6 +11,7 @@ import { setLocallyLocked } from "@/lib/offline/local-lock";
 export async function clearLocalSession(): Promise<void> {
   setLocallyLocked(false);
   clearActingStaff();
+  clearLastUser();
   try {
     if (typeof caches !== "undefined") await caches.delete("page-shells");
   } catch {

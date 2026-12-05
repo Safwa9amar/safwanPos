@@ -1,3 +1,4 @@
+import { SHELL_PREFIX_BYTES, shouldCacheShell } from "@/lib/blink/auth-state";
 import { SHELL_WARM_PATHS } from "@/lib/offline/thin-pages";
 
 /**
@@ -9,7 +10,8 @@ export async function warmShells(fetcher: typeof fetch = fetch, paths: string[] 
   for (const path of paths) {
     try {
       const res = await fetcher(path, { credentials: "same-origin", headers: { Accept: "text/html" } });
-      if (res.ok) ok++;
+      // A shell is stored (by the service worker) only when it was rendered for a signed-in user: count the same.
+      if (res.ok && shouldCacheShell((await res.text()).slice(0, SHELL_PREFIX_BYTES))) ok++;
     } catch {
       // The service worker keeps what it already has.
     }

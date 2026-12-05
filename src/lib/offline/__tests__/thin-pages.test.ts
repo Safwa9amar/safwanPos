@@ -22,9 +22,9 @@ describe("shellKeyOf", () => {
 });
 
 describe("shellCacheable", () => {
-  it("caches documents of list and item pages, and navigation payloads of list pages only", () => {
+  it("caches the documents of thin pages and never a navigation payload", () => {
     expect(shellCacheable("/customers", "")).toBe(true);
-    expect(shellCacheable("/customers", "?__rsc")).toBe(true);
+    expect(shellCacheable("/customers", "?__rsc")).toBe(false);
     expect(shellCacheable("/customers/6f1c", "")).toBe(true);
     expect(shellCacheable("/customers/6f1c", "?__rsc")).toBe(false);
     expect(shellCacheable("/customers/6f1c/statement", "?__prefetch")).toBe(false);
@@ -37,10 +37,12 @@ describe("warmShells", () => {
   it("fetches each shell once and counts the answers, whatever fails", async () => {
     const fetcher = vi.fn(async (path: string) => {
       if (path === "/debts") throw new Error("offline");
-      return { ok: path !== "/income" } as Response;
+      const body = path === "/pos" ? '<html data-auth="unreachable">' : '<html data-auth="ok">';
+      return { ok: path !== "/income", text: async () => body } as unknown as Response;
     });
     const ok = await warmShells(fetcher as unknown as typeof fetch);
     expect(fetcher).toHaveBeenCalledTimes(SHELL_WARM_PATHS.length);
-    expect(ok).toBe(SHELL_WARM_PATHS.length - 2);
+    // not counted: the one that failed, the one that answered an error, and the one rendered without a user
+    expect(ok).toBe(SHELL_WARM_PATHS.length - 3);
   });
 });
