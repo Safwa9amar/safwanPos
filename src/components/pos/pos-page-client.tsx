@@ -28,6 +28,7 @@ import { useDeepLink } from '@/hooks/use-deep-link';
 import { useSync } from '@/context/sync-context';
 import { useTillData } from '@/hooks/use-till-data';
 import { recordSale } from '@/lib/offline/record-sale';
+import { TillSalesSheet } from './till-sales-sheet';
 
 /** A catalogue product as the POS page receives it, with its barcodes. */
 type PosProduct = ProductWithCategory & { barcodes?: { code: string }[] };
@@ -308,7 +309,10 @@ export function PosPageClient() {
       <div className="flex flex-col gap-4 overflow-hidden">
         <Card>
           <CardHeader>
-            <CardTitle>{t('pos.scanProductTitle')}</CardTitle>
+            <div className="flex items-center justify-between gap-2">
+              <CardTitle>{t('pos.scanProductTitle')}</CardTitle>
+              <TillSalesSheet />
+            </div>
             <CardDescription>{t('pos.scanProductDescription')}</CardDescription>
           </CardHeader>
           <CardContent>
