@@ -73,6 +73,8 @@ export const AuthProvider = ({
   const logout = useCallback(async () => {
     setUser(null);
     setLocallyLocked(false);
+    // The cached till shell carries the signed-in user's name and role.
+    if (typeof caches !== "undefined") await caches.delete("page-shells").catch(() => false);
     await logoutAction(); // revokes the session, clears cookies, redirects to /login
   }, [setUser]);
 
