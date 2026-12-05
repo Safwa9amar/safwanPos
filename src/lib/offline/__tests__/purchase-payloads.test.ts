@@ -109,7 +109,7 @@ describe("purchase order create", () => {
 describe("quantities are checked after rounding to 3 decimals", () => {
   it("refuses a quantity that rounds to zero, with the usual invalid_item error", () => {
     const r = buildPurchaseOrderCreate({ input: { supplierId: supplier.id, items: [{ productId: milk.id, quantity: 0.0004, costPrice: 80 }], receiveNow: false }, id: u(1), supplier, products: [milk], costs: [cost], now, newId });
-    expect(r).toMatchObject({ success: false, error: "invalid_item" });
+    expect(r).toMatchObject({ success: false, code: "invalid_item" });
   });
 });
 
