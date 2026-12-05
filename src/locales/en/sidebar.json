@@ -80,5 +80,6 @@
     "shell.quick_create.groups.buying": "Buying",
     "shell.quick_create.groups.money": "Money",
     "shell.quick_create.groups.more": "More",
-    "sidebar.sync": "Sync"
+    "sidebar.sync": "Sync",
+    "sidebar.sync_review": "To review"
 }

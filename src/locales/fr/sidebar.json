@@ -80,5 +80,6 @@
     "shell.quick_create.groups.buying": "Achats",
     "shell.quick_create.groups.money": "Argent",
     "shell.quick_create.groups.more": "Plus",
-    "sidebar.sync": "Synchronisation"
+    "sidebar.sync": "Synchronisation",
+    "sidebar.sync_review": "À vérifier"
 }

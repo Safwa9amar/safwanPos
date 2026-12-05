@@ -10,6 +10,7 @@ import {
   Coins,
   CreditCard,
   Boxes,
+  ClipboardCheck,
   DatabaseBackup,
   ChartColumn,
   Globe,
@@ -45,7 +46,7 @@ import {
 import type { PosRole } from "@/lib/blink/types/core";
 import { FEATURES, isRouteEnabled, type Features } from "@/lib/features";
 
-export type NavCounterKey = "orders_pending" | "low_stock" | "packs_in_review" | "customers_owing" | "repairs_ready";
+export type NavCounterKey = "orders_pending" | "low_stock" | "packs_in_review" | "customers_owing" | "repairs_ready" | "sync_review";
 export type CounterTone = "red" | "amber" | "grey";
 export interface NavCounter {
   key: NavCounterKey;
@@ -178,6 +179,7 @@ export const NAV_AREAS: NavArea[] = [
       { href: "/settings/users", labelKey: "sidebar.staff", icon: UserCog, roles: ADMIN },
       { href: "/settings/invoice", labelKey: "sidebar.invoice", icon: ReceiptText, roles: ADMIN_REPAIR },
       { href: "/settings/sync", labelKey: "sidebar.sync", icon: RefreshCw, roles: ALL },
+      { href: "/settings/sync/review", labelKey: "sidebar.sync_review", icon: ClipboardCheck, roles: ADMIN, counter: { key: "sync_review", tone: "amber" } },
       { href: "/settings/backup", labelKey: "sidebar.backup", icon: DatabaseBackup, roles: OWNER },
       { href: "/settings", labelKey: "sidebar.settings", icon: Settings, roles: ADMIN_REPAIR, exact: true, also: ["/settings/profile"] },
     ],

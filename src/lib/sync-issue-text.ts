@@ -1,0 +1,34 @@
+/** What a review item says, as translation keys + values (the component formats money and translates). */
+export interface IssueText {
+  key: string;
+  receiptNo: string | null;
+  saleId: string | null;
+  lines: { key: string; vars: Record<string, string | number> }[];
+}
+
+const KNOWN = new Set(["price_differs", "product_deleted", "credit_limit_passed", "customer_missing", "receipt_renumbered", "late_offline"]);
+const num = (v: unknown) => (typeof v === "number" ? v : Number(v ?? 0));
+const str = (v: unknown) => (typeof v === "string" ? v : "");
+
+export function issueText(issue: { kind: string; details: Record<string, unknown> }): IssueText {
+  const d = issue.details ?? {};
+  const rows = Array.isArray(d.lines) ? (d.lines as Record<string, unknown>[]) : [];
+  let lines: IssueText["lines"] = [];
+  if (issue.kind === "price_differs") {
+    lines = rows.map((l) => ({ key: "sync.review.line.price", vars: { title: str(l.title), charged: num(l.charged), catalog: num(l.catalog), quantity: num(l.quantity) } }));
+  } else if (issue.kind === "product_deleted") {
+    lines = rows.map((l) => ({ key: "sync.review.line.deleted", vars: { title: str(l.title), quantity: num(l.quantity), price: num(l.price) } }));
+  } else if (issue.kind === "credit_limit_passed") {
+    lines = [{ key: "sync.review.line.limit", vars: { debt: num(d.debt), balance: num(d.balance_after), limit: num(d.credit_limit) } }];
+  } else if (issue.kind === "customer_missing") {
+    lines = [{ key: "sync.review.line.customer", vars: { debt: num(d.debt) } }];
+  } else if (issue.kind === "late_offline") {
+    lines = [{ key: "sync.review.line.late", vars: { hours: num(d.hours_late) } }];
+  }
+  return {
+    key: `sync.review.kind.${KNOWN.has(issue.kind) ? issue.kind : "unknown"}`,
+    receiptNo: str(d.receipt_no) || null,
+    saleId: str(d.sale_id) || null,
+    lines,
+  };
+}
