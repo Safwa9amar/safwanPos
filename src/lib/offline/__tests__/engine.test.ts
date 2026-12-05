@@ -439,3 +439,25 @@ describe("a customer the server merged", () => {
     expect((await db.customers.get("real"))?.balance).toBe(30);
   });
 });
+
+describe("contract: attempts and a product create that merged", () => {
+  it("sends the real attempts of a waiting op, and counts one more for each retry", async () => {
+    const saleId = await seedSale();
+    const seen: number[] = [];
+    const t = transport({ push: async (b) => ({ server_now: "x", results: b.ops.map((o): WireResult => { seen.push(o.attempts); return { op_id: o.op_id, status: "retry", duplicate: false }; }) }) });
+    await new SyncEngine(db, t).syncOnce();
+    await new SyncEngine(db, t).syncOnce();
+    expect(seen).toEqual([0, 1]);
+    expect((await db.outbox.get(saleId))?.attempts).toBe(2);
+  });
+  it("re-keys a product the till created when the server answers with the winner's id", async () => {
+    await db.products.put({ id: "mine", title: "Rice", image: "", category: "", barcodes: ["9"], price: 10, stock: 1, min_stock: 0, sale_unit: "each", updated_at: "u" });
+    await enqueue(db, { kind: "product.create", payload: { product_id: "mine" }, staffId: null }, () => new Date());
+    await enqueue(db, { kind: "stock.adjust", payload: { product_id: "mine", direction: "in", qty: 1, sub_reason: "found" }, staffId: null }, () => new Date());
+    const t = transport({ push: async (b) => ({ server_now: "x", results: b.ops.filter((o) => o.kind === "product.create").map((o): WireResult => ({ op_id: o.op_id, status: "applied", duplicate: false, result: { product_id: "winner", merged: true } })) }) });
+    await new SyncEngine(db, t).syncOnce();
+    expect(await db.products.get("mine")).toBeUndefined();
+    expect((await db.products.get("winner"))?.title).toBe("Rice");
+    expect((await db.outbox.toArray()).find((o) => o.kind === "stock.adjust")?.payload).toMatchObject({ product_id: "winner" });
+  });
+});

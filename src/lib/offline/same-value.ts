@@ -1,36 +1,57 @@
 const nothing = (v: unknown) => v === null || v === undefined || v === "";
 
-/** How a field's values are compared (the server declares one per field). */
-export type ValueKind = "text" | "number" | "date" | "boolean" | "list";
+/**
+ * How a field is compared (the server declares one per field: `PRODUCT_FIELD_KINDS`, `SUPPLIER_FIELD_KINDS`,
+ * `PAYMENT_FIELD_KINDS` in blink-server). Only the numeric kinds ever turn text into a number.
+ */
+export type MergeKind = "text" | "money" | "quantity" | "number" | "date" | "boolean" | "list";
+export type ValueKind = MergeKind;
 
-/** Product fields that are not plain text. Everything else (title, brand, description, category, sale_unit, image) is text. */
-const PRODUCT_KINDS: Record<string, ValueKind> = {
-  barcodes: "list",
-  pos_price: "number", online_price: "number", cost_price: "number", min_stock: "number",
-  production_date: "date", expiry_date: "date",
-  is_available: "boolean",
+/** Copies of the server's maps; `same-value.test.ts` pins them. Keep in step. */
+export const PRODUCT_FIELD_KINDS: Record<string, MergeKind> = {
+  title: "text", description: "text", brand: "text", category: "text", barcodes: "list", pos_price: "money", online_price: "money", cost_price: "money",
+  min_stock: "quantity", sale_unit: "text", production_date: "date", expiry_date: "date", is_available: "boolean", image: "text",
 };
-export const productFieldKind = (field: string): ValueKind => PRODUCT_KINDS[field] ?? "text";
+export const SUPPLIER_FIELD_KINDS: Record<string, MergeKind> = {
+  name: "text", contact_name: "text", email: "text", phone: "text", address: "text", tax_id: "text", category: "text", payment_terms: "text",
+  delivery_schedule: "text", communication_channel: "text", status: "text", logo_url: "text", contract_start_date: "date", contract_end_date: "date",
+  monthly_supply_quota: "number", quality_rating: "number", notes: "text",
+};
+export const PAYMENT_FIELD_KINDS: Record<string, MergeKind> = { amount: "money", notes: "text" };
 
-const day = /^\d{4}-\d{2}-\d{2}/;
+export const productFieldKind = (field: string): MergeKind => PRODUCT_FIELD_KINDS[field] ?? "text";
+export const supplierFieldKind = (field: string): MergeKind => SUPPLIER_FIELD_KINDS[field] ?? "text";
+
+const DAY = /^\d{4}-\d{2}-\d{2}/;
+
+function sameNumber(a: unknown, b: unknown, scale: number): boolean {
+  const na = typeof a === "number" ? a : /^\s*-?\d+(\.\d+)?\s*$/.test(String(a)) ? Number(a) : NaN;
+  const nb = typeof b === "number" ? b : /^\s*-?\d+(\.\d+)?\s*$/.test(String(b)) ? Number(b) : NaN;
+  if (Number.isNaN(na) || Number.isNaN(nb)) return String(a) === String(b);
+  return Math.round(na * scale) === Math.round(nb * scale);
+}
 
 /**
- * Equal as the screens see it: null = "" = missing; then by the field's kind. Text compares as text
- * (`"007"` ≠ `"7"`, `"012345678905"` ≠ `"0012345678905"`), numbers (money / quantity) to 3 decimals
- * (`10` = `"10.00"`), dates by day, lists of text element by element.
+ * Equal as the screens see it: blank (null / undefined / "") equals blank in every kind; text exactly (no trim,
+ * no numbers); money to the cent (numeric strings accepted: 10 = "10.00"); quantity and number to 3 decimals;
+ * dates by their first 10 characters when both look like dates, else as text; booleans strictly; lists element by element as text, in order.
  * A copy of the server's `sameValue` (blink-server `pos-sync-merge.ts`): keep the two in step.
  */
-export function sameValue(a: unknown, b: unknown, kind: ValueKind = "text"): boolean {
+export function sameValue(a: unknown, b: unknown, kind: MergeKind = "text"): boolean {
   if (nothing(a) || nothing(b)) return nothing(a) && nothing(b);
-  if (kind === "list") {
-    return Array.isArray(a) && Array.isArray(b) && a.length === b.length && a.every((x, i) => String(x) === String(b[i]));
+  switch (kind) {
+    case "list":
+      return Array.isArray(a) && Array.isArray(b) && a.length === b.length && a.every((x, i) => sameValue(x, b[i], "text"));
+    case "boolean":
+      return a === b;
+    case "money":
+      return sameNumber(a, b, 100);
+    case "quantity":
+    case "number":
+      return sameNumber(a, b, 1000);
+    case "date":
+      return DAY.test(String(a)) && DAY.test(String(b)) ? String(a).slice(0, 10) === String(b).slice(0, 10) : String(a) === String(b);
+    default:
+      return String(a) === String(b);
   }
-  if (kind === "boolean") return a === b;
-  if (kind === "number") {
-    const na = Number(a);
-    const nb = Number(b);
-    return Number.isFinite(na) && Number.isFinite(nb) ? Math.abs(na - nb) < 0.0005 : String(a) === String(b);
-  }
-  if (kind === "date") return day.test(String(a)) && day.test(String(b)) ? String(a).slice(0, 10) === String(b).slice(0, 10) : String(a) === String(b);
-  return String(a) === String(b);
 }

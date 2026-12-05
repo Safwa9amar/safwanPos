@@ -148,7 +148,7 @@ export class SyncEngine {
           this.set({ refusedTotal: this.state.refusedTotal + rejected.length });
         }
         if (reviewed.length) await undoReviewed(this.db, reviewed);
-        await this.followCustomerMerges(applied);
+        await this.followMerges(applied);
         this.set({ done, pending: await pendingCount(this.db) });
         // Anything answered "retry" must wait for the next round, and so must everything after it.
         if (settled < ops.length) break;
@@ -298,7 +298,13 @@ export class SyncEngine {
    * id: move what points at the till's id, then show the waiting operations on the survivor (once: a later pull that
    * overwrites the survivor re-applies them from its own baseline).
    */
-  private async followCustomerMerges(applied: { kind: string; payload: unknown; result?: unknown }[]): Promise<void> {
+  private async followMerges(applied: { kind: string; payload: unknown; result?: unknown }[]): Promise<void> {
+    // A product create that lost a concurrent create (or hit an existing barcode) answers with the winner's id: same path as an `id_aliases` row.
+    const products: AliasRow[] = applied
+      .filter((o) => o.kind === "product.create")
+      .map((o) => ({ entity: "product", id: (o.payload as { product_id?: string } | null)?.product_id ?? "", server_id: (o.result as { product_id?: string } | null)?.product_id ?? "" }))
+      .filter((a) => a.id && a.server_id && a.id !== a.server_id);
+    if (products.length) await this.db.transaction("rw", this.db.tables, () => this.applyAliases(products));
     const aliases = applied
       .filter((o) => o.kind === "customer.create")
       .map((o) => ({ id: (o.payload as { customer_id?: string } | null)?.customer_id ?? "", server_id: (o.result as { customer_id?: string } | null)?.customer_id ?? "" }))
