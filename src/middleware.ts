@@ -37,6 +37,7 @@ const protectedRoutes: { path: string; roles: PosRole[] }[] = [
   { path: "/pricing", roles: ADMIN },
   { path: "/notifications", roles: ADMIN },
   { path: "/settings/profile", roles: ALL },
+  { path: "/settings/sync", roles: ALL },
   { path: "/settings/backup", roles: OWNER },
   { path: "/settings/users", roles: ADMIN },
   { path: "/inventory", roles: ALL },
@@ -161,7 +162,16 @@ export async function middleware(request: NextRequest) {
     return finish(NextResponse.next({ request }));
   }
 
-  if (!signedIn) return redirectTo(request, "/login", true);
+  // Background sync (`/sync-api/*`): it gets the silent token refresh above like any page, but it is a
+  // fetch, not a page: answer JSON instead of redirecting, and let it through while the till is locked
+  // (blink-server allows the three sync endpoints on a locked session).
+  const isSyncApi = pathname.startsWith("/sync-api/");
+  if (!signedIn) {
+    return isSyncApi
+      ? NextResponse.json({ error: "You are not signed in.", code: "unauthorized" }, { status: 401 })
+      : redirectTo(request, "/login", true);
+  }
+  if (isSyncApi) return finish(NextResponse.next({ request }));
 
   // Locked till: everything except the PIN screen goes to /lock.
   const locked = request.cookies.get(POS_LOCK_COOKIE)?.value === "1";
