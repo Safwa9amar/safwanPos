@@ -1,6 +1,9 @@
+import "fake-indexeddb/auto";
+
 import { describe, expect, it } from "vitest";
 
-import { saleSyncState } from "@/lib/offline/till-sales";
+import { PosLocalDb } from "@/lib/offline/db";
+import { markRefusedSeen, saleSyncState, unseenRefusedCount } from "@/lib/offline/till-sales";
 
 describe("saleSyncState", () => {
   const op = (kind: string, status: string, error: string | null = null) => ({ kind, status, error }) as never;
@@ -16,5 +19,15 @@ describe("saleSyncState", () => {
   });
   it("is sent when its record was already cleaned out of the queue", () => {
     expect(saleSyncState(undefined, [])).toEqual({ state: "sent", note: null });
+  });
+});
+
+describe("refused operations seen / unseen", () => {
+  it("counts refused operations until they are marked seen", async () => {
+    const db = new PosLocalDb("refused-seen");
+    await db.outbox.put({ opId: "a", seq: 1, kind: "sale.create", payload: {}, occurredAt: "x", status: "rejected", attempts: 0, error: "e", code: "c", result: null, syncedAt: "2026-12-06T10:00:00.000Z", staffId: null });
+    expect(await unseenRefusedCount(db)).toBe(1);
+    await markRefusedSeen(db, new Date("2026-12-06T10:05:00.000Z"));
+    expect(await unseenRefusedCount(db)).toBe(0);
   });
 });

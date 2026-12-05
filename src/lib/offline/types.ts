@@ -54,6 +54,8 @@ export interface WireOp {
   occurred_at: string;
   payload: unknown;
   staff_id: string | null;
+  /** How many times the till already sent it; the server refuses an op for good after 10 failures. */
+  attempts: number;
 }
 export interface PushBody {
   device_id: string;
@@ -76,6 +78,8 @@ export interface PushResponse {
 export interface PullResponse {
   server_now: string;
   cursor: string;
+  /** The server asks for a full re-download (the tables of this response are empty). Missing = false. */
+  resync?: boolean;
   tables: Record<string, { rows: Record<string, unknown>[]; deleted: string[]; next: string | null; replace: boolean }>;
 }
 
@@ -123,5 +127,7 @@ export type LocalPack = ApiSellablePack;
 export type LocalSale = Sale & {
   stockChanges: { productId: string; delta: number }[];
   debt: number;
-  cancellation: { at: Date; reason: string; note: string | null; byName: string } | null;
+  cancellation: { at: Date; reason: string; note: string | null; byName: string; /** What the cancel took off the customer's balance (may be less than `debt`). */ balanceReduced?: number } | null;
+  /** The server refused this sale for good: its effects were taken back and the cashier is told. */
+  refused?: { code: string | null; error: string | null } | null;
 };

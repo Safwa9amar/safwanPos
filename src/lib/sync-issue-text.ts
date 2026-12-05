@@ -6,7 +6,7 @@ export interface IssueText {
   lines: { key: string; vars: Record<string, string | number> }[];
 }
 
-const KNOWN = new Set(["price_differs", "product_deleted", "credit_limit_passed", "customer_missing", "receipt_renumbered", "late_offline"]);
+const KNOWN = new Set(["price_differs", "product_deleted", "credit_limit_passed", "customer_missing", "receipt_renumbered", "late_offline", "operation_refused"]);
 const num = (v: unknown) => (typeof v === "number" ? v : Number(v ?? 0));
 const str = (v: unknown) => (typeof v === "string" ? v : "");
 
@@ -24,6 +24,9 @@ export function issueText(issue: { kind: string; details: Record<string, unknown
     lines = [{ key: "sync.review.line.customer", vars: { debt: num(d.debt) } }];
   } else if (issue.kind === "late_offline") {
     lines = [{ key: "sync.review.line.late", vars: { hours: num(d.hours_late) } }];
+  } else if (issue.kind === "operation_refused") {
+    const kind = str(d.op_kind);
+    lines = [{ key: kind === "sale.create" ? "sync.review.line.refused_sale" : kind === "sale.cancel" ? "sync.review.line.refused_cancel" : "sync.review.line.refused_other", vars: { error: str(d.error), code: str(d.code) } }];
   }
   return {
     key: `sync.review.kind.${KNOWN.has(issue.kind) ? issue.kind : "unknown"}`,

@@ -55,16 +55,38 @@ export interface BuiltSale {
 }
 
 const round3 = (n: number) => Math.round((n + Number.EPSILON) * 1000) / 1000;
+const round2 = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100;
+
+/** The server's payload bounds (blink-server src/lib/pos-sync-sales.ts): a sale beyond them would print and then be refused. */
+export const SALE_LIMITS = { minQuantity: 0.001, maxQuantity: 999_999, maxPrice: 99_999_999, maxLines: 500, maxTotal: 9_999_999_999, maxTitle: 300 } as const;
+
+/** Throws `invalid_quantity`, `invalid_price`, `too_many_lines` or `total_too_large`; returns the lines as they will be sent and printed. */
+function normaliseItems(items: CartItem[]): CartItem[] {
+  if (items.length > SALE_LIMITS.maxLines) throw new Error("too_many_lines");
+  let total = 0;
+  const out = items.map((item) => {
+    const quantity = round3(item.quantity);
+    const price = round2(item.price);
+    if (!Number.isFinite(quantity) || quantity < SALE_LIMITS.minQuantity || quantity > SALE_LIMITS.maxQuantity) throw new Error("invalid_quantity");
+    if (item.packId && !Number.isInteger(quantity)) throw new Error("invalid_quantity");
+    if (!Number.isFinite(price) || price < 0 || price > SALE_LIMITS.maxPrice) throw new Error("invalid_price");
+    total += price * quantity;
+    return { ...item, quantity, price, name: item.name.slice(0, SALE_LIMITS.maxTitle) };
+  });
+  if (total > SALE_LIMITS.maxTotal) throw new Error("total_too_large");
+  return out;
+}
 
 /**
  * Everything about a sale that can be decided on the till, with the same arithmetic as the server
- * (`cart-math.ts` mirrors `pos-sales.ts`). Throws `empty_cart`, `customer_required` or `pack_unavailable`.
+ * (`cart-math.ts` mirrors `pos-sales.ts`). Throws `empty_cart`, `customer_required`, `pack_unavailable`, `invalid_quantity`, `invalid_price`, `too_many_lines` or `total_too_large`.
  */
 export function buildSale(input: BuildSaleInput): BuiltSale {
   if (input.items.length === 0) throw new Error("empty_cart");
   if (input.paymentType === "CREDIT" && !input.customer) throw new Error("customer_required");
 
-  const totals = calculateCartTotals(input.items);
+  const cart = normaliseItems(input.items);
+  const totals = calculateCartTotals(cart);
   const discount = clampDiscount(input.discount ?? 0, totals.totalAmount);
   const final = roundMoney(totals.totalAmount - discount);
   const payment = resolveAmountPaid(input.paymentType, input.amountPaid, final);
@@ -73,7 +95,7 @@ export function buildSale(input: BuildSaleInput): BuiltSale {
   const take = (productId: string, qty: number) => leaving.set(productId, round3((leaving.get(productId) ?? 0) + qty));
   const soldPastZero: BuiltSale["soldPastZero"] = [];
 
-  const lines: WireLine[] = input.items.map((item) => {
+  const lines: WireLine[] = cart.map((item) => {
     if (item.packId) {
       const pack = input.packs.get(item.packId);
       if (!pack) throw new Error("pack_unavailable");
@@ -107,7 +129,7 @@ export function buildSale(input: BuildSaleInput): BuiltSale {
     customerId: credit ? (input.customer?.id ?? null) : null,
     amountPaid: payment.amountPaid,
     dueDate: dueDate ? new Date(`${dueDate}T00:00:00.000Z`) : null,
-    items: input.items.map((item, i) => ({
+    items: cart.map((item, i) => ({
       id: `${input.saleId}:${i}`,
       saleId: input.saleId,
       productId: item.packId ? null : item.productId,

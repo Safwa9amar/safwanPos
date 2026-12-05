@@ -5,6 +5,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { PosLocalDb, getMeta } from "@/lib/offline/db";
 import { SyncEngine, nextDelay, startSyncLoop, type SyncLoopEnv } from "@/lib/offline/engine";
 import { enqueue, pendingCount } from "@/lib/offline/outbox";
+import { recordSale } from "@/lib/offline/record-sale";
+import { setMeta } from "@/lib/offline/db";
 import { TransportError, type SyncTransport } from "@/lib/offline/transport";
 import type { PullResponse, PushBody, WireResult } from "@/lib/offline/types";
 
@@ -242,5 +244,102 @@ describe("sync loop", () => {
     await flush();
     expect(delays).toHaveLength(1);
     loop.stop();
+  });
+});
+
+const product = (stock: number) => ({ id: "p1", title: "Milk", image: "", category: "", barcodes: [], price: 110, stock, min_stock: 0, sale_unit: "each", updated_at: "u2" });
+const pullWith = (tables: PullResponse["tables"], extra: Partial<PullResponse> = {}): PullResponse => ({ ...emptyPull, tables, ...extra });
+const rows = (r: Record<string, unknown>[], replace = false) => ({ rows: r, deleted: [], next: null, replace });
+
+async function seedSale(paymentType: "CASH" | "CREDIT" = "CASH") {
+  await setMeta(db, "device", { id: "d", code: 2, name: "Till 2", retired: false });
+  await db.products.put({ ...product(8), updated_at: "u1" });
+  await db.customers.put({ id: "c1", name: "Karim", phone: null, balance: 100, credit_limit: null, updated_at: "u1" });
+  const customer = { id: "c1", name: "Karim", phone: null, balance: 100, creditLimit: null } as never;
+  return (await recordSale(db, { items: [{ productId: "p1", name: "Milk", price: 110, quantity: 2, stock: 8, unit: "EACH" }], paymentType, customer: paymentType === "CREDIT" ? customer : null, amountPaid: 0, cashier: { id: null, name: "A" } })).sale.id;
+}
+
+describe("sync engine: contract with the server", () => {
+  it("sends how many times an operation was already tried", async () => {
+    await enqueue(db, { kind: "sync.ping", payload: 1 });
+    const t = transport({ push: async (b) => ({ server_now: "x", results: b.ops.map((o): WireResult => ({ op_id: o.op_id, status: "retry", duplicate: false })) }) });
+    const engine = new SyncEngine(db, t);
+    await engine.syncOnce();
+    const seen: number[] = [];
+    const t2 = transport({ push: async (b) => { seen.push(...b.ops.map((o) => o.attempts)); return { server_now: "x", results: [] }; } });
+    await new SyncEngine(db, t2).syncOnce();
+    expect(seen).toEqual([1]);
+  });
+
+  it("a pull keeps the effect of an operation still waiting (server value minus what is waiting)", async () => {
+    await seedSale("CREDIT");
+    const t = transport({
+      push: async () => ({ server_now: "x", results: [] }), // the server is not answering: the sale stays pending
+      pull: async () => pullWith({ products: rows([product(8)]), customers: rows([{ id: "c1", name: "Karim", phone: null, balance: 100, credit_limit: null, updated_at: "u2" }]) }),
+    });
+    await new SyncEngine(db, t).syncOnce();
+    expect((await db.products.get("p1"))?.stock).toBe(6);
+    expect((await db.customers.get("c1"))?.balance).toBe(320);
+  });
+
+  it("does not re-apply an operation the server already has", async () => {
+    await seedSale();
+    const t = transport({ pull: async () => pullWith({ products: rows([product(6)]) }) });
+    await new SyncEngine(db, t).syncOnce();
+    expect((await db.products.get("p1"))?.stock).toBe(6);
+  });
+
+  it("does not touch products the pull did not send", async () => {
+    await seedSale();
+    const t = transport({ push: async () => ({ server_now: "x", results: [] }) });
+    await new SyncEngine(db, t).syncOnce();
+    expect((await db.products.get("p1"))?.stock).toBe(6);
+  });
+
+  it("undoes a sale the server refuses and counts it", async () => {
+    const saleId = await seedSale("CREDIT");
+    const t = transport({ push: async (b) => ({ server_now: "x", results: b.ops.map((o): WireResult => ({ op_id: o.op_id, status: "rejected", duplicate: false, code: "bad", error: "no" })) }) });
+    const state = await new SyncEngine(db, t).syncOnce();
+    expect((await db.products.get("p1"))?.stock).toBe(8);
+    expect((await db.customers.get("c1"))?.balance).toBe(100);
+    expect((await db.sales.get(saleId))?.refused).toEqual({ code: "bad", error: "no" });
+    expect(state.refusedTotal).toBe(1);
+  });
+
+  it("resync: clears the delta tables and the cursor, pulls again from scratch, once", async () => {
+    await setMeta(db, "cursor", "old");
+    await db.products.put({ ...product(1), id: "gone" });
+    const t = transport();
+    let calls = 0;
+    t.pull = async (cursor) => {
+      t.cursors.push(cursor);
+      calls++;
+      return calls === 1 ? pullWith({}, { resync: true, cursor: "never-saved" }) : pullWith({ products: rows([product(5)]) }, { cursor: "fresh" });
+    };
+    await new SyncEngine(db, t).syncOnce();
+    expect(t.cursors).toEqual(["old", null]);
+    expect(await db.products.toArray()).toEqual([product(5)]);
+    expect(await getMeta(db, "cursor")).toBe("fresh");
+  });
+
+  it("resync: re-applies what is waiting, and a second resync in the same round is a problem, not a loop", async () => {
+    await seedSale();
+    const ok = transport({ push: async () => ({ server_now: "x", results: [] }) });
+    let calls = 0;
+    ok.pull = async () => (++calls === 1 ? pullWith({}, { resync: true }) : pullWith({ products: rows([product(8)]) }));
+    await new SyncEngine(db, ok).syncOnce();
+    expect((await db.products.get("p1"))?.stock).toBe(6);
+
+    const loop = transport({ pull: async () => pullWith({}, { resync: true }) });
+    const state = await new SyncEngine(db, loop).syncOnce();
+    expect(state.problem).toBe("server");
+  });
+
+  it("prunes local sales older than 90 days once they are no longer waiting", async () => {
+    const old = await seedSale();
+    await db.sales.update(old, { saleDate: new Date(Date.now() - 100 * 86_400_000) });
+    const t = transport();
+    await new SyncEngine(db, t).syncOnce();
+    expect(await db.sales.get(old)).toBeUndefined();
   });
 });

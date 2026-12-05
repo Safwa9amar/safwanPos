@@ -56,10 +56,18 @@ export async function oldestPendingAt(db: PosLocalDb): Promise<string | null> {
   return (await pendingOps(db, 1))[0]?.occurredAt ?? null;
 }
 
-/** Store the server's answers. Returns how many operations are now settled (not `retry`). */
-export async function applyResults(db: PosLocalDb, results: WireResult[], now: () => Date = () => new Date()): Promise<number> {
+/**
+ * Store the server's answers. Returns how many operations are now settled (not `retry`) and the ones that
+ * just became `rejected` (the caller undoes their local effect).
+ */
+export async function applyResultsDetailed(
+  db: PosLocalDb,
+  results: WireResult[],
+  now: () => Date = () => new Date()
+): Promise<{ settled: number; rejected: OutboxOp[] }> {
   return db.transaction("rw", db.outbox, async () => {
     let settled = 0;
+    const rejected: OutboxOp[] = [];
     for (const r of results) {
       const op = await db.outbox.get(r.op_id);
       if (!op || op.status !== "pending") continue;
@@ -67,17 +75,18 @@ export async function applyResults(db: PosLocalDb, results: WireResult[], now: (
         await db.outbox.update(r.op_id, { attempts: op.attempts + 1 });
         continue;
       }
-      await db.outbox.update(r.op_id, {
-        status: r.status,
-        result: r.result ?? null,
-        error: r.error ?? null,
-        code: r.code ?? null,
-        syncedAt: now().toISOString(),
-      });
+      const patch = { status: r.status, result: r.result ?? null, error: r.error ?? null, code: r.code ?? null, syncedAt: now().toISOString() };
+      await db.outbox.update(r.op_id, patch);
+      if (r.status === "rejected") rejected.push({ ...op, ...patch });
       settled++;
     }
-    return settled;
+    return { settled, rejected };
   });
+}
+
+/** Store the server's answers. Returns how many operations are now settled (not `retry`). */
+export async function applyResults(db: PosLocalDb, results: WireResult[], now: () => Date = () => new Date()): Promise<number> {
+  return (await applyResultsDetailed(db, results, now)).settled;
 }
 
 /** Keep the queue small: drop applied operations beyond the newest `keep`. Review/rejected ones stay. */
