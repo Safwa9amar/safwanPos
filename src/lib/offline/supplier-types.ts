@@ -65,7 +65,7 @@ export interface ReceiveLineInput {
 /** Why a supplier / purchase write was refused on this PC (the same codes the server's SQL raises). */
 export type SupplierFailureCode =
   | "supplier_in_use" | "supplier_not_found" | "payment_not_found" | "invalid_amount" | "empty_order" | "po_not_found" | "over_receive"
-  | "po_has_received" | "po_not_pending" | "purchase_not_found" | "stock_too_low" | "nothing_to_receive" | "item_not_found" | "invalid_item";
+  | "po_has_received" | "po_not_pending" | "purchase_not_found" | "stock_too_low" | "nothing_to_receive" | "item_not_found" | "invalid_item" | "product_not_found" | "po_cancelled";
 export interface SupplierFailure {
   success: false;
   code: SupplierFailureCode;
