@@ -12,7 +12,7 @@ const json = (status: number, body: Record<string, unknown>) => Response.json(bo
  * These routes are NOT under `/api` on purpose: `src/middleware.ts` skips `/api`, and the middleware is
  * what silently refreshes the 12 h access token. blink-server enforces every rule; this only forwards.
  */
-export async function forwardSync(path: string, init: { method?: "GET" | "POST"; body?: string } = {}): Promise<Response> {
+export async function forwardSync(path: string, init: { method?: "GET" | "POST"; body?: string } = {}, userAgent?: string | null): Promise<Response> {
   const token = (await cookies()).get(POS_AT_COOKIE)?.value;
   if (!token) return json(401, { error: "You are not signed in.", code: "unauthorized" });
   let res: Response;
@@ -22,6 +22,8 @@ export async function forwardSync(path: string, init: { method?: "GET" | "POST";
       headers: {
         Accept: "application/json",
         Authorization: `Bearer ${token}`,
+        // This runs on our server, so Blink would otherwise see Node's user agent instead of the till's browser.
+        ...(userAgent ? { "X-Till-User-Agent": userAgent.slice(0, 300) } : {}),
         ...(init.body !== undefined ? { "Content-Type": "application/json" } : {}),
       },
       body: init.body,

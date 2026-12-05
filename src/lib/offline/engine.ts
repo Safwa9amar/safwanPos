@@ -113,6 +113,10 @@ export class SyncEngine {
         if (settled < ops.length) break;
       }
 
+      // The server keeps answering "retry" for the oldest operation: that is a problem, not a wait.
+      const head = (await pendingOps(this.db, 1))[0];
+      const stuck = !!head && head.attempts >= STUCK_ATTEMPTS;
+
       this.set({ phase: "pulling" });
       const cursor = (await getMeta<string>(this.db, "cursor")) ?? null;
       await this.applyPull(await this.transport.pull(cursor));
@@ -120,7 +124,7 @@ export class SyncEngine {
       const lastSyncAt = this.now().toISOString();
       await setMeta(this.db, "lastSyncAt", lastSyncAt);
       await pruneApplied(this.db);
-      this.set({ phase: "idle", lastSyncAt, pending: await pendingCount(this.db) });
+      this.set({ phase: "idle", lastSyncAt, pending: await pendingCount(this.db), ...(stuck ? { problem: "server" as const } : {}) });
     } catch (e) {
       const pending = await pendingCount(this.db).catch(() => this.state.pending);
       if (e instanceof TransportError && e.kind === "offline") {
@@ -159,24 +163,88 @@ export function nextDelay(state: Pick<SyncState, "connectivity" | "pending" | "p
   return state.pending > 0 ? 30_000 : 120_000;
 }
 
+/** Retry the lock this soon when another round holds it. */
+export const LOCK_BUSY_RETRY_MS = 5_000;
+/** A pending operation the server answered "retry" this many times is a problem, not a wait. */
+export const STUCK_ATTEMPTS = 5;
+
+type LockLike = { request(name: string, options: { ifAvailable: boolean }, cb: (lock: unknown) => Promise<unknown>): Promise<unknown> };
+type Listenable = { addEventListener(type: string, fn: () => void): void; removeEventListener(type: string, fn: () => void): void };
+
+/** What the loop touches in the browser; tests pass fakes. */
+export interface SyncLoopEnv {
+  locks?: LockLike;
+  win?: Listenable;
+  doc?: Listenable & { visibilityState?: string };
+  setTimeout: (fn: () => void, ms: number) => unknown;
+  clearTimeout: (id: unknown) => void;
+}
+
+function browserEnv(): SyncLoopEnv {
+  return {
+    locks: typeof navigator !== "undefined" ? (navigator.locks as unknown as LockLike | undefined) : undefined,
+    win: typeof window !== "undefined" ? window : undefined,
+    doc: typeof document !== "undefined" ? document : undefined,
+    setTimeout: (fn, ms) => setTimeout(fn, ms),
+    clearTimeout: (id) => clearTimeout(id as ReturnType<typeof setTimeout>),
+  };
+}
+
+/**
+ * One timer-loop step under the Web Lock. `busy` = the lock is held elsewhere (another tab, or this
+ * tab's own round); then the pending count is refreshed and nothing was synced.
+ * If the lock API itself fails, sync directly rather than not at all.
+ */
+export async function runLocked(engine: SyncEngine, lockName: string, locks: LockLike | undefined): Promise<{ state: SyncState; busy: boolean }> {
+  if (!locks) return { state: await engine.syncOnce(), busy: false };
+  let acquired = false;
+  try {
+    const state = (await locks.request(lockName, { ifAvailable: true }, async (lock) => {
+      if (!lock) return null;
+      acquired = true;
+      return engine.syncOnce();
+    })) as SyncState | null;
+    if (state) return { state, busy: false };
+  } catch (e) {
+    // The lock request itself failed (e.g. SecurityError). A failure after we got the lock cannot happen: syncOnce never throws.
+    if (acquired) throw e;
+    return { state: await engine.syncOnce(), busy: false };
+  }
+  await engine.refreshPending().catch(() => undefined);
+  return { state: engine.getState(), busy: true };
+}
+
+/** Delay before the next step: short when the lock was busy, else by sync state. */
+export function loopDelay(result: { state: SyncState; busy: boolean }, failures: number): number {
+  return result.busy ? LOCK_BUSY_RETRY_MS : nextDelay(result.state, failures);
+}
+
 /**
  * Keeps a till syncing while the app is open. Returns `stop`.
  * Only one tab per store syncs at a time (Web Locks), so two POS windows never send the same queue.
  */
-export function startSyncLoop(engine: SyncEngine, lockName: string): { stop(): void; kick(): void } {
-  let timer: ReturnType<typeof setTimeout> | undefined;
+export function startSyncLoop(engine: SyncEngine, lockName: string, env: SyncLoopEnv = browserEnv()): { stop(): void; kick(): void } {
+  let timer: unknown;
   let stopped = false;
   let failures = 0;
 
   const run = async () => {
     if (stopped) return;
-    clearTimeout(timer);
-    const locks = typeof navigator !== "undefined" ? navigator.locks : undefined;
-    const state = locks
-      ? await locks.request(lockName, { ifAvailable: true }, async (lock) => (lock ? engine.syncOnce() : engine.getState()))
-      : await engine.syncOnce();
-    failures = state.connectivity === "offline" || state.problem ? failures + 1 : 0;
-    if (!stopped) timer = setTimeout(run, nextDelay(state, failures));
+    env.clearTimeout(timer);
+    let delay: number;
+    try {
+      const result = await runLocked(engine, lockName, env.locks);
+      if (!result.busy) failures = result.state.connectivity === "offline" || result.state.problem ? failures + 1 : 0;
+      delay = loopDelay(result, failures);
+    } catch (e) {
+      console.error("[sync loop]", e);
+      failures += 1;
+      delay = nextDelay({ connectivity: "offline", pending: 0, problem: null }, failures);
+    }
+    if (!stopped) {
+      env.clearTimeout(timer);
+      timer = env.setTimeout(run, delay);
+    }
   };
 
   const kick = () => {
@@ -184,19 +252,19 @@ export function startSyncLoop(engine: SyncEngine, lockName: string): { stop(): v
     void run();
   };
   const onVisible = () => {
-    if (document.visibilityState === "visible") kick();
+    if (env.doc?.visibilityState === "visible") kick();
   };
-  window.addEventListener("online", kick);
-  document.addEventListener("visibilitychange", onVisible);
+  env.win?.addEventListener("online", kick);
+  env.doc?.addEventListener("visibilitychange", onVisible);
   void run();
 
   return {
     kick,
     stop() {
       stopped = true;
-      clearTimeout(timer);
-      window.removeEventListener("online", kick);
-      document.removeEventListener("visibilitychange", onVisible);
+      env.clearTimeout(timer);
+      env.win?.removeEventListener("online", kick);
+      env.doc?.removeEventListener("visibilitychange", onVisible);
     },
   };
 }

@@ -22,7 +22,7 @@ function look(s: SyncState, t: (k: string, o?: Record<string, unknown>) => strin
       tone: "text-amber-700 border-amber-200 bg-amber-50 dark:bg-amber-950/40",
     };
   }
-  if (s.connectivity === "unknown") return { icon: Cloud, label: t("sync.pill.checking"), tone: "text-muted-foreground border-border bg-transparent" };
+  if (s.connectivity === "unknown" && s.pending === 0) return { icon: Cloud, label: t("sync.pill.checking"), tone: "text-muted-foreground border-border bg-transparent" };
   if (s.pending > 0) return { icon: RefreshCw, label: t("sync.pill.waiting", { count: s.pending }), tone: "text-sky-700 border-sky-200 bg-sky-50 dark:bg-sky-950/40" };
   return { icon: Cloud, label: t("sync.pill.synced"), tone: "text-emerald-700 border-emerald-200 bg-emerald-50 dark:bg-emerald-950/40" };
 }

@@ -29,10 +29,10 @@ export interface SyncTransport {
 
 /** Talks to the same-origin `/sync-api/*` bridge (which adds the httpOnly POS token). */
 export function httpTransport(fetchImpl: typeof fetch = fetch): SyncTransport {
-  async function call<T>(path: string, init?: RequestInit): Promise<T> {
+  async function call<T>(path: string, timeoutMs: number, init?: RequestInit): Promise<T> {
     let res: Response;
     try {
-      res = await fetchImpl(path, { ...init, cache: "no-store", headers: { Accept: "application/json", ...(init?.body ? { "Content-Type": "application/json" } : {}) } });
+      res = await fetchImpl(path, { ...init, cache: "no-store", signal: AbortSignal.timeout(timeoutMs), headers: { Accept: "application/json", ...(init?.body ? { "Content-Type": "application/json" } : {}) } });
     } catch (e) {
       throw new TransportError("offline", 0, e instanceof Error ? e.message : "Network error");
     }
@@ -40,7 +40,16 @@ export function httpTransport(fetchImpl: typeof fetch = fetch): SyncTransport {
     if (!(res.headers.get("content-type") ?? "").includes("application/json")) {
       throw new TransportError("offline", res.status, "Not a Blink answer");
     }
-    const body = (await res.json().catch(() => ({}))) as { error?: string; code?: string };
+    let body: { error?: string; code?: string };
+    try {
+      body = (await res.json()) as { error?: string; code?: string };
+    } catch (e) {
+      // The timeout or a dropped connection can hit while the body is still streaming.
+      if (e instanceof Error && (e.name === "TimeoutError" || e.name === "AbortError" || e instanceof TypeError)) {
+        throw new TransportError("offline", 0, e.message);
+      }
+      body = {};
+    }
     if (res.ok) return body as T;
     const message = body.error ?? `HTTP ${res.status}`;
     if (res.status === 401) throw new TransportError("auth", 401, message);
@@ -53,8 +62,8 @@ export function httpTransport(fetchImpl: typeof fetch = fetch): SyncTransport {
   }
 
   return {
-    beat: (body) => call<BeatResponse>("/sync-api/beat", { method: "POST", body: JSON.stringify(body) }),
-    push: (body) => call<PushResponse>("/sync-api/push", { method: "POST", body: JSON.stringify(body) }),
-    pull: (cursor) => call<PullResponse>(cursor ? `/sync-api/pull?cursor=${encodeURIComponent(cursor)}` : "/sync-api/pull"),
+    beat: (body) => call<BeatResponse>("/sync-api/beat", 20_000, { method: "POST", body: JSON.stringify(body) }),
+    push: (body) => call<PushResponse>("/sync-api/push", 30_000, { method: "POST", body: JSON.stringify(body) }),
+    pull: (cursor) => call<PullResponse>(cursor ? `/sync-api/pull?cursor=${encodeURIComponent(cursor)}` : "/sync-api/pull", 20_000),
   };
 }

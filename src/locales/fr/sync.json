@@ -44,9 +44,5 @@
     "sync.problem.auth": "Cette caisse est déconnectée. Reconnectez-vous pour envoyer ses enregistrements ; rien n'est perdu.",
     "sync.problem.locked": "La caisse est verrouillée. Déverrouillez-la pour continuer la synchronisation.",
     "sync.problem.device_retired": "Le propriétaire a désactivé cette caisse. Demandez-lui de la réactiver dans Synchronisation.",
-    "sync.problem.server": "Blink n'a pas pu accepter les enregistrements pour le moment. La caisse réessaiera toute seule.",
-    "sync.offline_page.title": "Cette page a besoin d'internet",
-    "sync.offline_page.body": "Elle s'ouvrira au retour de la connexion. Votre travail enregistré est en sécurité sur ce PC.",
-    "sync.offline_page.retry": "Réessayer",
-    "sync.offline_page.till": "Retour à la caisse"
+    "sync.problem.server": "Blink n'a pas pu accepter les enregistrements pour le moment. La caisse réessaiera toute seule."
 }

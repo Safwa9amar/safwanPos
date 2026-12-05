@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Blink POS</title>
+<style>
+  :root { --bg: #ffffff; --fg: #1a1a1a; --muted: #666666; --brand: #EE335F; --border: #dddddd; }
+  @media (prefers-color-scheme: dark) { :root { --bg: #121212; --fg: #f2f2f2; --muted: #a0a0a0; --border: #333333; } }
+  * { box-sizing: border-box; }
+  body { margin: 0; min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; padding: 24px; text-align: center; background: var(--bg); color: var(--fg); font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Geeza Pro", sans-serif; }
+  img { width: 96px; height: 96px; }
+  h1 { margin: 0; font-size: 20px; font-weight: 600; }
+  p { margin: 0; max-width: 360px; font-size: 14px; color: var(--muted); line-height: 1.5; }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+  button, a { font: inherit; font-size: 14px; padding: 10px 16px; border-radius: 8px; cursor: pointer; text-decoration: none; }
+  button { background: var(--brand); color: #fff; border: 1px solid var(--brand); }
+  a { color: var(--fg); border: 1px solid var(--border); }
+</style>
+</head>
+<body>
+  <img src="/blink-logo.png" alt="Blink POS" width="96" height="96">
+  <h1 id="title">This page needs internet</h1>
+  <p id="body">It will open again when the connection is back. Your saved work is safe on this PC.</p>
+  <div class="row">
+    <button id="retry" type="button">Try again</button>
+    <a id="till" href="/pos">Back to the till</a>
+  </div>
+<script>
+(function () {
+  var T = {
+    en: { title: "This page needs internet", body: "It will open again when the connection is back. Your saved work is safe on this PC.", retry: "Try again", till: "Back to the till" },
+    fr: { title: "Cette page a besoin d'internet", body: "Elle s'ouvrira au retour de la connexion. Votre travail enregistré est en sécurité sur ce PC.", retry: "Réessayer", till: "Retour à la caisse" },
+    ar: { title: "هذه الصفحة تحتاج إلى الانترنيت", body: "ستفتح عند عودة الاتصال. عملك المحفوظ آمن على هذا الحاسوب.", retry: "حاول مجدداً", till: "العودة إلى الصندوق" }
+  };
+  var lang = "en";
+  var m = document.cookie.match(/(?:^|;\s*)language=([^;]*)/);
+  var c = m ? decodeURIComponent(m[1]) : "";
+  if (T[c]) lang = c;
+  else {
+    var n = ((navigator.language || "en") + "").slice(0, 2).toLowerCase();
+    if (T[n]) lang = n;
+  }
+  var t = T[lang];
+  document.documentElement.lang = lang;
+  document.documentElement.dir = lang === "ar" ? "rtl" : "ltr";
+  document.getElementById("title").textContent = t.title;
+  document.getElementById("body").textContent = t.body;
+  document.getElementById("retry").textContent = t.retry;
+  document.getElementById("till").textContent = t.till;
+  document.getElementById("retry").addEventListener("click", function () { location.reload(); });
+})();
+</script>
+</body>
+</html>

@@ -34,6 +34,19 @@ describe("transport", () => {
     }) as typeof fetch);
     expect(await kindOf(t.pull(null))).toBe("offline");
   });
+  it("calls a timed-out request 'offline'", async () => {
+    const t = httpTransport((async () => {
+      throw new DOMException("The operation timed out.", "TimeoutError");
+    }) as typeof fetch);
+    expect(await kindOf(t.pull(null))).toBe("offline");
+  });
+  it("calls a timeout while reading the body 'offline'", async () => {
+    const res = new Response("{}", { status: 200, headers: { "content-type": "application/json" } });
+    res.json = async () => {
+      throw new DOMException("The operation timed out.", "TimeoutError");
+    };
+    expect(await kindOf(httpTransport((async () => res) as typeof fetch).pull(null))).toBe("offline");
+  });
   it("calls a Wi-Fi login page 'offline'", async () => {
     expect(await kindOf(httpTransport(reply(200, "<html>login</html>", "text/html")).pull(null))).toBe("offline");
   });

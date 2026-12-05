@@ -1,9 +1,9 @@
 import "fake-indexeddb/auto";
 
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { PosLocalDb, getMeta } from "@/lib/offline/db";
-import { SyncEngine, nextDelay } from "@/lib/offline/engine";
+import { SyncEngine, nextDelay, startSyncLoop, type SyncLoopEnv } from "@/lib/offline/engine";
 import { enqueue, pendingCount } from "@/lib/offline/outbox";
 import { TransportError, type SyncTransport } from "@/lib/offline/transport";
 import type { PullResponse, PushBody, WireResult } from "@/lib/offline/types";
@@ -81,6 +81,19 @@ describe("sync engine", () => {
     expect(state.connectivity).toBe("online");
   });
 
+  it("shows a problem when the oldest operation keeps being answered retry", async () => {
+    const op = await enqueue(db, { kind: "sync.ping", payload: 1 });
+    await db.outbox.update(op.opId, { attempts: 4 });
+    const t = transport({
+      push: async (body) => ({ server_now: beatOk.server_now, results: body.ops.map((o): WireResult => ({ op_id: o.op_id, status: "retry", duplicate: false })) }),
+    });
+    const engine = new SyncEngine(db, t);
+    expect(await engine.syncOnce()).toMatchObject({ pending: 1, problem: "server" });
+    // clears on the next successful round
+    t.push = async (body) => ({ server_now: beatOk.server_now, results: body.ops.map((o): WireResult => ({ op_id: o.op_id, status: "applied", duplicate: false })) });
+    expect(await engine.syncOnce()).toMatchObject({ pending: 0, problem: null });
+  });
+
   it("shows a sign-in problem as a problem, not as offline", async () => {
     const t = transport({
       beat: async () => {
@@ -140,5 +153,61 @@ describe("nextDelay", () => {
   it("backs off when offline: 2 s, 5 s, 15 s, 1 min, then 5 min", () => {
     const off = { ...base, connectivity: "offline" } as const;
     expect([1, 2, 3, 4, 5, 9].map((f) => nextDelay(off, f))).toEqual([2_000, 5_000, 15_000, 60_000, 300_000, 300_000]);
+  });
+});
+
+describe("sync loop", () => {
+  function fakeEnv(locks: SyncLoopEnv["locks"]) {
+    const delays: number[] = [];
+    const env: SyncLoopEnv = {
+      locks,
+      setTimeout: (_fn, ms) => {
+        delays.push(ms);
+        return delays.length;
+      },
+      clearTimeout: () => undefined,
+    };
+    return { env, delays };
+  }
+  const flush = () => new Promise((r) => setTimeout(r, 20));
+
+  it("refreshes the count and retries in 5 s when the lock is busy", async () => {
+    await enqueue(db, { kind: "sync.ping", payload: 1 });
+    const t = transport();
+    const engine = new SyncEngine(db, t);
+    const { env, delays } = fakeEnv({ request: async (_n, _o, cb) => cb(null) });
+    const loop = startSyncLoop(engine, "lock", env);
+    await flush();
+    expect(delays).toEqual([5_000]);
+    expect(engine.getState().pending).toBe(1);
+    expect(t.pushed).toHaveLength(0);
+    loop.stop();
+  });
+
+  it("still syncs and reschedules when the lock request rejects", async () => {
+    await enqueue(db, { kind: "sync.ping", payload: 1 });
+    const t = transport();
+    const engine = new SyncEngine(db, t);
+    const { env, delays } = fakeEnv({
+      request: async () => {
+        throw new DOMException("denied", "SecurityError");
+      },
+    });
+    const loop = startSyncLoop(engine, "lock", env);
+    await flush();
+    expect(t.pushed).toHaveLength(1);
+    expect(delays).toEqual([120_000]);
+    loop.stop();
+  });
+
+  it("reschedules even if the round throws", async () => {
+    const engine = new SyncEngine(db, transport());
+    vi.spyOn(engine, "syncOnce").mockRejectedValue(new Error("boom"));
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const { env, delays } = fakeEnv(undefined);
+    const loop = startSyncLoop(engine, "lock", env);
+    await flush();
+    expect(delays).toHaveLength(1);
+    loop.stop();
   });
 });

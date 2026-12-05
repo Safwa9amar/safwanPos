@@ -44,9 +44,5 @@
     "sync.problem.auth": "This till is signed out. Sign in again to send its saved records; nothing is lost.",
     "sync.problem.locked": "The till is locked. Unlock it to continue syncing.",
     "sync.problem.device_retired": "The store owner retired this till. Ask them to enable it again in Sync.",
-    "sync.problem.server": "Blink could not accept the records right now. The till will try again by itself.",
-    "sync.offline_page.title": "This page needs internet",
-    "sync.offline_page.body": "It will open again when the connection is back. Your saved work is safe on this PC.",
-    "sync.offline_page.retry": "Try again",
-    "sync.offline_page.till": "Back to the till"
+    "sync.problem.server": "Blink could not accept the records right now. The till will try again by itself."
 }
