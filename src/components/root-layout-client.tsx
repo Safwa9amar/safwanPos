@@ -13,6 +13,7 @@ import { ThemeProvider } from "@/context/theme-context";
 import { ProductExpirationNotifier } from "@/components/product-expiration-notifier";
 import { NavigationProgress } from "@/components/shell/navigation-progress";
 import { Toaster } from "@/components/ui/toaster";
+import type { AuthReason } from "@/lib/blink/auth-state";
 import type { AuthUser } from "@/lib/blink/types/core";
 
 /**
@@ -94,9 +95,13 @@ function useRadixPointerEventsWorkaround() {
 export function Providers({
   children,
   initialUser = null,
+  authReason = null,
+  authStoreId = null,
 }: Readonly<{
   children: React.ReactNode;
   initialUser?: AuthUser | null;
+  authReason?: AuthReason | null;
+  authStoreId?: string | null;
 }>) {
   useRadixPointerEventsWorkaround();
 
@@ -109,7 +114,7 @@ export function Providers({
           </Suspense>
           <NavigationProvider>
             <CurrencyProvider>
-              <AuthProvider initialUser={initialUser}>
+              <AuthProvider initialUser={initialUser} reason={authReason} storeId={authStoreId}>
                 <SoundProvider>
                   <SyncProvider>
                     <ProductExpirationNotifier />

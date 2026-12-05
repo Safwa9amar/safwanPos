@@ -7,6 +7,7 @@ import React from "react";
 import { Cairo, Inter, Poppins } from "next/font/google";
 
 import { Providers } from "@/components/root-layout-client";
+import { authMarker } from "@/lib/blink/auth-state";
 import { loadAuthUser } from "@/lib/blink/auth-user";
 import { isSupportedLanguage, type AppLanguage } from "@/lib/languages";
 
@@ -75,18 +76,22 @@ export default async function RootLayout({
   const lang = await getLanguage();
   const dir = lang === "ar" ? "rtl" : "ltr";
   const fontClass = lang === "ar" ? "font-cairo" : "font-inter";
-  const initialUser = await loadAuthUser();
+  const auth = await loadAuthUser();
 
   return (
     // `suppressHydrationWarning`: ThemeProvider writes the theme class onto
     // <html> on mount, and AppWithDirection may correct lang/dir if the user
     // changed language in a tab that never wrote the cookie.
-    <html lang={lang} dir={dir} suppressHydrationWarning>
+    <html lang={lang} dir={dir} data-auth={authMarker(auth)} suppressHydrationWarning>
       <body
         className={`h-full ${fontClass} ${poppins.variable} ${inter.variable} ${cairo.variable}`}
         suppressHydrationWarning
       >
-        <Providers initialUser={initialUser}>{children}</Providers>
+        <Providers
+          initialUser={auth.user}
+          authReason={auth.user ? null : auth.reason}
+          authStoreId={auth.user ? null : auth.storeId}
+        >{children}</Providers>
       </body>
     </html>
   );
