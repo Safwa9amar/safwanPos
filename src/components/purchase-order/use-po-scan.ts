@@ -1,5 +1,6 @@
 "use client";
 
+import { canUseOnlineOnly } from "@/lib/offline/online-only-controls";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { lookupPurchaseBarcode } from "@/app/suppliers/purchase-order-actions";
@@ -34,7 +35,7 @@ export function usePoScan({
 }) {
   const ctx = usePurchaseLocalCtx();
   const { state } = useSync();
-  const online = state.connectivity !== "offline";
+  const online = canUseOnlineOnly(state.connectivity);
   const ctxRef = useRef(ctx);
   const onlineRef = useRef(online);
   useEffect(() => {

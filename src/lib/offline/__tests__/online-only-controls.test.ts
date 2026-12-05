@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { ONLINE_ONLY_CONTROLS, ONLINE_ONLY_KEY, onlineOnlyControl, onlineOnlyFor } from "@/lib/offline/online-only-controls";
+import { ONLINE_ONLY_CONTROLS, canUseOnlineOnly, ONLINE_ONLY_KEY, onlineOnlyControl, onlineOnlyFor } from "@/lib/offline/online-only-controls";
 
 describe("online-only controls", () => {
   it("lists each control once, with the file that renders it", () => {
@@ -24,5 +24,11 @@ describe("online-only controls", () => {
   });
   it("all use the one shared text key", () => {
     expect(ONLINE_ONLY_KEY).toBe("sync.needsInternet");
+  });
+});
+
+describe("canUseOnlineOnly", () => {
+  it("treats the first, unfinished check as offline", () => {
+    expect(["unknown", "offline", "online"].map((c) => canUseOnlineOnly(c as never))).toEqual([false, false, true]);
   });
 });

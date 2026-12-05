@@ -1,11 +1,13 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import { Loader2 } from "lucide-react";
 
 import { getPacksPageData, type PacksPageData as Data } from "@/app/packs/actions";
 import { PacksPageClient } from "@/components/packs/packs-page-client";
 import { PacksReadOnly } from "@/components/packs/packs-read-only";
+import { useAuth } from "@/context/auth-context";
 import { useIsOffline } from "@/hooks/use-is-offline";
 
 /**
@@ -13,12 +15,19 @@ import { useIsOffline } from "@/hooks/use-is-offline";
  * only. Packs are managed through blink-server's merchant endpoints, which have no offline queue.
  */
 export function PacksPageData() {
+  const router = useRouter();
+  const { user } = useAuth();
   const offline = useIsOffline();
+  // Owner / manager only. The server redirects anyone else, but a cached shell skips that: do the same here.
+  const allowed = !user || user.posRole === "owner" || user.posRole === "manager";
+  useEffect(() => {
+    if (!allowed) router.replace("/");
+  }, [allowed, router]);
   const [data, setData] = useState<Data | null>(null);
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
-    if (offline) return;
+    if (offline || !allowed) return;
     let live = true;
     getPacksPageData()
       .then((d) => {
@@ -30,8 +39,9 @@ export function PacksPageData() {
     return () => {
       live = false;
     };
-  }, [offline]);
+  }, [offline, allowed]);
 
+  if (!allowed) return null;
   if (offline || failed) return <PacksReadOnly />;
   if (!data) {
     return (

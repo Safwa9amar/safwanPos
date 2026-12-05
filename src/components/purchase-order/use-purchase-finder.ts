@@ -1,5 +1,6 @@
 "use client";
 
+import { canUseOnlineOnly } from "@/lib/offline/online-only-controls";
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import { searchPurchaseProducts } from "@/app/suppliers/purchase-order-actions";
@@ -20,7 +21,7 @@ const DEBOUNCE_MS = 250;
 export function usePurchaseFinder(supplierId: string, query: string, source: PurchaseSource) {
   const ctx = usePurchaseLocalCtx();
   const { state } = useSync();
-  const online = state.connectivity !== "offline";
+  const online = canUseOnlineOnly(state.connectivity);
   const [library, setLibrary] = useState<LibraryHit[]>([]);
   const [loading, setLoading] = useState(false);
   const [failed, setFailed] = useState(false);

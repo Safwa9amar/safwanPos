@@ -125,7 +125,26 @@ export class PosLocalDb extends Dexie {
 
     // An index on the kind, so `enqueue` can find the waiting operations that create ids without reading the whole queue.
     this.version(7).stores({ outbox: "opId, seq, status, [status+seq], kind" });
+
+    // A newer copy of the app (another tab, after an update) needs to upgrade the database: this old tab must let go
+    // and reload into the new code instead of sitting broken. If OUR open is held up by an old tab, say so (it reloads itself).
+    this.on("versionchange", () => {
+      releaseForUpgrade(this);
+      return false;
+    });
+    this.on("blocked", () => {
+      if (typeof window !== "undefined") window.dispatchEvent(new Event(DB_BLOCKED_EVENT));
+    });
   }
+}
+
+/** Fired on `window` when another, older tab is holding this database back from upgrading (it reloads by itself). */
+export const DB_BLOCKED_EVENT = "blink-pos:db-blocked";
+
+/** Closes the database and reloads the page so it runs the newer code. `reload` is injectable for tests. */
+export function releaseForUpgrade(db: { close(): void }, reload: () => void = () => typeof window !== "undefined" && window.location.reload()): void {
+  db.close();
+  reload();
 }
 
 /** Meta keys: deviceId, seq, cursor, needsResync, lastContactAt, lastSyncAt, limits, device, receiptSeq (this till's receipt counter), costsCursor (pull cursor of the owner/manager cost tables). */

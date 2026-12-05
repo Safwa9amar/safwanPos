@@ -3,7 +3,7 @@ import "fake-indexeddb/auto";
 import Dexie from "dexie";
 import { describe, expect, it } from "vitest";
 
-import { NEEDS_RESYNC, PosLocalDb, getDeviceId, getMeta, setMeta } from "@/lib/offline/db";
+import { NEEDS_RESYNC, PosLocalDb, releaseForUpgrade, getDeviceId, getMeta, setMeta } from "@/lib/offline/db";
 
 describe("local db", () => {
   it("keeps one database per store", async () => {
@@ -92,5 +92,13 @@ describe("database version 4", () => {
     expect((await db.customers.where("email").equals("k@x.dz").first())?.id).toBe("c1");
     expect(await db.sales.where("customerId").equals("c1").count()).toBe(1);
     db.close();
+  });
+});
+
+describe("releaseForUpgrade", () => {
+  it("closes the database, then reloads", () => {
+    const calls: string[] = [];
+    releaseForUpgrade({ close: () => calls.push("close") }, () => calls.push("reload"));
+    expect(calls).toEqual(["close", "reload"]);
   });
 });

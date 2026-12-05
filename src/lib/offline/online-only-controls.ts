@@ -47,3 +47,6 @@ export const ONLINE_ONLY_CONTROLS: readonly OnlineOnlyControl[] = [
 
 export const onlineOnlyControl = (id: string): OnlineOnlyControl | undefined => ONLINE_ONLY_CONTROLS.find((c) => c.id === id);
 export const onlineOnlyFor = (component: string): OnlineOnlyControl[] => ONLINE_ONLY_CONTROLS.filter((c) => c.component === component);
+
+/** Online-only controls work only once Blink was reached: before the first check ("unknown") they count as offline. */
+export const canUseOnlineOnly = (connectivity: "unknown" | "online" | "offline"): boolean => connectivity === "online";
