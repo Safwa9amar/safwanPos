@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 import { roundMoney } from "@/lib/money";
-import { sameValue } from "@/lib/offline/same-value";
+import { sameValue, supplierFieldKind } from "@/lib/offline/same-value";
 import type { UndoPlan } from "@/lib/offline/stock-types";
 import {
   SUPPLIER_FIELDS, type LocalSupplier, type LocalSupplierCredit, type LocalSupplierPayment, type SupplierFailure, type SupplierFieldValues, type SupplierForm,
@@ -50,6 +50,8 @@ export interface PaymentUpdatePayload {
   payment_id: string;
   amount: number;
   notes: string | null;
+  /** What the till believed the payment was: the server holds the whole edit when its row differs. */
+  base: { amount: number; notes: string | null };
 }
 export interface PaymentDeletePayload {
   payment_id: string;
@@ -93,7 +95,9 @@ export const supplierUpdateSchema = z
 export const supplierDeleteSchema = z.object({ supplier_id: uuid, base: baseFields }).strict();
 const amountSchema = z.number().positive().max(999_999_999);
 export const paymentCreateSchema = z.object({ payment_id: uuid, supplier_id: uuid, amount: amountSchema, notes: z.string().max(1000).nullish() }).strict();
-export const paymentUpdateSchema = z.object({ payment_id: uuid, amount: amountSchema, notes: z.string().max(1000).nullish() }).strict();
+export const paymentUpdateSchema = z
+  .object({ payment_id: uuid, amount: amountSchema, notes: z.string().max(1000).nullish(), base: z.object({ amount: z.unknown(), notes: z.unknown() }).partial().strict().optional() })
+  .strict();
 export const paymentDeleteSchema = z.object({ payment_id: uuid }).strict();
 
 // ─── Suppliers ──────────────────────────────────────────────────────────
@@ -139,7 +143,7 @@ export function buildSupplierUpdate(i: { row: LocalSupplier | undefined; form: S
   const changes: Record<string, unknown> = {};
   const base: Record<string, unknown> = {};
   for (const f of SUPPLIER_FIELDS) {
-    if (sameValue(next[f], editable[f])) continue;
+    if (sameValue(next[f], editable[f], supplierFieldKind(f))) continue;
     changes[f] = next[f];
     base[f] = editable[f] ?? null;
   }
@@ -218,7 +222,7 @@ export function buildPaymentUpdate(i: { supplier: LocalSupplier | undefined; pay
   return {
     success: true,
     id: i.payment.id,
-    payload: { payment_id: i.payment.id, amount, notes },
+    payload: { payment_id: i.payment.id, amount, notes, base: { amount: i.payment.amount, notes: i.payment.notes ?? null } },
     effect: { patches: [{ table: "supplier_payments", id: i.payment.id, fields: { amount, notes } }], balances: [{ table: "suppliers", id: i.supplier.id, delta: -diff }] },
     undo: { patches: [{ table: "supplier_payments", id: i.payment.id, fields: { amount: i.payment.amount, notes: i.payment.notes } }], balances: [{ table: "suppliers", id: i.supplier.id, delta: diff }] },
   };

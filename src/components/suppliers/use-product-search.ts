@@ -1,31 +1,20 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useMemo, useState } from "react";
 
-import { getProductOptions } from "@/app/suppliers/actions";
 import type { ProductOption } from "@/lib/blink/types/suppliers";
+import { normalizeSearch } from "@/lib/search-normalize";
 
 /**
- * Product picker data: the initial list until the user types, then a debounced
- * server-side search (name + barcode) of the Blink store's products.
+ * Product picker data: every product of this PC's copy until the user types, then a name / barcode filter of
+ * the same list (no server call, so it works offline).
  */
 export function useProductSearch(initial: ProductOption[]) {
   const [query, setQuery] = useState("");
-  const [found, setFound] = useState<ProductOption[]>([]);
-
-  useEffect(() => {
-    const q = query.trim();
-    if (!q) return;
-    let cancelled = false;
-    const timer = setTimeout(async () => {
-      const res = await getProductOptions(q);
-      if (!cancelled && res.products) setFound(res.products);
-    }, 250);
-    return () => {
-      cancelled = true;
-      clearTimeout(timer);
-    };
-  }, [query]);
-
-  return { query, setQuery, results: query.trim() ? found : initial };
+  const results = useMemo(() => {
+    const q = normalizeSearch(query.trim());
+    if (!q) return initial;
+    return initial.filter((p) => normalizeSearch(p.name).includes(q) || p.barcode.includes(query.trim())).slice(0, 50);
+  }, [initial, query]);
+  return { query, setQuery, results };
 }

@@ -17,6 +17,8 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "../ui/tabs";
 import { format } from "date-fns";
 import { Badge } from "../ui/badge";
 import { useRouter } from "next/navigation";
+import { OnlineOnly } from "@/components/offline/online-only";
+import { useIsOffline } from "@/hooks/use-is-offline";
 import { ScanInvoiceButton } from "@/components/invoice-scan/scan-invoice-button";
 import Image from "next/image";
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator } from "../ui/dropdown-menu";
@@ -48,6 +50,7 @@ const DetailItem = ({ label, value }: { label: string, value: string | React.Rea
 export function SupplierDetailPageClient({ initialSupplier, allProducts }: SupplierDetailPageClientProps) {
   const { t } = useTranslation();
   const router = useRouter();
+  const offline = useIsOffline();
   const { formatCurrency } = useCurrency();
   const [supplier, setSupplier] = useState<SupplierWithDetails>(initialSupplier);
   
@@ -65,10 +68,8 @@ export function SupplierDetailPageClient({ initialSupplier, allProducts }: Suppl
   }, [initialSupplier]);
 
   const handleSheetChange = (setter: React.Dispatch<React.SetStateAction<boolean>>) => (open: boolean) => {
+      // Nothing to reload: the screen reads this PC's copy, which a save updates at once.
       setter(open);
-      if (!open) {
-          router.refresh();
-      }
   }
 
   const handleEditPayment = (payment: SupplierPayment) => {
@@ -76,7 +77,9 @@ export function SupplierDetailPageClient({ initialSupplier, allProducts }: Suppl
       setIsPaymentSheetOpen(true);
   }
   
+  // Credit adjustments are read only without internet (they are not queued).
   const handleEditCredit = (credit: SupplierCredit) => {
+      if (offline) return;
       setEditingCredit(credit);
       setIsCreditSheetOpen(true);
   }
@@ -117,7 +120,9 @@ export function SupplierDetailPageClient({ initialSupplier, allProducts }: Suppl
                     <FilePlus2 className="me-2 h-4 w-4" />
                     {t('suppliers.createPurchaseOrder')}
                 </Button>
-                <ScanInvoiceButton supplierId={supplier.id} />
+                <OnlineOnly inline>
+                  <ScanInvoiceButton supplierId={supplier.id} />
+                </OnlineOnly>
                 <DropdownMenu>
                     <DropdownMenuTrigger asChild>
                         <Button variant="outline">
@@ -128,7 +133,7 @@ export function SupplierDetailPageClient({ initialSupplier, allProducts }: Suppl
                         <DropdownMenuItem onSelect={() => { setEditingPayment(null); setIsPaymentSheetOpen(true);}}>
                             <DollarSign className="me-2 h-4 w-4"/> {t('actions.make_payment')}
                         </DropdownMenuItem>
-                        <DropdownMenuItem onSelect={() => { setEditingCredit(null); setIsCreditSheetOpen(true);}}>
+                        <DropdownMenuItem disabled={offline} onSelect={() => { setEditingCredit(null); setIsCreditSheetOpen(true);}}>
                              <HandCoins className="me-2 h-4 w-4"/> {t('actions.add_credit_debt')}
                         </DropdownMenuItem>
                          <DropdownMenuSeparator />

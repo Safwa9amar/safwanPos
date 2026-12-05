@@ -11,7 +11,8 @@ import { format } from 'date-fns';
 import type { DirectPurchase } from '@/lib/blink/types/suppliers';
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem } from '../ui/dropdown-menu';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '../ui/alert-dialog';
-import { deleteDirectPurchase } from '@/app/purchases/actions';
+import { failureText } from '@/components/suppliers/failure-text';
+import { useSupplierOps } from '@/hooks/use-supplier-ops';
 import { useToast } from '@/hooks/use-toast';
 import {
   Collapsible,
@@ -27,6 +28,7 @@ interface PurchasesListProps {
 export function PurchasesList({ purchases }: PurchasesListProps) {
     const { t } = useTranslation();
     const { toast } = useToast();
+    const ops = useSupplierOps();
     const { formatCurrency } = useCurrency();
     const [isAlertOpen, setIsAlertOpen] = useState(false);
     const [isDeleting, setIsDeleting] = useState(false);
@@ -41,13 +43,13 @@ export function PurchasesList({ purchases }: PurchasesListProps) {
         if (!selectedPurchase) return;
 
         setIsDeleting(true);
-        const result = await deleteDirectPurchase(selectedPurchase.id);
+        const result = ops ? await ops.deleteDirectPurchase(selectedPurchase.id) : ({ success: false, code: 'not_ready' } as never);
         setIsDeleting(false);
 
         if (result.success) {
-            toast({ title: "Purchase Deleted" });
+            toast({ title: t("suppliers.local.toast.purchaseDeleted") });
         } else {
-            toast({ variant: 'destructive', title: 'Error', description: result.error });
+            toast({ variant: 'destructive', title: t('suppliers.local.toast.purchaseFailed'), description: failureText(t as never, result) });
         }
         setIsAlertOpen(false);
     };

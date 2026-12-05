@@ -39,6 +39,9 @@ export const ONLINE_ONLY_CONTROLS: readonly OnlineOnlyControl[] = [
   { id: "pricing_review", label: "Pricing review", component: "src/components/pricing/pricing-page-client.tsx", calls: "pricing actions", reason: "server_service", part: "3A" },
   { id: "product_discovery", label: "Product discovery / Blink Library", component: "src/components/product-discovery/product-discovery-client.tsx", calls: "product library", reason: "server_service", part: "3A" },
   { id: "invoice_scan", label: "Scan a supplier invoice", component: "src/components/invoice-scan/scan-invoice-button.tsx", calls: "invoice scan", reason: "server_service", part: "3A" },
+  { id: "po_library", label: "Blink Library tab of a purchase order", component: "src/components/purchase-order/po-finder.tsx", calls: "searchPurchaseProducts (library)", reason: "server_service", part: "3B" },
+  { id: "supplier_invoice_scan", label: "Scan a supplier invoice from a supplier or the purchases page", component: "src/components/suppliers/supplier-detail-page-client.tsx", calls: "invoice scan", reason: "server_service", part: "3B" },
+  { id: "purchases_invoice_scan", label: "Scan an invoice from the purchases page", component: "src/components/purchases/purchases-page-client.tsx", calls: "invoice scan", reason: "server_service", part: "3B" },
   { id: "supplier_credit", label: "Supplier credits (debt adjustments)", component: "src/components/suppliers/supplier-credit-sheet.tsx", calls: "upsertSupplierCredit", reason: "out_of_scope", part: "3B" },
 ];
 

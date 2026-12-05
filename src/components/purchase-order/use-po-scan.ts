@@ -1,9 +1,12 @@
 "use client";
 
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import { lookupPurchaseBarcode } from "@/app/suppliers/purchase-order-actions";
-import type { LibraryHit, PurchaseProduct } from "@/lib/blink/types/purchase-order";
+import { useSync } from "@/context/sync-context";
+import { usePurchaseLocalCtx } from "@/hooks/use-supplier-data";
+import { lookupLocalBarcode } from "@/lib/offline/po-finder";
+import type { LibraryHit, PurchaseLookup, PurchaseProduct } from "@/lib/blink/types/purchase-order";
 import { playSound } from "@/lib/sounds";
 
 export type PoNotice =
@@ -29,6 +32,15 @@ export function usePoScan({
   addProduct: (p: PurchaseProduct) => number;
   t: (key: string, o?: Record<string, unknown>) => string;
 }) {
+  const ctx = usePurchaseLocalCtx();
+  const { state } = useSync();
+  const online = state.connectivity !== "offline";
+  const ctxRef = useRef(ctx);
+  const onlineRef = useRef(online);
+  useEffect(() => {
+    ctxRef.current = ctx;
+    onlineRef.current = online;
+  }, [ctx, online]);
   const [notice, setNotice] = useState<PoNotice | null>(null);
   const [createCode, setCreateCode] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -47,7 +59,15 @@ export function usePoScan({
     async (code: string) => {
       setBusy(true);
       try {
-        const res = await lookupPurchaseBarcode(code, supplierId || undefined);
+        // This PC's products first; only an unknown code may be looked up in the Blink Library, and only online.
+        const local = ctxRef.current;
+        let res: { lookup?: PurchaseLookup; error?: string } = local
+          ? { lookup: lookupLocalBarcode({ products: local.products, costs: local.costs, orders: local.orders, supplierId: supplierId || null, code }) }
+          : { error: t("po.new.scan.lookup_failed") };
+        if (res.lookup?.kind === "none" && onlineRef.current) {
+          const remote = await lookupPurchaseBarcode(code, supplierId || undefined).catch(() => null);
+          if (remote?.lookup && remote.lookup.kind === "library") res = remote;
+        }
         if (res.error || !res.lookup) {
           playSound("error");
           show({ tone: "error", text: res.error ?? t("po.new.scan.lookup_failed") });

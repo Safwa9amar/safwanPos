@@ -9,7 +9,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
-import { upsertSupplier } from "@/app/suppliers/actions";
+import { useSupplierOps } from "@/hooks/use-supplier-ops";
+import { failureText } from "@/components/suppliers/failure-text";
 import { Loader2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Textarea } from "../ui/textarea";
@@ -54,6 +55,7 @@ const formatDateForInput = (date: Date | null | undefined): string => {
 export function SupplierForm({ supplier, onFinished }: { supplier: Supplier | null, onFinished: () => void }) {
   const { t } = useTranslation("translation");
   const { toast } = useToast();
+  const ops = useSupplierOps();
   
   const form = useForm<SupplierFormValues>({
     resolver: zodResolver(SupplierSchema),
@@ -102,35 +104,24 @@ export function SupplierForm({ supplier, onFinished }: { supplier: Supplier | nu
   const { formState, register, handleSubmit, setValue, watch } = form;
 
   const onSubmit = async (data: SupplierFormValues) => {
-    const formData = new FormData();
-    Object.entries(data).forEach(([key, value]) => {
-      if (value instanceof Date) {
-        formData.append(key, value.toISOString());
-      } else if (value !== null && value !== undefined) {
-        formData.append(key, String(value));
-      }
-    });
-    
-    const result = await upsertSupplier(formData);
+    if (!ops) return;
+    const day = (d: Date | null | undefined) => (d ? formatDateForInput(d) : null);
+    const input = {
+      name: data.name, phone: data.phone, contactName: data.contactName, email: data.email, address: data.address, taxId: data.taxId, category: data.category,
+      paymentTerms: data.paymentTerms, deliverySchedule: data.deliverySchedule, communicationChannel: data.communicationChannel, status: data.status,
+      logoUrl: data.logoUrl, contractStartDate: day(data.contractStartDate), contractEndDate: day(data.contractEndDate),
+      monthlySupplyQuota: data.monthlySupplyQuota, qualityRating: data.qualityRating, notes: data.notes,
+    };
+    const result = data.id ? await ops.updateSupplier(data.id, input) : await ops.createSupplier(input);
 
     if (result.success) {
       toast({
-        title: supplier ? "Supplier Updated" : "Supplier Added",
-        description: `${data.name} has been saved.`,
+        title: t(supplier ? "suppliers.local.toast.updated" : "suppliers.local.toast.added"),
+        description: t("suppliers.local.toast.saved", { name: data.name }),
       });
       onFinished();
-    } else if (result.errors) {
-      Object.entries(result.errors).forEach(([field, messages]) => {
-        if (messages) {
-          form.setError(field as keyof SupplierFormValues, { type: 'manual', message: messages[0] });
-        }
-      });
     } else {
-      toast({
-        variant: "destructive",
-        title: `Error saving supplier`,
-        description: result.message || "An unknown error occurred.",
-      });
+      toast({ variant: "destructive", title: t("suppliers.local.toast.saveFailed"), description: failureText(t as never, result) });
     }
   };
 

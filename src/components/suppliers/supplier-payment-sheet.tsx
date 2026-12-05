@@ -19,7 +19,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
-import { upsertSupplierPayment, deleteSupplierPayment } from "@/app/suppliers/actions";
+import { failureText } from "@/components/suppliers/failure-text";
+import { useSupplierOps } from "@/hooks/use-supplier-ops";
 import { Loader2, Trash2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "../ui/alert-dialog";
@@ -42,6 +43,7 @@ interface SupplierPaymentSheetProps {
 export function SupplierPaymentSheet({ isOpen, onOpenChange, supplier, payment = null }: SupplierPaymentSheetProps) {
     const { t } = useTranslation();
     const { toast } = useToast();
+    const ops = useSupplierOps();
     
     const form = useForm<PaymentFormValues>({
         resolver: zodResolver(PaymentSchema),
@@ -63,34 +65,30 @@ export function SupplierPaymentSheet({ isOpen, onOpenChange, supplier, payment =
 
 
     const onSubmit = async (data: PaymentFormValues) => {
-        const formData = new FormData();
-        if (payment?.id) formData.append('id', payment.id);
-        formData.append('supplierId', supplier.id);
-        formData.append('amount', data.amount.toString());
-        if (data.notes) formData.append('notes', data.notes);
-        
-        const result = await upsertSupplierPayment(formData);
-        
+        if (!ops) return;
+        const notes = data.notes?.trim() ? data.notes.trim() : null;
+        const result = payment?.id ? await ops.updatePayment(payment.id, data.amount, notes) : await ops.addPayment(supplier.id, data.amount, notes);
+
         if (result.success) {
-            toast({ title: payment ? 'Payment Updated' : 'Payment Recorded' });
+            toast({ title: t(payment ? "suppliers.local.toast.paymentUpdated" : "suppliers.local.toast.paymentRecorded") });
             onOpenChange(false);
         } else {
-            toast({ variant: 'destructive', title: 'Payment Failed', description: result.error });
+            toast({ variant: 'destructive', title: t("suppliers.local.toast.paymentFailed"), description: failureText(t as never, result) });
         }
     };
     
     const handleDelete = async () => {
         if (!payment) return;
         setIsDeleting(true);
-        const result = await deleteSupplierPayment(payment.id);
+        const result = ops ? await ops.deletePayment(payment.id) : ({ success: false, code: "not_ready" } as never);
         setIsDeleting(false);
 
         if (result.success) {
-            toast({ title: "Payment Deleted" });
+            toast({ title: t("suppliers.local.toast.paymentDeleted") });
             setIsAlertOpen(false);
             onOpenChange(false);
         } else {
-            toast({ variant: "destructive", title: "Error", description: result.error });
+            toast({ variant: "destructive", title: t("suppliers.local.toast.paymentFailed"), description: failureText(t as never, result) });
         }
     }
 

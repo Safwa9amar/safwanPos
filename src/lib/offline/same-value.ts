@@ -20,6 +20,8 @@ export const SUPPLIER_FIELD_KINDS: Record<string, MergeKind> = {
 export const PAYMENT_FIELD_KINDS: Record<string, MergeKind> = { amount: "money", notes: "text" };
 
 export const productFieldKind = (field: string): MergeKind => PRODUCT_FIELD_KINDS[field] ?? "text";
+/** A field of any synced row: product, then supplier, then payment; anything else is text. */
+export const fieldKind = (field: string): MergeKind => PRODUCT_FIELD_KINDS[field] ?? SUPPLIER_FIELD_KINDS[field] ?? PAYMENT_FIELD_KINDS[field] ?? "text";
 export const supplierFieldKind = (field: string): MergeKind => SUPPLIER_FIELD_KINDS[field] ?? "text";
 
 const DAY = /^\d{4}-\d{2}-\d{2}/;

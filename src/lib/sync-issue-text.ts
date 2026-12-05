@@ -1,3 +1,4 @@
+import { formatSupplierLineVars, isSupplierIssue, supplierIssueText } from "@/lib/offline/supplier-issue-text";
 import { catalogIssueText, formatCatalogLineVars } from "@/lib/offline/catalog-issue-text";
 import { formatLineVars, moneyIssueText, type KeepMine, type LineVars } from "@/lib/offline/money-issue-text";
 
@@ -6,7 +7,8 @@ export { formatLineVars };
 type LineFormat = Parameters<typeof formatLineVars>[1];
 /** Formats one line's values: the stock lines (`catalog_*`) and the others name their fields differently. */
 export function formatIssueLine(line: { key: string; vars: LineVars }, f: LineFormat): Record<string, string | number> {
-  return line.key.startsWith("sync.review.line.catalog_") ? formatCatalogLineVars(line.vars, f) : formatLineVars(line.vars, f);
+  if (line.key === "sync.review.line.supplier_overpaid" || line.key === "sync.review.line.supplier_payment_conflict") return formatSupplierLineVars(line.vars, f);
+  return line.key.startsWith("sync.review.line.catalog_") || line.key.startsWith("sync.review.line.supplier_") ? formatCatalogLineVars(line.vars, f) : formatLineVars(line.vars, f);
 }
 export type { KeepMine, LineVars };
 
@@ -29,6 +31,11 @@ const num = (v: unknown) => (typeof v === "number" ? v : Number(v ?? 0));
 const str = (v: unknown) => (typeof v === "string" ? v : "");
 
 export function issueText(issue: { kind: string; details: Record<string, unknown> }): IssueText {
+  // Suppliers and purchases first: a supplier edit conflict and a refused purchase also look like catalog items.
+  if (isSupplierIssue(issue)) {
+    const supplier = supplierIssueText(issue);
+    if (supplier) return supplier;
+  }
   // Stock (products, categories, stock) has its own wording, but only for its own items: a refused sale or a
   // refused customer payment must keep the sales / money wording.
   const d0 = issue.details ?? {};

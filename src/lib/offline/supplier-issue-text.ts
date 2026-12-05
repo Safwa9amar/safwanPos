@@ -51,6 +51,8 @@ export const SUPPLIER_ISSUE_KEYS: readonly string[] = [
   "sync.review.line.supplier_overpaid",
   "sync.review.line.supplier_merged",
   "sync.review.line.supplier_arg",
+  "sync.review.line.supplier_payment_conflict",
+  "sync.review.sfield.amount",
   ...SUPPLIER_OPS.map((k) => `sync.review.op.${k}`),
   ...SUPPLIER_REASONS.map((c) => `sync.review.reason.${c}`),
   ...SUPPLIER_FIELD_KEYS.map((f) => `sync.review.sfield.${f}`),
@@ -68,7 +70,7 @@ export function isSupplierIssue(issue: { kind: string; details: Record<string, u
     case "supplier_merged":
       return true;
     case "edit_conflict":
-      return str(d.entity) === "supplier";
+      return str(d.entity) === "supplier" || str(d.entity) === "supplier_payment";
     case "operation_refused":
     case "rejected_op":
     case "depends_on_rejected":
@@ -103,6 +105,14 @@ export function supplierIssueText(issue: { kind: string; details: Record<string,
   } else if (issue.kind === "supplier_merged") {
     href = str(d.entity_id) ? `/suppliers/${str(d.entity_id)}` : "/suppliers";
     lines = [{ key: "sync.review.line.supplier_merged", vars: { name: str(d.name), existing: str(d.existing_name) } }];
+  } else if (issue.kind === "edit_conflict" && str(d.entity) === "supplier_payment") {
+    // The server held the WHOLE edit (amount and notes are saved together): nothing of it was applied, and there is no "Keep mine".
+    const fields = (Array.isArray(d.fields) ? d.fields : []).map(rec);
+    href = "/suppliers";
+    lines = fields.map((f): CatalogIssueText["lines"][number] => ({
+      key: "sync.review.line.supplier_payment_conflict",
+      vars: { title: title ?? "", field: `sync.review.sfield.${str(f.field)}`, kind: str(f.field) === "amount" ? "money" : "text", base: (f.base ?? null) as LineVars[string], theirs: (f.theirs ?? null) as LineVars[string] },
+    }));
   } else if (issue.kind === "edit_conflict") {
     const id = str(d.entity_id);
     const fields = (Array.isArray(d.fields) ? d.fields : []).map(rec);
@@ -131,8 +141,10 @@ export function supplierIssueText(issue: { kind: string; details: Record<string,
 
 /** Turns a line's raw values into what the sentence shows: the balance as money, the rest as the shared formatter does. */
 export function formatSupplierLineVars(vars: LineVars, f: { money: (n: number) => string; date: (iso: string) => string; t: (key: string) => string }): Record<string, string | number> {
-  const { balance, ...rest } = vars;
+  const { balance, base, ...rest } = vars;
   const out = formatCatalogLineVars(rest, f);
+  // The value the till believed (payment edits): shown the way "mine" is.
+  if (base !== undefined) out.base = formatCatalogLineVars({ kind: rest.kind ?? null, mine: base }, f).mine;
   if (balance !== undefined) out.balance = f.money(Number(balance));
   return out;
 }

@@ -6,8 +6,9 @@ import { aliasSupplierPayload, SUPPLIER_ALIAS_SPECS, SUPPLIER_OP_LINKS } from "@
 const link = (k: string) => SUPPLIER_OP_LINKS[k];
 
 describe("supplier op links", () => {
-  it("does not clash with the 3A registry", () => {
-    expect(Object.keys(SUPPLIER_OP_LINKS).filter((k) => k in OP_LINKS)).toEqual([]);
+  it("is part of the one registry, next to the 3A kinds", () => {
+    expect(Object.keys(SUPPLIER_OP_LINKS).every((k) => OP_LINKS[k] === SUPPLIER_OP_LINKS[k])).toBe(true);
+    expect("product.create" in OP_LINKS && "stock.adjust" in OP_LINKS).toBe(true);
   });
   it("a payment creates itself and uses the supplier", () => {
     expect(link("supplier.payment.create").creates?.({ payment_id: "pay", supplier_id: "s" })).toEqual(["pay"]);
@@ -40,7 +41,7 @@ describe("supplier op links", () => {
     const refs = links("po.create").refs?.({ supplier_id: "s", items: [{ product_id: "a" }] }) ?? [];
     const needs = waiting.filter((o) => (links(o.kind).creates?.(o.payload) ?? []).some((id) => refs.includes(id))).map((o) => o.opId);
     expect(needs).toEqual(["mk-s", "mk-p"]);
-    expect(computeNeeds(waiting, "supplier.update", { supplier_id: "s" })).toEqual([]); // 3A registry alone knows no supplier kinds
+    expect(computeNeeds(waiting, "supplier.update", { supplier_id: "s" })).toEqual(["mk-s"]); // the registry now knows the supplier kinds
   });
   it("names where merged ids sit in a payload", () => {
     expect(SUPPLIER_ALIAS_SPECS["supplier.payment.create"]).toEqual([{ entity: "supplier", fields: ["supplier_id"] }]);

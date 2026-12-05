@@ -18,7 +18,8 @@ import { useTranslation } from 'react-i18next';
 import { Loader2 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { PurchaseOrderWithItems } from './purchase-order-list';
-import { receivePurchaseOrderItems } from '@/app/suppliers/actions';
+import { failureText } from '@/components/suppliers/failure-text';
+import { useSupplierOps } from '@/hooks/use-supplier-ops';
 import { shortId } from '@/lib/short-id';
 
 interface ReceiveStockDialogProps {
@@ -38,6 +39,7 @@ type ReceivedItem = {
 export function ReceiveStockDialog({ isOpen, onOpenChange, purchaseOrder }: ReceiveStockDialogProps) {
   const { t } = useTranslation();
   const { toast } = useToast();
+  const ops = useSupplierOps();
   const [receivedItems, setReceivedItems] = useState<ReceivedItem[]>([]);
   const [isLoading, setIsLoading] = useState(false);
 
@@ -78,7 +80,9 @@ export function ReceiveStockDialog({ isOpen, onOpenChange, purchaseOrder }: Rece
         }))
         .filter(item => !isNaN(item.receivedNow) && item.receivedNow > 0);
 
-    const result = await receivePurchaseOrderItems(purchaseOrder.id, itemsToReceive);
+    const result = ops
+      ? await ops.receivePurchaseOrder(purchaseOrder.id, itemsToReceive.map((i) => ({ itemId: i.purchaseOrderItemId, receivedNow: i.receivedNow, expiryDate: i.expiryDate })))
+      : ({ success: false, code: 'not_ready' } as never);
 
     setIsLoading(false);
 
@@ -86,7 +90,7 @@ export function ReceiveStockDialog({ isOpen, onOpenChange, purchaseOrder }: Rece
         toast({ title: t('po.stockReceived'), description: t('po.stockReceivedDescription') });
         onOpenChange(false);
     } else {
-        toast({ variant: 'destructive', title: 'Error', description: result.error });
+        toast({ variant: 'destructive', title: t('suppliers.local.toast.receiveFailed'), description: failureText(t as never, result) });
     }
   };
 

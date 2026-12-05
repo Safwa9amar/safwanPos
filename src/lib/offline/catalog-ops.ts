@@ -29,7 +29,7 @@ type Now = () => Date;
 const clockNow: Now = () => new Date();
 
 /** Queue `kind` and show its effect, in one transaction. */
-function queue(db: PosLocalDb, kind: string, payload: unknown, who: Who, effect: UndoPlan, undo: UndoPlan, now: Now) {
+export function queue(db: PosLocalDb, kind: string, payload: unknown, who: Who, effect: UndoPlan, undo: UndoPlan, now: Now) {
   const opId = crypto.randomUUID();
   const when = now();
   return enqueue(

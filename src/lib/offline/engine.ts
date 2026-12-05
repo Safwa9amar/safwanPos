@@ -5,6 +5,7 @@ import { customerAliases, mergeCustomers } from "@/lib/offline/customer-merge";
 import { COSTS_CURSOR_KEY, COST_TABLES, ZERO_ID, dropProductData } from "@/lib/offline/costs";
 import { NEEDS_RESYNC, getDeviceId, getMeta, setMeta, type PosLocalDb } from "@/lib/offline/db";
 import { EVERYTHING, TOUCH_TABLES, reapplyPending, undoRefused, undoReviewed, type Touched, type TouchedSet } from "@/lib/offline/effects";
+import { aliasSupplierPayload } from "@/lib/offline/supplier-op-links";
 import { nextClockSeen } from "@/lib/offline/offline-state";
 import { applyResultsDetailed, oldestPendingAt, pendingCount, pendingOps, pruneApplied } from "@/lib/offline/outbox";
 import { pruneSales } from "@/lib/offline/till-sales";
@@ -61,6 +62,11 @@ const pullTables = (db: PosLocalDb): Record<string, Table<any, string>> => ({
   product_costs: db.product_costs,
   stock_batches: db.stock_batches,
   stock_movements: db.stock_movements,
+  suppliers: db.suppliers,
+  supplier_payments: db.supplier_payments,
+  supplier_credits: db.supplier_credits,
+  purchase_orders: db.purchase_orders,
+  direct_purchases: db.direct_purchases,
 });
 
 export class SyncEngine {
@@ -187,6 +193,11 @@ export class SyncEngine {
           await this.db.product_costs.clear();
           await this.db.stock_batches.clear();
           await this.db.stock_movements.clear();
+          await this.db.suppliers.clear();
+          await this.db.supplier_payments.clear();
+          await this.db.supplier_credits.clear();
+          await this.db.purchase_orders.clear();
+          await this.db.direct_purchases.clear();
           await this.db.meta.delete("cursor");
           await this.db.meta.delete(COSTS_CURSOR_KEY);
           await this.db.meta.delete(NEEDS_RESYNC);
@@ -289,6 +300,11 @@ export class SyncEngine {
       incomeCategories: touchedOf("incomeCategories"),
       categories: touchedOf("categories"),
       product_costs: touchedOf("product_costs"),
+      suppliers: touchedOf("suppliers"),
+      supplier_payments: touchedOf("supplier_payments"),
+      supplier_credits: touchedOf("supplier_credits"),
+      purchase_orders: touchedOf("purchase_orders"),
+      direct_purchases: touchedOf("direct_purchases"),
     };
     await reapplyPending(this.db, forceTouched ?? touched);
   }
@@ -304,7 +320,11 @@ export class SyncEngine {
       .filter((o) => o.kind === "product.create")
       .map((o) => ({ entity: "product", id: (o.payload as { product_id?: string } | null)?.product_id ?? "", server_id: (o.result as { product_id?: string } | null)?.product_id ?? "" }))
       .filter((a) => a.id && a.server_id && a.id !== a.server_id);
-    if (products.length) await this.db.transaction("rw", this.db.tables, () => this.applyAliases(products));
+    const suppliers: AliasRow[] = applied
+      .filter((o) => o.kind === "supplier.create")
+      .map((o) => ({ entity: "supplier", id: (o.payload as { supplier_id?: string } | null)?.supplier_id ?? "", server_id: (o.result as { supplier_id?: string } | null)?.supplier_id ?? "" }))
+      .filter((a) => a.id && a.server_id && a.id !== a.server_id);
+    if (products.length || suppliers.length) await this.db.transaction("rw", this.db.tables, () => this.applyAliases([...products, ...suppliers]));
     const aliases = applied
       .filter((o) => o.kind === "customer.create")
       .map((o) => ({ id: (o.payload as { customer_id?: string } | null)?.customer_id ?? "", server_id: (o.result as { customer_id?: string } | null)?.customer_id ?? "" }))
@@ -319,7 +339,8 @@ export class SyncEngine {
   /** The till's own ids that the server merged into existing rows: re-key the local rows and the waiting operations. */
   private async applyAliases(rows: AliasRow[]): Promise<void> {
     const products = rows.filter((r) => r.entity === "product");
-    if (!products.length) return;
+    const suppliers = rows.filter((r) => r.entity === "supplier");
+    if (!products.length && !suppliers.length) return;
     const steps = planAliases(products, new Set((await this.db.products.toArray()).map((p) => p.id)));
     for (const s of steps) {
       const local = await this.db.products.get(s.from);
@@ -331,9 +352,18 @@ export class SyncEngine {
       await this.db.stock_batches.where("product_id").equals(s.from).modify({ product_id: s.to });
       await this.db.stock_movements.where("product_id").equals(s.from).modify({ product_id: s.to });
     }
-    const map = aliasMap(products, "product");
+    // A supplier made here was merged into an existing one: keep one row under the real id and move what points at it.
+    for (const s of planAliases(suppliers, new Set((await this.db.suppliers.toArray()).map((x) => x.id)))) {
+      const local = await this.db.suppliers.get(s.from);
+      if (local && s.action === "rekey") await this.db.suppliers.put({ ...local, id: s.to });
+      await this.db.suppliers.delete(s.from);
+      await this.db.supplier_payments.where("supplier_id").equals(s.from).modify({ supplier_id: s.to });
+      await this.db.supplier_credits.where("supplier_id").equals(s.from).modify({ supplier_id: s.to });
+      await this.db.purchase_orders.where("supplier_id").equals(s.from).modify({ supplier_id: s.to });
+    }
+    const maps = { product: aliasMap(products, "product"), supplier: aliasMap(suppliers, "supplier") };
     for (const op of await this.db.outbox.where("status").equals("pending").toArray()) {
-      const next = aliasPayload(op.kind, op.payload, map);
+      const next = aliasSupplierPayload(op.kind, aliasPayload(op.kind, op.payload, maps.product), maps);
       if (next !== op.payload) await this.db.outbox.update(op.opId, { payload: next });
     }
   }

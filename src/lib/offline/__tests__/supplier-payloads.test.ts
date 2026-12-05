@@ -98,7 +98,7 @@ describe("payments", () => {
     s.suppliers[U].balance = 70;
     const r = buildPaymentUpdate({ supplier: { ...supplier, balance: 70 }, payment: pay, amount: 50, notes: "x" });
     if (!r.success) throw new Error("expected success");
-    expect(r.payload).toEqual({ payment_id: P, amount: 50, notes: "x" });
+    expect(r.payload).toEqual({ payment_id: P, amount: 50, notes: "x", base: { amount: 30, notes: null } });
     expect(paymentUpdateSchema.safeParse(r.payload).success).toBe(true);
     const { after, back } = roundTrip(s, r.effect, r.undo);
     expect(after.suppliers[U].balance).toBe(50);

@@ -1,47 +1,44 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
-import { getUsualProducts, searchPurchaseProducts } from "@/app/suppliers/purchase-order-actions";
+import { searchPurchaseProducts } from "@/app/suppliers/purchase-order-actions";
+import { useSync } from "@/context/sync-context";
+import { usePurchaseLocalCtx } from "@/hooks/use-supplier-data";
 import type { LibraryHit, PurchaseProduct, PurchaseSource, UsualProduct } from "@/lib/blink/types/purchase-order";
+import { localPurchaseProducts, usualList } from "@/lib/offline/po-finder";
 import { detectIntent } from "@/lib/purchase-order/model";
 
 const DEBOUNCE_MS = 250;
 
 /**
- * Data behind the finder: usual products + low-stock suggestions (per supplier)
- * and the debounced unified search. A query that looks like a barcode is NOT
- * searched live (the scanner is about to press Enter); stale responses are dropped.
+ * Data behind the finder: usual products + low-stock suggestions (per supplier) and the search, all answered
+ * from this PC's copy (products, held costs, the order history), so the screen works offline. Only the
+ * Blink Library tab needs the internet: online it asks the server (debounced, stale answers dropped);
+ * offline it is empty and `libraryOffline` is true so the screen can say why.
  */
 export function usePurchaseFinder(supplierId: string, query: string, source: PurchaseSource) {
-  const [usual, setUsual] = useState<UsualProduct[]>([]);
-  const [low, setLow] = useState<PurchaseProduct[]>([]);
-  const [products, setProducts] = useState<PurchaseProduct[]>([]);
+  const ctx = usePurchaseLocalCtx();
+  const { state } = useSync();
+  const online = state.connectivity !== "offline";
   const [library, setLibrary] = useState<LibraryHit[]>([]);
   const [loading, setLoading] = useState(false);
   const [failed, setFailed] = useState(false);
   const seq = useRef(0);
 
-  useEffect(() => {
-    setUsual([]);
-    setLow([]);
-    if (!supplierId) return;
-    let live = true;
-    void getUsualProducts(supplierId).then((r) => live && setUsual(r.products ?? []));
-    void searchPurchaseProducts("", supplierId, "low", 12).then((r) => live && setLow(r.products ?? []));
-    return () => {
-      live = false;
-    };
-  }, [supplierId]);
-
   const intent = detectIntent(query);
   const q = intent.kind === "search" ? intent.q : "";
-  const wantsList = !!supplierId && (source === "low" || q.length > 0);
+  const base = useMemo(() => (ctx ? { products: ctx.products, costs: ctx.costs, orders: ctx.orders, supplierId: supplierId || null } : null), [ctx, supplierId]);
 
+  const usual = useMemo<UsualProduct[]>(() => (base && supplierId ? usualList({ ...base, supplierId }) : []), [base, supplierId]);
+  const low = useMemo<PurchaseProduct[]>(() => (base && supplierId ? localPurchaseProducts({ ...base, query: "", tab: "low", limit: 12 }) : []), [base, supplierId]);
+  const wantsList = !!supplierId && (source === "low" || q.length > 0);
+  const products = useMemo<PurchaseProduct[]>(() => (base && wantsList ? localPurchaseProducts({ ...base, query: q, tab: source }) : []), [base, wantsList, q, source]);
+
+  const wantsLibrary = source === "library" && !!supplierId && q.length > 0 && online;
   useEffect(() => {
-    if (!wantsList) {
+    if (!wantsLibrary) {
       seq.current++;
-      setProducts([]);
       setLibrary([]);
       setLoading(false);
       setFailed(false);
@@ -50,15 +47,14 @@ export function usePurchaseFinder(supplierId: string, query: string, source: Pur
     const id = ++seq.current;
     setLoading(true);
     const timer = window.setTimeout(async () => {
-      const r = await searchPurchaseProducts(q, supplierId, source);
+      const r = await searchPurchaseProducts(q, supplierId, "library");
       if (id !== seq.current) return;
       setLoading(false);
       setFailed(!!r.error);
-      setProducts(r.products ?? []);
       setLibrary(r.library ?? []);
     }, DEBOUNCE_MS);
     return () => window.clearTimeout(timer);
-  }, [wantsList, q, supplierId, source]);
+  }, [wantsLibrary, q, supplierId]);
 
-  return { usual, low, products, library, loading, failed, query: q };
+  return { usual, low, products, library, loading, failed, query: q, libraryOffline: source === "library" && !online };
 }

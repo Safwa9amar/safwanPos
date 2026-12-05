@@ -7,10 +7,10 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Button } from "@/components/ui/button";
 import { PlusCircle, ShoppingCart, DollarSign, PackagePlus } from "lucide-react";
 import { useTranslation } from "@/hooks/use-translation";
-import { useRouter } from "next/navigation";
 import { DirectPurchaseSheet } from "./direct-purchase-sheet";
 import { PurchasesList } from "./purchases-list";
 import { useCurrency } from "@/hooks/use-currency";
+import { OnlineOnly } from "@/components/offline/online-only";
 import { ScanInvoiceButton } from "@/components/invoice-scan/scan-invoice-button";
 import { useDeepLink } from "@/hooks/use-deep-link";
 
@@ -21,7 +21,6 @@ interface PurchasesPageClientProps {
 
 export function PurchasesPageClient({ initialPurchases, allProducts }: PurchasesPageClientProps) {
   const { t } = useTranslation();
-  const router = useRouter();
   const { formatCurrency } = useCurrency();
   const [isSheetOpen, setIsSheetOpen] = useState(false);
   // `?new=1` (header "Create" menu, ⌘K) opens the direct-purchase sheet.
@@ -29,7 +28,6 @@ export function PurchasesPageClient({ initialPurchases, allProducts }: Purchases
 
   const onSheetClose = () => {
     setIsSheetOpen(false);
-    router.refresh();
   }
 
   const totalCost = initialPurchases.reduce((sum, p) => sum + p.totalCost, 0);
@@ -63,7 +61,9 @@ export function PurchasesPageClient({ initialPurchases, allProducts }: Purchases
             <CardDescription>{t('purchases.description')}</CardDescription>
           </div>
           <div className="flex flex-wrap gap-2">
-            <ScanInvoiceButton deepLinkParam="scan" />
+            <OnlineOnly inline>
+              <ScanInvoiceButton deepLinkParam="scan" />
+            </OnlineOnly>
             <Button onClick={() => setIsSheetOpen(true)}>
               <PlusCircle className="me-2 h-4 w-4" />
               {t("purchases.log_purchase")}

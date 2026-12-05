@@ -40,7 +40,6 @@ export function SuppliersPageClient({ initialSuppliers }: SuppliersPageClientPro
   const onSheetClose = () => {
     setEditingSupplier(null);
     setIsSheetOpen(false);
-    router.refresh();
   }
 
   const handleViewSupplier = (supplierId: string) => {
@@ -65,7 +64,7 @@ export function SuppliersPageClient({ initialSuppliers }: SuppliersPageClientPro
           </div>
           <div className="flex w-full md:w-auto gap-2">
             <Input 
-              placeholder="Search suppliers..."
+              placeholder={t("suppliers.searchPlaceholder")}
               className="flex-1 md:w-64"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}

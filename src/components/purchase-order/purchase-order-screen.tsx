@@ -3,8 +3,10 @@
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
-import { getSuppliers } from "@/app/suppliers/actions";
-import { addLibraryForOrder, quickCreateForOrder, savePurchaseOrder } from "@/app/suppliers/purchase-order-actions";
+import { addLibraryForOrder } from "@/app/suppliers/purchase-order-actions";
+import { failureText } from "@/components/suppliers/failure-text";
+import { useCatalogOps } from "@/hooks/use-catalog-ops";
+import { useSupplierOps } from "@/hooks/use-supplier-ops";
 import { SupplierSheet } from "@/components/suppliers/supplier-sheet";
 import { useAuth } from "@/context/auth-context";
 import { useToast } from "@/hooks/use-toast";
@@ -50,7 +52,11 @@ export function PurchaseOrderScreen({ initialSuppliers, initialSupplierId }: { i
   const { user } = useAuth();
   const canCreate = user?.posRole === "owner" || user?.posRole === "manager";
 
-  const [suppliers, setSuppliers] = useState(initialSuppliers);
+  // The suppliers are this PC's copy, live: one created here (or by a pull) shows up on its own.
+  const suppliers = initialSuppliers;
+  const ops = useSupplierOps();
+  const catalogOps = useCatalogOps();
+  const knownBeforeNew = useRef<Set<string> | null>(null);
   const [supplierId, setSupplierId] = useState(initialSuppliers.some((s) => s.id === initialSupplierId) ? (initialSupplierId as string) : "");
   const [supplierSheet, setSupplierSheet] = useState(false);
   const [expectedDate, setExpectedDate] = useState("");
@@ -196,7 +202,13 @@ export function PurchaseOrderScreen({ initialSuppliers, initialSupplierId }: { i
   const quickCreate = async (v: QuickCreateValues) => {
     if (!scanner.createCode) return;
     setCreateBusy(true);
-    const r = await quickCreateForOrder({ name: v.name, barcode: scanner.createCode, cost: v.cost, price: v.price, unit: v.unit });
+    const made = catalogOps
+      ? await catalogOps.createProduct({ name: v.name, barcodes: [scanner.createCode], price: v.price, costPrice: v.cost > 0 ? v.cost : null, stock: 0, minStock: 0, category: "", unit: v.unit, image: "", productionDate: null, expiryDate: null })
+      : null;
+    const r: { product?: PurchaseProduct; error?: string } =
+      made && made.success
+        ? { product: { id: made.id, name: v.name.trim(), image: null, barcode: scanner.createCode, stock: 0, minStock: null, unit: v.unit.toLowerCase(), costPrice: v.cost > 0 ? v.cost : null, posPrice: v.price, lastCost: null, lastBoughtAt: null } }
+        : { error: made ? (made.code === "offline_blocked" ? t("offline.blocked.error") : made.code === "forbidden" ? t("inventory.local.err.forbidden") : made.code === "barcode_taken" ? t("inventory.local.err.barcode_taken", { title: made.detail ?? "" }) : t("po.new.create.failed")) : t("pos.tillNotReady") };
     setCreateBusy(false);
     if (!r.product) {
       toast({ variant: "destructive", title: t("po.new.create.failed"), description: r.error });
@@ -271,17 +283,19 @@ export function PurchaseOrderScreen({ initialSuppliers, initialSupplierId }: { i
     }
     setPayError(null);
     setSaving(true);
-    const res = await savePurchaseOrder({
-      supplierId,
-      expectedDeliveryDate: expectedDate || null,
-      notes,
-      receiveNow,
-      payment,
-      items: linesRef.current.map((l) => ({ productId: l.productId, quantity: l.quantity, costPrice: l.costPrice })),
-    });
+    const res = ops
+      ? await ops.createPurchaseOrder({
+          supplierId,
+          expectedDeliveryDate: expectedDate || null,
+          notes,
+          receiveNow,
+          payment,
+          items: linesRef.current.map((l) => ({ productId: l.productId, quantity: l.quantity, costPrice: l.costPrice })),
+        })
+      : ({ success: false, code: "not_ready" } as never);
     setSaving(false);
     if (!res.success) {
-      toast({ variant: "destructive", title: t("po.new.err.save_failed"), description: res.error });
+      toast({ variant: "destructive", title: t("po.new.err.save_failed"), description: failureText(t, res) });
       return;
     }
     try { localStorage.removeItem(draftKey(supplierId)); } catch { /* ignore */ }
@@ -312,14 +326,16 @@ export function PurchaseOrderScreen({ initialSuppliers, initialSupplierId }: { i
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
-  const refreshSuppliers = async () => {
-    const before = new Set(suppliers.map((s) => s.id));
-    const r = await getSuppliers();
-    if (!r.suppliers) return;
-    setSuppliers(r.suppliers);
-    const created = r.suppliers.find((s) => !before.has(s.id));
-    if (created) setSupplierId(created.id);
-  };
+  // A supplier made from this screen is chosen at once (it appears in the live list).
+  useEffect(() => {
+    const before = knownBeforeNew.current;
+    if (!before) return;
+    const created = suppliers.find((x) => !before.has(x.id));
+    if (created) {
+      knownBeforeNew.current = null;
+      setSupplierId(created.id);
+    }
+  }, [suppliers]);
 
   const paymentBlock = (
     <PoPaymentBlock
@@ -340,7 +356,7 @@ export function PurchaseOrderScreen({ initialSuppliers, initialSupplierId }: { i
         suppliers={suppliers}
         supplier={supplier}
         onSupplier={setSupplierId}
-        onNewSupplier={() => setSupplierSheet(true)}
+        onNewSupplier={() => { knownBeforeNew.current = new Set(suppliers.map((x) => x.id)); setSupplierSheet(true); }}
         usualCount={finder.usual.length}
         lastOrderAt={lastOrderAt}
         expectedDate={expectedDate}
@@ -367,6 +383,7 @@ export function PurchaseOrderScreen({ initialSuppliers, initialSupplierId }: { i
           selected={selected}
           loading={finder.loading}
           failed={finder.failed}
+          libraryOffline={finder.libraryOffline}
           notice={scanner.notice}
           onDismissNotice={() => { scanner.setNotice(null); focusSearch(); }}
           libraryBusy={libraryBusy}
@@ -400,7 +417,7 @@ export function PurchaseOrderScreen({ initialSuppliers, initialSupplierId }: { i
         isOpen={supplierSheet}
         onOpenChange={(o) => {
           setSupplierSheet(o);
-          if (!o) void refreshSuppliers();
+          if (!o) window.setTimeout(() => { knownBeforeNew.current = null; }, 1500);
         }}
         supplier={null}
       />

@@ -3,7 +3,7 @@ import { z } from "zod";
 import { roundMoney } from "@/lib/money";
 import type { LocalProductCost, LocalProductFull, UndoPlan } from "@/lib/offline/stock-types";
 import type {
-  DirectPurchaseInput, LocalDirectPurchase, LocalPurchaseOrder, LocalSupplier, PaymentChoice, PurchaseOrderInput, ReceiveLineInput, SupplierFailure,
+  DirectPurchaseInput, LocalDirectPurchase, LocalSupplierPayment, LocalPurchaseOrder, LocalSupplier, PaymentChoice, PurchaseOrderInput, ReceiveLineInput, SupplierFailure,
 } from "@/lib/offline/supplier-types";
 import type { Built } from "@/lib/offline/supplier-payloads";
 
@@ -13,10 +13,7 @@ import type { Built } from "@/lib/offline/supplier-payloads";
  * round2(cost x qty) per line; "received now" charges the whole order and a payment lowers it; stock and the
  * product's last cost follow). Mirror of blink-server `pos-sync-purchases.ts`. No database, clock or ids.
  *
- * Deliberate gap: a "received now" payment is NOT put in `supplier_payments` locally. The server's
- * `pos_po_create_offline` gives that payment row its own id (the payload has no payment id), so a local row
- * could never be matched and would show twice after the pull. Only the balance moves; the payment appears
- * with the next pull. (Fix on the server side: accept a `payment_id` in the payload and the writer can add the row.)
+ * The "received now" payment gets an id chosen here (`payment_id`, echoed by the server), so its row is on this PC at once and the pull brings the same row back.
  */
 
 const toRecord = (o: object) => o as unknown as Record<string, unknown>;
@@ -40,6 +37,8 @@ export interface PoCreatePayload {
   notes: string | null;
   items: PoLinePayload[];
   receive_now?: true;
+  /** The id of the "received now" payment row (only when something is paid now). */
+  payment_id?: string;
   payment?: { mode: "full" | "partial" | "credit"; amount?: number };
 }
 export interface PoReceivePayload {
@@ -68,7 +67,7 @@ const poLine = z.object({ product_id: uuid, quantity: qty, cost_price: money }).
 export const poCreateSchema = z
   .object({
     po_id: uuid, supplier_id: uuid, expected_delivery_date: z.string().nullish(), notes: z.string().max(2000).nullish(),
-    items: z.array(poLine).min(1).max(500), receive_now: z.boolean().optional(),
+    items: z.array(poLine).min(1).max(500), receive_now: z.boolean().optional(), payment_id: uuid.optional(),
     payment: z.object({ mode: z.enum(["full", "partial", "credit"]), amount: qty.optional() }).strict().optional(),
   })
   .strict()
@@ -145,6 +144,7 @@ export function buildPurchaseOrderCreate(i: {
   if (input.receiveNow && !pay) return fail("invalid_amount");
 
   const iso = i.now.toISOString();
+  const paymentId = i.newId();
   const row: LocalPurchaseOrder = {
     id: i.id, supplier_id: supplier.id, order_date: iso, expected_delivery_date: input.expectedDeliveryDate ? new Date(input.expectedDeliveryDate).toISOString() : null,
     status: input.receiveNow ? "completed" : "pending", total_cost: total, notes: nul(input.notes),
@@ -155,7 +155,7 @@ export function buildPurchaseOrderCreate(i: {
   };
   const payload: PoCreatePayload = {
     po_id: i.id, supplier_id: supplier.id, expected_delivery_date: row.expected_delivery_date, notes: row.notes, items: lines,
-    ...(input.receiveNow && pay ? { receive_now: true as const, payment: pay.payload } : {}),
+    ...(input.receiveNow && pay ? { receive_now: true as const, ...(pay.paid > 0 ? { payment_id: paymentId } : {}), payment: pay.payload } : {}),
   };
   const effect: UndoPlan = { puts: [{ table: "purchase_orders", row: toRecord(row) }] };
   const undo: UndoPlan = { deletes: [{ table: "purchase_orders", id: i.id }] };
@@ -164,6 +164,11 @@ export function buildPurchaseOrderCreate(i: {
     const cp = costPatches(i.costs, lines);
     effect.stock = lines.map((l) => ({ productId: l.product_id, delta: l.quantity }));
     effect.balances = delta("suppliers", supplier.id, net);
+    if (pay.paid > 0) {
+      const payRow: LocalSupplierPayment = { id: paymentId, supplier_id: supplier.id, amount: pay.paid, payment_date: iso, notes: null };
+      effect.puts = [...(effect.puts ?? []), { table: "supplier_payments", row: toRecord(payRow) }];
+      undo.deletes = [...(undo.deletes ?? []), { table: "supplier_payments", id: paymentId }];
+    }
     if (cp.effect.length) effect.patches = cp.effect;
     undo.stock = lines.map((l) => ({ productId: l.product_id, delta: -l.quantity }));
     undo.balances = delta("suppliers", supplier.id, -net);

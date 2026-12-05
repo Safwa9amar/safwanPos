@@ -21,7 +21,8 @@ import { Button } from "@/components/ui/button";
 import { Eye, MoreHorizontal, Pencil, Trash2, Truck } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { useToast } from "@/hooks/use-toast";
-import { deleteSupplier } from "@/app/suppliers/actions";
+import { useSupplierOps } from "@/hooks/use-supplier-ops";
+import { failureText } from "@/components/suppliers/failure-text";
 import { DeleteProductAlert } from "../inventory/delete-product-alert";
 import Image from "next/image";
 import { Badge } from "../ui/badge";
@@ -35,6 +36,7 @@ interface SupplierTableProps {
 export function SupplierTable({ suppliers, onEdit, onView }: SupplierTableProps) {
   const { t } = useTranslation("translation");
   const { toast } = useToast();
+  const ops = useSupplierOps();
   const [isAlertOpen, setIsAlertOpen] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
   const [selectedSupplier, setSelectedSupplier] = useState<Supplier | null>(null);
@@ -48,13 +50,13 @@ export function SupplierTable({ suppliers, onEdit, onView }: SupplierTableProps)
     if (!selectedSupplier) return;
 
     setIsDeleting(true);
-    const result = await deleteSupplier(selectedSupplier.id);
+    const result = ops ? await ops.deleteSupplier(selectedSupplier.id) : ({ success: false, code: "not_ready" } as never);
     setIsDeleting(false);
 
     if (result.success) {
       toast({
-        title: "Supplier Deleted",
-        description: `${selectedSupplier.name} has been removed.`,
+        title: t("suppliers.local.toast.deleted"),
+        description: t("suppliers.local.toast.removed", { name: selectedSupplier.name }),
       });
       setIsAlertOpen(false);
       setSelectedSupplier(null);
@@ -62,7 +64,7 @@ export function SupplierTable({ suppliers, onEdit, onView }: SupplierTableProps)
       toast({
         variant: "destructive",
         title: t("suppliers.deleteFailed"),
-        description: result.error || t("suppliers.deleteFailedDescription"),
+        description: "code" in result ? failureText(t as never, result) : t("suppliers.deleteFailedDescription"),
       });
       setIsAlertOpen(false);
     }

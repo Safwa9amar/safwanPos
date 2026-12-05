@@ -7,7 +7,8 @@ import { useTranslation } from "react-i18next";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription, SheetFooter } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
-import { createDirectPurchase } from "@/app/purchases/actions";
+import { failureText } from "@/components/suppliers/failure-text";
+import { useSupplierOps } from "@/hooks/use-supplier-ops";
 import { DirectPurchaseForm, POItem } from "./direct-purchase-form";
 import { Loader2 } from "lucide-react";
 import { Input } from "../ui/input";
@@ -23,6 +24,7 @@ interface DirectPurchaseSheetProps {
 export function DirectPurchaseSheet({ isOpen, onOpenChange, products }: DirectPurchaseSheetProps) {
     const { t } = useTranslation();
     const { toast } = useToast();
+    const ops = useSupplierOps();
     const [items, setItems] = useState<POItem[]>([]);
     const [storeName, setStoreName] = useState('');
     const [notes, setNotes] = useState('');
@@ -39,24 +41,26 @@ export function DirectPurchaseSheet({ isOpen, onOpenChange, products }: DirectPu
         }
 
         setIsSaving(true);
-        const result = await createDirectPurchase(
-            items.map(i => ({ productId: i.productId, quantity: Number(i.quantity), costPrice: Number(i.costPrice), newPosPrice: Number(i.newPosPrice) > 0 ? Number(i.newPosPrice) : undefined, expiryDate: i.expiry || undefined })),
-            storeName,
-            notes,
-        );
+        const result = ops
+            ? await ops.createDirectPurchase({
+                items: items.map(i => ({ productId: i.productId, quantity: Number(i.quantity), costPrice: Number(i.costPrice), newPosPrice: Number(i.newPosPrice) > 0 ? Number(i.newPosPrice) : undefined, expiryDate: i.expiry || undefined })),
+                storeName,
+                notes,
+            })
+            : ({ success: false, code: "not_ready" } as never);
         setIsSaving(false);
 
         if (result.success) {
             toast({
-                title: "Purchase Logged",
-                description: "The direct purchase has been saved and stock updated."
+                title: t("suppliers.local.toast.purchaseLogged"),
+                description: t("suppliers.local.toast.purchaseLoggedDesc")
             });
             handleClose();
         } else {
             toast({
                 variant: "destructive",
-                title: "Error",
-                description: result.error || "Failed to log purchase."
+                title: t("suppliers.local.toast.purchaseFailed"),
+                description: failureText(t as never, result)
             });
         }
     };

@@ -9,10 +9,11 @@
  * Adding a route later (e.g. suppliers in Stage 3): put the exact path in LIST_PAGES, or a pattern + key in
  * ITEM_PAGES, and add the path to SHELL_WARM_PATHS ("shell" stands for any id).
  */
-const LIST_PAGES = new Set(["/pos", "/lock", "/customers", "/debts", "/expenses", "/income", "/inventory", "/inventory/categories", "/packs"]);
+const LIST_PAGES = new Set(["/pos", "/lock", "/customers", "/debts", "/expenses", "/income", "/inventory", "/inventory/categories", "/packs", "/suppliers", "/suppliers/new-purchase-order", "/purchases"]);
 const ITEM_PAGES: { test: RegExp; key: string }[] = [
   { test: /^\/customers\/[^/]+$/, key: "/customers/[id]" },
   { test: /^\/customers\/[^/]+\/statement$/, key: "/customers/[id]/statement" },
+  { test: /^\/suppliers\/[^/]+$/, key: "/suppliers/[id]" },
 ];
 /**
  * Static pages that sit next to an item page (`/suppliers/new-purchase-order` beside `/suppliers/<id>`): they
@@ -46,4 +47,4 @@ export function shellCacheable(pathname: string, kind: string): boolean {
 }
 
 /** Fetched once per session, online, so each shell is in the cache before the internet goes. "shell" stands for any id. */
-export const SHELL_WARM_PATHS = ["/pos", "/customers", "/customers/shell", "/customers/shell/statement", "/debts", "/expenses", "/income", "/inventory", "/inventory/categories", "/packs"];
+export const SHELL_WARM_PATHS = ["/pos", "/customers", "/customers/shell", "/customers/shell/statement", "/debts", "/expenses", "/income", "/inventory", "/inventory/categories", "/packs", "/suppliers", "/suppliers/shell", "/suppliers/new-purchase-order", "/purchases"];

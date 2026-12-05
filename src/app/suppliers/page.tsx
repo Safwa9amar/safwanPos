@@ -1,34 +1,17 @@
+import { redirect } from "next/navigation";
 
 import { AuthGuard } from "@/components/auth-guard";
 import { MainLayout } from "@/components/main-layout";
-import { getSuppliers } from "./actions";
-import { SuppliersPageClient } from "@/components/suppliers/suppliers-page-client";
-import { redirect } from "next/navigation";
+import { SuppliersContainer } from "@/components/suppliers/suppliers-container";
 import { getSession } from "@/lib/blink/session";
 
-
+/** Thin page: no shop data is rendered on the server (the container reads this PC's copy), so the shell can be cached. */
 export default async function SuppliersPage() {
-  const session = await getSession();
-  if (!session) {
-    redirect('/login');
-  }
-
-  const { suppliers, error } = await getSuppliers();
-
-  if (error) {
-    return (
-      <AuthGuard>
-        <MainLayout>
-          <div className="p-4">Error: {error}</div>
-        </MainLayout>
-      </AuthGuard>
-    );
-  }
-
+  if (!(await getSession())) redirect("/login");
   return (
     <AuthGuard>
       <MainLayout>
-        <SuppliersPageClient initialSuppliers={suppliers || []} />
+        <SuppliersContainer />
       </MainLayout>
     </AuthGuard>
   );

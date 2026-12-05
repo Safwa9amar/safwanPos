@@ -1,4 +1,5 @@
 import type { PendingOpLike } from "@/lib/offline/stock-types";
+import { SUPPLIER_OP_LINKS } from "@/lib/offline/supplier-op-links";
 
 /**
  * What each operation kind touches, so the queue can order and undo it:
@@ -15,7 +16,7 @@ export interface OpLink {
 
 const one = (v: unknown): string[] => (typeof v === "string" && v ? [v] : []);
 
-export const OP_LINKS: Record<string, OpLink> = {
+const CATALOG_LINKS: Record<string, OpLink> = {
   "product.create": { creates: (p) => one(p?.product_id) },
   "product.update": { refs: (p) => one(p?.product_id) },
   "product.delete": { refs: (p) => one(p?.product_id) },
@@ -27,6 +28,9 @@ export const OP_LINKS: Record<string, OpLink> = {
         : [],
   },
 };
+
+/** The catalog (3A) links and the supplier / purchase (3B) ones. */
+export const OP_LINKS: Record<string, OpLink> = { ...CATALOG_LINKS, ...SUPPLIER_OP_LINKS };
 
 export const opCreates = (kind: string, payload: unknown): string[] => OP_LINKS[kind]?.creates?.(payload) ?? [];
 export const opRefs = (kind: string, payload: unknown): string[] => OP_LINKS[kind]?.refs?.(payload) ?? [];

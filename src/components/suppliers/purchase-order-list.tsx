@@ -17,7 +17,8 @@ import { purchaseOrderBody } from '@/lib/print/templates/purchase-order';
 import type { TFn } from '@/lib/print/templates/types';
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator } from '../ui/dropdown-menu';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '../ui/alert-dialog';
-import { deletePurchaseOrder } from '@/app/suppliers/actions';
+import { failureText } from '@/components/suppliers/failure-text';
+import { useSupplierOps } from '@/hooks/use-supplier-ops';
 import { useRouter } from 'next/navigation';
 import { shortId } from '@/lib/short-id';
 import { useDeepLink } from '@/hooks/use-deep-link';
@@ -41,6 +42,7 @@ export function PurchaseOrderList({ purchaseOrders, onEditPayment, onEditCredit 
     const { t, i18n } = useTranslation();
     const router = useRouter();
     const { toast } = useToast();
+    const ops = useSupplierOps();
     // /suppliers/<id>?po=<id>: scroll to that purchase order and highlight it
     const [flashPo, setFlashPo] = useState<string | null>(null);
     useDeepLink('po', (id) => {
@@ -93,14 +95,13 @@ export function PurchaseOrderList({ purchaseOrders, onEditPayment, onEditCredit 
         if (!selectedPo) return;
 
         setIsDeleting(true);
-        const result = await deletePurchaseOrder(selectedPo.id);
+        const result = ops ? await ops.deletePurchaseOrder(selectedPo.id) : ({ success: false, code: 'not_ready' } as never);
         setIsDeleting(false);
 
         if (result.success) {
-            toast({ title: "Purchase Order Deleted" });
-            router.refresh();
+            toast({ title: t('suppliers.local.toast.poDeleted') });
         } else {
-            toast({ variant: 'destructive', title: 'Error', description: result.error });
+            toast({ variant: 'destructive', title: t('suppliers.local.toast.poFailed'), description: failureText(t as never, result) });
         }
         setIsAlertOpen(false);
     };

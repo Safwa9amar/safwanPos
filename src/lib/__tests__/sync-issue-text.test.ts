@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { formatLineVars, issueText } from "@/lib/sync-issue-text";
+import { formatIssueLine, formatLineVars, issueText } from "@/lib/sync-issue-text";
 
 describe("issueText", () => {
   it("turns a price difference into one sentence per line", () => {
@@ -55,5 +55,20 @@ describe("issueText — stock (delegated to the catalog wording, only for its ow
     expect(p.lines[0].key).toBe("sync.review.line.catalog_edit");
     expect(p.keepMine).toEqual({ entity: "product", id: "p1", fields: [{ field: "pos_price", mine: 120, theirs: 110 }] });
     expect(issueText({ kind: "edit_conflict", details: { entity: "customer", id: "c1", label: "K", fields: [{ field: "name", mine: "a", theirs: "b" }] } }).lines[0].key).toBe("sync.review.line.edit");
+  });
+});
+
+describe("issueText — suppliers and purchases come first", () => {
+  it("a supplier edit conflict is a supplier item, with Keep mine for the supplier", () => {
+    const t = issueText({ kind: "edit_conflict", details: { entity: "supplier", entity_id: "s1", title: "Acme", fields: [{ field: "phone", mine: "1", theirs: "2" }] } });
+    expect(t.lines[0].vars).toMatchObject({ field: "sync.review.sfield.phone" });
+    expect(t.keepMine).toMatchObject({ entity: "supplier", id: "s1" });
+    expect(t.href).toBe("/suppliers/s1");
+  });
+  it("a refused purchase order uses the supplier wording; a payment edit conflict has no Keep mine", () => {
+    expect(issueText({ kind: "operation_refused", details: { op_kind: "po.receive", code: "over_receive", arg: "Milk" } }).lines.map((l) => l.key)).toEqual(["sync.review.line.catalog_refused", "sync.review.line.supplier_arg"]);
+    const c = issueText({ kind: "edit_conflict", details: { entity: "supplier_payment", entity_id: "p1", title: "Acme", fields: [{ field: "amount", base: 1, theirs: 2 }] } });
+    expect(c.keepMine).toBeNull();
+    expect(formatIssueLine(c.lines[0], { money: (n) => "M" + n, date: (s) => s, t: (k) => k })).toMatchObject({ base: "M1", theirs: "M2" });
   });
 });

@@ -14,16 +14,27 @@ describe("shellKeyOf", () => {
     expect(shellKeyOf("/customers/6f1c/statement")).toBe("/customers/[id]/statement");
   });
   it("leaves every other page to the network", () => {
-    for (const p of ["/inventory/other", "/customers/6f1c/other", "/suppliers/1", "/api/session", "/", "/customers/a/statement/x"]) expect(shellKeyOf(p)).toBeNull();
+    for (const p of ["/inventory/other", "/customers/6f1c/other", "/api/session", "/", "/customers/a/statement/x"]) expect(shellKeyOf(p)).toBeNull();
   });
   it("every page the till warms is one it caches", () => {
     for (const p of SHELL_WARM_PATHS) expect(shellKeyOf(p)).not.toBeNull();
   });
 });
 
+describe("shellKeyOf — suppliers and purchases", () => {
+  it("caches the list pages, one shell for every supplier, and the new-order page under its own key", () => {
+    expect(shellKeyOf("/suppliers")).toBe("/suppliers");
+    expect(shellKeyOf("/purchases")).toBe("/purchases");
+    expect(shellKeyOf("/suppliers/6f1c")).toBe("/suppliers/[id]");
+    expect(shellKeyOf("/suppliers/new-purchase-order")).toBe("/suppliers/new-purchase-order");
+    expect(shellKeyOf("/suppliers/new-purchase-order")).not.toBe("/suppliers/[id]");
+    expect(shellCacheable("/suppliers/6f1c", "?__rsc")).toBe(false);
+  });
+});
+
 describe("shellKeyOf — static siblings of an item page", () => {
   it("never treats a known static page as an item", () => {
-    for (const p of ["/customers/new", "/customers/import", "/suppliers/new-purchase-order", "/customers/new-purchase-order"]) expect(shellKeyOf(p)).toBeNull();
+    for (const p of ["/customers/new", "/customers/import", "/customers/new-purchase-order"]) expect(shellKeyOf(p)).toBeNull();
   });
   it("still answers an id that merely looks similar", () => {
     expect(shellKeyOf("/customers/new-customer-id")).toBe("/customers/[id]");

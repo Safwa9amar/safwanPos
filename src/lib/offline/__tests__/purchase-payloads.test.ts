@@ -74,9 +74,20 @@ describe("purchase order create", () => {
     if (!r.success) throw new Error("expected success");
     expect("payment" in r.payload).toBe(false);
   });
-  it("does not leave a made-up payment row behind (the server makes its own id)", () => {
+  it("writes the received-now payment row under the id it sends as payment_id, and undoes it", () => {
     const r = create({ receiveNow: true, payment: { mode: "full" } });
     if (!r.success) throw new Error("expected success");
+    const pid = (r.payload as { payment_id?: string }).payment_id!;
+    expect(pid).toMatch(/^[0-9a-f-]{36}$/);
+    expect(poCreateSchema.safeParse(r.payload).success).toBe(true);
+    const rows = applyPlan(state(), r.effect).state.supplier_payments;
+    expect(Object.keys(rows)).toEqual([pid]);
+    expect(applyPlan(applyPlan(state(), r.effect).state, r.undo).state.supplier_payments).toEqual({});
+  });
+  it("a credit order has no payment id and no payment row", () => {
+    const r = create({ receiveNow: true, payment: { mode: "credit" } });
+    if (!r.success) throw new Error("expected success");
+    expect("payment_id" in r.payload).toBe(false);
     expect(applyPlan(state(), r.effect).state.supplier_payments).toEqual({});
   });
   it("refuses a bad partial amount, no lines, a bad line, a missing supplier or product", () => {

@@ -461,3 +461,36 @@ describe("contract: attempts and a product create that merged", () => {
     expect((await db.outbox.toArray()).find((o) => o.kind === "stock.adjust")?.payload).toMatchObject({ product_id: "winner" });
   });
 });
+
+describe("suppliers in the sync round", () => {
+  it("pulls the supplier tables, and a full download replaces them", async () => {
+    const t = transport();
+    t.pull = async () => pullWith({ suppliers: rows([{ id: "s1", name: "Acme", balance: 5 }]), supplier_payments: rows([{ id: "p1", supplier_id: "s1", amount: 5 }]) }, { cursor: "c1" });
+    await new SyncEngine(db, t).syncOnce();
+    expect((await db.suppliers.toArray()).map((x) => x.id)).toEqual(["s1"]);
+    expect((await db.supplier_payments.toArray()).map((x) => x.id)).toEqual(["p1"]);
+    await db.suppliers.put({ id: "stale", name: "Old" } as never);
+    await setMeta(db, NEEDS_RESYNC, true);
+    await new SyncEngine(db, t).syncOnce();
+    expect((await db.suppliers.toArray()).map((x) => x.id)).toEqual(["s1"]);
+  });
+  it("re-points payments and waiting purchase orders when the server merges a supplier made here", async () => {
+    const { createSupplierLocal, addSupplierPaymentLocal } = await import("@/lib/offline/supplier-ops");
+    const { createPurchaseOrderLocal } = await import("@/lib/offline/purchase-ops");
+    const made = await createSupplierLocal(db, { name: "Acme", phone: "1", status: "ACTIVE" }, { staffId: null });
+    if (!made.success) throw new Error("x");
+    await db.products.put({ id: "p9", title: "Milk", image: "", category: "", barcodes: [], price: 1, stock: 0, min_stock: 0, sale_unit: "each", updated_at: "u" });
+    await addSupplierPaymentLocal(db, made.id, 10, null, { staffId: null });
+    await createPurchaseOrderLocal(db, { supplierId: made.id, receiveNow: false, items: [{ productId: "p9", quantity: 1, costPrice: 1 }] }, { staffId: null });
+    await db.suppliers.put({ id: "real", name: "Acme", phone: "1", status: "active", balance: 0 } as never);
+    const t = transport({
+      push: async (b) => ({ server_now: "x", results: b.ops.filter((o) => o.kind === "supplier.create").map((o): WireResult => ({ op_id: o.op_id, status: "applied", duplicate: false, result: { supplier_id: "real", merged: true } })) }),
+    });
+    await new SyncEngine(db, t).syncOnce();
+    expect(await db.suppliers.get(made.id)).toBeUndefined();
+    expect((await db.supplier_payments.toArray())[0].supplier_id).toBe("real");
+    const ops = await db.outbox.toArray();
+    expect(ops.find((o) => o.kind === "supplier.payment.create")?.payload).toMatchObject({ supplier_id: "real" });
+    expect(ops.find((o) => o.kind === "po.create")?.payload).toMatchObject({ supplier_id: "real" });
+  });
+});

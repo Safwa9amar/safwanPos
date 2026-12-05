@@ -20,6 +20,7 @@ import type {
   LocalStaff,
   OutboxOp,
 } from "@/lib/offline/types";
+import type { LocalDirectPurchase, LocalPurchaseOrder, LocalSupplier, LocalSupplierCredit, LocalSupplierPayment } from "@/lib/offline/supplier-types";
 
 /** Meta flag: the next successful sync round downloads everything again, then swaps it in (like a server `resync`). */
 export const NEEDS_RESYNC = "needsResync";
@@ -57,6 +58,12 @@ export class PosLocalDb extends Dexie {
   product_costs!: Table<LocalProductCost, string>;
   stock_batches!: Table<LocalBatch, string>;
   stock_movements!: Table<LocalMovement, string>;
+  /** Stage 3B: suppliers, what the shop paid them, their credit adjustments (read only here), purchase orders and direct purchases. */
+  suppliers!: Table<LocalSupplier, string>;
+  supplier_payments!: Table<LocalSupplierPayment, string>;
+  supplier_credits!: Table<LocalSupplierCredit, string>;
+  purchase_orders!: Table<LocalPurchaseOrder, string>;
+  direct_purchases!: Table<LocalDirectPurchase, string>;
 
   constructor(readonly storeId: string) {
     super(`blink-pos:${storeId}`);
@@ -102,6 +109,17 @@ export class PosLocalDb extends Dexie {
       .stores({
         customers: "id, email",
         sales: "id, saleDate, customerId",
+      })
+      .upgrade((tx) => tx.table("meta").put({ key: NEEDS_RESYNC, value: true }));
+
+    // Stage 3B: suppliers and purchases. The new tables start empty, so ask for a full download (as above).
+    this.version(6)
+      .stores({
+        suppliers: "id",
+        supplier_payments: "id, supplier_id",
+        supplier_credits: "id, supplier_id",
+        purchase_orders: "id, supplier_id",
+        direct_purchases: "id",
       })
       .upgrade((tx) => tx.table("meta").put({ key: NEEDS_RESYNC, value: true }));
   }

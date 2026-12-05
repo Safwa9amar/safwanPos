@@ -1,6 +1,6 @@
 import { NEEDS_RESYNC, type PosLocalDb } from "@/lib/offline/db";
 import { applyPlan, type TableState } from "@/lib/offline/op-undo";
-import { productFieldKind, sameValue } from "@/lib/offline/same-value";
+import { fieldKind, sameValue } from "@/lib/offline/same-value";
 import type { LocalSale, OutboxOp, UndoPlan } from "@/lib/offline/types";
 import { roundMoney } from "@/lib/money";
 
@@ -24,6 +24,12 @@ export interface Touched {
   /** Stage 3A: the product categories and the owner / manager cost rows. */
   categories?: TouchedSet;
   product_costs?: TouchedSet;
+  /** Stage 3B. */
+  suppliers?: TouchedSet;
+  supplier_payments?: TouchedSet;
+  supplier_credits?: TouchedSet;
+  purchase_orders?: TouchedSet;
+  direct_purchases?: TouchedSet;
 }
 export const EVERYTHING: Touched = {
   products: "all",
@@ -35,9 +41,14 @@ export const EVERYTHING: Touched = {
   incomeCategories: "all",
   categories: "all",
   product_costs: "all",
+  suppliers: "all",
+  supplier_payments: "all",
+  supplier_credits: "all",
+  purchase_orders: "all",
+  direct_purchases: "all",
 };
 /** The tables a pull tracks for `reapplyPending`. */
-export const TOUCH_TABLES = ["products", "customers", "customerPayments", "expenses", "income", "expenseCategories", "incomeCategories", "categories", "product_costs"] as const;
+export const TOUCH_TABLES = ["products", "customers", "customerPayments", "expenses", "income", "expenseCategories", "incomeCategories", "categories", "product_costs", "suppliers", "supplier_payments", "supplier_credits", "purchase_orders", "direct_purchases"] as const;
 export type TouchTable = (typeof TOUCH_TABLES)[number];
 
 /** `only` undefined = "no filter" (a write on this till): everything counts as touched. */
@@ -160,12 +171,15 @@ export async function undoRefused(db: PosLocalDb, ops: OutboxOp[]): Promise<void
 export async function undoReviewed(db: PosLocalDb, ops: OutboxOp[]): Promise<void> {
   // A product edit that clashed: the server kept its own value for those fields (and may not have touched the row,
   // so no pull would bring it). Ask for a full download on the next round (the copy stays readable meanwhile).
-  if (ops.some((o) => o.kind === "product.update")) await db.meta.put({ key: NEEDS_RESYNC, value: true });
+  if (ops.some((o) => o.kind === "product.update" || o.kind === "supplier.update")) await db.meta.put({ key: NEEDS_RESYNC, value: true });
   const resultOf = (o: OutboxOp) => (o.result ?? null) as { deleted?: boolean; already_gone?: boolean; payment_id?: string | null } | null;
   const skipped = ops.filter((o) => o.kind.endsWith(".delete") && isMoneyKind(o.kind) && resultOf(o)?.deleted === false && !resultOf(o)?.already_gone);
   // A write-off with nothing to forgive: the server recorded no payment, so the one made here must go (and its amount comes back).
   const ghosts = ops.filter((o) => o.kind === "customer.writeoff" && resultOf(o) && resultOf(o)?.payment_id == null);
+  // A payment edit the server held whole (its row had changed): nothing of the edit was applied, so take it off this PC.
+  const held = ops.filter((o) => o.kind === "supplier.payment.update");
   await db.transaction("rw", db.tables, async () => {
+    for (const op of [...held].sort((a, b) => b.seq - a.seq)) await undoCatalogOp(db, op);
     for (const op of [...skipped, ...ghosts].sort((a, b) => b.seq - a.seq)) await undoMoneyOp(db, op);
     // The server has settled these: their saved effect is no longer needed.
     if (ops.length) await db.meta.bulkDelete(ops.map((o) => fxKey(o.opId)));
@@ -348,12 +362,18 @@ export async function undoMoneyOp(db: PosLocalDb, op: MoneyOp): Promise<void> {
 // (a dependent refused with `depends_on_rejected` arrives here too, like its root). The plans are run by
 // `applyPlan` (op-undo.ts): the rows they touch are read into memory, the plan is applied, the changes are written back.
 
-const CATALOG_KINDS = new Set(["product.create", "product.update", "product.delete", "category.save", "category.delete", "stock.adjust"]);
+
+/** Products, categories and stock (3A) and suppliers and purchases (3B): one mechanism (an effect saved with `saveFx`, an undo plan on the operation). */
+const CATALOG_KINDS = new Set([
+  "product.create", "product.update", "product.delete", "category.save", "category.delete", "stock.adjust",
+  "supplier.create", "supplier.update", "supplier.delete", "supplier.payment.create", "supplier.payment.update", "supplier.payment.delete",
+  "po.create", "po.receive", "po.delete", "directPurchase.create", "directPurchase.delete",
+]);
 export const isCatalogKind = (kind: string): boolean => CATALOG_KINDS.has(kind);
 
-const PLAN_TABLES = ["products", "product_costs", "categories", "stock_batches", "stock_movements"] as const;
+const PLAN_TABLES = ["products", "product_costs", "categories", "stock_batches", "stock_movements", "suppliers", "supplier_payments", "supplier_credits", "purchase_orders", "direct_purchases"] as const;
 type PlanTable = (typeof PLAN_TABLES)[number];
-const touchTableOf = (t: string): TouchTable | null => (t === "products" || t === "product_costs" || t === "categories" ? t : null);
+const touchTableOf = (t: string): TouchTable | null => ((TOUCH_TABLES as readonly string[]).includes(t) ? (t as TouchTable) : null);
 
 /** The rows a plan names, as an in-memory picture. */
 async function loadPlanState(db: PosLocalDb, plan: UndoPlan): Promise<TableState> {
@@ -363,6 +383,7 @@ async function loadPlanState(db: PosLocalDb, plan: UndoPlan): Promise<TableState
   for (const p of plan.puts ?? []) add(p.table, String(p.row.id));
   for (const p of plan.patches ?? []) add(p.table, p.id);
   for (const s of plan.stock ?? []) add("products", s.productId);
+  for (const b of plan.balances ?? []) add(b.table, b.id);
   const state: TableState = {};
   for (const [t, ids] of want) {
     const table = (db as unknown as Record<string, AnyTable | undefined>)[t];
@@ -390,9 +411,16 @@ async function runPlan(db: PosLocalDb, plan: UndoPlan, only?: Touched): Promise<
   const before = await loadPlanState(db, plan);
   const filtered: UndoPlan = {
     deletes: (plan.deletes ?? []).filter((d) => keep(d.table, d.id)),
-    puts: (plan.puts ?? []).filter((p) => !only || !before[p.table]?.[String(p.row.id)]),
+    // After a pull a row is put back when it is missing, or when the pull just overwrote it with the server's older copy.
+    puts: (plan.puts ?? []).filter((p) => {
+      if (!only) return true;
+      const id = String(p.row.id);
+      if (!before[p.table]?.[id]) return true;
+      return keep(p.table, id) && touchTableOf(p.table) !== null && !["products", "product_costs", "categories"].includes(p.table);
+    }),
     patches: (plan.patches ?? []).filter((p) => keep(p.table, p.id)),
     stock: (plan.stock ?? []).filter((s) => keep("products", s.productId)),
+    balances: (plan.balances ?? []).filter((b) => keep(b.table, b.id)),
   };
   const { state } = applyPlan(before, filtered);
   for (const [t, rows] of Object.entries(state)) {
@@ -428,7 +456,7 @@ export async function undoCatalogOp(db: PosLocalDb, op: Pick<OutboxOp, "opId" | 
         const mine = wrote.get(`${p.table}/${p.id}`);
         if (!mine) return p;
         const row = ((await (db as unknown as Record<string, AnyTable | undefined>)[p.table]?.get(p.id)) ?? {}) as Dict;
-        return { ...p, fields: Object.fromEntries(Object.entries(p.fields).filter(([f]) => !(f in mine) || sameValue(row[f], mine[f], productFieldKind(f)))) };
+        return { ...p, fields: Object.fromEntries(Object.entries(p.fields).filter(([f]) => !(f in mine) || sameValue(row[f], mine[f], fieldKind(f)))) };
       })
     ),
   };

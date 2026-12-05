@@ -6,6 +6,7 @@ import { useEffect, useRef } from "react";
 import { useTranslation } from "@/hooks/use-translation";
 import type { LibraryHit, PurchaseProduct, PurchaseSource, UsualProduct } from "@/lib/blink/types/purchase-order";
 import { cn } from "@/lib/utils";
+import { NeedsInternetNote } from "@/components/offline/needs-internet-note";
 import { PoLibraryCard } from "./po-library-card";
 import { PoLibraryRow, PoProductRow } from "./po-result-row";
 import type { PoNotice } from "./use-po-scan";
@@ -32,6 +33,7 @@ export function PoFinder({
   selected,
   loading,
   failed,
+  libraryOffline = false,
   notice,
   onDismissNotice,
   libraryBusy,
@@ -57,6 +59,8 @@ export function PoFinder({
   selected: number;
   loading: boolean;
   failed: boolean;
+  /** The Library tab is selected without internet. */
+  libraryOffline?: boolean;
   notice: PoNotice | null;
   onDismissNotice: () => void;
   libraryBusy: boolean;
@@ -161,6 +165,8 @@ export function PoFinder({
           </button>
         ))}
       </div>
+
+      {libraryOffline && <NeedsInternetNote messageKey="sync.needsInternet" />}
 
       {showSuggestions && hasSupplier && (
         <div className="space-y-3">

@@ -65,19 +65,6 @@ export async function searchPurchaseProducts(
   }
 }
 
-export async function getUsualProducts(supplierId: string, limit = 30): Promise<{ products?: UsualProduct[]; error?: string }> {
-  const session = await getSession();
-  if (!session) return { error: NOT_SIGNED_IN };
-  try {
-    const res = await blinkFetch<{ products: ApiUsualProduct[] }>(`/pos/suppliers/${encodeURIComponent(supplierId)}/usual-products`, {
-      query: { limit },
-    });
-    return { products: res.products.map(toUsualProduct) };
-  } catch (error) {
-    return { error: actionError(error, "Failed to load usual products.") };
-  }
-}
-
 const SaveSchema = z.object({
   supplierId: z.string().min(1),
   expectedDeliveryDate: z.string().optional().nullable(),
@@ -89,41 +76,6 @@ const SaveSchema = z.object({
     .min(1),
 });
 export type SavePurchaseOrderInput = z.input<typeof SaveSchema>;
-
-/** Creates the purchase order; with `receiveNow` the server also receives every line and records the payment, in one transaction. */
-export async function savePurchaseOrder(input: SavePurchaseOrderInput): Promise<{ success?: true; purchaseOrderId?: string; error?: string }> {
-  const session = await getSession();
-  if (!session) return { error: NOT_SIGNED_IN };
-  const parsed = SaveSchema.safeParse(input);
-  if (!parsed.success) return { error: "Invalid purchase order data." };
-  const v = parsed.data;
-  if (v.payment && !v.receiveNow) return { error: "Invalid purchase order data." };
-  if (v.payment?.mode === "partial" && !v.payment.amount) return { error: "Invalid purchase order data." };
-
-  try {
-    const { purchase_order } = await blinkFetch<{ purchase_order: ApiPurchaseOrder }>("/pos/suppliers/purchase-orders", {
-      method: "POST",
-      body: {
-        supplier_id: v.supplierId,
-        expected_delivery_date: v.expectedDeliveryDate ? new Date(v.expectedDeliveryDate).toISOString() : null,
-        notes: v.notes?.trim() ? v.notes.trim() : null,
-        items: v.items.map((i) => ({ product_id: i.productId, quantity: i.quantity, cost_price: roundMoney(i.costPrice) })),
-        ...(v.receiveNow && {
-          receive_now: true,
-          payment: v.payment
-            ? { mode: v.payment.mode, ...(v.payment.mode === "partial" && { amount: roundMoney(v.payment.amount ?? 0) }) }
-            : { mode: "credit" },
-        }),
-      },
-    });
-    revalidatePath(`/suppliers/${v.supplierId}`);
-    revalidatePath("/suppliers", "layout");
-    if (v.receiveNow) revalidatePath("/inventory");
-    return { success: true, purchaseOrderId: toPurchaseOrder(purchase_order).id };
-  } catch (error) {
-    return { error: actionError(error, "Failed to create purchase order.") };
-  }
-}
 
 /** Shapes a freshly created store product as a purchase product (nothing bought yet). */
 function fromStoreProduct(p: ApiProduct): PurchaseProduct {
@@ -175,44 +127,3 @@ export async function addLibraryForOrder(input: {
   }
 }
 
-const QuickSchema = z.object({
-  name: z.string().trim().min(1),
-  barcode: z.string().trim().min(1),
-  cost: z.number().min(0),
-  price: z.number().min(0),
-  unit: z.string().min(1).default("each"),
-});
-
-/** Quick-create sheet: a minimal store product (stock 0) from a scanned unknown barcode (owner/manager). */
-export async function quickCreateForOrder(input: z.input<typeof QuickSchema>): Promise<{ product?: PurchaseProduct; error?: string; code?: string }> {
-  const session = await getSession();
-  if (!session) return { error: NOT_SIGNED_IN };
-  const parsed = QuickSchema.safeParse(input);
-  if (!parsed.success) return { error: "Invalid product data." };
-  const v = parsed.data;
-  try {
-    await requirePosRole("owner", "manager");
-    const { product } = await blinkFetch<{ product: ApiProduct }>("/pos/catalog/products", {
-      method: "POST",
-      body: {
-        title: v.name,
-        barcodes: [v.barcode],
-        pos_price: roundMoney(v.price),
-        cost_price: v.cost > 0 ? roundMoney(v.cost) : null,
-        stock: 0,
-        min_stock: 0,
-        category: "",
-        sale_unit: v.unit.toLowerCase(),
-        image: "",
-      },
-    });
-    revalidatePath("/inventory");
-    revalidatePath("/pos");
-    return { product: fromStoreProduct(product) };
-  } catch (error) {
-    if (error instanceof AuthError) return { error: error.message, code: "forbidden" };
-    const api = asApiError(error);
-    if (api) return { error: api.message, code: api.code };
-    return { error: catalogError(error, "Could not create the product.") };
-  }
-}
