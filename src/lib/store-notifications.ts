@@ -37,6 +37,8 @@ export function notificationTarget(n: Pick<ApiNotification, "type" | "payload">)
     if (kind === "low_stock" || kind.startsWith("product_") || kind === "pricing_flagged" || kind === "price_accepted") {
       return { href: "/inventory" };
     }
+    if (kind === "pos_offline") return { href: "/settings/sync" };
+    if (kind === "pos_sync_review") return { href: "/settings/sync/review" };
     if (kind.startsWith("pack_")) return { href: "/packs" };
     if (kind.startsWith("store_")) return { href: "/store" };
     if (kind === "dues_reminder") return { app: true };

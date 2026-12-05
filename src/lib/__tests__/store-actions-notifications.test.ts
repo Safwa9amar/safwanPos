@@ -22,6 +22,11 @@ describe("notificationTarget", () => {
     expect(notificationTarget(n("alert", "dues_reminder"))).toEqual({ app: true });
   });
 
+  it("opens the sync pages for till offline and review notifications", () => {
+    expect(notificationTarget(n("alert", "pos_offline"))).toEqual({ href: "/settings/sync" });
+    expect(notificationTarget(n("alert", "pos_sync_review"))).toEqual({ href: "/settings/sync/review" });
+  });
+
   it("falls back to the type", () => {
     expect(notificationTarget(n("order"))).toEqual({ href: "/orders" });
     expect(notificationTarget(n("improvement"))).toEqual({ href: "/strategy" });

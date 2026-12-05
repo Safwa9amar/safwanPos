@@ -34,6 +34,20 @@ describe("notificationVariant", () => {
   });
 });
 
+describe("till offline notifications", () => {
+  it("open the sync centre or the review list, for any role, straight from the list", () => {
+    for (const event of ["warned", "last_warning", "blocked", "synced"]) {
+      const note = n("alert", { kind: "pos_offline", event });
+      expect(notificationVariant(note)).toBe("pos_offline");
+      expect(notificationCta(note, false)?.href).toBe("/settings/sync");
+      expect(notificationDirectHref(note, false)).toBe("/settings/sync");
+    }
+    const review = n("alert", { kind: "pos_sync_review", event: "review" });
+    expect(notificationCta(review, false)?.href).toBe("/settings/sync/review");
+    expect(notificationDirectHref(review, true)).toBe("/settings/sync/review");
+  });
+});
+
 describe("notificationCta (where the main button leads in the POS)", () => {
   it("opens the product's pricing for a flagged price, else the pricing list", () => {
     expect(notificationCta(n("alert", { kind: "pricing_flagged", product_id: "p1" }), true)?.href).toBe("/pricing/p1");
