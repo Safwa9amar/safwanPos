@@ -201,25 +201,52 @@ export function buildPurchaseOrderReceive(i: {
   const known = new Set(po.items.map((it) => it.id));
   if ([...wanted.keys()].some((id) => !known.has(id))) return fail("item_not_found");
 
-  let charge = 0;
+  // The payload names lines by PRODUCT, and the server (`pos_po_receive_offline`) spreads each line over that product's
+  // order items, earliest first (created_at, id), each capped at what is still open on it. Do exactly the same here, so
+  // the supplier balance and the line quantities on this till equal the server's, even with one product on several lines.
   const lines: PoReceivePayload["lines"] = [];
-  const stock: { productId: string; delta: number }[] = [];
+  for (const it of po.items) {
+    const w = wanted.get(it.id);
+    if (!w) continue;
+    if (!it.product_id) return fail("item_not_found");
+    lines.push({ product_id: it.product_id, received_now: w.qty, ...(w.expiry ? { expiry_date: w.expiry } : {}) });
+  }
+  const alloc = new Map<string, number>();
+  for (const line of lines) {
+    let need = round3(line.received_now);
+    if (need <= 0) continue;
+    let seen = false;
+    let title = "";
+    for (const it of po.items) {
+      if (it.product_id !== line.product_id) continue;
+      seen = true;
+      title = it.product_title;
+      const room = round3(it.quantity - it.received_quantity - (alloc.get(it.id) ?? 0));
+      if (room <= 0) continue;
+      const take = Math.min(need, room);
+      alloc.set(it.id, round3((alloc.get(it.id) ?? 0) + take));
+      need = round3(need - take);
+      if (need <= 0) break;
+    }
+    if (!seen) return fail("item_not_found");
+    if (need > 0) return fail("over_receive", title);
+  }
+  let charge = 0;
+  const stockBy = new Map<string, number>();
   const costLines: { product_id: string; cost_price: number }[] = [];
   const items: LocalPurchaseOrder["items"] = [];
   for (const it of po.items) {
-    const w = wanted.get(it.id);
-    if (!w) {
+    const take = alloc.get(it.id);
+    if (!take || !it.product_id) {
       items.push(it);
       continue;
     }
-    if (!it.product_id) return fail("item_not_found");
-    if (it.received_quantity + w.qty > it.quantity + 0.0005) return fail("over_receive", it.product_title);
-    charge += roundMoney(it.cost_price * w.qty);
-    lines.push({ product_id: it.product_id, received_now: w.qty, ...(w.expiry ? { expiry_date: w.expiry } : {}) });
-    stock.push({ productId: it.product_id, delta: w.qty });
+    charge += roundMoney(it.cost_price * take);
+    stockBy.set(it.product_id, round3((stockBy.get(it.product_id) ?? 0) + take));
     costLines.push({ product_id: it.product_id, cost_price: Number(it.cost_price) });
-    items.push({ ...it, received_quantity: round3(it.received_quantity + w.qty) });
+    items.push({ ...it, received_quantity: round3(it.received_quantity + take) });
   }
+  const stock = [...stockBy].map(([productId, delta]) => ({ productId, delta }));
   charge = roundMoney(charge);
   const status = items.every((x) => x.received_quantity >= x.quantity) ? "completed" : "partially_received";
   const cp = costPatches(i.costs, costLines);

@@ -114,6 +114,28 @@ describe("purchase order receive", () => {
     return { po: s.purchase_orders[u(1)] as unknown as LocalPurchaseOrder, s };
   };
   const lineFor = (po: LocalPurchaseOrder) => po.items[0].id;
+  it("spreads one product over its several lines earliest first, exactly like the server, so the balance matches", () => {
+    const po: LocalPurchaseOrder = {
+      id: u(1), supplier_id: supplier.id, status: "pending", total_cost: 150, expected_delivery_date: null, notes: null, created_at: "c", updated_at: "u",
+      items: [
+        { id: u(11), product_id: milk.id, product_title: "Milk", quantity: 5, received_quantity: 0, cost_price: 10 },
+        { id: u(12), product_id: milk.id, product_title: "Milk", quantity: 5, received_quantity: 0, cost_price: 20 },
+      ],
+    } as unknown as LocalPurchaseOrder;
+    // The cashier ticks 3 on the SECOND line: the server gives them to the first (10 each).
+    const a = buildPurchaseOrderReceive({ po, supplier, lines: [{ itemId: u(12), receivedNow: 3 }], costs: [] });
+    if (!a.success) throw new Error("expected success");
+    expect(a.effect.balances).toEqual([{ table: "suppliers", id: supplier.id, delta: 30 }]);
+    expect((a.effect.puts![0].row as unknown as LocalPurchaseOrder).items.map((x) => x.received_quantity)).toEqual([3, 0]);
+    // 7 on the second line: 5 fill the first (50), 2 go to the second (40).
+    const b = buildPurchaseOrderReceive({ po, supplier, lines: [{ itemId: u(12), receivedNow: 7 }], costs: [] });
+    if (!b.success) throw new Error("expected success");
+    expect(b.effect.balances).toEqual([{ table: "suppliers", id: supplier.id, delta: 90 }]);
+    expect(b.effect.stock).toEqual([{ productId: milk.id, delta: 7 }]);
+    // More than both lines hold is refused, as the server does.
+    const c = buildPurchaseOrderReceive({ po, supplier, lines: [{ itemId: u(12), receivedNow: 11 }], costs: [] });
+    expect(c.success).toBe(false);
+  });
   it("names lines by product, charges what arrived, updates status and last cost", () => {
     const { po, s } = pending();
     const r = buildPurchaseOrderReceive({ po, supplier, lines: [{ itemId: lineFor(po), receivedNow: 4, expiryDate: "2026-12-30" }], costs: [cost] });
