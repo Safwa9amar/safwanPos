@@ -44,6 +44,12 @@ describe("recordSale", () => {
     expect((await db.customers.get("c1"))?.balance).toBe(300);
   });
 
+  it("keeps what a cancel would have to undo", async () => {
+    const customer = { id: "c1", name: "Karim", phone: null, balance: 100, creditLimit: null } as never;
+    const { sale } = await recordSale(db, input({ paymentType: "CREDIT", customer, amountPaid: 20 }));
+    expect(await db.sales.get(sale.id)).toMatchObject({ stockChanges: [{ productId: "p1", delta: -2 }], debt: 200, cancellation: null });
+  });
+
   it("records who was at the till", async () => {
     await recordSale(db, input({ cashier: { id: "staff-a", name: "Amine" } }));
     expect((await pendingOps(db))[0].staffId).toBe("staff-a");

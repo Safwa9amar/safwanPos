@@ -117,5 +117,9 @@ export interface LocalCustomer {
   updated_at: string;
 }
 export type LocalPack = ApiSellablePack;
-/** A sale made on this till, as the receipt shows it. `id` is also its operation id in the outbox. */
-export type LocalSale = Sale;
+/** A sale made on this till, as the receipt shows it, plus what a cancel must undo. `id` is also its operation id. */
+export type LocalSale = Sale & {
+  stockChanges: { productId: string; delta: number }[];
+  debt: number;
+  cancellation: { at: Date; reason: string; note: string | null; byName: string } | null;
+};

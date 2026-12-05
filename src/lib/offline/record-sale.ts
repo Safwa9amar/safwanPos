@@ -40,7 +40,7 @@ export async function recordSale(db: PosLocalDb, input: RecordSaleInput): Promis
       { kind: "sale.create", payload: built.payload, opId: built.sale.id, staffId: input.cashier.id },
       () => built.sale.saleDate
     );
-    await db.sales.put(built.sale);
+    await db.sales.put({ ...built.sale, stockChanges: built.stockChanges, debt: built.debt, cancellation: null });
     for (const change of built.stockChanges) {
       const p = await db.products.get(change.productId);
       if (p) await db.products.update(p.id, { stock: Math.round((p.stock + change.delta + Number.EPSILON) * 1000) / 1000 });
