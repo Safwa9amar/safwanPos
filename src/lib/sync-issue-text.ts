@@ -1,9 +1,18 @@
+import { formatLineVars, moneyIssueText, type KeepMine, type LineVars } from "@/lib/offline/money-issue-text";
+
+export { formatLineVars };
+export type { KeepMine, LineVars };
+
 /** What a review item says, as translation keys + values (the component formats money and translates). */
 export interface IssueText {
   key: string;
   receiptNo: string | null;
   saleId: string | null;
-  lines: { key: string; vars: Record<string, string | number> }[];
+  /** A page to open for this item (a customer, an expense…), when there is one. */
+  href: string | null;
+  /** For an edit that clashed: the values "Keep mine" re-sends. */
+  keepMine: KeepMine | null;
+  lines: { key: string; vars: LineVars }[];
 }
 
 const KNOWN = new Set(["price_differs", "product_deleted", "credit_limit_passed", "customer_missing", "receipt_renumbered", "late_offline", "operation_refused"]);
@@ -11,6 +20,9 @@ const num = (v: unknown) => (typeof v === "number" ? v : Number(v ?? 0));
 const str = (v: unknown) => (typeof v === "string" ? v : "");
 
 export function issueText(issue: { kind: string; details: Record<string, unknown> }): IssueText {
+  // The daily-money kinds (and refused customer / finance operations) have their own wording.
+  const money = moneyIssueText(issue);
+  if (money) return money;
   const d = issue.details ?? {};
   const rows = Array.isArray(d.lines) ? (d.lines as Record<string, unknown>[]) : [];
   let lines: IssueText["lines"] = [];
@@ -32,6 +44,8 @@ export function issueText(issue: { kind: string; details: Record<string, unknown
     key: `sync.review.kind.${KNOWN.has(issue.kind) ? issue.kind : "unknown"}`,
     receiptNo: str(d.receipt_no) || null,
     saleId: str(d.sale_id) || null,
+    href: null,
+    keepMine: null,
     lines,
   };
 }

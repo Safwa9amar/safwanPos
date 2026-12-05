@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import { issueText } from "@/lib/sync-issue-text";
+import { formatLineVars, issueText } from "@/lib/sync-issue-text";
 
 describe("issueText", () => {
   it("turns a price difference into one sentence per line", () => {
     const t = issueText({ kind: "price_differs", details: { receipt_no: "2-000481", sale_id: "s1", lines: [{ title: "Milk", charged: 100, catalog: 110, quantity: 2 }] } });
-    expect(t).toEqual({ key: "sync.review.kind.price_differs", receiptNo: "2-000481", saleId: "s1", lines: [{ key: "sync.review.line.price", vars: { title: "Milk", charged: 100, catalog: 110, quantity: 2 } }] });
+    expect(t).toEqual({ key: "sync.review.kind.price_differs", receiptNo: "2-000481", saleId: "s1", href: null, keepMine: null, lines: [{ key: "sync.review.line.price", vars: { title: "Milk", charged: 100, catalog: 110, quantity: 2 } }] });
   });
   it("covers every kind the server sends, and an unknown one", () => {
     expect(issueText({ kind: "product_deleted", details: { lines: [{ title: "Old sweet", quantity: 1, price: 50 }] } }).lines[0].key).toBe("sync.review.line.deleted");
@@ -17,5 +17,24 @@ describe("issueText", () => {
     expect(issueText({ kind: "operation_refused", details: { op_kind: "sale.cancel" } }).lines[0].key).toBe("sync.review.line.refused_cancel");
     expect(issueText({ kind: "operation_refused", details: { op_kind: "x" } }).lines[0].key).toBe("sync.review.line.refused_other");
     expect(issueText({ kind: "something_new", details: {} })).toMatchObject({ key: "sync.review.kind.unknown", lines: [] });
+  });
+});
+
+describe("issueText — daily money (delegated)", () => {
+  it("an edit that clashed shows both values and offers Keep mine", () => {
+    const t = issueText({ kind: "edit_conflict", details: { entity: "customer", id: "c1", label: "Karim", fields: [{ field: "name", mine: "Karim B", theirs: "Karim Benali", base: "Karim" }] } });
+    expect(t.key).toBe("sync.review.kind.edit_conflict");
+    expect(t.href).toBe("/customers/c1");
+    expect(t.keepMine).toEqual({ entity: "customer", id: "c1", fields: [{ field: "name", mine: "Karim B", theirs: "Karim Benali" }] });
+  });
+  it("a refused payment says what was lost; a refused sale keeps the sales wording", () => {
+    expect(issueText({ kind: "operation_refused", details: { op_kind: "customer.payment", code: "customer_not_found", amount: 60, name: "Karim", customer_id: "c1" } }).lines[0].key).toBe("sync.review.line.rejected_for");
+    expect(issueText({ kind: "operation_refused", details: { op_kind: "sale.create", code: "x", error: "y" } }).lines[0].key).toBe("sync.review.line.refused_sale");
+  });
+  it("covers the information kinds", () => {
+    expect(issueText({ kind: "customer_merged", details: { customer_id: "c1", name: "Karim" } }).lines[0]).toEqual({ key: "sync.review.line.merged", vars: { name: "Karim" } });
+  });
+  it("formatLineVars is re-exported", () => {
+    expect(formatLineVars({ amount: 5 }, { money: (n) => `${n} DA`, date: (i) => i, t: (k) => k })).toEqual({ amount: "5 DA" });
   });
 });

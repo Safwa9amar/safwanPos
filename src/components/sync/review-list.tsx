@@ -7,13 +7,12 @@ import { Check, ExternalLink } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 import { resolveReviewItem, type ReviewItem } from "@/app/settings/sync/review/actions";
+import { KeepMineButton } from "@/components/sync/keep-mine-button";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { useCurrency } from "@/hooks/use-currency";
 import { useToast } from "@/hooks/use-toast";
-import { issueText } from "@/lib/sync-issue-text";
-
-const MONEY_VARS = new Set(["charged", "catalog", "price", "debt", "balance", "limit"]);
+import { formatLineVars, issueText } from "@/lib/sync-issue-text";
 
 export function ReviewList({ initialItems }: { initialItems: ReviewItem[] }) {
   const { t, i18n } = useTranslation();
@@ -60,7 +59,7 @@ export function ReviewList({ initialItems }: { initialItems: ReviewItem[] }) {
                 {text.lines.map((line, i) => (
                   <li key={i}>
                     <bdi>
-                      {t(line.key, Object.fromEntries(Object.entries(line.vars).map(([k, v]) => [k, MONEY_VARS.has(k) && typeof v === "number" ? formatCurrency(v) : v])))}
+                      {t(line.key, formatLineVars(line.vars, { money: formatCurrency, date: (iso) => new Date(iso).toLocaleDateString(i18n.language), t }))}
                     </bdi>
                   </li>
                 ))}
@@ -69,15 +68,24 @@ export function ReviewList({ initialItems }: { initialItems: ReviewItem[] }) {
                 {[item.tillName, item.staffName ?? t("sync.review.owner"), when(item.occurredAt)].filter(Boolean).join(" · ")}
               </p>
               <div className="flex flex-wrap gap-2">
+                {text.keepMine && <KeepMineButton keep={text.keepMine} onDone={() => check(item.id)} />}
                 <Button size="sm" disabled={pending} onClick={() => check(item.id)}>
                   <Check className="h-4 w-4" aria-hidden />
-                  {t("sync.review.checked")}
+                  {t(text.keepMine ? "sync.review.keepTheirs" : "sync.review.checked")}
                 </Button>
                 {text.saleId && (
                   <Button size="sm" variant="outline" asChild>
                     <Link href={`/reports/history?sale=${text.saleId}`}>
                       <ExternalLink className="h-4 w-4" aria-hidden />
                       {t("sync.review.openSale")}
+                    </Link>
+                  </Button>
+                )}
+                {text.href && (
+                  <Button size="sm" variant="outline" asChild>
+                    <Link href={text.href}>
+                      <ExternalLink className="h-4 w-4" aria-hidden />
+                      {t("sync.review.open")}
                     </Link>
                   </Button>
                 )}

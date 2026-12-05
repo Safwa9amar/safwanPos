@@ -48,13 +48,24 @@ describe("issueText — daily money", () => {
     expect(moneyIssueText({ kind: "customer_same_phone", details: { customer_id: "c2", name: "Karim senior", other_name: "Karim" } }).lines[0]).toEqual({ key: "sync.review.line.same_phone", vars: { name: "Karim senior", other: "Karim" } });
     expect(moneyIssueText({ kind: "category_merged", details: { name: "Rent" } }).lines[0]).toEqual({ key: "sync.review.line.category_merged", vars: { name: "Rent" } });
   });
-  it("a refused operation says what was lost", () => {
-    expect(moneyIssueText({ kind: "op_rejected", details: { op_kind: "customer.payment", reason: "customer_not_found", amount: 60, customer_id: "c1" } }).lines).toEqual([
-      { key: "sync.review.line.rejected_amount", vars: { what: "sync.review.op.payment", reason: "sync.review.reason.customer_not_found", amount: 60 } },
+  it("a refused operation says what was lost (the server's operation_refused kind)", () => {
+    expect(moneyIssueText({ kind: "operation_refused", details: { op_kind: "customer.payment", code: "customer_not_found", error: "x", amount: 60, customer_id: "c1" } })).toMatchObject({
+      key: "sync.review.kind.operation_refused",
+      href: "/customers/c1",
+      lines: [{ key: "sync.review.line.rejected_amount", vars: { what: "sync.review.op.payment", reason: "sync.review.reason.customer_not_found", amount: 60 } }],
+    });
+    expect(moneyIssueText({ kind: "operation_refused", details: { op_kind: "customer.writeoff", code: "pos_role_denied", amount: 20, name: "Karim", customer_id: "c1" } }).lines).toEqual([
+      { key: "sync.review.line.rejected_for", vars: { what: "sync.review.op.writeoff", reason: "sync.review.reason.pos_role_denied", name: "Karim", amount: 20 } },
     ]);
-    expect(moneyIssueText({ kind: "op_rejected", details: { op_kind: "expense.update", reason: "weird" } }).lines).toEqual([
+    expect(moneyIssueText({ kind: "operation_refused", details: { op_kind: "expense.create", code: "category_not_found", amount: 12, text: "Lamp" } }).lines).toEqual([
+      { key: "sync.review.line.rejected_item", vars: { what: "sync.review.op.expense", reason: "sync.review.reason.category_not_found", text: "Lamp", amount: 12 } },
+    ]);
+    expect(moneyIssueText({ kind: "operation_refused", details: { op_kind: "expense.update", code: "weird" } }).lines).toEqual([
       { key: "sync.review.line.rejected", vars: { what: "sync.review.op.expense", reason: "sync.review.reason.other" } },
     ]);
+  });
+  it("leaves a refused sale to the sales wording", () => {
+    expect(rawText({ kind: "operation_refused", details: { op_kind: "sale.create" } })).toBeNull();
   });
 });
 

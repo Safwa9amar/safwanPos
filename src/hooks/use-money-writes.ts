@@ -7,6 +7,7 @@ import { useSync } from "@/context/sync-context";
 import { useTranslation } from "@/hooks/use-translation";
 import * as customer from "@/lib/offline/customer-writes";
 import * as finance from "@/lib/offline/finance-writes";
+import { keepMine } from "@/lib/offline/keep-mine";
 import type { Translate, WriteCtx } from "@/lib/offline/write-ctx";
 
 type Values = Record<string, unknown>;
@@ -40,6 +41,7 @@ export function useMoneyWrites() {
       writeOffDebt: run(customer.writeOffDebt),
       voidPayment: run(customer.voidPayment),
       markCustomerReminded: run(customer.markCustomerReminded),
+      keepMine: run(keepMine),
       upsertExpense: run((ctx, values: Values) => finance.upsertEntry(ctx, "expense", values)),
       deleteExpense: run((ctx, id: string) => finance.deleteEntry(ctx, "expense", id)),
       upsertExpenseCategory: run((ctx, values: Values) => finance.upsertCategory(ctx, "expense", values)),

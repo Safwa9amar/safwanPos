@@ -25,7 +25,7 @@ export interface MoneyIssueText {
 /** The kinds the server raises for the daily-money operations. */
 export const MONEY_ISSUE_KINDS = new Set([
   "edit_conflict", "delete_skipped", "balance_negative", "writeoff_clamped", "writeoff_not_needed",
-  "customer_merged", "customer_same_phone", "category_merged", "op_rejected",
+  "customer_merged", "customer_same_phone", "category_merged", "operation_refused",
 ]);
 
 const num = (v: unknown) => (typeof v === "number" ? v : Number(v ?? 0));
@@ -35,7 +35,7 @@ const rec = (v: unknown): Record<string, unknown> => (v && typeof v === "object"
 const MONEY_FIELDS = new Set(["amount", "credit_limit"]);
 const DATE_FIELDS = new Set(["expense_date", "entry_date"]);
 const BLOCKED = new Set(["email_taken", "name_taken", "category_missing"]);
-const REASONS = new Set(["customer_not_found", "not_found", "category_not_found", "pos_role_denied"]);
+const REASONS = new Set(["customer_not_found", "not_found", "category_not_found", "pos_role_denied", "unrecordable", "id_conflict"]);
 const OP_GROUPS: [RegExp, string][] = [
   [/^customer\.payment\.void$/, "void"],
   [/^customer\.payment$/, "payment"],
@@ -104,12 +104,19 @@ export function moneyIssueText(issue: { kind: string; details: Record<string, un
     lines = [{ key: "sync.review.line.same_phone", vars: { name: str(d.name), other: str(d.other_name) } }];
   } else if (issue.kind === "category_merged") {
     lines = [{ key: "sync.review.line.category_merged", vars: { name: str(d.name) } }];
-  } else if (issue.kind === "op_rejected") {
-    const group = OP_GROUPS.find(([re]) => re.test(str(d.op_kind)))?.[1] ?? "other";
-    const reason = REASONS.has(str(d.reason)) ? str(d.reason) : "other";
+  } else if (issue.kind === "operation_refused") {
+    // The server's one "refused" kind (`details`: op_kind, code, error + what was lost). Sales have their own wording in sync-issue-text.
+    const group = OP_GROUPS.find(([re]) => re.test(str(d.op_kind)))?.[1];
+    if (!group) return null;
+    const code = str(d.code);
+    const reason = REASONS.has(code) ? code : "other";
     const vars: LineVars = { what: `sync.review.op.${group}`, reason: `sync.review.reason.${reason}` };
     href = hrefFor("customer", str(d.customer_id));
-    lines = typeof d.amount === "number" ? [{ key: "sync.review.line.rejected_amount", vars: { ...vars, amount: d.amount } }] : [{ key: "sync.review.line.rejected", vars }];
+    const hasAmount = typeof d.amount === "number";
+    if (hasAmount && str(d.name)) lines = [{ key: "sync.review.line.rejected_for", vars: { ...vars, name: str(d.name), amount: d.amount as number } }];
+    else if (hasAmount && str(d.text)) lines = [{ key: "sync.review.line.rejected_item", vars: { ...vars, text: str(d.text), amount: d.amount as number } }];
+    else if (hasAmount) lines = [{ key: "sync.review.line.rejected_amount", vars: { ...vars, amount: d.amount as number } }];
+    else lines = [{ key: "sync.review.line.rejected", vars }];
   }
 
   return { key: `sync.review.kind.${issue.kind}`, receiptNo: str(d.receipt_no) || null, saleId: str(d.sale_id) || null, href, keepMine, lines };
