@@ -7,6 +7,9 @@ import { PurchasesPageClient } from "@/components/purchases/purchases-page-clien
 import { redirect } from "next/navigation";
 import { getSession } from "@/lib/blink/session";
 
+// The scan dialog (opened from here) runs the invoice read inside a server action (~5-15 s).
+export const maxDuration = 60;
+
 export default async function PurchasesPage() {
   const session = await getSession();
   if (!session) {

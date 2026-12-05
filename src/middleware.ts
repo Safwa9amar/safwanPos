@@ -52,6 +52,8 @@ const protectedRoutes: { path: string; roles: PosRole[] }[] = [
   { path: "/customers", roles: ALL },
   { path: "/debts", roles: ALL },
   { path: "/suppliers", roles: ALL },
+  // Invoice scans change cost prices: owner + manager only (listed before "/purchases").
+  { path: "/purchases/scan", roles: ADMIN },
   { path: "/purchases", roles: ALL },
   { path: "/repairs", roles: ADMIN_REPAIR },
   { path: "/expenses", roles: ADMIN_REPAIR },
@@ -60,7 +62,8 @@ const protectedRoutes: { path: string; roles: PosRole[] }[] = [
   { path: "/zakat", roles: ADMIN },
 ];
 
-const PUBLIC_PATHS = ["/login", "/signup", "/auth/handoff", "/auth/callback"];
+// `/scan/<token>`: the phone page of "send an invoice from your phone" — the link token is its credential.
+const PUBLIC_PATHS = ["/login", "/signup", "/auth/handoff", "/auth/callback", "/scan"];
 /** Refresh when fewer than this many seconds are left on the access token. */
 const REFRESH_WINDOW_S = 10 * 60;
 

@@ -17,6 +17,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "../ui/tabs";
 import { format } from "date-fns";
 import { Badge } from "../ui/badge";
 import { useRouter } from "next/navigation";
+import { ScanInvoiceButton } from "@/components/invoice-scan/scan-invoice-button";
 import Image from "next/image";
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator } from "../ui/dropdown-menu";
 
@@ -116,6 +117,7 @@ export function SupplierDetailPageClient({ initialSupplier, allProducts }: Suppl
                     <FilePlus2 className="me-2 h-4 w-4" />
                     {t('suppliers.createPurchaseOrder')}
                 </Button>
+                <ScanInvoiceButton supplierId={supplier.id} />
                 <DropdownMenu>
                     <DropdownMenuTrigger asChild>
                         <Button variant="outline">

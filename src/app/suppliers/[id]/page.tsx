@@ -6,6 +6,9 @@ import { SupplierDetailPageClient } from "@/components/suppliers/supplier-detail
 import { redirect } from "next/navigation";
 import { getSession } from "@/lib/blink/session";
 
+// The scan dialog (opened from here) runs the invoice read inside a server action (~5-15 s).
+export const maxDuration = 60;
+
 // Next 15 passes route params as a promise.
 export default async function SupplierDetailPage({
   params,

@@ -11,6 +11,7 @@ import { useRouter } from "next/navigation";
 import { DirectPurchaseSheet } from "./direct-purchase-sheet";
 import { PurchasesList } from "./purchases-list";
 import { useCurrency } from "@/hooks/use-currency";
+import { ScanInvoiceButton } from "@/components/invoice-scan/scan-invoice-button";
 
 interface PurchasesPageClientProps {
   initialPurchases: DirectPurchase[];
@@ -58,10 +59,13 @@ export function PurchasesPageClient({ initialPurchases, allProducts }: Purchases
             <CardTitle className="flex items-center gap-2"><PackagePlus /> {t('purchases.title')}</CardTitle>
             <CardDescription>{t('purchases.description')}</CardDescription>
           </div>
-          <Button onClick={() => setIsSheetOpen(true)}>
-            <PlusCircle className="me-2 h-4 w-4" />
-            {t("purchases.log_purchase")}
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <ScanInvoiceButton deepLinkParam="scan" />
+            <Button onClick={() => setIsSheetOpen(true)}>
+              <PlusCircle className="me-2 h-4 w-4" />
+              {t("purchases.log_purchase")}
+            </Button>
+          </div>
         </CardHeader>
         <CardContent>
           <PurchasesList purchases={initialPurchases} />
