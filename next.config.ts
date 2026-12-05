@@ -92,10 +92,10 @@ const nextConfig: NextConfig = {
 
   experimental: {
     serverActions: {
-      // Receipt photos are posted to a Server Action. They are resized to a
+      // Receipt and invoice photos (up to 5 pages) are posted to a Server Action. They are resized to a
       // ~1600px JPEG in the browser first, and `parseImageDataUrl` rejects
       // anything over 3 MB, so this only needs headroom for base64 (+33%).
-      bodySizeLimit: "5mb",
+      bodySizeLimit: "12mb",
     },
   },
 };
