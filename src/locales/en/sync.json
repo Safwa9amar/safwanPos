@@ -73,5 +73,17 @@
     "sync.review.line.refused_other": "A record was refused: {{error}} ({{code}}).",
     "sync.review.load_failed_title": "Could not load the list",
     "sync.review.load_failed_body": "Blink did not answer. Check the internet connection and try again.",
-    "sync.review.retry": "Try again"
+    "sync.review.retry": "Try again",
+    "sync.needsInternet.remind": "Sending a reminder needs an internet connection.",
+    "sync.money.customerNotFound": "Customer not found on this PC.",
+    "sync.money.err.not_found": "This record is no longer on this PC.",
+    "sync.money.err.email_taken": "Another customer already uses this email.",
+    "sync.money.err.has_balance": "Cannot delete a customer with an outstanding balance.",
+    "sync.money.err.has_history": "Cannot delete a customer with existing sales.",
+    "sync.money.err.amount_exceeds_balance": "You cannot write off more than the customer owes ({{balance}}).",
+    "sync.money.err.already_voided": "This entry has already been voided.",
+    "sync.money.err.role_denied": "You are not allowed to do this.",
+    "sync.money.err.category_not_found": "Category not found.",
+    "sync.money.err.category_duplicate": "A category with this name already exists.",
+    "sync.money.err.category_in_use": "Cannot delete a category that is in use."
 }

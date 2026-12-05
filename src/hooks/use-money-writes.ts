@@ -1,0 +1,53 @@
+"use client";
+
+import { useMemo } from "react";
+
+import { useAuth } from "@/context/auth-context";
+import { useSync } from "@/context/sync-context";
+import { useTranslation } from "@/hooks/use-translation";
+import * as customer from "@/lib/offline/customer-writes";
+import * as finance from "@/lib/offline/finance-writes";
+import type { Translate, WriteCtx } from "@/lib/offline/write-ctx";
+
+type Values = Record<string, unknown>;
+
+/**
+ * The write functions of the daily-money screens, same names and result shapes as the old server
+ * actions. Each saves locally, queues the operation, and asks the sync engine to send it now.
+ */
+export function useMoneyWrites() {
+  const { db, syncNow } = useSync();
+  const { user } = useAuth();
+  const { t } = useTranslation();
+  const staffId = user?.staff?.id ?? null;
+  const userName = user?.name ?? "";
+  const role = user?.posRole ?? null;
+
+  return useMemo(() => {
+    const notReady = { error: t("pos.tillNotReady"), message: t("pos.tillNotReady") };
+    const run =
+      <A extends unknown[], R>(fn: (ctx: WriteCtx, ...args: A) => Promise<R>) =>
+      async (...args: A): Promise<R> => {
+        if (!db) return notReady as unknown as R;
+        const out = await fn({ db, staffId, userName, role, t: t as unknown as Translate }, ...args);
+        syncNow();
+        return out;
+      };
+    return {
+      upsertCustomer: run(customer.upsertCustomer),
+      deleteCustomer: run(customer.deleteCustomer),
+      addPayment: run(customer.addPayment),
+      writeOffDebt: run(customer.writeOffDebt),
+      voidPayment: run(customer.voidPayment),
+      markCustomerReminded: run(customer.markCustomerReminded),
+      upsertExpense: run((ctx, values: Values) => finance.upsertEntry(ctx, "expense", values)),
+      deleteExpense: run((ctx, id: string) => finance.deleteEntry(ctx, "expense", id)),
+      upsertExpenseCategory: run((ctx, values: Values) => finance.upsertCategory(ctx, "expense", values)),
+      deleteExpenseCategory: run((ctx, id: string) => finance.deleteCategory(ctx, "expense", id)),
+      upsertIncomeEntry: run((ctx, values: Values) => finance.upsertEntry(ctx, "income", values)),
+      deleteIncomeEntry: run((ctx, id: string) => finance.deleteEntry(ctx, "income", id)),
+      upsertIncomeCategory: run((ctx, values: Values) => finance.upsertCategory(ctx, "income", values)),
+      deleteIncomeCategory: run((ctx, id: string) => finance.deleteCategory(ctx, "income", id)),
+    };
+  }, [db, syncNow, staffId, userName, role, t]);
+}

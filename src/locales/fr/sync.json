@@ -73,5 +73,17 @@
     "sync.review.line.refused_other": "Un enregistrement a été refusé : {{error}} ({{code}}).",
     "sync.review.load_failed_title": "Impossible de charger la liste",
     "sync.review.load_failed_body": "Blink n'a pas répondu. Vérifiez la connexion internet et réessayez.",
-    "sync.review.retry": "Réessayer"
+    "sync.review.retry": "Réessayer",
+    "sync.needsInternet.remind": "L'envoi d'un rappel nécessite une connexion internet.",
+    "sync.money.customerNotFound": "Client introuvable sur ce PC.",
+    "sync.money.err.not_found": "Cet enregistrement n'est plus sur ce PC.",
+    "sync.money.err.email_taken": "Un autre client utilise déjà cet e-mail.",
+    "sync.money.err.has_balance": "Impossible de supprimer un client qui a un solde à payer.",
+    "sync.money.err.has_history": "Impossible de supprimer un client qui a des ventes.",
+    "sync.money.err.amount_exceeds_balance": "Vous ne pouvez pas annuler plus que ce que le client doit ({{balance}}).",
+    "sync.money.err.already_voided": "Cette écriture est déjà annulée.",
+    "sync.money.err.role_denied": "Vous n'avez pas le droit de faire cela.",
+    "sync.money.err.category_not_found": "Catégorie introuvable.",
+    "sync.money.err.category_duplicate": "Une catégorie portant ce nom existe déjà.",
+    "sync.money.err.category_in_use": "Impossible de supprimer une catégorie utilisée."
 }

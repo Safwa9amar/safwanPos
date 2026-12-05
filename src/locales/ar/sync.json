@@ -73,5 +73,17 @@
     "sync.review.line.refused_other": "تم رفض سجل: {{error}} ({{code}}).",
     "sync.review.load_failed_title": "تعذّر تحميل القائمة",
     "sync.review.load_failed_body": "لم يردّ Blink. تحقّق من اتصال الإنترنت وأعد المحاولة.",
-    "sync.review.retry": "إعادة المحاولة"
+    "sync.review.retry": "إعادة المحاولة",
+    "sync.needsInternet.remind": "إرسال تذكير يحتاج إلى اتصال بالانترنيت.",
+    "sync.money.customerNotFound": "الزبون غير موجود على هذا الحاسوب.",
+    "sync.money.err.not_found": "هذا السجل لم يعد موجوداً على هذا الحاسوب.",
+    "sync.money.err.email_taken": "زبون آخر يستعمل هذا البريد الإلكتروني.",
+    "sync.money.err.has_balance": "لا يمكن حذف زبون عليه دين.",
+    "sync.money.err.has_history": "لا يمكن حذف زبون لديه مبيعات.",
+    "sync.money.err.amount_exceeds_balance": "لا يمكنك شطب أكثر مما يدين به الزبون ({{balance}}).",
+    "sync.money.err.already_voided": "تم إلغاء هذا القيد من قبل.",
+    "sync.money.err.role_denied": "غير مسموح لك بهذا الإجراء.",
+    "sync.money.err.category_not_found": "الصنف غير موجود.",
+    "sync.money.err.category_duplicate": "يوجد صنف بهذا الاسم من قبل.",
+    "sync.money.err.category_in_use": "لا يمكن حذف صنف مستعمل."
 }
