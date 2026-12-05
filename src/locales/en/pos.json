@@ -68,5 +68,11 @@
     "pos.searchPacksPlaceholder": "Search packs...",
     "receipt.cancelled": "CANCELLED",
     "pos.soldPastZero": "Sold past zero: {{title}} (stock {{stock}})",
-    "cart.removeItem": "Remove from cart"
+    "cart.removeItem": "Remove from cart",
+    "pos.productNotFoundOffline": "This PC does not know that barcode, and there is no internet to look it up.",
+    "pos.tillNotReady": "This till has not finished its first sync. Connect it to the internet once.",
+    "pos.packUnavailable": "A pack in this cart is no longer sold. Remove it and try again.",
+    "pos.firstSyncTitle": "Getting your products",
+    "pos.firstSyncBody": "This till needs the internet once to copy your products and customers. After that it sells with or without a connection.",
+    "pos.firstSyncRetry": "Try again"
 }

@@ -92,7 +92,7 @@ export function CompleteSaleDialog({ onConfirm, cart, isCompleting, customers }:
    * A null `creditLimit` means no ceiling; 0 means no credit at all, so the
    * two cannot be collapsed with `||`. Rounding both sides to the cent keeps a
    * sale that lands exactly on the limit from being rejected by float residue,
-   * and matches `completeSale` so the dialog can never disagree with it.
+   * and matches the server's sale rules so the dialog can never disagree with it.
    */
   const creditLimit = selectedCustomer?.creditLimit ?? null;
   const exceedsCreditLimit =

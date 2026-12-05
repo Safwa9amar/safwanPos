@@ -68,5 +68,11 @@
     "pos.searchPacksPlaceholder": "ابحث في الباقات...",
     "receipt.cancelled": "ملغاة",
     "pos.soldPastZero": "بيع بما يتجاوز المخزون: {{title}} (المخزون {{stock}})",
-    "cart.removeItem": "إزالة من السلة"
+    "cart.removeItem": "إزالة من السلة",
+    "pos.productNotFoundOffline": "هذا الحاسوب لا يعرف هذا الباركود، ولا يوجد انترنيت للبحث عنه.",
+    "pos.tillNotReady": "لم يُكمل هذا الصندوق مزامنته الأولى. صِله بالانترنيت مرة واحدة.",
+    "pos.packUnavailable": "إحدى الباقات في هذه السلة لم تعد تُباع. احذفها وحاول مجدداً.",
+    "pos.firstSyncTitle": "جارٍ جلب منتجاتك",
+    "pos.firstSyncBody": "يحتاج هذا الصندوق إلى الانترنيت مرة واحدة لنسخ منتجاتك وزبائنك. بعدها يبيع مع الاتصال أو بدونه.",
+    "pos.firstSyncRetry": "حاول مجدداً"
 }

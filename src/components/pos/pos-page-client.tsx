@@ -4,15 +4,13 @@
 import { isWeightedUnit } from "@/lib/blink/types/catalog";
 import { useState, useRef, useCallback, useEffect, useMemo } from 'react';
 import { useMultiCart } from '@/hooks/use-multi-cart';
-import type { Product, Category } from "@/types";
-import type { Customer } from "@/lib/blink/types/customers";
+import type { Product } from "@/types";
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { useToast } from '@/hooks/use-toast';
 import { CartSummary } from './cart-summary';
 import { CompleteSaleDialog } from './complete-sale-dialog';
-import { completeSale } from '@/app/pos/actions';
 import { Receipt } from './receipt';
 import { Loader2, Scan, PackageSearch, Search, X, PlusCircle } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
@@ -26,19 +24,24 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '.
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { WeightInputDialog } from './weight-input-dialog';
 import { useAuth } from '@/context/auth-context';
-import { useCurrency } from '@/hooks/use-currency';
 import { useDeepLink } from '@/hooks/use-deep-link';
+import { useSync } from '@/context/sync-context';
+import { useTillData } from '@/hooks/use-till-data';
+import { recordSale } from '@/lib/offline/record-sale';
 
 /** A catalogue product as the POS page receives it, with its barcodes. */
 type PosProduct = ProductWithCategory & { barcodes?: { code: string }[] };
 
-export function PosPageClient({ initialProducts, categories, customers, packs = [] }: { initialProducts: PosProduct[], categories: Category[], customers: Customer[], packs?: SellablePack[] }) {
+export function PosPageClient() {
+  const till = useTillData();
+  const { db, state: syncState, syncNow } = useSync();
+  const initialProducts: PosProduct[] = till.products;
+  const { categories, customers, packs } = till;
   const { user } = useAuth();
   const cart = useMultiCart();
   const { toast } = useToast();
   const { t } = useTranslation("translation");
   const { settings: printSettings } = usePrintSettings();
-  const { formatCurrency } = useCurrency();
   const [barcode, setBarcode] = useState('');
   const [isSearching, setIsSearching] = useState(false);
   const [isCompleting, setIsCompleting] = useState(false);
@@ -102,6 +105,12 @@ export function PosPageClient({ initialProducts, categories, customers, packs = 
       return;
     }
 
+    if (syncState.connectivity !== 'online') {
+      toast({ variant: "destructive", sound: "warning", title: t('pos.scanError'), description: t('pos.productNotFoundOffline') });
+      focusBarcode();
+      return;
+    }
+
     setIsSearching(true);
     try {
       const response = await fetch(`/api/products/${encodeURIComponent(scanned)}`);
@@ -109,6 +118,8 @@ export function PosPageClient({ initialProducts, categories, customers, packs = 
         throw new Error(t('pos.productNotFound'));
       }
       acceptProduct(await response.json() as Product);
+      // The product exists on the server but not here yet: fetch the changes now.
+      syncNow();
     } catch {
       toast({
         variant: "destructive",
@@ -120,7 +131,7 @@ export function PosPageClient({ initialProducts, categories, customers, packs = 
     } finally {
       setIsSearching(false);
     }
-  }, [barcode, user, productsByBarcode, acceptProduct, toast, t, focusBarcode]);
+  }, [barcode, user, productsByBarcode, acceptProduct, toast, t, focusBarcode, syncState.connectivity, syncNow]);
 
   const handleAddToCart = (product: Product) => {
     if (!isWeightedUnit(product.unit)) {
@@ -160,48 +171,47 @@ export function PosPageClient({ initialProducts, categories, customers, packs = 
         return;
     }
 
+    if (!db) {
+      toast({ variant: "destructive", title: t('pos.saleFailedTitle'), description: t('pos.tillNotReady') });
+      return;
+    }
+
     setIsCompleting(true);
     try {
-      // Only ids and quantities are sent. Prices are authoritative on the
-      // server, so a cart parked in localStorage cannot complete at a stale
-      // price.
-      const result = await completeSale({
-        items: cart.activeCart.items.map((item) =>
-          item.packId
-            ? { packId: item.packId, quantity: item.quantity }
-            : { productId: item.productId, quantity: item.quantity }
-        ),
+      // The sale is saved on this PC and queued in one step, then sent as soon as there is a
+      // connection. It is recorded at the prices shown here; the server flags any that changed.
+      const result = await recordSale(db, {
+        items: cart.activeCart.items,
         paymentType,
-        customerId,
+        customer: customers.find((c) => c.id === customerId) ?? null,
         amountPaid,
         discount,
         dueDate,
+        cashier: { id: user.staff?.id ?? null, name: user.name },
       });
+      syncNow();
 
-      if (result.success && result.sale) {
-        setLastSale(result.sale);
-        setShowReceipt(true);
-        cart.clearCart();
-        toast({
-          sound: 'cash',
-          title: t('pos.saleCompletedTitle'),
-          description: result.change > 0
-            ? `${t('pos.changeDue')}: ${formatCurrency(result.change)}`
-            : `${t('pos.saleCompletedDescription')} #${result.sale.receiptNo}`,
-        });
-        // Sold past zero: one non-blocking toast per product (max 3).
-        for (const w of (result.warnings ?? []).slice(0, 3)) {
-          toast({ variant: "destructive", sound: 'warning', title: t('pos.soldPastZero', { title: w.title, stock: w.stock_after }) });
-        }
-      } else {
-        throw new Error(("error" in result && result.error) || "An unknown error occurred.");
+      setLastSale(result.sale);
+      setShowReceipt(true);
+      cart.clearCart();
+      toast({
+        sound: 'cash',
+        title: t('pos.saleCompletedTitle'),
+        description: `${t('pos.saleCompletedDescription')} #${result.sale.receiptNo}`,
+      });
+      // Sold past zero: one non-blocking toast per product (max 3).
+      for (const w of result.soldPastZero.slice(0, 3)) {
+        toast({ variant: "destructive", sound: 'warning', title: t('pos.soldPastZero', { title: w.title, stock: w.stockAfter }) });
       }
     } catch (error) {
-      toast({
-        variant: "destructive",
-        title: t('pos.saleFailedTitle'),
-        description: error instanceof Error ? error.message : String(error),
-      });
+      const code = error instanceof Error ? error.message : '';
+      const known: Record<string, string> = {
+        till_not_registered: t('pos.tillNotReady'),
+        pack_unavailable: t('pos.packUnavailable'),
+        empty_cart: t('pos.emptyCartDescription'),
+        customer_required: t('pos.customerRequiredDescription'),
+      };
+      toast({ variant: "destructive", title: t('pos.saleFailedTitle'), description: known[code] ?? code });
     } finally {
       setIsCompleting(false);
     }
@@ -270,6 +280,20 @@ export function PosPageClient({ initialProducts, categories, customers, packs = 
     };
   }, [cart]);
 
+
+  if (till.loading) {
+    return <div className="flex h-[calc(100vh-64px)] items-center justify-center"><Loader2 className="h-6 w-6 animate-spin text-muted-foreground" /></div>;
+  }
+  if (!till.ready) {
+    return (
+      <div className="flex h-[calc(100vh-64px)] flex-col items-center justify-center gap-3 p-6 text-center">
+        <PackageSearch className="h-10 w-10 text-muted-foreground" aria-hidden />
+        <h2 className="font-poppins text-lg font-semibold">{t('pos.firstSyncTitle')}</h2>
+        <p className="max-w-sm text-sm text-muted-foreground">{t('pos.firstSyncBody')}</p>
+        <Button onClick={syncNow}>{t('pos.firstSyncRetry')}</Button>
+      </div>
+    );
+  }
 
   if (showReceipt && lastSale) {
     return <Receipt sale={lastSale} autoPrint={printSettings.autoPrint} onDone={() => {

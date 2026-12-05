@@ -68,5 +68,11 @@
     "pos.searchPacksPlaceholder": "Rechercher des packs...",
     "receipt.cancelled": "ANNULÉE",
     "pos.soldPastZero": "Vendu au-delà de zéro : {{title}} (stock {{stock}})",
-    "cart.removeItem": "Retirer du panier"
+    "cart.removeItem": "Retirer du panier",
+    "pos.productNotFoundOffline": "Ce PC ne connaît pas ce code-barres, et il n'y a pas d'internet pour le chercher.",
+    "pos.tillNotReady": "Cette caisse n'a pas terminé sa première synchronisation. Connectez-la une fois à internet.",
+    "pos.packUnavailable": "Un pack de ce panier n'est plus vendu. Retirez-le et réessayez.",
+    "pos.firstSyncTitle": "Récupération de vos produits",
+    "pos.firstSyncBody": "Cette caisse a besoin d'internet une fois pour copier vos produits et vos clients. Ensuite, elle vend avec ou sans connexion.",
+    "pos.firstSyncRetry": "Réessayer"
 }
