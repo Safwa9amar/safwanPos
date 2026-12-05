@@ -2,7 +2,7 @@ import type { BeatBody, BeatResponse, PullResponse, PushBody, PushResponse } fro
 
 /**
  * Why a sync call failed.
- *  offline        no internet, or our server could not reach Blink: keep the queue, try later
+ *  offline        no internet, or our server could not reach Blink or its own upstream (502/503/504, code network / pull_failed): keep the queue, try later
  *  auth           signed out / session ended: the cashier must sign in again
  *  locked         the server refused because the till is locked (should not happen for sync)
  *  device_retired the owner retired this till
@@ -55,7 +55,7 @@ export function httpTransport(fetchImpl: typeof fetch = fetch): SyncTransport {
     if (res.status === 401) throw new TransportError("auth", 401, message);
     if (res.status === 423) throw new TransportError("locked", 423, message);
     if (body.code === "device_retired") throw new TransportError("device_retired", res.status, message);
-    if (body.code === "network" || res.status === 502 || res.status === 503 || res.status === 504) {
+    if (body.code === "network" || body.code === "pull_failed" || res.status === 502 || res.status === 503 || res.status === 504) {
       throw new TransportError("offline", res.status, message);
     }
     throw new TransportError("server", res.status, message);

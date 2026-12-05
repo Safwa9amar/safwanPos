@@ -16,3 +16,12 @@ export function routeIdFromPath(pathname: string | null | undefined, base: strin
     return id;
   }
 }
+
+/** `/suppliers/<id>` or `/customers/<id>` (and below): which local table holds the record the breadcrumb should name. */
+export function namedRecordOfPath(pathname: string | null | undefined): { table: "suppliers" | "customers"; id: string } | null {
+  for (const table of ["suppliers", "customers"] as const) {
+    const id = routeIdFromPath(pathname, `/${table}`);
+    if (id) return { table, id };
+  }
+  return null;
+}

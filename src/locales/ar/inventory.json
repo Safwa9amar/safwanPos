@@ -267,5 +267,6 @@
     "inventory.categoryToast.created": "تم إنشاء الفئة",
     "inventory.categoryToast.updated": "تم تعديل الفئة",
     "inventory.categoryToast.deleted": "تم حذف الفئة",
-    "inventory.categoryToast.failed": "لم يتم حفظ الفئة"
+    "inventory.categoryToast.failed": "لم يتم حفظ الفئة",
+    "inventory.barcodeRequired": "أضف باركود واحدًا على الأقل: كل منتج يحتاج إلى باركود."
 }

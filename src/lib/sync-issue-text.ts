@@ -65,7 +65,7 @@ export function issueText(issue: { kind: string; details: Record<string, unknown
     lines = [{ key: "sync.review.line.late", vars: { hours: num(d.hours_late) } }];
   } else if (issue.kind === "operation_refused") {
     const kind = str(d.op_kind);
-    lines = [{ key: kind === "sale.create" ? "sync.review.line.refused_sale" : kind === "sale.cancel" ? "sync.review.line.refused_cancel" : "sync.review.line.refused_other", vars: { error: str(d.error), code: str(d.code) } }];
+    lines = [{ key: kind === "sale.create" ? "sync.review.line.refused_sale" : kind === "sale.cancel" ? "sync.review.line.refused_cancel" : "sync.review.line.refused_other", vars: { error: str(d.code) === "till_unreadable" ? "sync.review.reason.till_unreadable" : str(d.error), code: str(d.code) } }];
   }
   return {
     key: `sync.review.kind.${KNOWN.has(issue.kind) ? issue.kind : "unknown"}`,

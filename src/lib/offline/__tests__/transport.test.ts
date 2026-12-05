@@ -58,7 +58,10 @@ describe("transport", () => {
     expect(await kindOf(httpTransport(reply(401, { code: "unauthorized" })).pull(null))).toBe("auth");
     expect(await kindOf(httpTransport(reply(423, { code: "till_locked" })).pull(null))).toBe("locked");
     expect(await kindOf(httpTransport(reply(403, { code: "device_retired" })).pull(null))).toBe("device_retired");
-    expect(await kindOf(httpTransport(reply(400, { code: "pull_failed" })).pull(null))).toBe("server");
+    expect(await kindOf(httpTransport(reply(400, { code: "bad_request" })).pull(null))).toBe("server");
+  });
+  it("treats the server's own upstream trouble (400 pull_failed) as transient, like 502/503", async () => {
+    expect(await kindOf(httpTransport(reply(400, { code: "pull_failed" })).pull(null))).toBe("offline");
   });
 
   it("asks for one table's next page", async () => {

@@ -72,3 +72,16 @@ describe("issueText — suppliers and purchases come first", () => {
     expect(formatIssueLine(c.lines[0], { money: (n) => "M" + n, date: (s) => s, t: (k) => k })).toMatchObject({ base: "M1", theirs: "M2" });
   });
 });
+
+describe("quarantined operations (till_unreadable)", () => {
+  const f = { money: (n: number) => "M" + n, date: (s: string) => s, t: (k: string) => `T(${k})` };
+  it("a refused sale / customer op / product op names the reason through the reason key, not the English server text", () => {
+    const english = "Blink could not read this operation (HTTP 400), so it was set aside.";
+    const sale = issueText({ kind: "operation_refused", details: { op_kind: "sale.create", code: "till_unreadable", error: english } });
+    expect(formatIssueLine(sale.lines[0], f)).toMatchObject({ error: "T(sync.review.reason.till_unreadable)" });
+    for (const op_kind of ["customer.payment", "product.update", "supplier.payment"]) {
+      const t = issueText({ kind: "operation_refused", details: { op_kind, code: "till_unreadable", error: english } });
+      expect(JSON.stringify(t.lines)).toContain("sync.review.reason.till_unreadable");
+    }
+  });
+});

@@ -263,5 +263,6 @@
     "inventory.categoryToast.created": "Category created",
     "inventory.categoryToast.updated": "Category updated",
     "inventory.categoryToast.deleted": "Category deleted",
-    "inventory.categoryToast.failed": "The category was not saved"
+    "inventory.categoryToast.failed": "The category was not saved",
+    "inventory.barcodeRequired": "Add at least one barcode: every product needs one."
 }

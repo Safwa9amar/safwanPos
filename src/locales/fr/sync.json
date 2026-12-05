@@ -238,5 +238,6 @@
     "sync.review.reason.empty_order": "la commande n'a aucune ligne",
     "sync.review.reason.batch_already_used": "une partie de cet achat a déjà été vendue",
     "sync.review.reason.create_failed": "il n'a pas pu être créé",
-    "sync.review.reason.update_failed": "il n'a pas pu être modifié"
+    "sync.review.reason.update_failed": "il n'a pas pu être modifié",
+    "sync.review.reason.till_unreadable": "Blink n'a pas pu la lire, elle a donc été mise de côté"
 }

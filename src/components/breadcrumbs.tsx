@@ -8,6 +8,9 @@ import { ChevronRight } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Home } from 'lucide-react';
 import { shortId } from '@/lib/short-id';
+import { useLiveQuery } from 'dexie-react-hooks';
+import { useSync } from '@/context/sync-context';
+import { namedRecordOfPath } from '@/lib/offline/route-id';
 
 /** A Prisma cuid, e.g. `cmu72t5490004kln1ligealu6`: shown shortened, not title-cased. */
 const isRecordId = (s: string) => /^c[a-z0-9]{20,}$/.test(s);
@@ -15,6 +18,13 @@ const isRecordId = (s: string) => /^c[a-z0-9]{20,}$/.test(s);
 export function Breadcrumbs() {
   const pathname = usePathname();
   const segments = pathname.split('/').filter(Boolean);
+  // A supplier / customer page shows the record's name (from this PC's copy), not its id.
+  const { db } = useSync();
+  const named = namedRecordOfPath(pathname);
+  const recordName = useLiveQuery(
+    async () => (db && named ? ((await db[named.table].get(named.id))?.name ?? null) : null),
+    [db, named?.table, named?.id]
+  );
 
   const capitalize = (s: string) => {
     if (isRecordId(s)) return `#${shortId(s)}`;
@@ -57,7 +67,7 @@ export function Breadcrumbs() {
                   )}
                   aria-current={isLast ? "page" : undefined}
                 >
-                  {capitalize(segment)}
+                  {named && index === 1 && recordName ? recordName : capitalize(segment)}
                 </Link>
               </li>
             </React.Fragment>

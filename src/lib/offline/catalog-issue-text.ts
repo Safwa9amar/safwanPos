@@ -34,7 +34,7 @@ const rec = (v: unknown): Record<string, unknown> => (v && typeof v === "object"
 const MONEY_FIELDS = new Set(["pos_price", "online_price", "cost_price"]);
 const DATE_FIELDS = new Set(["production_date", "expiry_date"]);
 const OPS = new Set(["product.create", "product.update", "product.delete", "stock.adjust", "category.save", "category.delete"]);
-const REASONS = new Set(["product_not_found", "category_not_found", "pos_role_denied", "barcode_taken", "changed_since", "invalid_payload", "invalid_quantity", "depends_on_rejected", "depends_on_missing"]);
+const REASONS = new Set(["product_not_found", "category_not_found", "pos_role_denied", "barcode_taken", "changed_since", "invalid_payload", "invalid_quantity", "depends_on_rejected", "depends_on_missing", "till_unreadable"]);
 /** Entities this module words; the others (customer, expense…) belong to Stage 2's wording. */
 const ENTITIES = new Set(["product", "supplier"]);
 

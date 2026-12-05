@@ -263,5 +263,6 @@
     "inventory.categoryToast.created": "Catégorie créée",
     "inventory.categoryToast.updated": "Catégorie modifiée",
     "inventory.categoryToast.deleted": "Catégorie supprimée",
-    "inventory.categoryToast.failed": "La catégorie n'a pas été enregistrée"
+    "inventory.categoryToast.failed": "La catégorie n'a pas été enregistrée",
+    "inventory.barcodeRequired": "Ajoutez au moins un code-barres : chaque produit en a besoin d'un."
 }

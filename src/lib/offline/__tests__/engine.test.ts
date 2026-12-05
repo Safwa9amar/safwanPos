@@ -242,9 +242,16 @@ describe("nextDelay", () => {
     expect(nextDelay({ ...base }, 0)).toBe(120_000);
     expect(nextDelay({ ...base, pending: 4 }, 0)).toBe(30_000);
   });
-  it("backs off when offline: 2 s, 5 s, 15 s, 1 min, then 5 min", () => {
+  it("when Blink is unreachable retries every 15 s for 5 minutes, then every 60 s, however many failures", () => {
     const off = { ...base, connectivity: "offline" } as const;
-    expect([1, 2, 3, 4, 5, 9].map((f) => nextDelay(off, f))).toEqual([2_000, 5_000, 15_000, 60_000, 300_000, 300_000]);
+    expect([1, 2, 9, 50].map((f) => nextDelay(off, f, 0))).toEqual([15_000, 15_000, 15_000, 15_000]);
+    expect(nextDelay({ ...off, pending: 3 }, 4, 299_999)).toBe(15_000);
+    expect(nextDelay(off, 30, 300_000)).toBe(60_000);
+    expect(nextDelay({ ...off, pending: 3 }, 30, 3_600_000)).toBe(60_000);
+  });
+  it("keeps the long backoff for auth / locked / retired problems", () => {
+    const bad = { ...base, problem: "auth" } as const;
+    expect([1, 2, 3, 4, 5, 9].map((f) => nextDelay(bad, f, 0))).toEqual([2_000, 5_000, 15_000, 60_000, 300_000, 300_000]);
   });
 });
 
@@ -292,6 +299,28 @@ describe("sync loop", () => {
     await scheduled;
     expect(t.pushed).toHaveLength(1);
     expect(delays).toEqual([120_000]);
+    loop.stop();
+  });
+
+  it("retries at once on focus, online and becoming visible", async () => {
+    const engine = new SyncEngine(db, transport());
+    const spy = vi.spyOn(engine, "syncOnce");
+    const handlers: Record<string, () => void> = {};
+    const target = (store: Record<string, () => void>) => ({ addEventListener: (t: string, f: () => void) => (store[t] = f), removeEventListener: () => undefined });
+    const docHandlers: Record<string, () => void> = {};
+    const { env, scheduled } = fakeEnv(undefined);
+    env.win = target(handlers);
+    env.doc = { ...target(docHandlers), visibilityState: "visible" };
+    const loop = startSyncLoop(engine, "lock", env);
+    await scheduled;
+    const before = spy.mock.calls.length;
+    expect(Object.keys(handlers).sort()).toEqual(["focus", "online"]);
+    for (const fire of [handlers.focus, handlers.online, docHandlers.visibilitychange]) {
+      const n = spy.mock.calls.length;
+      fire();
+      await vi.waitFor(() => expect(spy.mock.calls.length).toBe(n + 1));
+    }
+    expect(spy.mock.calls.length).toBe(before + 3);
     loop.stop();
   });
 

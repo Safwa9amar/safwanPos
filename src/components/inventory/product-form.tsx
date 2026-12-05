@@ -32,7 +32,8 @@ const units = PRODUCT_UNITS;
 const ProductSchema = z.object({
   id: z.string().optional(),
   name: z.string().min(1, "Name is required"),
-  barcodes: z.array(z.object({ value: z.string().min(1, "Barcode cannot be empty") })).min(1, "At least one barcode is required"),
+  // Blank rows are ignored; the server needs at least one real barcode (the message is an i18n key, shown through t()).
+  barcodes: z.array(z.object({ value: z.string() })).refine((rows) => rows.some((r) => r.value.trim() !== ""), "inventory.barcodeRequired"),
   price: z.coerce.number({ invalid_type_error: "Till price is required" }).positive("Till price must be greater than 0"),
   stock: z.coerce.number().min(0, "Stock cannot be negative"),
   minStock: z.coerce.number().min(0, "Low stock alert cannot be negative"),
@@ -196,7 +197,7 @@ export function ProductForm({ product, categories, onFinished, initialData, stoc
     const day = (d: Date | null | undefined) => (d ? new Date(d).toISOString().slice(0, 10) : null);
     const input = {
       name: data.name,
-      barcodes: data.barcodes.map((b) => b.value),
+      barcodes: data.barcodes.map((b) => b.value.trim()).filter((v) => v !== ""),
       price: roundMoney(data.price),
       onlinePrice: data.onlinePrice != null && Number.isFinite(data.onlinePrice) ? data.onlinePrice : undefined,
       // Create only: the buy price and the stock of the opening arrival. An edit never sends them.
@@ -256,7 +257,7 @@ export function ProductForm({ product, categories, onFinished, initialData, stoc
          <Button type="button" variant="outline" size="sm" onClick={() => append({ value: "" })}>
             <PlusCircle className="me-2 h-4 w-4"/> Add Barcode
         </Button>
-        {formState.errors.barcodes && <p className="text-sm text-destructive">{formState.errors.barcodes.message || formState.errors.barcodes.root?.message}</p>}
+        {formState.errors.barcodes && <p className="text-sm text-destructive">{t((formState.errors.barcodes.message || formState.errors.barcodes.root?.message || "inventory.barcodeRequired") as never)}</p>}
       </div>
 
       {product && (

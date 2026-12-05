@@ -455,11 +455,16 @@ export function mergePages(pages: PullResponse[]): PullResponse {
 
 const BACKOFF_MS = [2_000, 5_000, 15_000, 60_000, 300_000];
 
+/** While Blink is unreachable: retry every 15 s for the first 5 minutes, then every 60 s. */
+export const OFFLINE_FAST_RETRY_MS = 15_000;
+export const OFFLINE_FAST_WINDOW_MS = 300_000;
+export const OFFLINE_SLOW_RETRY_MS = 60_000;
+
 /** How long to wait before the next round. `failures` = rounds in a row that could not reach Blink. */
-export function nextDelay(state: Pick<SyncState, "connectivity" | "pending" | "problem">, failures: number): number {
-  if (state.connectivity === "offline" || state.problem) {
-    return BACKOFF_MS[Math.min(Math.max(failures, 1), BACKOFF_MS.length) - 1];
-  }
+export function nextDelay(state: Pick<SyncState, "connectivity" | "pending" | "problem">, failures: number, offlineForMs = 0): number {
+  // Auth / locked / retired / server problems back off long; being unreachable never does.
+  if (state.problem) return BACKOFF_MS[Math.min(Math.max(failures, 1), BACKOFF_MS.length) - 1];
+  if (state.connectivity === "offline") return offlineForMs < OFFLINE_FAST_WINDOW_MS ? OFFLINE_FAST_RETRY_MS : OFFLINE_SLOW_RETRY_MS;
   return state.pending > 0 ? 30_000 : 120_000;
 }
 
@@ -515,8 +520,8 @@ export async function runLocked(engine: SyncEngine, lockName: string, locks: Loc
 }
 
 /** Delay before the next step: short when the lock was busy, else by sync state. */
-export function loopDelay(result: { state: SyncState; busy: boolean }, failures: number): number {
-  return result.busy ? LOCK_BUSY_RETRY_MS : nextDelay(result.state, failures);
+export function loopDelay(result: { state: SyncState; busy: boolean }, failures: number, offlineForMs = 0): number {
+  return result.busy ? LOCK_BUSY_RETRY_MS : nextDelay(result.state, failures, offlineForMs);
 }
 
 /**
@@ -527,6 +532,7 @@ export function startSyncLoop(engine: SyncEngine, lockName: string, env: SyncLoo
   let timer: unknown;
   let stopped = false;
   let failures = 0;
+  let offlineSince: number | null = null;
 
   const run = async () => {
     if (stopped) return;
@@ -534,12 +540,17 @@ export function startSyncLoop(engine: SyncEngine, lockName: string, env: SyncLoo
     let delay: number;
     try {
       const result = await runLocked(engine, lockName, env.locks);
-      if (!result.busy) failures = result.state.connectivity === "offline" || result.state.problem ? failures + 1 : 0;
-      delay = loopDelay(result, failures);
+      if (!result.busy) {
+        failures = result.state.connectivity === "offline" || result.state.problem ? failures + 1 : 0;
+        if (result.state.connectivity === "offline") offlineSince ??= Date.now();
+        else offlineSince = null;
+      }
+      delay = loopDelay(result, failures, offlineSince === null ? 0 : Date.now() - offlineSince);
     } catch (e) {
       console.error("[sync loop]", e);
       failures += 1;
-      delay = nextDelay({ connectivity: "offline", pending: 0, problem: null }, failures);
+      offlineSince ??= Date.now();
+      delay = nextDelay({ connectivity: "offline", pending: 0, problem: null }, failures, Date.now() - offlineSince);
     }
     if (!stopped) {
       env.clearTimeout(timer);
@@ -555,6 +566,7 @@ export function startSyncLoop(engine: SyncEngine, lockName: string, env: SyncLoo
     if (env.doc?.visibilityState === "visible") kick();
   };
   env.win?.addEventListener("online", kick);
+  env.win?.addEventListener("focus", kick);
   env.doc?.addEventListener("visibilitychange", onVisible);
   void run();
 
@@ -564,6 +576,7 @@ export function startSyncLoop(engine: SyncEngine, lockName: string, env: SyncLoo
       stopped = true;
       env.clearTimeout(timer);
       env.win?.removeEventListener("online", kick);
+      env.win?.removeEventListener("focus", kick);
       env.doc?.removeEventListener("visibilitychange", onVisible);
     },
   };

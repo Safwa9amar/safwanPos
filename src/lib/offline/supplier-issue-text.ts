@@ -35,7 +35,7 @@ const SUPPLIER_REASONS = [
   "create_failed", "update_failed",
 ] as const;
 /** Reasons 3A already words (their keys are not repeated here). */
-const SHARED_REASONS = ["product_not_found", "changed_since", "invalid_payload", "depends_on_rejected", "depends_on_missing"];
+const SHARED_REASONS = ["product_not_found", "changed_since", "invalid_payload", "depends_on_rejected", "depends_on_missing", "till_unreadable"];
 const REASONS = new Set<string>([...SUPPLIER_REASONS, ...SHARED_REASONS]);
 
 export const SUPPLIER_FIELD_KEYS = [

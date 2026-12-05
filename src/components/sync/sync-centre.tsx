@@ -180,7 +180,7 @@ export function SyncCentre() {
                     <td className="px-4 py-2">{t(`sync.kind.${op.kind}`, { defaultValue: op.kind })}</td>
                     <td className={`px-4 py-2 sm:px-6 ${STATE_TONE[op.status]}`}>
                       {t(`sync.state.${op.status}`)}
-                      {op.error ? <span className="block text-xs text-muted-foreground"><bdi>{op.error}</bdi></span> : null}
+                      {op.error ? <span className="block text-xs text-muted-foreground"><bdi>{op.code === "till_unreadable" ? t("sync.review.reason.till_unreadable") : op.error}</bdi></span> : null}
                     </td>
                   </tr>
                 ))}
