@@ -1,29 +1,27 @@
-
 import { AuthGuard } from "@/components/auth-guard";
 import { MainLayout } from "@/components/main-layout";
-import { getSuppliers, getProductOptions } from "../actions";
-import { NewPurchaseOrderClient } from "@/components/suppliers/new-purchase-order-client";
+import { getSuppliers } from "../actions";
+import { PurchaseOrderScreen } from "@/components/purchase-order/purchase-order-screen";
 import { redirect } from "next/navigation";
 import { getSession } from "@/lib/blink/session";
 
-export default async function NewPurchaseOrderPage() {
+// The invoice-scan dialog (opened from this screen) reads the invoice inside a server action (~5-15 s).
+export const maxDuration = 60;
+
+export default async function NewPurchaseOrderPage({ searchParams }: { searchParams: Promise<{ supplier?: string }> }) {
     const session = await getSession();
     if (!session) {
         redirect('/login');
     }
 
-    const [suppliersRes, productsRes] = await Promise.all([
-        getSuppliers(),
-        getProductOptions()
-    ]);
+    const { supplier } = await searchParams;
+    const suppliersRes = await getSuppliers();
 
-    const error = suppliersRes.error || productsRes.error;
-
-    if (error) {
+    if (suppliersRes.error) {
         return (
             <AuthGuard>
                 <MainLayout>
-                    <div className="p-4">Error loading data: {error}</div>
+                    <div className="p-4">{suppliersRes.error}</div>
                 </MainLayout>
             </AuthGuard>
         );
@@ -32,10 +30,7 @@ export default async function NewPurchaseOrderPage() {
     return (
         <AuthGuard>
             <MainLayout>
-                <NewPurchaseOrderClient 
-                    suppliers={suppliersRes.suppliers || []} 
-                    products={productsRes.products || []} 
-                />
+                <PurchaseOrderScreen initialSuppliers={suppliersRes.suppliers || []} initialSupplierId={supplier} />
             </MainLayout>
         </AuthGuard>
     );

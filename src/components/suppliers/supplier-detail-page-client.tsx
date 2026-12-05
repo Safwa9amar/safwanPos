@@ -113,7 +113,7 @@ export function SupplierDetailPageClient({ initialSupplier, allProducts }: Suppl
                 </div>
             </div>
             <div className="flex flex-col sm:flex-row gap-2 w-full md:w-auto shrink-0">
-                 <Button onClick={() => router.push('/suppliers/new-purchase-order')}>
+                 <Button onClick={() => router.push(`/suppliers/new-purchase-order?supplier=${supplier.id}`)}>
                     <FilePlus2 className="me-2 h-4 w-4" />
                     {t('suppliers.createPurchaseOrder')}
                 </Button>
