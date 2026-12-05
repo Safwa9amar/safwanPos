@@ -177,5 +177,10 @@
   "packs.free_units": "+{{count}} مجانًا",
   "packs.error_title": "خطأ",
   "packs.done": "تم",
-  "packs.close": "إغلاق"
+  "packs.close": "إغلاق",
+  "packs.offline.title": "الباقات المعروضة للبيع",
+  "packs.offline.subtitle": "أنت غير متصل. يمكن إنشاء الباقات وتعديلها عند عودة الانترنيت.",
+  "packs.offline.empty": "لا توجد باقة معروضة للبيع على هذا الحاسوب.",
+  "packs.offline.saves": "توفير {{amount}}",
+  "packs.offline.sellable": "يمكن بيع {{count}} بالمخزون الحالي"
 }

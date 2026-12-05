@@ -18,7 +18,10 @@ import { Pagination, PaginationContent, PaginationItem, PaginationLink, Paginati
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "../ui/dropdown-menu";
 import { ImportDialog } from "./import-dialog";
 import { DeleteProductAlert } from "./delete-product-alert";
-import { deleteMultipleProducts, getProductsForExport } from "@/app/inventory/actions";
+import { getProductsForExport } from "@/app/inventory/actions";
+import { OnlineOnly } from "@/components/offline/online-only";
+import { useCatalogOps } from "@/hooks/use-catalog-ops";
+import { saveFailure } from "@/lib/offline/save-failure";
 import { exportRowsToCsv } from "@/app/inventory/product-csv";
 import { countLowStock, getStockLevel } from "@/app/inventory/stock-level";
 import { useToast } from "@/hooks/use-toast";
@@ -38,7 +41,7 @@ export function InventoryPageClient({ initialProducts, categories }: { initialPr
   const { t } = useTranslation();
   const router = useRouter();
   const { toast } = useToast();
-  const [isSheetOpen, setIsSheetOpen] = useState(false);
+  const ops = useCatalogOps();  const [isSheetOpen, setIsSheetOpen] = useState(false);
   const [editingProduct, setEditingProduct] = useState<ProductWithCategoryAndBarcodes | null>(null);
   
   const [searchTerm, setSearchTerm] = useState('');
@@ -255,7 +258,7 @@ export function InventoryPageClient({ initialProducts, categories }: { initialPr
   const handleConfirmMultiDelete = async () => {
     if (selectedProductIds.length === 0) return;
     setIsDeleting(true);
-    const result = await deleteMultipleProducts(selectedProductIds);
+    const result = ops ? await ops.deleteProducts(selectedProductIds) : ({ success: false, code: "forbidden" } as const);
     setIsDeleting(false);
 
     if (result.success) {
@@ -268,7 +271,7 @@ export function InventoryPageClient({ initialProducts, categories }: { initialPr
        toast({
         variant: "destructive",
         title: t("inventory.deleteFailed"),
-        description: result.error,
+        description: saveFailure(result, t as never).message,
       });
     }
     setIsMultiDeleteAlertOpen(false);
@@ -289,6 +292,7 @@ export function InventoryPageClient({ initialProducts, categories }: { initialPr
                 Delete ({selectedProductIds.length})
               </Button>
             )}
+            <OnlineOnly inline>
             <Button variant="outline" onClick={() => setIsImportOpen(true)} className="justify-center">
               <Upload className="me-2 h-4 w-4" />
               Import
@@ -305,6 +309,7 @@ export function InventoryPageClient({ initialProducts, categories }: { initialPr
                 <DropdownMenuItem onClick={handleExportCSV}>Export as CSV</DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
+            </OnlineOnly>
             <Button variant="outline" onClick={() => router.push('/inventory/categories')} className="justify-center">
                 <Folder className="me-2 h-4 w-4" />
                 {t('inventory.manageCategories')}

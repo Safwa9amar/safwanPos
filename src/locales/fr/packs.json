@@ -167,5 +167,10 @@
   "packs.free_units": "+{{count}} offert(s)",
   "packs.error_title": "Erreur",
   "packs.done": "Terminé",
-  "packs.close": "Fermer"
+  "packs.close": "Fermer",
+  "packs.offline.title": "Packs en vente",
+  "packs.offline.subtitle": "Vous êtes hors ligne. Les packs se créent et se modifient quand internet revient.",
+  "packs.offline.empty": "Aucun pack n'est en vente sur ce PC.",
+  "packs.offline.saves": "Économie de {{amount}}",
+  "packs.offline.sellable": "{{count}} vendables avec le stock actuel"
 }

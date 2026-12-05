@@ -1,0 +1,44 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { Loader2 } from "lucide-react";
+
+import { getPacksPageData, type PacksPageData as Data } from "@/app/packs/actions";
+import { PacksPageClient } from "@/components/packs/packs-page-client";
+import { PacksReadOnly } from "@/components/packs/packs-read-only";
+import { useIsOffline } from "@/hooks/use-is-offline";
+
+/**
+ * Online: the page as it always was. Offline (or Blink cannot be reached): the packs this till sells, read
+ * only. Packs are managed through blink-server's merchant endpoints, which have no offline queue.
+ */
+export function PacksPageData() {
+  const offline = useIsOffline();
+  const [data, setData] = useState<Data | null>(null);
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    if (offline) return;
+    let live = true;
+    getPacksPageData()
+      .then((d) => {
+        if (!live) return;
+        if (d.error) setFailed(true);
+        else setData(d);
+      })
+      .catch(() => live && setFailed(true));
+    return () => {
+      live = false;
+    };
+  }, [offline]);
+
+  if (offline || failed) return <PacksReadOnly />;
+  if (!data) {
+    return (
+      <div className="flex h-[60vh] items-center justify-center">
+        <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" aria-hidden />
+      </div>
+    );
+  }
+  return <PacksPageClient data={data} />;
+}

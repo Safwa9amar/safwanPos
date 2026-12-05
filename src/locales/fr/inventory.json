@@ -252,5 +252,16 @@
     "inventory.filters.noCost": "Sans prix d'achat",
     "inventory.filters.oversold": "Vendus en trop",
     "inventory.columns.buyPrice": "Prix d'achat",
-    "inventory.columns.margin": "Marge"
+    "inventory.columns.margin": "Marge",
+    "inventory.local.waiting": "En attente",
+    "inventory.local.err.barcode_taken": "Ce code-barres est déjà utilisé par {{title}}.",
+    "inventory.local.err.name_taken": "Une catégorie portant ce nom existe déjà.",
+    "inventory.local.err.forbidden": "Seul le propriétaire ou un gérant peut faire cela.",
+    "inventory.local.err.product_not_found": "Ce produit n'est plus sur ce PC.",
+    "inventory.local.err.category_not_found": "Cette catégorie n'est plus sur ce PC.",
+    "inventory.local.err.invalid_quantity": "Cette quantité n'est pas valide.",
+    "inventory.categoryToast.created": "Catégorie créée",
+    "inventory.categoryToast.updated": "Catégorie modifiée",
+    "inventory.categoryToast.deleted": "Catégorie supprimée",
+    "inventory.categoryToast.failed": "La catégorie n'a pas été enregistrée"
 }

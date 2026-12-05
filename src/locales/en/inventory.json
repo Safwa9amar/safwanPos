@@ -252,5 +252,16 @@
     "inventory.filters.noCost": "No buy price",
     "inventory.filters.oversold": "Oversold",
     "inventory.columns.buyPrice": "Buy price",
-    "inventory.columns.margin": "Margin"
+    "inventory.columns.margin": "Margin",
+    "inventory.local.waiting": "Waiting",
+    "inventory.local.err.barcode_taken": "This barcode is already used by {{title}}.",
+    "inventory.local.err.name_taken": "A category with this name already exists.",
+    "inventory.local.err.forbidden": "Only the owner or a manager can do this.",
+    "inventory.local.err.product_not_found": "This product is not on this PC any more.",
+    "inventory.local.err.category_not_found": "This category is not on this PC any more.",
+    "inventory.local.err.invalid_quantity": "This quantity is not valid.",
+    "inventory.categoryToast.created": "Category created",
+    "inventory.categoryToast.updated": "Category updated",
+    "inventory.categoryToast.deleted": "Category deleted",
+    "inventory.categoryToast.failed": "The category was not saved"
 }

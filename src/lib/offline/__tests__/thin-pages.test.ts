@@ -5,7 +5,7 @@ import { warmShells } from "@/lib/offline/warm-shells";
 
 describe("shellKeyOf", () => {
   it("caches the list pages under their own path", () => {
-    for (const p of ["/pos", "/lock", "/customers", "/debts", "/expenses", "/income"]) expect(shellKeyOf(p)).toBe(p);
+    for (const p of ["/pos", "/lock", "/customers", "/debts", "/expenses", "/income", "/inventory", "/inventory/categories", "/packs"]) expect(shellKeyOf(p)).toBe(p);
     expect(shellKeyOf("/customers/")).toBe("/customers");
   });
   it("answers every customer with one shell, and the statement with another", () => {
@@ -14,7 +14,7 @@ describe("shellKeyOf", () => {
     expect(shellKeyOf("/customers/6f1c/statement")).toBe("/customers/[id]/statement");
   });
   it("leaves every other page to the network", () => {
-    for (const p of ["/inventory", "/customers/6f1c/other", "/suppliers/1", "/api/session", "/", "/customers/a/statement/x"]) expect(shellKeyOf(p)).toBeNull();
+    for (const p of ["/inventory/other", "/customers/6f1c/other", "/suppliers/1", "/api/session", "/", "/customers/a/statement/x"]) expect(shellKeyOf(p)).toBeNull();
   });
   it("every page the till warms is one it caches", () => {
     for (const p of SHELL_WARM_PATHS) expect(shellKeyOf(p)).not.toBeNull();
@@ -28,7 +28,8 @@ describe("shellCacheable", () => {
     expect(shellCacheable("/customers/6f1c", "")).toBe(true);
     expect(shellCacheable("/customers/6f1c", "?__rsc")).toBe(false);
     expect(shellCacheable("/customers/6f1c/statement", "?__prefetch")).toBe(false);
-    expect(shellCacheable("/inventory", "")).toBe(false);
+    expect(shellCacheable("/inventory", "")).toBe(true);
+    expect(shellCacheable("/inventory/other", "")).toBe(false);
   });
 });
 

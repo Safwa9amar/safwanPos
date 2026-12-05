@@ -14,7 +14,9 @@ import { Label } from "../ui/label";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "../ui/table";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "../ui/dropdown-menu";
 import { MoreHorizontal, Pencil, Trash2, Loader2, Plus, Upload, Download } from "lucide-react";
-import { upsertCategory, deleteCategory } from "@/app/inventory/actions";
+import { OnlineOnly } from "@/components/offline/online-only";
+import { useCatalogOps } from "@/hooks/use-catalog-ops";
+import { saveFailure } from "@/lib/offline/save-failure";
 import { useToast } from "@/hooks/use-toast";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "../ui/alert-dialog";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger, DialogClose } from "../ui/dialog";
@@ -30,6 +32,7 @@ type CategoryFormValues = z.infer<typeof CategorySchema>;
 export function CategoriesPageClient({ initialCategories }: { initialCategories: Category[] }) {
     const { t } = useTranslation();
     const { toast } = useToast();
+    const ops = useCatalogOps();
     const [isSheetOpen, setIsSheetOpen] = useState(false);
     const [isImportOpen, setIsImportOpen] = useState(false);
     const [editingCategory, setEditingCategory] = useState<Category | null>(null);
@@ -50,14 +53,12 @@ export function CategoriesPageClient({ initialCategories }: { initialCategories:
     };
 
     const onSubmit = async (data: CategoryFormValues) => {
-        const formData = new FormData();
-        if (data.id) formData.append('id', data.id);
-        formData.append('name', data.name);
-        
-        const result = await upsertCategory(formData);
+        // A category is known by its name: `data.id` is the name it had before a rename.
+        const saved = ops ? await ops.saveCategory(data.name, data.id || undefined) : null;
+        const result: { success?: boolean; errors?: Record<string, string[]>; message?: string } = !saved ? { message: t('pos.tillNotReady') } : saved.success ? { success: true } : saveFailure(saved, t as never);
 
         if (result.success) {
-            toast({ title: editingCategory ? "Category Updated" : "Category Created" });
+            toast({ title: editingCategory ? t('inventory.categoryToast.updated') : t('inventory.categoryToast.created') });
             setIsSheetOpen(false);
         } else if (result.errors) {
             Object.entries(result.errors).forEach(([field, messages]) => {
@@ -66,7 +67,7 @@ export function CategoriesPageClient({ initialCategories }: { initialCategories:
                 }
             });
         } else {
-            toast({ variant: 'destructive', title: 'Error', description: result.message });
+            toast({ variant: 'destructive', title: t('inventory.categoryToast.failed'), description: result.message });
         }
     };
     
@@ -78,13 +79,14 @@ export function CategoriesPageClient({ initialCategories }: { initialCategories:
     const handleConfirmDelete = async () => {
         if (!selectedCategory) return;
         setIsDeleting(true);
-        const result = await deleteCategory(selectedCategory.id);
+        const done = ops ? await ops.deleteCategory(selectedCategory.id) : null;
+        const result = done?.success ? { success: true as const } : { success: false as const, error: done ? saveFailure(done, t as never).message : t('pos.tillNotReady') };
         setIsDeleting(false);
         if (result.success) {
-            toast({ title: "Category Deleted" });
+            toast({ title: t('inventory.categoryToast.deleted') });
             setIsAlertOpen(false);
         } else {
-            toast({ variant: 'destructive', title: 'Error', description: result.error });
+            toast({ variant: 'destructive', title: t('inventory.categoryToast.failed'), description: result.error });
             setIsAlertOpen(false);
         }
     };
@@ -126,10 +128,12 @@ export function CategoriesPageClient({ initialCategories }: { initialCategories:
                         <CardDescription>{t('inventory.categoriesDescription')}</CardDescription>
                     </div>
                     <div className="flex gap-2">
-                        <Button variant="outline" onClick={() => setIsImportOpen(true)} className="justify-center">
-                            <Upload className="me-2 h-4 w-4" />
-                            Import
-                        </Button>
+                        <OnlineOnly inline>
+                            <Button variant="outline" onClick={() => setIsImportOpen(true)} className="justify-center">
+                                <Upload className="me-2 h-4 w-4" />
+                                Import
+                            </Button>
+                        </OnlineOnly>
                         <DropdownMenu>
                             <DropdownMenuTrigger asChild>
                                 <Button variant="outline" className="justify-center">

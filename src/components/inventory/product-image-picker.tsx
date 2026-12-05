@@ -16,6 +16,8 @@ import {
   PICKABLE_TYPES,
   type ProductImageErrorCode,
 } from "@/lib/product-image";
+import { OnlineOnly } from "@/components/offline/online-only";
+import { useIsOffline } from "@/hooks/use-is-offline";
 import { cn } from "@/lib/utils";
 
 interface Props {
@@ -106,7 +108,9 @@ export function ProductImagePicker({ value, onChange, onBusyChange, disabled, cl
     handleFile(e.dataTransfer.files?.[0]);
   };
 
-  const locked = disabled || busy !== null;
+  const offline = useIsOffline();
+  // Photo upload and URL import need internet; the current photo stays and can be removed.
+  const locked = disabled || busy !== null || offline;
   const accept = PICKABLE_TYPES.join(",");
 
   return (
@@ -154,6 +158,7 @@ export function ProductImagePicker({ value, onChange, onBusyChange, disabled, cl
 
         <div className="flex min-w-0 flex-1 flex-col items-start gap-2">
           <div className="flex flex-wrap gap-2">
+            <OnlineOnly inline>
             <Button type="button" variant="outline" size="sm" disabled={locked} onClick={() => fileRef.current?.click()}>
               {value ? <RefreshCw /> : <Upload />}
               {value ? tx("inventory.image.replace") : tx("inventory.image.upload")}
@@ -168,6 +173,7 @@ export function ProductImagePicker({ value, onChange, onBusyChange, disabled, cl
               <Link2 />
               {tx("inventory.image.fromUrl")}
             </Button>
+            </OnlineOnly>
             {value && (
               <Button
                 type="button"

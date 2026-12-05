@@ -23,7 +23,7 @@ export interface Who {
 }
 export interface SaveFailure {
   success: false;
-  code: "barcode_taken" | "name_taken" | "forbidden" | "product_not_found" | "category_not_found";
+  code: "barcode_taken" | "name_taken" | "forbidden" | "product_not_found" | "category_not_found" | "offline_blocked";
   field?: string;
   detail?: string;
 }

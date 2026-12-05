@@ -4,6 +4,7 @@ import { ScanLine } from "lucide-react";
 import { useState } from "react";
 
 import { Button, type ButtonProps } from "@/components/ui/button";
+import { OnlineOnly } from "@/components/offline/online-only";
 import { useAuth } from "@/context/auth-context";
 import { useDeepLink } from "@/hooks/use-deep-link";
 import { useTranslation } from "@/hooks/use-translation";
@@ -31,10 +32,12 @@ export function ScanInvoiceButton({
   if (!allowed) return null;
   return (
     <>
-      <Button variant="outline" {...props} onClick={() => setOpen(true)}>
-        <ScanLine className="me-2 h-4 w-4" />
-        {t("invoice_scan.scan_button")}
-      </Button>
+      <OnlineOnly inline>
+        <Button variant="outline" {...props} onClick={() => setOpen(true)}>
+          <ScanLine className="me-2 h-4 w-4" />
+          {t("invoice_scan.scan_button")}
+        </Button>
+      </OnlineOnly>
       <InvoiceScanDialog open={open} onOpenChange={setOpen} supplierId={supplierId} />
     </>
   );

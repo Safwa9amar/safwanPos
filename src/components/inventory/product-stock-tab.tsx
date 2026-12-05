@@ -1,10 +1,14 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useState } from "react";
+import { useLiveQuery } from "dexie-react-hooks";
 import { differenceInDays, format } from "date-fns";
 import { Loader2 } from "lucide-react";
 
-import { getProductStock, setBatchCost } from "@/app/inventory/stock-actions";
+import { setBatchCost } from "@/app/inventory/stock-actions";
+import { OnlineOnly } from "@/components/offline/online-only";
+import { useSync } from "@/context/sync-context";
+import { loadProductStock } from "@/lib/offline/inventory-data";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -15,7 +19,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { useCurrency } from "@/hooks/use-currency";
 import { useToast } from "@/hooks/use-toast";
 import { useTranslation } from "@/hooks/use-translation";
-import { MOVEMENT_REASONS, type ProductStock, type StockBatch } from "@/lib/blink/types/inventory";
+import { MOVEMENT_REASONS, type StockBatch } from "@/lib/blink/types/inventory";
 import { movementLabelKey } from "@/lib/inventory";
 import { cn } from "@/lib/utils";
 
@@ -40,29 +44,14 @@ export function ProductStockTab({ productId, version, onAdjust }: Props) {
   const { t } = useTranslation();
   const { toast } = useToast();
   const { formatCurrency } = useCurrency();
-  const [data, setData] = useState<ProductStock | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [loading, setLoading] = useState(true);
+  const { db } = useSync();
   const [reason, setReason] = useState(ALL);
   const [costBatch, setCostBatch] = useState<StockBatch | null>(null);
   const [costValue, setCostValue] = useState("");
   const [savingCost, setSavingCost] = useState(false);
 
-  const load = useCallback(async () => {
-    setLoading(true);
-    const res = await getProductStock(productId, reason === ALL ? undefined : reason);
-    if (res.data) {
-      setData(res.data);
-      setError(null);
-    } else {
-      setError(res.error ?? "");
-    }
-    setLoading(false);
-  }, [productId, reason]);
-
-  useEffect(() => {
-    void load();
-  }, [load, version]);
+  // Live: a change made here (or a sync) shows at once. `version` is bumped after an adjustment.
+  const data = useLiveQuery(async () => (db ? await loadProductStock(db, productId, reason === ALL ? undefined : reason) : undefined), [db, productId, reason, version]);
 
   const day = (iso: string) => format(new Date(iso), "PP");
   const dateTime = (iso: string) => format(new Date(iso), "PP p");
@@ -80,18 +69,16 @@ export function ProductStockTab({ productId, version, onAdjust }: Props) {
     }
     toast({ title: t("inventory.stock.saved") });
     setCostBatch(null);
-    void load();
   };
 
-  if (loading && !data) {
+  if (data === undefined) {
     return (
       <div className="flex justify-center py-10">
         <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
       </div>
     );
   }
-  if (error && !data) return <p className="py-6 text-sm text-destructive">{error}</p>;
-  if (!data) return null;
+  if (data === null) return <p className="py-6 text-sm text-destructive">{t("inventory.local.err.product_not_found")}</p>;
 
   const summary: [string, string, boolean?][] = [
     [t("inventory.stock.current"), String(data.stock)],
@@ -149,18 +136,21 @@ export function ProductStockTab({ productId, version, onAdjust }: Props) {
                       {b.unit_cost != null ? (
                         formatCurrency(b.unit_cost)
                       ) : (
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="sm"
-                          className="h-7 px-2 text-xs"
-                          onClick={() => {
-                            setCostBatch(b);
-                            setCostValue("");
-                          }}
-                        >
-                          {t("inventory.stock.setPrice")}
-                        </Button>
+                        // Batch ids exist on the server only: setting a batch's buy price needs internet.
+                        <OnlineOnly inline>
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            className="h-7 px-2 text-xs"
+                            onClick={() => {
+                              setCostBatch(b);
+                              setCostValue("");
+                            }}
+                          >
+                            {t("inventory.stock.setPrice")}
+                          </Button>
+                        </OnlineOnly>
                       )}
                     </TableCell>
                     <TableCell className={cn("whitespace-nowrap", expiryClass(b.remaining_qty > 0 ? b.expiry_date : null))}>
@@ -215,6 +205,7 @@ export function ProductStockTab({ productId, version, onAdjust }: Props) {
                       <div className="flex flex-wrap items-center gap-1">
                         <span>{t(movementLabelKey(m.reason, m.sub_reason) as any)}</span>
                         {m.reversed_at && <Badge variant="secondary">{t("inventory.stock.reversed")}</Badge>}
+                        {"waiting" in m && !!m.waiting && <Badge variant="outline">{t("inventory.local.waiting")}</Badge>}
                       </div>
                     </TableCell>
                     <TableCell

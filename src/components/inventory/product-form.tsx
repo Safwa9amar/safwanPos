@@ -10,7 +10,9 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
-import { addProduct, updateProduct } from "@/app/inventory/actions";
+import { useCatalogOps } from "@/hooks/use-catalog-ops";
+import { saveFailure } from "@/lib/offline/save-failure";
+import { roundMoney } from "@/lib/money";
 import { CalendarIcon, Loader2, PlusCircle, Trash2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -68,6 +70,7 @@ export function ProductForm({ product, categories, onFinished, initialData, stoc
   const { t } = useTranslation("translation");
   const { toast } = useToast();
   const { formatCurrency } = useCurrency();
+  const ops = useCatalogOps();
 
   const getDefaultValues = (): ProductFormValues => {
     if (product) { // Editing existing product
@@ -185,33 +188,29 @@ export function ProductForm({ product, categories, onFinished, initialData, stoc
   });
 
   const onSubmit = async (data: ProductFormValues & { costPrice?: number }) => {
-    const formData = new FormData();
-    const { barcodes, costPrice, ...restOfData } = data;
-    
-    // Append barcodes as an array
-    barcodes.forEach((barcode) => {
-        formData.append(`barcodes[]`, barcode.value);
-    });
-    
-    // Create only: the buy price of the opening stock (empty = unknown). Edits never send it.
-    if (!product && costPrice != null && !Number.isNaN(costPrice)) formData.append('costPrice', String(costPrice));
-    if (product) formData.append('expectedUpdatedAt', new Date(product.updatedAt).toISOString());
-
-    // Append the rest of the data
-    Object.entries(restOfData).forEach(([key, value]) => {
-        // Stock only changes through "Adjust stock" once the product exists.
-        if (product && key === 'stock') return;
-        if (key === 'categoryId' && value === '__none__') {
-            formData.append(key, 'null');
-        } else if (key === 'onlinePrice' && (value === undefined || value === null || Number.isNaN(value))) {
-            // leave unset
-        } else if (value !== undefined && value !== null) {
-            formData.append(key, value instanceof Date ? value.toISOString() : String(value));
-        }
-    });
-
-    const action = product ? updateProduct : addProduct;
-    const result = await action(formData);
+    if (!ops) {
+      toast({ variant: "destructive", title: t("pos.tillNotReady") });
+      return;
+    }
+    // Dates are calendar days stored as UTC midnight: the day part of the ISO string.
+    const day = (d: Date | null | undefined) => (d ? new Date(d).toISOString().slice(0, 10) : null);
+    const input = {
+      name: data.name,
+      barcodes: data.barcodes.map((b) => b.value),
+      price: roundMoney(data.price),
+      onlinePrice: data.onlinePrice != null && Number.isFinite(data.onlinePrice) ? data.onlinePrice : undefined,
+      // Create only: the buy price and the stock of the opening arrival. An edit never sends them.
+      costPrice: product ? null : data.costPrice != null && !Number.isNaN(data.costPrice) ? data.costPrice : null,
+      stock: product ? undefined : data.stock,
+      minStock: data.minStock ?? 0,
+      category: data.categoryId && data.categoryId !== "__none__" ? data.categoryId : "",
+      unit: data.unit,
+      image: data.image ?? "",
+      productionDate: day(data.productionDate),
+      expiryDate: day(data.expiryDate),
+    };
+    const saved = product ? await ops.updateProduct(product.id, input) : await ops.createProduct(input);
+    const result: { success?: boolean; errors?: Record<string, string[]>; message?: string } = saved.success ? { success: true } : saveFailure(saved, t as never);
 
     if (result.success) {
       toast({

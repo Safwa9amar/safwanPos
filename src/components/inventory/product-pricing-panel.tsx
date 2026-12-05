@@ -6,6 +6,7 @@ import { Loader2, Store } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { getPriceHistory } from "@/app/inventory/pricing-actions";
+import { OnlineOnly } from "@/components/offline/online-only";
 import { useTranslation } from "@/hooks/use-translation";
 import { autoAcceptRange, referencePrice, type PriceChange } from "@/lib/blink/pricing";
 import { formatMoney, toLocaleTag } from "@/lib/money";
@@ -88,7 +89,9 @@ export function ProductPricingPanel({ product }: { product: ProductWithCategoryA
         </div>
       </div>
 
-      <PriceHistory productId={product.id} language={language} />
+      <OnlineOnly>
+        <PriceHistory productId={product.id} language={language} />
+      </OnlineOnly>
     </section>
   );
 }

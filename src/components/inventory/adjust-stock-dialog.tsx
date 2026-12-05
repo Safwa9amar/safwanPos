@@ -6,13 +6,13 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
 import { Loader2 } from "lucide-react";
 
-import { adjustStock } from "@/app/inventory/stock-actions";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
+import { useCatalogOps } from "@/hooks/use-catalog-ops";
 import { useToast } from "@/hooks/use-toast";
 import { useTranslation } from "@/hooks/use-translation";
 import { isWeightedUnit } from "@/lib/blink/types/catalog";
@@ -48,6 +48,7 @@ interface Props {
 export function AdjustStockDialog({ open, onOpenChange, product, onDone }: Props) {
   const { t } = useTranslation();
   const { toast } = useToast();
+  const ops = useCatalogOps();
   const weighed = isWeightedUnit(product.unit);
 
   const form = useForm<Values>({
@@ -91,9 +92,11 @@ export function AdjustStockDialog({ open, onOpenChange, product, onDone }: Props
             ...(v.note ? { note: v.note } : {}),
           }
         : { direction: "out", qty: v.qty, sub_reason: v.reason as (typeof ADJUST_OUT_REASONS)[number], ...(v.note ? { note: v.note } : {}) };
-    const res = await adjustStock(product.id, body);
-    if (res.error || !res.data) {
-      toast({ variant: "destructive", title: t("inventory.stock.adjustFailed"), description: res.error });
+    const res = ops ? await ops.adjustStock(product.id, body) : { error: "not_ready" };
+    if ("error" in res || !res.data) {
+      const code = "error" in res ? res.error : "";
+      const description = code === "offline_blocked" ? t("offline.blocked.error") : code === "not_ready" ? t("pos.tillNotReady") : code ? t(`inventory.local.err.${code}` as never) : undefined;
+      toast({ variant: "destructive", title: t("inventory.stock.adjustFailed"), description });
       return;
     }
     toast({ title: t("inventory.stock.saved"), description: product.name });

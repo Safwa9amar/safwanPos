@@ -167,5 +167,10 @@
   "packs.free_units": "+{{count}} free",
   "packs.error_title": "Error",
   "packs.done": "Done",
-  "packs.close": "Close"
+  "packs.close": "Close",
+  "packs.offline.title": "Packs on sale",
+  "packs.offline.subtitle": "You are offline. Packs can be created and changed when the internet is back.",
+  "packs.offline.empty": "No pack is on sale on this PC.",
+  "packs.offline.saves": "Saves {{amount}}",
+  "packs.offline.sellable": "{{count}} can be sold with the current stock"
 }

@@ -22,7 +22,8 @@ import { Button } from "@/components/ui/button";
 import { MoreHorizontal, Pencil, Trash2, Printer, AlertTriangle } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { DeleteProductAlert } from "./delete-product-alert";
-import { deleteProduct } from "@/app/inventory/actions";
+import { useCatalogOps } from "@/hooks/use-catalog-ops";
+import { saveFailure } from "@/lib/offline/save-failure";
 import { getStockLevel } from "@/app/inventory/stock-level";
 import { useToast } from "@/hooks/use-toast";
 import { ProductWithCategoryAndBarcodes } from "@/types";
@@ -47,6 +48,7 @@ interface ProductTableProps {
 export function ProductTable({ products, onEdit, lastElementRef, selectedProductIds, onSelectChange, onSelectAll }: ProductTableProps) {
   const { t } = useTranslation("translation");
   const { toast } = useToast();
+  const ops = useCatalogOps();
   const { formatCurrency } = useCurrency();
   const [isAlertOpen, setIsAlertOpen] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
@@ -66,7 +68,7 @@ export function ProductTable({ products, onEdit, lastElementRef, selectedProduct
     if (!selectedProduct) return;
 
     setIsDeleting(true);
-    const result = await deleteProduct(selectedProduct.id);
+    const result = ops ? await ops.deleteProducts([selectedProduct.id]) : ({ success: false, code: "forbidden" } as const);
     setIsDeleting(false);
 
     if (result.success) {
@@ -80,7 +82,7 @@ export function ProductTable({ products, onEdit, lastElementRef, selectedProduct
       toast({
         variant: "destructive",
         title: t("inventory.deleteFailed"),
-        description: result.error || t("inventory.deleteFailedDescription"),
+        description: saveFailure(result, t as never).message || t("inventory.deleteFailedDescription"),
       });
       setIsAlertOpen(false);
     }

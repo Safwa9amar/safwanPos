@@ -256,5 +256,16 @@
     "inventory.filters.noCost": "بدون سعر شراء",
     "inventory.filters.oversold": "مباع زيادة",
     "inventory.columns.buyPrice": "سعر الشراء",
-    "inventory.columns.margin": "الهامش"
+    "inventory.columns.margin": "الهامش",
+    "inventory.local.waiting": "في الانتظار",
+    "inventory.local.err.barcode_taken": "هذا الباركود مستعمل بالفعل في المنتج {{title}}.",
+    "inventory.local.err.name_taken": "توجد فئة بهذا الاسم بالفعل.",
+    "inventory.local.err.forbidden": "هذا الإجراء للمالك أو المسير فقط.",
+    "inventory.local.err.product_not_found": "هذا المنتج لم يعد موجوداً على هذا الحاسوب.",
+    "inventory.local.err.category_not_found": "هذه الفئة لم تعد موجودة على هذا الحاسوب.",
+    "inventory.local.err.invalid_quantity": "هذه الكمية غير صالحة.",
+    "inventory.categoryToast.created": "تم إنشاء الفئة",
+    "inventory.categoryToast.updated": "تم تعديل الفئة",
+    "inventory.categoryToast.deleted": "تم حذف الفئة",
+    "inventory.categoryToast.failed": "لم يتم حفظ الفئة"
 }
