@@ -313,6 +313,21 @@ export interface LockOptions {
   staff: { id: string; name: string; role: StaffRole }[];
 }
 
+/**
+ * Active staff of this store from the server (`/pos/staff/pick`, open to any POS token). The lock screen
+ * prefers it when online; null = could not be fetched (offline or session ended): use the copy on this PC.
+ */
+export async function getStaffPick(): Promise<LockOptions["staff"] | null> {
+  try {
+    if (!(await getPosSession())) return null;
+    const res = await blinkFetch<{ staff: PosStaffDto[] }>("/pos/staff/pick");
+    return res.staff.map((s) => ({ id: s.id, name: s.name, role: s.role }));
+  } catch (e) {
+    if (!(e instanceof BlinkApiError)) throw e;
+    return null;
+  }
+}
+
 export async function unlockStaff(
   staffId: string,
   pin: string

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
 import { Ban, Check, Clock, History, Printer, TriangleAlert } from "lucide-react";
 import { useTranslation } from "react-i18next";
@@ -15,7 +15,7 @@ import { useCurrency } from "@/hooks/use-currency";
 import { usePrintReceipt } from "@/hooks/use-print-receipt";
 import { useToast } from "@/hooks/use-toast";
 import { cancelSaleLocal, type CancelReason } from "@/lib/offline/cancel-sale";
-import { recentTillSales, type SaleSyncState, type TillSaleRow } from "@/lib/offline/till-sales";
+import { markRefusedSeen, recentTillSales, type SaleSyncState, type TillSaleRow } from "@/lib/offline/till-sales";
 import type { ReceiptSale } from "@/lib/print/templates/receipt";
 
 const REASONS: CancelReason[] = ["mistake", "customer_return", "wrong_items", "duplicate", "other"];
@@ -39,6 +39,11 @@ export function TillSalesSheet() {
   const [reason, setReason] = useState<CancelReason>("mistake");
   const [note, setNote] = useState("");
 
+  // Opening the list is "seeing" the refused records: the header problem mark goes away.
+  useEffect(() => {
+    if (open && db) void markRefusedSeen(db);
+  }, [open, db]);
+
   const rows = useLiveQuery(async () => (db && open ? recentTillSales(db) : []), [db, open]) ?? [];
   const canCancel = user?.posRole === "owner" || user?.posRole === "manager";
 
@@ -49,7 +54,7 @@ export function TillSalesSheet() {
         saleId: cancelling.sale.id,
         reason,
         note,
-        by: { staffId: user.staff?.id ?? null, name: user.name ?? user.ownerName ?? "", role: user.posRole },
+        by: { staffId: user.staff?.id ?? null, name: user.name || user.ownerName || t("roles.owner"), role: user.posRole },
       });
       syncNow();
       toast({ title: t("pos.tillSales.cancelled", { receipt: cancelling.sale.receiptNo }) });
@@ -117,9 +122,9 @@ export function TillSalesSheet() {
                       {row.sale.cashier?.name ? ` · ${row.sale.cashier.name}` : ""}
                       {row.sale.cancellation ? ` · ${t("pos.tillSales.cancelledMark")}` : ""}
                     </span>
-                    {row.note ? (
+                    {row.note || row.sale.refused ? (
                       <span className="text-xs text-red-600">
-                        <bdi>{row.note}</bdi>
+                        {t("pos.tillSales.refusedWhy")} <bdi>{row.note ?? row.sale.refused?.error ?? row.sale.refused?.code}</bdi>
                       </span>
                     ) : null}
                   </div>
@@ -130,7 +135,7 @@ export function TillSalesSheet() {
                   <Button size="icon" variant="ghost" aria-label={t("pos.tillSales.reprint")} onClick={() => void print(row.sale as unknown as ReceiptSale)}>
                     <Printer className="h-4 w-4" aria-hidden />
                   </Button>
-                  {canCancel && !row.sale.cancellation && (
+                  {canCancel && !row.sale.cancellation && !row.sale.refused && (
                     <Button size="sm" variant="ghost" onClick={() => setCancelling(row)}>
                       {t("pos.tillSales.cancel")}
                     </Button>

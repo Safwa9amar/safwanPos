@@ -12,8 +12,8 @@ import React, {
 
 import { logout as logoutAction } from "@/lib/blink/auth-actions";
 import type { AuthUser } from "@/lib/blink/types/core";
-import { applyActingStaff, clearActingStaff, readActingStaff, ACTING_STAFF_EVENT, type ActingStaff } from "@/lib/offline/acting-staff";
-import { setLocallyLocked } from "@/lib/offline/local-lock";
+import { applyActingStaff, readActingStaff, ACTING_STAFF_EVENT, type ActingStaff } from "@/lib/offline/acting-staff";
+import { clearLocalSession } from "@/lib/offline/session";
 
 /**
  * Client view of the Blink POS session. The server (root layout) resolves the
@@ -63,6 +63,14 @@ export const AuthProvider = ({
     window.addEventListener(ACTING_STAFF_EVENT, read);
     return () => window.removeEventListener(ACTING_STAFF_EVENT, read);
   }, [user?.storeId]);
+  // Signed in through the Blink app handoff (a server redirect, so no client code saw it succeed).
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    if (url.searchParams.get("signed_in") !== "1") return;
+    void clearLocalSession();
+    url.searchParams.delete("signed_in");
+    window.history.replaceState(null, "", url.pathname + url.search + url.hash);
+  }, []);
   const effectiveUser = useMemo(() => applyActingStaff(user, acting), [user, acting]);
   const setUser = useCallback(
     (next: AuthUser | null) => setState((s) => ({ ...s, user: next })),
@@ -88,10 +96,8 @@ export const AuthProvider = ({
 
   const logout = useCallback(async () => {
     setUser(null);
-    setLocallyLocked(false);
-    clearActingStaff();
     // The cached till shell carries the signed-in user's name and role.
-    if (typeof caches !== "undefined") await caches.delete("page-shells").catch(() => false);
+    await clearLocalSession();
     await logoutAction(); // revokes the session, clears cookies, redirects to /login
   }, [setUser]);
 

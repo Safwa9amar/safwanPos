@@ -21,6 +21,7 @@ import { useTranslation } from "@/hooks/use-translation";
 import { selectStore, sendOtp, verifyOtp } from "@/lib/blink/auth-actions";
 import { dzPhoneToLocal, isAlgerianMobile } from "@/lib/blink/phone";
 import type { PosStoreDto } from "@/lib/blink/types/core";
+import { clearLocalSession } from "@/lib/offline/session";
 
 const RESEND_SECONDS = 60;
 const OTP_LENGTH = 6;
@@ -73,6 +74,8 @@ export function LoginClient() {
   }, [resendIn]);
 
   const done = useCallback(() => {
+    // A fresh sign-in: forget the previous session's cached pages, acting staff and lock flag.
+    void clearLocalSession();
     const preferred = getNavigationPreference();
     router.replace(preferred === "launchpad" ? "/home" : "/pos");
     router.refresh();

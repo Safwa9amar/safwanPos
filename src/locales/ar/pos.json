@@ -97,5 +97,19 @@
     "pos.tillSales.confirmCancel": "إلغاء البيع",
     "pos.tillSales.back": "رجوع",
     "pos.tillSales.cancelled": "تم إلغاء البيع #{{receipt}}. عادت السلعة إلى المخزون.",
-    "pos.tillSales.cancelFailed": "تعذر إلغاء البيع"
+    "pos.tillSales.cancelFailed": "تعذر إلغاء البيع",
+    "pos.errors.invalid_quantity": "كمية في السلة غير مسموحة (بين 0.001 و 999999). صحّحها وأعد المحاولة.",
+    "pos.errors.invalid_price": "سعر في السلة غير مسموح. صحّحه وأعد المحاولة.",
+    "pos.errors.too_many_lines": "يمكن أن تحتوي عملية البيع على 500 سطر كحد أقصى. قسّمها إلى عمليتين.",
+    "pos.errors.total_too_large": "إجمالي عملية البيع كبير جدًا بحيث لا يمكن تسجيله.",
+    "pos.repairCannotSell": "موظفو الصيانة لا يمكنهم إجراء عمليات بيع. اطلب من المالك أو من أمين الصندوق.",
+    "pos.quantityRange": "يجب أن تكون الكمية بين {{min}} و {{max}}.",
+    "pos.pricesChangedTitle": "تغيّرت الأسعار — لم تكتمل عملية البيع",
+    "pos.priceChangeLine": "{{name}}: {{oldPrice}} ← {{newPrice}}",
+    "pos.priceChangeRemoved": "{{name}}: لم يعد يُباع، تمت إزالته",
+    "pos.priceChangeMore": "و{{count}} أخرى",
+    "pos.pricesChangedConfirm": "تحقّق من الإجمالي الجديد ثم أكّد مرة أخرى.",
+    "pos.dbUnavailableTitle": "لا يستطيع هذا المتصفح تخزين بيانات الصندوق",
+    "pos.dbUnavailableBody": "يحتفظ الصندوق بمنتجاته ومبيعاته على هذا الجهاز ليعمل بدون إنترنت. أوقف التصفح الخاص أو حرّر مساحة على القرص أو استخدم متصفحًا آخر (Chrome أو Edge أو Firefox) ثم أعد تحميل الصفحة.",
+    "pos.tillSales.refusedWhy": "مرفوض:"
 }

@@ -16,6 +16,13 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useTranslation } from 'react-i18next';
 import { Loader2, Weight } from 'lucide-react';
+import { SALE_LIMITS } from '@/lib/offline/sale';
+
+/** Typed weights are kept to 3 decimals and inside what the server accepts. */
+const parseWeight = (raw: string): number | null => {
+    const v = Math.round(parseFloat(raw) * 1000) / 1000;
+    return Number.isFinite(v) && v >= SALE_LIMITS.minQuantity && v <= SALE_LIMITS.maxQuantity ? v : null;
+};
 
 interface WeightInputDialogProps {
     isOpen: boolean;
@@ -42,8 +49,8 @@ export function WeightInputDialog({ isOpen, onOpenChange, product, onConfirm }: 
     if (!product) return null;
     
     const handleConfirm = () => {
-        const weightValue = parseFloat(weight);
-        if (!isNaN(weightValue) && weightValue > 0) {
+        const weightValue = parseWeight(weight);
+        if (weightValue !== null) {
             setIsLoading(true);
             onConfirm(product, weightValue);
             setIsLoading(false);
@@ -68,18 +75,23 @@ export function WeightInputDialog({ isOpen, onOpenChange, product, onConfirm }: 
                         ref={inputRef}
                         id="weight"
                         type="number"
-                        step="0.01"
+                        step="0.001"
+                        min={SALE_LIMITS.minQuantity}
+                        max={SALE_LIMITS.maxQuantity}
                         value={weight}
                         onChange={(e) => setWeight(e.target.value)}
                         onKeyDown={(e) => { if (e.key === 'Enter') handleConfirm(); }}
                         placeholder="e.g., 0.5"
                     />
+                    {weight !== '' && parseWeight(weight) === null && (
+                        <p className="text-sm text-destructive" role="alert">{t('pos.quantityRange', { min: SALE_LIMITS.minQuantity, max: SALE_LIMITS.maxQuantity })}</p>
+                    )}
                 </div>
                 <DialogFooter>
                     <Button variant="outline" onClick={() => onOpenChange(false)} disabled={isLoading}>
                         {t('pos.cancelButton')}
                     </Button>
-                    <Button onClick={handleConfirm} disabled={isLoading || !weight || parseFloat(weight) <= 0}>
+                    <Button onClick={handleConfirm} disabled={isLoading || parseWeight(weight) === null}>
                         {isLoading && <Loader2 className="me-2 h-4 w-4 animate-spin" />}
                         Add to Cart
                     </Button>

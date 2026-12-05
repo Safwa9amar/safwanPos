@@ -42,7 +42,8 @@ export async function GET(request: NextRequest) {
 
   const url = request.nextUrl.clone();
   url.pathname = "/pos";
-  url.search = "";
+  // The till page clears the previous session's local leftovers once (AuthProvider), then drops this flag.
+  url.search = "?signed_in=1";
   const response = NextResponse.redirect(url);
   response.cookies.set(POS_AT_COOKIE, tokens.access_token, atCookieOptions);
   response.cookies.set(POS_RT_COOKIE, tokens.refresh_token, rtCookieOptions);

@@ -10,7 +10,8 @@ import { cn } from "@/lib/utils";
 
 type Look = { icon: typeof Cloud; label: string; tone: string; spin?: boolean };
 
-function look(s: SyncState, t: (k: string, o?: Record<string, unknown>) => string): Look {
+function look(s: SyncState, refused: number, t: (k: string, o?: Record<string, unknown>) => string): Look {
+  if (refused > 0) return { icon: AlertTriangle, label: t("sync.pill.refused", { count: refused }), tone: "text-red-600 border-red-200 bg-red-50 dark:bg-red-950/40" };
   if (s.problem) return { icon: AlertTriangle, label: t("sync.pill.problem"), tone: "text-red-600 border-red-200 bg-red-50 dark:bg-red-950/40" };
   if (s.phase === "pushing" && s.total > 0) {
     return { icon: RefreshCw, label: t("sync.pill.syncing", { done: s.done, total: s.total }), tone: "text-sky-700 border-sky-200 bg-sky-50 dark:bg-sky-950/40", spin: true };
@@ -30,8 +31,8 @@ function look(s: SyncState, t: (k: string, o?: Record<string, unknown>) => strin
 /** Header status: Synced / Offline · N waiting / Syncing a of b / Sync problem. Opens the sync centre. */
 export function SyncPill() {
   const { t } = useTranslation();
-  const { state } = useSync();
-  const { icon: Icon, label, tone, spin } = look(state, t as never);
+  const { state, refusedCount } = useSync();
+  const { icon: Icon, label, tone, spin } = look(state, refusedCount, t as never);
   const pct = state.phase === "pushing" && state.total > 0 ? Math.round((state.done / state.total) * 100) : null;
 
   return (

@@ -97,5 +97,19 @@
     "pos.tillSales.confirmCancel": "Cancel the sale",
     "pos.tillSales.back": "Back",
     "pos.tillSales.cancelled": "Sale #{{receipt}} cancelled. Stock is back on the shelf.",
-    "pos.tillSales.cancelFailed": "The sale could not be cancelled"
+    "pos.tillSales.cancelFailed": "The sale could not be cancelled",
+    "pos.errors.invalid_quantity": "A quantity in this cart is not allowed (between 0.001 and 999999). Fix it and try again.",
+    "pos.errors.invalid_price": "A price in this cart is not allowed. Fix it and try again.",
+    "pos.errors.too_many_lines": "A sale can have at most 500 lines. Split it into two sales.",
+    "pos.errors.total_too_large": "The sale total is too large to be recorded.",
+    "pos.repairCannotSell": "Repair staff cannot make sales. Ask the owner or a cashier.",
+    "pos.quantityRange": "Quantity must be between {{min}} and {{max}}.",
+    "pos.pricesChangedTitle": "Prices changed — sale not completed",
+    "pos.priceChangeLine": "{{name}}: {{oldPrice}} → {{newPrice}}",
+    "pos.priceChangeRemoved": "{{name}}: no longer sold, removed",
+    "pos.priceChangeMore": "and {{count}} more",
+    "pos.pricesChangedConfirm": "Check the new total, then confirm again.",
+    "pos.dbUnavailableTitle": "This browser cannot store the till's data",
+    "pos.dbUnavailableBody": "The till keeps its products and sales on this PC so it works without internet. Turn off private browsing, free some disk space or use another browser (Chrome, Edge or Firefox), then reload the page.",
+    "pos.tillSales.refusedWhy": "Refused:"
 }

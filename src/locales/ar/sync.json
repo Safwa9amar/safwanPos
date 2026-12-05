@@ -63,5 +63,15 @@
     "sync.review.line.deleted": "{{title}} × {{quantity}} بسعر {{price}}: المنتج لم يعد موجوداً، لذلك لم يتغير أي مخزون.",
     "sync.review.line.limit": "أُضيف {{debt}} بالدين. الزبون مدين الآن بـ {{balance}}؛ وحده هو {{limit}}.",
     "sync.review.line.customer": "بيع {{debt}} بالدين لزبون محذوف. لا أحد مدين بهذا المبلغ في الدفاتر.",
-    "sync.review.line.late": "وصل هذا البيع إلى Blink بعد {{hours}} ساعة من إجرائه."
+    "sync.review.line.late": "وصل هذا البيع إلى Blink بعد {{hours}} ساعة من إجرائه.",
+    "sync.pill.refused": "{{count}} مرفوض",
+    "sync.toast.refused_title": "تم رفض سجل",
+    "sync.toast.refused_body": "رفض Blink أحد السجلات. افتح «مبيعات هذه الصندوق».",
+    "sync.review.kind.operation_refused": "تم رفض سجل",
+    "sync.review.line.refused_sale": "تم رفض عملية بيع: {{error}} ({{code}}).",
+    "sync.review.line.refused_cancel": "تم رفض إلغاء عملية بيع: {{error}} ({{code}}).",
+    "sync.review.line.refused_other": "تم رفض سجل: {{error}} ({{code}}).",
+    "sync.review.load_failed_title": "تعذّر تحميل القائمة",
+    "sync.review.load_failed_body": "لم يردّ Blink. تحقّق من اتصال الإنترنت وأعد المحاولة.",
+    "sync.review.retry": "إعادة المحاولة"
 }

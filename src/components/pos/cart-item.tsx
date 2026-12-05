@@ -11,6 +11,11 @@ import { useToast } from '@/hooks/use-toast';
 import { useTranslation } from 'react-i18next';
 import { useCurrency } from '@/hooks/use-currency';
 import { packContentsLabel } from '@/lib/blink/types/sales';
+import { lineTotal } from "@/lib/cart-math";
+import { SALE_LIMITS } from "@/lib/offline/sale";
+
+const MIN_QUANTITY = SALE_LIMITS.minQuantity;
+const MAX_QUANTITY = SALE_LIMITS.maxQuantity;
 
 export function CartItem({ item, cart }: { item: CartItemType, cart: ReturnType<typeof useMultiCart> }) {
   const { toast } = useToast();
@@ -20,10 +25,21 @@ export function CartItem({ item, cart }: { item: CartItemType, cart: ReturnType<
   const isWeighted = isWeightedUnit(item.unit);
 
   const handleQuantityChange = (newQuantityStr: string) => {
-    const newQuantity = isWeighted ? parseFloat(newQuantityStr) : parseInt(newQuantityStr);
+    const newQuantity = isWeighted ? Math.round(parseFloat(newQuantityStr) * 1000) / 1000 : parseInt(newQuantityStr);
 
     if (isNaN(newQuantity) || newQuantity <= 0) {
         cart.updateQuantity(item.productId, 1);
+        return;
+    }
+    // The server refuses a line under 0.001 or over 999999: keep the cart inside those bounds.
+    if (newQuantity > MAX_QUANTITY) {
+        cart.updateQuantity(item.productId, MAX_QUANTITY);
+        toast({ variant: "destructive", title: t('pos.quantityRange', { min: MIN_QUANTITY, max: MAX_QUANTITY }) });
+        return;
+    }
+    if (newQuantity < MIN_QUANTITY) {
+        cart.updateQuantity(item.productId, MIN_QUANTITY);
+        toast({ variant: "destructive", title: t('pos.quantityRange', { min: MIN_QUANTITY, max: MAX_QUANTITY }) });
         return;
     }
 
@@ -42,7 +58,7 @@ export function CartItem({ item, cart }: { item: CartItemType, cart: ReturnType<
 
   const increment = () => {
     if (!item.packId || item.quantity < item.stock) {
-        const newQuantity = isWeighted ? item.quantity + 0.1 : item.quantity + 1;
+        const newQuantity = Math.min(MAX_QUANTITY, isWeighted ? item.quantity + 0.1 : item.quantity + 1);
         // toFixed to avoid floating point issues
         cart.updateQuantity(item.productId, parseFloat(newQuantity.toFixed(3)));
     }
@@ -99,7 +115,7 @@ export function CartItem({ item, cart }: { item: CartItemType, cart: ReturnType<
             <Plus className="h-4 w-4" />
           </Button>
         </div>
-        <p className="min-w-0 truncate text-end font-semibold tabular-nums">{formatCurrency(item.price * item.quantity)}</p>
+        <p className="min-w-0 truncate text-end font-semibold tabular-nums">{formatCurrency(lineTotal(item.price, item.quantity))}</p>
       </div>
     </div>
   );

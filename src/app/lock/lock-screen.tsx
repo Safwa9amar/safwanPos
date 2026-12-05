@@ -17,6 +17,7 @@ import { useLanguage } from "@/context/language-context";
 import { useSync } from "@/context/sync-context";
 import { useTranslation } from "@/hooks/use-translation";
 import {
+  getStaffPick,
   logout,
   lockToOwner,
   unlockStaff,
@@ -27,6 +28,7 @@ import { getMeta, setMeta } from "@/lib/offline/db";
 import { setLocallyLocked } from "@/lib/offline/local-lock";
 import { afterWrongPin, lockedForSeconds, verifyPinOffline, PIN_TRIES, type PinTries } from "@/lib/offline/pin";
 import { cn } from "@/lib/utils";
+import { clearLocalSession } from "@/lib/offline/session";
 
 const MIN_PIN = 4;
 const MAX_PIN = 6;
@@ -41,15 +43,39 @@ type Target = { kind: "owner" } | { kind: "staff"; id: string; name: string; rol
 export function LockScreen() {
   const { user } = useAuth();
   const { db, state: syncState } = useSync();
+  // Connectivity is "unknown" for the first second or two: do not treat that as offline. After 6 seconds
+  // without a heartbeat answer it is treated as offline.
+  const [gaveUp, setGaveUp] = useState(false);
+  useEffect(() => {
+    if (syncState.connectivity !== "unknown") return;
+    const id = setTimeout(() => setGaveUp(true), 6000);
+    return () => clearTimeout(id);
+  }, [syncState.connectivity]);
+  const checking = syncState.connectivity === "unknown" && !gaveUp;
   const online = syncState.connectivity === "online";
   const staffRows = useLiveQuery(async () => (db ? db.staff.toArray() : []), [db]) ?? [];
+  // Online: the server's list (as before); offline, or if it cannot be fetched: this PC's copy.
+  const [serverStaff, setServerStaff] = useState<LockOptions["staff"] | null>(null);
+  useEffect(() => {
+    if (!online) {
+      setServerStaff(null);
+      return;
+    }
+    let cancelled = false;
+    getStaffPick()
+      .then((list) => !cancelled && setServerStaff(list))
+      .catch(() => !cancelled && setServerStaff(null));
+    return () => {
+      cancelled = true;
+    };
+  }, [online]);
   const shop = useLiveQuery(async () => (db && user ? db.settings.get(user.storeId) : undefined), [db, user?.storeId]);
   const options: LockOptions = {
     ownerName: user?.ownerName ?? null,
     storeName: shop?.name ?? user?.store.name ?? "",
     storeLogo: shop?.logo ?? user?.store.logo ?? null,
     current: user?.staff ?? null,
-    staff: staffRows.filter((s) => s.is_active).map((s) => ({ id: s.id, name: s.name, role: s.role })).sort((a, b) => a.name.localeCompare(b.name)),
+    staff: (serverStaff ?? staffRows.filter((s) => s.is_active).map((s) => ({ id: s.id, name: s.name, role: s.role }))).slice().sort((a, b) => a.name.localeCompare(b.name)),
   };
   const { t } = useTranslation();
   const { dir } = useLanguage();
@@ -115,7 +141,7 @@ export function LockScreen() {
   };
 
   const submit = () => {
-    if (!target || pin.length < MIN_PIN || pending) return;
+    if (!target || pin.length < MIN_PIN || pending || checking) return;
     startTransition(async () => {
       if (!online) {
         await unlockOffline();
@@ -188,7 +214,7 @@ export function LockScreen() {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [target, pin, pending]);
+  }, [target, pin, pending, checking]);
 
   const title =
     target?.kind === "owner"
@@ -209,8 +235,7 @@ export function LockScreen() {
         <LanguageSwitcher />
         <ThemeToggle />
         <Button variant="ghost" size="sm" onClick={() => {
-            setLocallyLocked(false);
-            void logout();
+            void clearLocalSession().then(() => logout());
           }}>
           <LogOut className="h-4 w-4 rtl:rotate-180" />
           <span className="hidden sm:inline">{t("lock.signOut")}</span>
@@ -234,7 +259,7 @@ export function LockScreen() {
           <CardContent className="space-y-4">
             {!target && (
               <div className="space-y-2">
-                {!online && <p className="px-1 pb-1 text-sm text-muted-foreground">{t("lock.offline_hint")}</p>}
+                {!online && !checking && <p className="px-1 pb-1 text-sm text-muted-foreground">{t("lock.offline_hint")}</p>}
                 {online && (
                 <button
                   type="button"
@@ -343,8 +368,8 @@ export function LockScreen() {
                   </Button>
                 </div>
 
-                <Button className="w-full" disabled={pending || pin.length < MIN_PIN} onClick={submit}>
-                  {pending ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+                <Button className="w-full" disabled={pending || checking || pin.length < MIN_PIN} onClick={submit}>
+                  {pending || checking ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
                   {pending ? t("lock.unlocking") : t("lock.unlock")}
                 </Button>
               </div>

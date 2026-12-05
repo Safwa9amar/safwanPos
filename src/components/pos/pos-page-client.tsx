@@ -12,7 +12,7 @@ import { useToast } from '@/hooks/use-toast';
 import { CartSummary } from './cart-summary';
 import { CompleteSaleDialog } from './complete-sale-dialog';
 import { Receipt } from './receipt';
-import { Loader2, Scan, PackageSearch, Search, X, PlusCircle } from 'lucide-react';
+import { DatabaseZap, Loader2, Scan, PackageSearch, Search, X, PlusCircle } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { usePrintSettings } from '@/lib/print';
 import { Sale, ProductWithCategory } from '@/types';
@@ -28,6 +28,8 @@ import { useDeepLink } from '@/hooks/use-deep-link';
 import { useSync } from '@/context/sync-context';
 import { useTillData } from '@/hooks/use-till-data';
 import { recordSale } from '@/lib/offline/record-sale';
+import { repriceCart } from '@/lib/reprice-cart';
+import { useCurrency } from '@/hooks/use-currency';
 import { TillSalesSheet } from './till-sales-sheet';
 
 /** A catalogue product as the POS page receives it, with its barcodes. */
@@ -41,6 +43,7 @@ export function PosPageClient() {
   const { user } = useAuth();
   const cart = useMultiCart();
   const { toast } = useToast();
+  const { formatCurrency } = useCurrency();
   const { t } = useTranslation("translation");
   const { settings: printSettings } = usePrintSettings();
   const [barcode, setBarcode] = useState('');
@@ -177,12 +180,44 @@ export function PosPageClient() {
       return;
     }
 
+    // Repair staff cannot sell: the server would refuse the sale after it was printed.
+    if (user.posRole === "repair") {
+      toast({ variant: "destructive", title: t('pos.saleFailedTitle'), description: t('pos.repairCannotSell') });
+      return;
+    }
+
+    // Clear the basket that was SOLD, not whichever is active when the save finishes.
+    const soldIndex = cart.activeCartIndex;
+    const soldItems = cart.activeCart.items;
+
     setIsCompleting(true);
     try {
+      // A parked cart may be hours old: sell only at today's prices. If anything changed, show the new
+      // prices and let the cashier check the total and confirm again.
+      const [localProducts, localPacks] = await Promise.all([db.products.bulkGet(soldItems.filter((i) => !i.packId).map((i) => i.productId)), db.packs.bulkGet(soldItems.filter((i) => i.packId).map((i) => i.packId as string))]);
+      const productPrices = new Map(localProducts.filter((p): p is NonNullable<typeof p> => !!p).map((p) => [p.id, p]));
+      const packPrices = new Map(localPacks.filter((p): p is NonNullable<typeof p> => !!p).map((p) => [p.id, p]));
+      const repriced = repriceCart(soldItems, productPrices, packPrices);
+      if (repriced.changes.length > 0) {
+        cart.replaceItems(soldIndex, repriced.items);
+        const money = (n: number) => formatCurrency(n);
+        toast({
+          variant: "destructive",
+          sound: 'warning',
+          title: t('pos.pricesChangedTitle'),
+          description: [
+            ...repriced.changes.slice(0, 3).map((c) => c.newPrice === null ? t('pos.priceChangeRemoved', { name: c.name }) : t('pos.priceChangeLine', { name: c.name, oldPrice: money(c.oldPrice), newPrice: money(c.newPrice) })),
+            ...(repriced.changes.length > 3 ? [t('pos.priceChangeMore', { count: repriced.changes.length - 3 })] : []),
+            t('pos.pricesChangedConfirm'),
+          ].join(' · '),
+        });
+        return;
+      }
+
       // The sale is saved on this PC and queued in one step, then sent as soon as there is a
       // connection. It is recorded at the prices shown here; the server flags any that changed.
       const result = await recordSale(db, {
-        items: cart.activeCart.items,
+        items: soldItems,
         paymentType,
         customer: customers.find((c) => c.id === customerId) ?? null,
         amountPaid,
@@ -194,7 +229,7 @@ export function PosPageClient() {
 
       setLastSale(result.sale);
       setShowReceipt(true);
-      cart.clearCart();
+      cart.clearCartAt(soldIndex);
       toast({
         sound: 'cash',
         title: t('pos.saleCompletedTitle'),
@@ -211,6 +246,10 @@ export function PosPageClient() {
         pack_unavailable: t('pos.packUnavailable'),
         empty_cart: t('pos.emptyCartDescription'),
         customer_required: t('pos.customerRequiredDescription'),
+        invalid_quantity: t('pos.errors.invalid_quantity'),
+        invalid_price: t('pos.errors.invalid_price'),
+        too_many_lines: t('pos.errors.too_many_lines'),
+        total_too_large: t('pos.errors.total_too_large'),
       };
       toast({ variant: "destructive", title: t('pos.saleFailedTitle'), description: known[code] ?? code });
     } finally {
@@ -282,6 +321,15 @@ export function PosPageClient() {
   }, [cart]);
 
 
+  if (till.dbError) {
+    return (
+      <div className="flex h-[calc(100vh-64px)] flex-col items-center justify-center gap-3 p-6 text-center" role="alert">
+        <DatabaseZap className="h-10 w-10 text-destructive" aria-hidden />
+        <h2 className="font-poppins text-lg font-semibold">{t('pos.dbUnavailableTitle')}</h2>
+        <p className="max-w-md text-sm text-muted-foreground">{t('pos.dbUnavailableBody')}</p>
+      </div>
+    );
+  }
   if (till.loading) {
     return <div className="flex h-[calc(100vh-64px)] items-center justify-center"><Loader2 className="h-6 w-6 animate-spin text-muted-foreground" /></div>;
   }

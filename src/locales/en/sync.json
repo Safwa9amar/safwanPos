@@ -63,5 +63,15 @@
     "sync.review.line.deleted": "{{title}} × {{quantity}} at {{price}}: the product no longer exists, so no stock was changed.",
     "sync.review.line.limit": "{{debt}} added on credit. The customer now owes {{balance}}; their limit is {{limit}}.",
     "sync.review.line.customer": "{{debt}} was sold on credit to a customer who was deleted. Nobody owes it in the books.",
-    "sync.review.line.late": "This sale reached Blink {{hours}} hours after it was made."
+    "sync.review.line.late": "This sale reached Blink {{hours}} hours after it was made.",
+    "sync.pill.refused": "{{count}} refused",
+    "sync.toast.refused_title": "A record was refused",
+    "sync.toast.refused_body": "A record was refused by Blink. Open \"This till's sales\".",
+    "sync.review.kind.operation_refused": "A record was refused",
+    "sync.review.line.refused_sale": "A sale was refused: {{error}} ({{code}}).",
+    "sync.review.line.refused_cancel": "A sale cancellation was refused: {{error}} ({{code}}).",
+    "sync.review.line.refused_other": "A record was refused: {{error}} ({{code}}).",
+    "sync.review.load_failed_title": "Could not load the list",
+    "sync.review.load_failed_body": "Blink did not answer. Check the internet connection and try again.",
+    "sync.review.retry": "Try again"
 }
