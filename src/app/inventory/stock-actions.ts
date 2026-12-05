@@ -5,7 +5,7 @@ import { revalidatePath } from "next/cache";
 import { blinkFetch } from "@/lib/blink/client";
 import { apiMessage } from "@/lib/blink/finance";
 import { getSession } from "@/lib/blink/session";
-import type { AdjustStockBody, AdjustStockResponse, ProductStock } from "@/lib/blink/types/inventory";
+import type { ProductStock } from "@/lib/blink/types/inventory";
 
 const NOT_SIGNED_IN = "You are not signed in.";
 const NOT_ALLOWED = "You are not authorized to perform this action.";
@@ -30,25 +30,6 @@ export async function getProductStock(
     return { data };
   } catch (error) {
     return { error: apiMessage(error, "Failed to load the stock history.") };
-  }
-}
-
-export async function adjustStock(
-  id: string,
-  body: AdjustStockBody,
-): Promise<{ data?: AdjustStockResponse; error?: string }> {
-  const denied = await guard();
-  if (denied) return { error: denied };
-  try {
-    const data = await blinkFetch<AdjustStockResponse>(`/pos/catalog/products/${encodeURIComponent(id)}/stock/adjust`, {
-      method: "POST",
-      body,
-    });
-    revalidatePath("/inventory");
-    revalidatePath("/pos");
-    return { data };
-  } catch (error) {
-    return { error: apiMessage(error, "Failed to adjust the stock.") };
   }
 }
 

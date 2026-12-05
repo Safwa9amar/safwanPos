@@ -38,3 +38,22 @@ describe("issueText — daily money (delegated)", () => {
     expect(formatLineVars({ amount: 5 }, { money: (n) => `${n} DA`, date: (i) => i, t: (k) => k })).toEqual({ amount: "5 DA" });
   });
 });
+
+describe("issueText — stock (delegated to the catalog wording, only for its own items)", () => {
+  it("a refused product / category / stock operation uses the catalog wording", () => {
+    for (const op_kind of ["product.update", "category.save", "stock.adjust"]) {
+      const t = issueText({ kind: "operation_refused", details: { op_kind, code: "product_not_found" } });
+      expect(t.lines[0].key).toBe("sync.review.line.catalog_refused");
+    }
+  });
+  it("does not catch a refused sale or a refused customer payment", () => {
+    expect(issueText({ kind: "operation_refused", details: { op_kind: "sale.create", code: "unrecordable" } }).lines[0].key).toBe("sync.review.line.refused_sale");
+    expect(issueText({ kind: "operation_refused", details: { op_kind: "customer.payment", code: "not_found" } }).lines[0].key).not.toBe("sync.review.line.catalog_refused");
+  });
+  it("a product edit conflict gets the catalog wording and Keep mine; a customer one keeps the money wording", () => {
+    const p = issueText({ kind: "edit_conflict", details: { entity: "product", entity_id: "p1", title: "Milk", fields: [{ field: "pos_price", mine: 120, theirs: 110 }] } });
+    expect(p.lines[0].key).toBe("sync.review.line.catalog_edit");
+    expect(p.keepMine).toEqual({ entity: "product", id: "p1", fields: [{ field: "pos_price", mine: 120, theirs: 110 }] });
+    expect(issueText({ kind: "edit_conflict", details: { entity: "customer", id: "c1", label: "K", fields: [{ field: "name", mine: "a", theirs: "b" }] } }).lines[0].key).toBe("sync.review.line.edit");
+  });
+});

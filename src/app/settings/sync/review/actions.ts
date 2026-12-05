@@ -47,3 +47,17 @@ export async function resolveReviewItem(id: string): Promise<{ success: boolean 
     return { success: false };
   }
 }
+
+/**
+ * "Keep mine" for an edit the till made to a product or supplier that clashed: the server applies the values
+ * the till typed over its own and resolves the item itself (so nothing more to resolve afterwards).
+ */
+export async function keepMineReviewItem(id: string): Promise<{ success: boolean; error?: string }> {
+  if (!(await getSession())) return { success: false, error: "unauthenticated" };
+  try {
+    await blinkFetch(`/pos/sync/issues/${encodeURIComponent(id)}/keep-mine`, { method: "POST" });
+    return { success: true };
+  } catch (e) {
+    return { success: false, error: e instanceof Error ? e.message : "failed" };
+  }
+}

@@ -1,6 +1,6 @@
 import type { PosLocalDb } from "@/lib/offline/db";
 import { applyPlan, type TableState } from "@/lib/offline/op-undo";
-import { sameValue } from "@/lib/offline/same-value";
+import { productFieldKind, sameValue } from "@/lib/offline/same-value";
 import type { LocalSale, OutboxOp, UndoPlan } from "@/lib/offline/types";
 import { roundMoney } from "@/lib/money";
 
@@ -422,7 +422,7 @@ export async function undoCatalogOp(db: PosLocalDb, op: Pick<OutboxOp, "opId" | 
         const mine = wrote.get(`${p.table}/${p.id}`);
         if (!mine) return p;
         const row = ((await (db as unknown as Record<string, AnyTable | undefined>)[p.table]?.get(p.id)) ?? {}) as Dict;
-        return { ...p, fields: Object.fromEntries(Object.entries(p.fields).filter(([f]) => !(f in mine) || sameValue(row[f], mine[f]))) };
+        return { ...p, fields: Object.fromEntries(Object.entries(p.fields).filter(([f]) => !(f in mine) || sameValue(row[f], mine[f], productFieldKind(f)))) };
       })
     ),
   };

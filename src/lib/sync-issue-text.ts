@@ -1,6 +1,13 @@
+import { catalogIssueText, formatCatalogLineVars } from "@/lib/offline/catalog-issue-text";
 import { formatLineVars, moneyIssueText, type KeepMine, type LineVars } from "@/lib/offline/money-issue-text";
 
 export { formatLineVars };
+
+type LineFormat = Parameters<typeof formatLineVars>[1];
+/** Formats one line's values: the stock lines (`catalog_*`) and the others name their fields differently. */
+export function formatIssueLine(line: { key: string; vars: LineVars }, f: LineFormat): Record<string, string | number> {
+  return line.key.startsWith("sync.review.line.catalog_") ? formatCatalogLineVars(line.vars, f) : formatLineVars(line.vars, f);
+}
 export type { KeepMine, LineVars };
 
 /** What a review item says, as translation keys + values (the component formats money and translates). */
@@ -12,6 +19,8 @@ export interface IssueText {
   href: string | null;
   /** For an edit that clashed: the values "Keep mine" re-sends. */
   keepMine: KeepMine | null;
+  /** The thing's own name, when the wording has one (stock items). */
+  title?: string | null;
   lines: { key: string; vars: LineVars }[];
 }
 
@@ -20,6 +29,17 @@ const num = (v: unknown) => (typeof v === "number" ? v : Number(v ?? 0));
 const str = (v: unknown) => (typeof v === "string" ? v : "");
 
 export function issueText(issue: { kind: string; details: Record<string, unknown> }): IssueText {
+  // Stock (products, categories, stock) has its own wording, but only for its own items: a refused sale or a
+  // refused customer payment must keep the sales / money wording.
+  const d0 = issue.details ?? {};
+  const opKind = typeof d0.op_kind === "string" ? d0.op_kind : "";
+  const stockRefusal = issue.kind === "operation_refused" && /^(product|category|stock)\./.test(opKind);
+  const stockOther = ["rejected_op", "depends_on_rejected", "product_merged", "price_suggested"].includes(issue.kind);
+  const stockEdit = issue.kind === "edit_conflict" && d0.entity === "product";
+  if (stockRefusal || stockOther || stockEdit) {
+    const stock = catalogIssueText(issue);
+    if (stock) return stock;
+  }
   // The daily-money kinds (and refused customer / finance operations) have their own wording.
   const money = moneyIssueText(issue);
   if (money) return money;

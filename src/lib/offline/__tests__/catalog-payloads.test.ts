@@ -199,3 +199,11 @@ describe("categories", () => {
     expect(buildCategoryDelete({ ...args, name: "Nope" })).toEqual({ success: false, code: "category_not_found" });
   });
 });
+
+describe("buildProductUpdate — per-field comparison", () => {
+  it("sends a barcode that only gains a leading zero", () => {
+    const row = { ...milk, barcodes: ["012345678905"] };
+    const r = buildProductUpdate({ row, form: form({ barcodes: ["0012345678905"], onlinePrice: undefined }), now, who: owner, barcodeOwner: undefined, categoryKnown: true });
+    expect(r).toMatchObject({ success: true, payload: { changes: { barcodes: ["0012345678905"] }, base: { barcodes: ["012345678905"] } } });
+  });
+});

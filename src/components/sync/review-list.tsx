@@ -12,7 +12,8 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { useCurrency } from "@/hooks/use-currency";
 import { useToast } from "@/hooks/use-toast";
-import { formatLineVars, issueText } from "@/lib/sync-issue-text";
+import { groupIssues } from "@/lib/offline/catalog-issue-text";
+import { formatIssueLine, issueText } from "@/lib/sync-issue-text";
 
 export function ReviewList({ initialItems }: { initialItems: ReviewItem[] }) {
   const { t, i18n } = useTranslation();
@@ -33,6 +34,11 @@ export function ReviewList({ initialItems }: { initialItems: ReviewItem[] }) {
       router.refresh();
     });
 
+  const drop = (id: string) => {
+    setItems((list) => list.filter((i) => i.id !== id));
+    router.refresh();
+  };
+
   const when = (iso: string | null) => (iso ? new Date(iso).toLocaleString(i18n.language, { dateStyle: "medium", timeStyle: "short" }) : "");
 
   return (
@@ -42,13 +48,15 @@ export function ReviewList({ initialItems }: { initialItems: ReviewItem[] }) {
         <p className="text-sm text-muted-foreground">{t("sync.review.subtitle")}</p>
       </div>
       {items.length === 0 && <p className="text-sm text-muted-foreground">{t("sync.review.empty")}</p>}
-      {items.map((item) => {
+      {groupIssues(items).map((g) => {
+        const cards = g.items.map((item) => {
         const text = issueText(item);
         return (
           <Card key={item.id}>
             <CardContent className="flex flex-col gap-2 p-4">
               <div className="flex flex-wrap items-baseline gap-x-2">
                 <span className="text-sm font-semibold">{t(text.key)}</span>
+                {text.title && <span className="text-sm font-medium"><bdi>{text.title}</bdi></span>}
                 {text.receiptNo && (
                   <span className="text-sm text-muted-foreground">
                     <bdi>#{text.receiptNo}</bdi>
@@ -59,7 +67,7 @@ export function ReviewList({ initialItems }: { initialItems: ReviewItem[] }) {
                 {text.lines.map((line, i) => (
                   <li key={i}>
                     <bdi>
-                      {t(line.key, formatLineVars(line.vars, { money: formatCurrency, date: (iso) => new Date(iso).toLocaleDateString(i18n.language), t }))}
+                      {t(line.key, formatIssueLine(line, { money: formatCurrency, date: (iso) => new Date(iso).toLocaleDateString(i18n.language), t }))}
                     </bdi>
                   </li>
                 ))}
@@ -68,7 +76,7 @@ export function ReviewList({ initialItems }: { initialItems: ReviewItem[] }) {
                 {[item.tillName, item.staffName ?? t("sync.review.owner"), when(item.occurredAt)].filter(Boolean).join(" · ")}
               </p>
               <div className="flex flex-wrap gap-2">
-                {text.keepMine && <KeepMineButton keep={text.keepMine} onDone={() => check(item.id)} />}
+                {text.keepMine && <KeepMineButton keep={text.keepMine} issueId={item.id} onDone={(resolved) => (resolved ? drop(item.id) : check(item.id))} />}
                 <Button size="sm" disabled={pending} onClick={() => check(item.id)}>
                   <Check className="h-4 w-4" aria-hidden />
                   {t(text.keepMine ? "sync.review.keepTheirs" : "sync.review.checked")}
@@ -92,6 +100,14 @@ export function ReviewList({ initialItems }: { initialItems: ReviewItem[] }) {
               </div>
             </CardContent>
           </Card>
+        );
+      });
+        if (!g.group) return cards;
+        return (
+          <section key={g.group} className="flex flex-col gap-2 rounded-lg border border-dashed p-2">
+            <h2 className="px-1 text-xs font-medium text-muted-foreground">{t("sync.review.groupTitle")}</h2>
+            {cards}
+          </section>
         );
       })}
     </div>

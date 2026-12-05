@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 import { ADJUST_IN_REASONS, ADJUST_OUT_REASONS } from "@/lib/inventory";
-import { sameValue } from "@/lib/offline/same-value";
+import { productFieldKind, sameValue } from "@/lib/offline/same-value";
 import type { LocalCategory, LocalProductCost, LocalProductFull, UndoPlan } from "@/lib/offline/stock-types";
 
 /*
@@ -194,7 +194,7 @@ export function buildProductUpdate(i: {
   const changes: Record<string, unknown> = {};
   const base: Record<string, unknown> = {};
   const diff = (field: string, next: unknown, current: unknown, baseValue: unknown = current) => {
-    if (sameValue(next, current)) return;
+    if (sameValue(next, current, productFieldKind(field))) return;
     changes[field] = next;
     base[field] = baseValue ?? null;
   };
