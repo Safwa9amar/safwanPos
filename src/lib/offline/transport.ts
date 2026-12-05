@@ -24,7 +24,7 @@ export class TransportError extends Error {
 export interface SyncTransport {
   beat(body: BeatBody): Promise<BeatResponse>;
   push(body: PushBody): Promise<PushResponse>;
-  pull(cursor: string | null): Promise<PullResponse>;
+  pull(cursor: string | null, page?: { table: string; after: string }): Promise<PullResponse>;
 }
 
 /** Talks to the same-origin `/sync-api/*` bridge (which adds the httpOnly POS token). */
@@ -64,6 +64,15 @@ export function httpTransport(fetchImpl: typeof fetch = fetch): SyncTransport {
   return {
     beat: (body) => call<BeatResponse>("/sync-api/beat", 20_000, { method: "POST", body: JSON.stringify(body) }),
     push: (body) => call<PushResponse>("/sync-api/push", 30_000, { method: "POST", body: JSON.stringify(body) }),
-    pull: (cursor) => call<PullResponse>(cursor ? `/sync-api/pull?cursor=${encodeURIComponent(cursor)}` : "/sync-api/pull", 20_000),
+    pull: (cursor, page) => {
+      const q = new URLSearchParams();
+      if (cursor) q.set("cursor", cursor);
+      if (page) {
+        q.set("table", page.table);
+        q.set("after", page.after);
+      }
+      const qs = q.toString();
+      return call<PullResponse>(`/sync-api/pull${qs ? `?${qs}` : ""}`, 20_000);
+    },
   };
 }

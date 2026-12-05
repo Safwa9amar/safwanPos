@@ -73,4 +73,11 @@ describe("outbox", () => {
     expect(await db.outbox.get(c.opId)).toMatchObject({ status: "pending", attempts: 1 });
     expect((await pendingOps(db)).map((o) => o.opId)).toEqual([c.opId]);
   });
+
+  it("keeps the id and the staff member it is given", async () => {
+    const op = await enqueue(db, { kind: "sale.create", payload: {}, opId: "11111111-1111-4111-8111-111111111111", staffId: "staff-a" });
+    expect(op.opId).toBe("11111111-1111-4111-8111-111111111111");
+    expect(op.staffId).toBe("staff-a");
+    expect((await enqueue(db, { kind: "sync.ping", payload: 1 })).staffId).toBeNull();
+  });
 });

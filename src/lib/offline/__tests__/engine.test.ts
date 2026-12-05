@@ -111,8 +111,8 @@ describe("sync engine", () => {
         return {
           ...emptyPull,
           tables: {
-            staff: { rows: [{ id: "s1", name: "Amine", role: "cashier", is_active: true, updated_at: "y" }], deleted: ["old"] },
-            unknown_future_table: { rows: [{ id: "z" }], deleted: [] },
+            staff: { rows: [{ id: "s1", name: "Amine", role: "cashier", is_active: true, updated_at: "y" }], deleted: ["old"], next: null, replace: false },
+            unknown_future_table: { rows: [{ id: "z" }], deleted: [], next: null, replace: false },
           },
         };
       },
@@ -141,6 +141,39 @@ describe("sync engine", () => {
     await engine.syncOnce();
     expect(phases).toContain("pushing");
     expect(phases.at(-1)).toBe("idle");
+  });
+
+  it("sends who made each operation", async () => {
+    await enqueue(db, { kind: "sync.ping", payload: 1, staffId: "staff-a" });
+    const t = transport();
+    await new SyncEngine(db, t).syncOnce();
+    expect(t.pushed[0].ops[0].staff_id).toBe("staff-a");
+  });
+
+  it("follows the pages of a big table and saves the cursor only at the end", async () => {
+    const calls: [string | null, { table: string; after: string } | undefined][] = [];
+    const t = transport({
+      pull: async (cursor, page) => {
+        calls.push([cursor, page]);
+        const row = (id: string) => ({ id, title: id, image: "", category: "", barcodes: [], price: 1, stock: 1, min_stock: 0, sale_unit: "each", updated_at: "u" });
+        if (!page) return { ...emptyPull, tables: { products: { rows: [row("a")], deleted: [], next: "a", replace: false } } };
+        if (page.after === "a") return { ...emptyPull, cursor: "IGNORED", tables: { products: { rows: [row("b")], deleted: [], next: "b", replace: false } } };
+        return { ...emptyPull, cursor: "IGNORED", tables: { products: { rows: [row("c")], deleted: [], next: null, replace: false } } };
+      },
+    });
+    await new SyncEngine(db, t).syncOnce();
+    expect((await db.products.toArray()).map((p) => p.id)).toEqual(["a", "b", "c"]);
+    expect(calls).toEqual([[null, undefined], [null, { table: "products", after: "a" }], [null, { table: "products", after: "b" }]]);
+    expect(await getMeta<string>(db, "cursor")).toBe(emptyPull.cursor);
+  });
+
+  it("replaces a small table wholesale", async () => {
+    await db.packs.put({ id: "old" } as never);
+    const t = transport({
+      pull: async () => ({ ...emptyPull, tables: { packs: { rows: [{ id: "new" }], deleted: [], next: null, replace: true } } }),
+    });
+    await new SyncEngine(db, t).syncOnce();
+    expect((await db.packs.toArray()).map((p) => p.id)).toEqual(["new"]);
   });
 });
 

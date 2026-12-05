@@ -12,6 +12,10 @@ export interface EnqueueInput {
    * Only touch `db` tables inside; do not await anything else (fetch, timers) or IndexedDB ends the transaction.
    */
   apply?: () => Promise<void>;
+  /** Use this id for the operation (a sale uses its own id, so history can find its sync state). */
+  opId?: string;
+  /** Who is unlocked on the till right now (null = the owner). */
+  staffId?: string | null;
 }
 
 /** Queue a change. Returns as soon as it is safely stored; the sync engine sends it. */
@@ -20,7 +24,7 @@ export async function enqueue(db: PosLocalDb, input: EnqueueInput, now: () => Da
     const seq = ((await getMeta<number>(db, "seq")) ?? 0) + 1;
     await setMeta(db, "seq", seq);
     const op: OutboxOp = {
-      opId: crypto.randomUUID(),
+      opId: input.opId ?? crypto.randomUUID(),
       seq,
       kind: input.kind,
       payload: input.payload,
@@ -31,6 +35,7 @@ export async function enqueue(db: PosLocalDb, input: EnqueueInput, now: () => Da
       code: null,
       result: null,
       syncedAt: null,
+      staffId: input.staffId ?? null,
     };
     await db.outbox.add(op);
     if (input.apply) await input.apply();

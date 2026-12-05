@@ -33,7 +33,13 @@ const PUSH_BATCH = 50;
 
 /** Local tables a pull may write. A table the server sends that is not listed here is ignored (older app, newer server). */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-const pullTables = (db: PosLocalDb): Record<string, Table<any, string>> => ({ staff: db.staff, settings: db.settings });
+const pullTables = (db: PosLocalDb): Record<string, Table<any, string>> => ({
+  staff: db.staff,
+  settings: db.settings,
+  products: db.products,
+  customers: db.customers,
+  packs: db.packs,
+});
 
 export class SyncEngine {
   private state: SyncState = INITIAL_SYNC_STATE;
@@ -104,7 +110,7 @@ export class SyncEngine {
         const res = await this.transport.push({
           device_id: deviceId,
           device_now: this.now().toISOString(),
-          ops: ops.map((o) => ({ op_id: o.opId, seq: o.seq, kind: o.kind, occurred_at: o.occurredAt, payload: o.payload })),
+          ops: ops.map((o) => ({ op_id: o.opId, seq: o.seq, kind: o.kind, occurred_at: o.occurredAt, payload: o.payload, staff_id: o.staffId ?? null })),
         });
         const settled = await applyResults(this.db, res.results, () => this.now());
         done += settled;
@@ -119,7 +125,19 @@ export class SyncEngine {
 
       this.set({ phase: "pulling" });
       const cursor = (await getMeta<string>(this.db, "cursor")) ?? null;
-      await this.applyPull(await this.transport.pull(cursor));
+      const first = await this.transport.pull(cursor);
+      await this.applyTables(first);
+      // Big tables come in pages; the cursor is saved only when every page is in, so a pull
+      // interrupted half-way starts again from the same point.
+      for (const [name, table] of Object.entries(first.tables)) {
+        let after = table.next;
+        while (after) {
+          const page = await this.transport.pull(cursor, { table: name, after });
+          await this.applyTables(page);
+          after = page.tables[name]?.next ?? null;
+        }
+      }
+      await setMeta(this.db, "cursor", first.cursor);
 
       const lastSyncAt = this.now().toISOString();
       await setMeta(this.db, "lastSyncAt", lastSyncAt);
@@ -139,16 +157,16 @@ export class SyncEngine {
     return this.state;
   }
 
-  private async applyPull(res: PullResponse): Promise<void> {
+  private async applyTables(res: PullResponse): Promise<void> {
     const tables = pullTables(this.db);
     await this.db.transaction("rw", this.db.tables, async () => {
       for (const [name, change] of Object.entries(res.tables)) {
         const table = tables[name];
         if (!table) continue;
+        if (change.replace) await table.clear();
         if (change.rows.length) await table.bulkPut(change.rows);
         if (change.deleted.length) await table.bulkDelete(change.deleted);
       }
-      await setMeta(this.db, "cursor", res.cursor);
     });
   }
 }

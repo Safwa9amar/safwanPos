@@ -60,4 +60,14 @@ describe("transport", () => {
     expect(await kindOf(httpTransport(reply(403, { code: "device_retired" })).pull(null))).toBe("device_retired");
     expect(await kindOf(httpTransport(reply(400, { code: "pull_failed" })).pull(null))).toBe("server");
   });
+
+  it("asks for one table's next page", async () => {
+    let seen = "";
+    const t = httpTransport((async (url: RequestInfo | URL) => {
+      seen = String(url);
+      return new Response("{}", { status: 200, headers: { "content-type": "application/json" } });
+    }) as typeof fetch);
+    await t.pull("2026-12-06T10:00:00.000Z", { table: "products", after: "abc" });
+    expect(seen).toBe("/sync-api/pull?cursor=2026-12-06T10%3A00%3A00.000Z&table=products&after=abc");
+  });
 });
