@@ -180,7 +180,8 @@ export async function undoReviewed(db: PosLocalDb, ops: OutboxOp[]): Promise<voi
   // A write-off with nothing to forgive: the server recorded no payment, so the one made here must go (and its amount comes back).
   const ghosts = ops.filter((o) => o.kind === "customer.writeoff" && resultOf(o) && resultOf(o)?.payment_id == null);
   // A payment edit the server held whole (its row had changed): nothing of the edit was applied, so take it off this PC.
-  const held = ops.filter((o) => o.kind === "supplier.payment.update");
+  // A review that DID apply the edit (it overpaid the supplier: the server answers with `payment_id` and the new balance) keeps its local effect.
+  const held = ops.filter((o) => o.kind === "supplier.payment.update" && !resultOf(o)?.payment_id);
   await db.transaction("rw", db.tables, async () => {
     for (const op of [...held].sort((a, b) => b.seq - a.seq)) await undoCatalogOp(db, op);
     for (const op of [...skipped, ...ghosts].sort((a, b) => b.seq - a.seq)) await undoMoneyOp(db, op);

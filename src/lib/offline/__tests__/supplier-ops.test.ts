@@ -70,6 +70,13 @@ describe("suppliers", () => {
     expect((await db.supplier_payments.get("pay1"))?.amount).toBe(30);
     expect((await db.suppliers.get(SID))?.balance).toBe(100);
   });
+  it("a payment edit that WAS applied but flagged an overpayment keeps its local effect", async () => {
+    await db.supplier_payments.put({ id: "pay1", supplier_id: SID, amount: 30, payment_date: "d", notes: null });
+    await updateSupplierPaymentLocal(db, "pay1", 50, "x", who, at);
+    const { reviewed } = await settle("review", { payment_id: "pay1", balance: -5 });
+    await undoReviewed(db, reviewed);
+    expect((await db.supplier_payments.get("pay1"))?.amount).toBe(50);
+  });
 });
 
 describe("purchases", () => {
