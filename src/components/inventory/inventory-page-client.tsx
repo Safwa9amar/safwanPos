@@ -85,6 +85,11 @@ export function InventoryPageClient({ initialProducts, categories }: { initialPr
     if (p) handleEditProduct(p);
   });
 
+  // After a stock change the list refreshes: keep the open sheet's snapshot (updatedAt, costs) current.
+  useEffect(() => {
+    setEditingProduct((prev) => (prev ? (initialProducts.find((p) => p.id === prev.id) ?? prev) : prev));
+  }, [initialProducts]);
+
   const onSheetClose = () => {
     setEditingProduct(null);
     setIsSheetOpen(false);

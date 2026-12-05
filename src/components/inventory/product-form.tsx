@@ -58,9 +58,13 @@ interface ProductFormProps {
     onFinished: () => void;
     /** Pre-filled values from AI product discovery; `null` means "none". */
     initialData?: Partial<ProductWithCategoryAndBarcodes> | null;
+    /** Stock after an adjustment made in this sheet (the product prop is a snapshot). */
+    stockOverride?: number | null;
+    onAdjust?: () => void;
+    onViewHistory?: () => void;
 }
 
-export function ProductForm({ product, categories, onFinished, initialData }: ProductFormProps) {
+export function ProductForm({ product, categories, onFinished, initialData, stockOverride, onAdjust, onViewHistory }: ProductFormProps) {
   const { t } = useTranslation("translation");
   const { toast } = useToast();
   const { formatCurrency } = useCurrency();
@@ -147,9 +151,21 @@ export function ProductForm({ product, categories, onFinished, initialData }: Pr
   const watchedPrice = Number(watch("price")) || 0;
   const watchedCost = watch("costPrice");
   const [onlineTouched, setOnlineTouched] = useState(false);
-  // Live stock after an adjustment (the product prop is a snapshot).
-  const [stockNow] = useState<number | null>(null);
-  const stockActions = null;
+  const stockNow = stockOverride ?? null;
+  const stockActions = (
+    <>
+      {onAdjust && (
+        <Button type="button" variant="outline" size="sm" onClick={onAdjust}>
+          {t("inventory.form.adjust")}
+        </Button>
+      )}
+      {onViewHistory && (
+        <Button type="button" variant="link" size="sm" className="h-auto p-0" onClick={onViewHistory}>
+          {t("inventory.form.viewHistory")}
+        </Button>
+      )}
+    </>
+  );
   const marginCost = product
     ? (product.avgCost ?? product.lastCost)
     : watchedCost == null || Number.isNaN(Number(watchedCost))
