@@ -201,6 +201,17 @@ export class SyncEngine {
         first = await this.transport.pull(null);
         // A second resync in the same round would loop: report it instead.
         if (first.resync) throw new Error("the server asked for a second resync in one round");
+        // Every later page too, BEFORE touching the stored copy: a failure on page 2 must leave the old copy and its cursor.
+        const pages: PullResponse[] = [first];
+        for (const [name, table] of Object.entries(first.tables)) {
+          let after = table.next;
+          while (after) {
+            const page = await this.transport.pull(null, { table: name, after });
+            pages.push(page);
+            after = page.tables[name]?.next ?? null;
+          }
+        }
+        first = mergePages(pages);
         await this.db.transaction("rw", this.db.tables, async () => {
           await this.db.products.clear();
           await this.db.customers.clear();
@@ -233,7 +244,7 @@ export class SyncEngine {
       // Big tables come in pages; the cursor is saved only when every page is in, so a pull
       // interrupted half-way starts again from the same point.
       for (const [name, table] of Object.entries(first.tables)) {
-        let after = table.next;
+        let after = table.next; // null for a resync: every page is already in
         while (after) {
           const page = await this.transport.pull(cursor, { table: name, after });
           await this.applyTables(page);
@@ -425,6 +436,21 @@ export class SyncEngine {
     }
     if (next) await setMeta(this.db, COSTS_CURSOR_KEY, next);
   }
+}
+
+/** One response out of several pages of the same download (rows and deletions joined; `next` is null). */
+export function mergePages(pages: PullResponse[]): PullResponse {
+  const [head, ...rest] = pages;
+  const tables: PullResponse["tables"] = {};
+  for (const [name, t] of Object.entries(head.tables)) tables[name] = { ...t, rows: [...t.rows], deleted: [...t.deleted], next: null };
+  for (const page of rest) {
+    for (const [name, t] of Object.entries(page.tables)) {
+      const into = (tables[name] ??= { rows: [], deleted: [], next: null, replace: false });
+      into.rows.push(...t.rows);
+      into.deleted.push(...t.deleted);
+    }
+  }
+  return { ...head, tables };
 }
 
 const BACKOFF_MS = [2_000, 5_000, 15_000, 60_000, 300_000];

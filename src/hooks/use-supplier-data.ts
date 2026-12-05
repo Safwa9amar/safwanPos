@@ -16,7 +16,11 @@ import { directPurchasesView, productOptions, supplierDetail, suppliersView } fr
  */
 
 /** True once the first sync landed AND no full download is still owed (the supplier tables are filled by it). */
-const syncedOf = async (db: PosLocalDb) => !!(await getMeta<string>(db, "cursor")) && !(await getMeta<boolean>(db, NEEDS_RESYNC));
+/**
+ * Ready once a copy exists. A pending `needsResync` alone does not make the copy "not ready" (it stays readable until the
+ * swap), except right after the upgrade that added the supplier tables: those are still empty, so wait for the download.
+ */
+export const syncedOf = async (db: PosLocalDb) => !!(await getMeta<string>(db, "cursor")) && (!(await getMeta<boolean>(db, NEEDS_RESYNC)) || (await db.suppliers.count()) > 0);
 
 /** The suppliers list. */
 export function useSuppliersData() {

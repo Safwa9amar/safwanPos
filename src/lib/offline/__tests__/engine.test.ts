@@ -542,3 +542,31 @@ describe("a batch the server answers 400", () => {
   });
 });
 
+describe("a paged resync", () => {
+  it("leaves the old copy and cursor alone when page 2 fails, and swaps everything in one go when it works", async () => {
+    await db.products.put({ id: "old", title: "Old", image: "", category: "", barcodes: [], price: 1, stock: 1, min_stock: 0, sale_unit: "each", updated_at: "u" });
+    await setMeta(db, "cursor", "old-cursor");
+    const first: PullResponse = { ...emptyPull, tables: { products: { rows: [{ id: "n1", title: "N1", barcodes: [] }], deleted: [], next: "n1", replace: true } } };
+    const page2: PullResponse = { ...emptyPull, tables: { products: { rows: [{ id: "n2", title: "N2", barcodes: [] }], deleted: [], next: null, replace: false } } };
+    let fail = true;
+    const t = transport({
+      pull: async (cursor, page) => {
+        if (cursor === "old-cursor") return { ...emptyPull, resync: true };
+        if (page) {
+          if (fail) throw new TransportError("offline", 0, "dropped");
+          return page2;
+        }
+        return first;
+      },
+    });
+    const engine = new SyncEngine(db, t);
+    await engine.syncOnce();
+    expect((await db.products.toArray()).map((p) => p.id)).toEqual(["old"]);
+    expect(await getMeta<string>(db, "cursor")).toBe("old-cursor");
+    fail = false;
+    await engine.syncOnce();
+    expect((await db.products.toArray()).map((p) => p.id).sort()).toEqual(["n1", "n2"]);
+    expect(await getMeta<string>(db, "cursor")).toBe(emptyPull.cursor);
+  });
+});
+
