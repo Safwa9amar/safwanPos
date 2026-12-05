@@ -1,13 +1,14 @@
 "use client";
 
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
+import { useLiveQuery } from "dexie-react-hooks";
 import { useTranslation } from "react-i18next";
 
 import { useAuth } from "@/context/auth-context";
 import { useToast } from "@/hooks/use-toast";
 import { PosLocalDb } from "@/lib/offline/db";
 import { INITIAL_SYNC_STATE, SyncEngine, startSyncLoop, type SyncState } from "@/lib/offline/engine";
-import { enqueue as enqueueOp, type EnqueueInput } from "@/lib/offline/outbox";
+import { enqueue as enqueueOp, pendingCount, type EnqueueInput } from "@/lib/offline/outbox";
 import { httpTransport } from "@/lib/offline/transport";
 
 interface SyncContextValue {
@@ -84,5 +85,10 @@ export function SyncProvider({ children }: { children: React.ReactNode }) {
     [db]
   );
 
-  return <SyncContext.Provider value={{ state, db, syncNow, enqueue }}>{children}</SyncContext.Provider>;
+  // The waiting count comes from the local database itself, so every open tab shows the same number
+  // (only one tab syncs at a time; the others would otherwise keep a stale count).
+  const livePending = useLiveQuery(async () => (db ? pendingCount(db) : undefined), [db]);
+  const shown = livePending === undefined || livePending === state.pending ? state : { ...state, pending: livePending };
+
+  return <SyncContext.Provider value={{ state: shown, db, syncNow, enqueue }}>{children}</SyncContext.Provider>;
 }
