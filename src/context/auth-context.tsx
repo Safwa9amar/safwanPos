@@ -4,12 +4,15 @@ import React, {
   createContext,
   useCallback,
   useContext,
+  useEffect,
+  useMemo,
   useState,
   ReactNode,
 } from "react";
 
 import { logout as logoutAction } from "@/lib/blink/auth-actions";
 import type { AuthUser } from "@/lib/blink/types/core";
+import { applyActingStaff, clearActingStaff, readActingStaff, ACTING_STAFF_EVENT, type ActingStaff } from "@/lib/offline/acting-staff";
 import { setLocallyLocked } from "@/lib/offline/local-lock";
 
 /**
@@ -48,6 +51,16 @@ export const AuthProvider = ({
     setState({ src: initialUser, user: initialUser });
   }
   const user = state.user;
+  // An offline staff switch (lock screen, no internet) on top of the cached server session.
+  // Read after mount: localStorage does not exist during the server render.
+  const [acting, setActing] = useState<ActingStaff | null>(null);
+  useEffect(() => {
+    const read = () => setActing(readActingStaff(user?.storeId));
+    read();
+    window.addEventListener(ACTING_STAFF_EVENT, read);
+    return () => window.removeEventListener(ACTING_STAFF_EVENT, read);
+  }, [user?.storeId]);
+  const effectiveUser = useMemo(() => applyActingStaff(user, acting), [user, acting]);
   const setUser = useCallback(
     (next: AuthUser | null) => setState((s) => ({ ...s, user: next })),
     []
@@ -73,13 +86,14 @@ export const AuthProvider = ({
   const logout = useCallback(async () => {
     setUser(null);
     setLocallyLocked(false);
+    clearActingStaff();
     // The cached till shell carries the signed-in user's name and role.
     if (typeof caches !== "undefined") await caches.delete("page-shells").catch(() => false);
     await logoutAction(); // revokes the session, clears cookies, redirects to /login
   }, [setUser]);
 
   return (
-    <AuthContext.Provider value={{ user, loading, checkUser, logout }}>
+    <AuthContext.Provider value={{ user: effectiveUser, loading, checkUser, logout }}>
       {children}
     </AuthContext.Provider>
   );
