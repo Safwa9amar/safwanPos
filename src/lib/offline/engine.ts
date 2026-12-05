@@ -1,11 +1,14 @@
 import type { Table } from "dexie";
 
+import { aliasMap, aliasPayload, planAliases } from "@/lib/offline/alias-apply";
+import { COSTS_CURSOR_KEY, COST_TABLES, ZERO_ID, dropProductData } from "@/lib/offline/costs";
 import { getDeviceId, getMeta, setMeta, type PosLocalDb } from "@/lib/offline/db";
 import { EVERYTHING, TOUCH_TABLES, reapplyPending, undoRefused, undoReviewed, type Touched, type TouchedSet } from "@/lib/offline/effects";
 import { nextClockSeen } from "@/lib/offline/offline-state";
 import { applyResultsDetailed, oldestPendingAt, pendingCount, pendingOps, pruneApplied } from "@/lib/offline/outbox";
 import { pruneSales } from "@/lib/offline/till-sales";
 import { TransportError, type SyncTransport, type TransportErrorKind } from "@/lib/offline/transport";
+import type { AliasRow } from "@/lib/offline/stock-types";
 import type { PullResponse, SyncLimits } from "@/lib/offline/types";
 
 export interface SyncState {
@@ -53,6 +56,10 @@ const pullTables = (db: PosLocalDb): Record<string, Table<any, string>> => ({
   income: db.income,
   incomeCategories: db.incomeCategories,
   debtSuppliers: db.debtSuppliers,
+  categories: db.categories,
+  product_costs: db.product_costs,
+  stock_batches: db.stock_batches,
+  stock_movements: db.stock_movements,
 });
 
 export class SyncEngine {
@@ -63,7 +70,7 @@ export class SyncEngine {
   constructor(
     private readonly db: PosLocalDb,
     private readonly transport: SyncTransport,
-    private readonly opts: { now?: () => Date; appVersion?: string; /** The UI language, sent with each heartbeat. */ lang?: () => string | undefined } = {}
+    private readonly opts: { now?: () => Date; appVersion?: string; /** The UI language, sent with each heartbeat. */ lang?: () => string | undefined; /** True while the owner or a manager is acting: only then are the cost tables asked for. */ canHoldCosts?: () => boolean } = {}
   ) {}
 
   getState(): SyncState {
@@ -130,7 +137,7 @@ export class SyncEngine {
         const res = await this.transport.push({
           device_id: deviceId,
           device_now: this.now().toISOString(),
-          ops: ops.map((o) => ({ op_id: o.opId, seq: o.seq, kind: o.kind, occurred_at: o.occurredAt, payload: o.payload, staff_id: o.staffId ?? null, attempts: o.attempts })),
+          ops: ops.map((o) => ({ op_id: o.opId, seq: o.seq, kind: o.kind, occurred_at: o.occurredAt, payload: o.payload, staff_id: o.staffId ?? null, attempts: o.attempts, needs: o.needs ?? [] })),
         });
         const { settled, rejected, reviewed } = await applyResultsDetailed(this.db, res.results, () => this.now());
         done += settled;
@@ -170,7 +177,12 @@ export class SyncEngine {
           await this.db.income.clear();
           await this.db.incomeCategories.clear();
           await this.db.staff.clear();
+          await this.db.categories.clear();
+          await this.db.product_costs.clear();
+          await this.db.stock_batches.clear();
+          await this.db.stock_movements.clear();
           await this.db.meta.delete("cursor");
+          await this.db.meta.delete(COSTS_CURSOR_KEY);
           await this.applyTablesIn(first, EVERYTHING);
         });
       } else {
@@ -187,6 +199,8 @@ export class SyncEngine {
         }
       }
       await setMeta(this.db, "cursor", first.cursor);
+      // Owner / manager only: buy prices, batches and the stock history, asked for by name with their own cursor.
+      if (this.opts.canHoldCosts?.()) await this.pullCosts();
 
       // The larger of the PC clock and the latest time seen, so a clock set back cannot make the till look freshly synced.
       const lastSyncAt = (await this.ratchetClock()).toISOString();
@@ -230,11 +244,19 @@ export class SyncEngine {
     const tables = pullTables(this.db);
     const seen = new Map<string, Set<string> | "all">();
     for (const [name, change] of Object.entries(res.tables)) {
+      if (name === "id_aliases") {
+        // A product made here was merged into an existing one: keep one row, under the real id.
+        await this.applyAliases(change.rows as unknown as AliasRow[]);
+        continue;
+      }
       const table = tables[name];
       if (!table) continue;
       if (change.replace) await table.clear();
       if (change.rows.length) await table.bulkPut(change.rows);
-      if (change.deleted.length) await table.bulkDelete(change.deleted);
+      if (change.deleted.length) {
+        await table.bulkDelete(change.deleted);
+        if (name === "products") await dropProductData(this.db, change.deleted);
+      }
       if ((TOUCH_TABLES as readonly string[]).includes(name)) {
         if (change.replace) seen.set(name, "all");
         else if (seen.get(name) !== "all") {
@@ -253,8 +275,48 @@ export class SyncEngine {
       income: touchedOf("income"),
       expenseCategories: touchedOf("expenseCategories"),
       incomeCategories: touchedOf("incomeCategories"),
+      categories: touchedOf("categories"),
+      product_costs: touchedOf("product_costs"),
     };
     await reapplyPending(this.db, forceTouched ?? touched);
+  }
+
+  /** The till's own ids that the server merged into existing rows: re-key the local rows and the waiting operations. */
+  private async applyAliases(rows: AliasRow[]): Promise<void> {
+    const products = rows.filter((r) => r.entity === "product");
+    if (!products.length) return;
+    const steps = planAliases(products, new Set((await this.db.products.toArray()).map((p) => p.id)));
+    for (const s of steps) {
+      const local = await this.db.products.get(s.from);
+      if (local && s.action === "rekey") await this.db.products.put({ ...local, id: s.to });
+      await this.db.products.delete(s.from);
+      const cost = await this.db.product_costs.get(s.from);
+      if (cost && s.action === "rekey" && !(await this.db.product_costs.get(s.to))) await this.db.product_costs.put({ ...cost, id: s.to });
+      await this.db.product_costs.delete(s.from);
+      await this.db.stock_batches.where("product_id").equals(s.from).modify({ product_id: s.to });
+      await this.db.stock_movements.where("product_id").equals(s.from).modify({ product_id: s.to });
+    }
+    const map = aliasMap(products, "product");
+    for (const op of await this.db.outbox.where("status").equals("pending").toArray()) {
+      const next = aliasPayload(op.kind, op.payload, map);
+      if (next !== op.payload) await this.db.outbox.update(op.opId, { payload: next });
+    }
+  }
+
+  /** The restricted tables, one at a time, each by pages; the cursor is saved only when all are in. */
+  private async pullCosts(): Promise<void> {
+    const since = (await getMeta<string>(this.db, COSTS_CURSOR_KEY)) ?? null;
+    let next: string | null = null;
+    for (const name of COST_TABLES) {
+      let after: string | null = ZERO_ID;
+      while (after) {
+        const res = await this.transport.pull(since, { table: name, after });
+        next ??= res.cursor;
+        await this.applyTables(res);
+        after = res.tables[name]?.next ?? null;
+      }
+    }
+    if (next) await setMeta(this.db, COSTS_CURSOR_KEY, next);
   }
 }
 

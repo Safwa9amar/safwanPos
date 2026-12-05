@@ -1,5 +1,7 @@
 import type { PosLocalDb } from "@/lib/offline/db";
-import type { LocalSale, OutboxOp } from "@/lib/offline/types";
+import { applyPlan, type TableState } from "@/lib/offline/op-undo";
+import { sameValue } from "@/lib/offline/same-value";
+import type { LocalSale, OutboxOp, UndoPlan } from "@/lib/offline/types";
 import { roundMoney } from "@/lib/money";
 
 /**
@@ -19,6 +21,9 @@ export interface Touched {
   income?: TouchedSet;
   expenseCategories?: TouchedSet;
   incomeCategories?: TouchedSet;
+  /** Stage 3A: the product categories and the owner / manager cost rows. */
+  categories?: TouchedSet;
+  product_costs?: TouchedSet;
 }
 export const EVERYTHING: Touched = {
   products: "all",
@@ -28,9 +33,11 @@ export const EVERYTHING: Touched = {
   income: "all",
   expenseCategories: "all",
   incomeCategories: "all",
+  categories: "all",
+  product_costs: "all",
 };
 /** The tables a pull tracks for `reapplyPending`. */
-export const TOUCH_TABLES = ["products", "customers", "customerPayments", "expenses", "income", "expenseCategories", "incomeCategories"] as const;
+export const TOUCH_TABLES = ["products", "customers", "customerPayments", "expenses", "income", "expenseCategories", "incomeCategories", "categories", "product_costs"] as const;
 export type TouchTable = (typeof TOUCH_TABLES)[number];
 
 /** `only` undefined = "no filter" (a write on this till): everything counts as touched. */
@@ -107,6 +114,8 @@ export async function reapplyPending(db: PosLocalDb, touched: Touched): Promise<
       if (sale) await applySaleCancel(db, sale, touched);
     } else if (isMoneyKind(op.kind)) {
       await applyMoneyOp(db, op, touched);
+    } else if (isCatalogKind(op.kind)) {
+      await applyCatalogOp(db, op, touched);
     }
   }
 }
@@ -134,6 +143,9 @@ export async function undoRefused(db: PosLocalDb, ops: OutboxOp[]): Promise<void
       } else if (isMoneyKind(op.kind)) {
         await undoMoneyOp(db, op);
         await db.meta.delete(fxKey(op.opId));
+      } else if (isCatalogKind(op.kind)) {
+        await undoCatalogOp(db, op);
+        await db.meta.delete(fxKey(op.opId));
       }
     }
   });
@@ -144,6 +156,9 @@ export async function undoRefused(db: PosLocalDb, ops: OutboxOp[]): Promise<void
  * `deleted: false`, a `delete_skipped` review item): the row stands again on this till.
  */
 export async function undoReviewed(db: PosLocalDb, ops: OutboxOp[]): Promise<void> {
+  // A product edit that clashed: the server kept its own value for those fields (and may not have touched the row,
+  // so no pull would bring it). Forget the pull cursor: the next pull is a full one and shows what the server has.
+  if (ops.some((o) => o.kind === "product.update")) await db.meta.delete("cursor");
   const skipped = ops.filter((o) => o.kind.endsWith(".delete") && isMoneyKind(o.kind) && (o.result as { deleted?: boolean; already_gone?: boolean } | null)?.deleted === false && !(o.result as { already_gone?: boolean } | null)?.already_gone);
   if (!skipped.length) return;
   await db.transaction("rw", db.tables, async () => {
@@ -189,6 +204,8 @@ export interface Fx {
   payments?: Record<string, unknown>[];
   /** Shown as "voided by". */
   userName?: string;
+  /** Catalog kinds: the local effect of the operation, as data (the undo plan is kept on the outbox row). */
+  effect?: UndoPlan;
 }
 export const fxKey = (opId: string) => `fx:${opId}`;
 export const saveFx = (db: PosLocalDb, opId: string, fx: Fx) => db.meta.put({ key: fxKey(opId), value: fx });
@@ -315,4 +332,100 @@ export async function undoMoneyOp(db: PosLocalDb, op: MoneyOp): Promise<void> {
   if (op.kind.endsWith(".create")) await f.table.delete(f.id);
   else if (op.kind.endsWith(".update")) await revertEdit(f.table, f.id, (p.changes ?? {}) as Dict, (p.base ?? {}) as Dict);
   else if (op.kind.endsWith(".delete")) await putIfMissing(f.table, fx.prior);
+}
+
+
+// ─── Products, categories and stock (stage 3A) ───
+// The same two moves again. The write functions (catalog-ops.ts) build an `effect` and an `undo` plan
+// (catalog-payloads.ts), store the effect with `saveFx` and the undo on the outbox row, and call `applyCatalogOp`
+// inside the enqueue transaction. A pull that overwrote the rows re-applies the effect; a refusal runs the undo
+// (a dependent refused with `depends_on_rejected` arrives here too, like its root). The plans are run by
+// `applyPlan` (op-undo.ts): the rows they touch are read into memory, the plan is applied, the changes are written back.
+
+const CATALOG_KINDS = new Set(["product.create", "product.update", "product.delete", "category.save", "category.delete", "stock.adjust"]);
+export const isCatalogKind = (kind: string): boolean => CATALOG_KINDS.has(kind);
+
+const PLAN_TABLES = ["products", "product_costs", "categories", "stock_batches", "stock_movements"] as const;
+type PlanTable = (typeof PLAN_TABLES)[number];
+const touchTableOf = (t: string): TouchTable | null => (t === "products" || t === "product_costs" || t === "categories" ? t : null);
+
+/** The rows a plan names, as an in-memory picture. */
+async function loadPlanState(db: PosLocalDb, plan: UndoPlan): Promise<TableState> {
+  const want = new Map<string, Set<string>>();
+  const add = (t: string, id: string) => (want.get(t) ?? want.set(t, new Set()).get(t)!).add(id);
+  for (const d of plan.deletes ?? []) add(d.table, d.id);
+  for (const p of plan.puts ?? []) add(p.table, String(p.row.id));
+  for (const p of plan.patches ?? []) add(p.table, p.id);
+  for (const s of plan.stock ?? []) add("products", s.productId);
+  const state: TableState = {};
+  for (const [t, ids] of want) {
+    const table = (db as unknown as Record<string, AnyTable | undefined>)[t];
+    if (!table || !(PLAN_TABLES as readonly string[]).includes(t)) continue;
+    state[t] = {};
+    for (const id of ids) {
+      const row = await table.get(id);
+      if (row) state[t][id] = row as Dict;
+    }
+  }
+  return state;
+}
+
+/**
+ * Runs a plan on the local tables. `only` (after a pull): just the rows the pull overwrote, and a row a plan
+ * puts is added only when it is missing (the server has not got it yet). Rows of tables a pull does not track
+ * (batches, movements) are left alone then.
+ */
+async function runPlan(db: PosLocalDb, plan: UndoPlan, only?: Touched): Promise<void> {
+  const keep = (table: string, id: string) => {
+    if (!only) return true;
+    const t = touchTableOf(table);
+    return t !== null && touchedIn(only, t, id);
+  };
+  const before = await loadPlanState(db, plan);
+  const filtered: UndoPlan = {
+    deletes: (plan.deletes ?? []).filter((d) => keep(d.table, d.id)),
+    puts: (plan.puts ?? []).filter((p) => !only || !before[p.table]?.[String(p.row.id)]),
+    patches: (plan.patches ?? []).filter((p) => keep(p.table, p.id)),
+    stock: (plan.stock ?? []).filter((s) => keep("products", s.productId)),
+  };
+  const { state } = applyPlan(before, filtered);
+  for (const [t, rows] of Object.entries(state)) {
+    const table = (db as unknown as Record<string, AnyTable | undefined>)[t];
+    if (!table) continue;
+    const had = before[t] ?? {};
+    for (const id of new Set([...Object.keys(had), ...Object.keys(rows)])) {
+      if (rows[id] && rows[id] !== had[id]) await table.put(rows[id]);
+      else if (!rows[id] && had[id]) await table.delete(id);
+    }
+  }
+}
+
+/** The effect of one queued catalog operation (on write, and again after a pull overwrote the rows it touches). */
+export async function applyCatalogOp(db: PosLocalDb, op: Pick<OutboxOp, "opId">, only?: Touched): Promise<void> {
+  const fx = await loadFx(db, op.opId);
+  if (fx.effect) await runPlan(db, fx.effect, only);
+}
+
+/**
+ * A refused catalog operation (or one refused with its root): take the effect back. An edit's fields are put
+ * back only while they still hold what the edit wrote, so a newer value from the server is not overwritten.
+ */
+export async function undoCatalogOp(db: PosLocalDb, op: Pick<OutboxOp, "opId" | "undo">): Promise<void> {
+  const plan = op.undo;
+  if (!plan) return;
+  const fx = await loadFx(db, op.opId);
+  const wrote = new Map((fx.effect?.patches ?? []).map((p) => [`${p.table}/${p.id}`, p.fields]));
+  const guarded: UndoPlan = {
+    ...plan,
+    patches: await Promise.all(
+      (plan.patches ?? []).map(async (p) => {
+        const mine = wrote.get(`${p.table}/${p.id}`);
+        if (!mine) return p;
+        const row = ((await (db as unknown as Record<string, AnyTable | undefined>)[p.table]?.get(p.id)) ?? {}) as Dict;
+        return { ...p, fields: Object.fromEntries(Object.entries(p.fields).filter(([f]) => !(f in mine) || sameValue(row[f], mine[f]))) };
+      })
+    ),
+  };
+  await runPlan(db, guarded);
+  for (const key of plan.resetMeta ?? []) await db.meta.delete(key);
 }

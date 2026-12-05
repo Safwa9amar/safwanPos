@@ -11,6 +11,7 @@ import { readActingStaff } from "@/lib/offline/acting-staff";
 import { PosLocalDb } from "@/lib/offline/db";
 import { INITIAL_SYNC_STATE, SyncEngine, runLocked, startSyncLoop, type SyncState } from "@/lib/offline/engine";
 import { enqueue as enqueueOp, pendingCount, type EnqueueInput } from "@/lib/offline/outbox";
+import { canHoldCosts, clearCosts } from "@/lib/offline/costs";
 import { setLocallyLocked } from "@/lib/offline/local-lock";
 import { mustReauthenticate } from "@/lib/offline/reconcile";
 import { httpTransport } from "@/lib/offline/transport";
@@ -73,6 +74,16 @@ export function SyncProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     language.current = i18n.language;
   }, [i18n.language]);
+  // Cost data (buy prices, batches) lives on this PC only while the owner or a manager is acting.
+  const costsAllowed = useRef(false);
+  useEffect(() => {
+    costsAllowed.current = canHoldCosts(user?.posRole);
+  }, [user?.posRole]);
+
+  // A cashier or repair member took over (online unlock or the offline PIN): take the costs off this PC now.
+  useEffect(() => {
+    if (db && user && !canHoldCosts(user.posRole)) void clearCosts(db);
+  }, [db, user, user?.posRole]);
 
   useEffect(() => {
     if (!storeId) return;
@@ -83,7 +94,7 @@ export function SyncProvider({ children }: { children: React.ReactNode }) {
     setDbError(false);
     const local = new PosLocalDb(storeId);
     let closed = false;
-    const engine = new SyncEngine(local, httpTransport(), { lang: () => language.current.slice(0, 2) });
+    const engine = new SyncEngine(local, httpTransport(), { lang: () => language.current.slice(0, 2), canHoldCosts: () => costsAllowed.current });
     const unsubscribe = engine.subscribe(setState);
     const loop = startSyncLoop(engine, `blink-pos-sync:${storeId}`);
     live.current = { engine, kick: loop.kick };

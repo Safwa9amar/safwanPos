@@ -1,7 +1,8 @@
 import Dexie from "dexie";
 
 import { getMeta, setMeta, type PosLocalDb } from "@/lib/offline/db";
-import type { OutboxOp, SyncLimits, WireResult } from "@/lib/offline/types";
+import { computeNeeds, opRefs } from "@/lib/offline/op-links";
+import type { OutboxOp, SyncLimits, UndoPlan, WireResult } from "@/lib/offline/types";
 import { assertNotBlocked } from "@/lib/offline/offline-blocked";
 import { nextClockSeen, offlineView } from "@/lib/offline/offline-state";
 
@@ -18,6 +19,8 @@ export interface EnqueueInput {
   opId?: string;
   /** Who is unlocked on the till right now (null = the owner). */
   staffId?: string | null;
+  /** How to take the local effect back if the server refuses it (catalog kinds; run by effects.ts `undoRefused`). */
+  undo?: UndoPlan;
 }
 
 /** Queue a change. Returns as soon as it is safely stored; the sync engine sends it. */
@@ -33,6 +36,10 @@ export async function enqueue(db: PosLocalDb, input: EnqueueInput, now: () => Da
     if (seen) await setMeta(db, "clockSeenAt", seen);
     const seq = ((await getMeta<number>(db, "seq")) ?? 0) + 1;
     await setMeta(db, "seq", seq);
+    // Depends on whoever is still waiting to create an id this operation uses (a product made offline).
+    const needs = opRefs(input.kind, input.payload).length
+      ? computeNeeds(await db.outbox.where("status").equals("pending").toArray(), input.kind, input.payload)
+      : [];
     const op: OutboxOp = {
       opId: input.opId ?? crypto.randomUUID(),
       seq,
@@ -46,6 +53,8 @@ export async function enqueue(db: PosLocalDb, input: EnqueueInput, now: () => Da
       result: null,
       syncedAt: null,
       staffId: input.staffId ?? null,
+      needs,
+      undo: input.undo ?? null,
     };
     await db.outbox.add(op);
     if (input.apply) await input.apply();

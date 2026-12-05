@@ -80,3 +80,24 @@ describe("buildProductStock", () => {
     expect(buildProductStock({ product: { ...milk, stock: -2 }, cost, batches: [], movements: [], waiting: [] }).owed).toBe(2);
   });
 });
+
+describe("loadProductStock", () => {
+  it("lists open batches first and shows a waiting adjustment flagged", async () => {
+    await import("fake-indexeddb/auto");
+    const { PosLocalDb } = await import("@/lib/offline/db");
+    const { loadProductStock } = await import("@/lib/offline/inventory-data");
+    const { adjustStockLocal } = await import("@/lib/offline/catalog-ops");
+    const db = new PosLocalDb("load-stock");
+    await db.products.put({ ...milk, id: "p1", stock: 5 });
+    await db.stock_batches.bulkPut([
+      { id: "b1", product_id: "p1", remaining_qty: 2, received_at: "2026-12-01", expiry_date: "2026-12-30", updated_at: "u" } as never,
+      { id: "b2", product_id: "p1", remaining_qty: 3, received_at: "2026-12-02", expiry_date: "2026-12-10", updated_at: "u" } as never,
+    ]);
+    await adjustStockLocal(db, "p1", { direction: "out", qty: 1, sub_reason: "damaged" }, { staffId: null, role: "owner" });
+    const s = (await loadProductStock(db, "p1"))!;
+    expect(s.batches.map((b) => b.id)).toEqual(["b2", "b1"]);
+    expect(s.movements[0]).toMatchObject({ waiting: true, qty_change: -1, qty_after: 4 });
+    expect(await loadProductStock(db, "nope")).toBeNull();
+    db.close();
+  });
+});

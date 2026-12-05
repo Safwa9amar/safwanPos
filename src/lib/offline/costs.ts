@@ -18,3 +18,10 @@ export async function clearCosts(db: PosLocalDb): Promise<void> {
     await db.meta.delete(COSTS_CURSOR_KEY);
   });
 }
+
+/** Products were deleted: their cost data goes with them. */
+export async function dropProductData(db: PosLocalDb, ids: string[]): Promise<void> {
+  await db.product_costs.bulkDelete(ids);
+  await db.stock_batches.where("product_id").anyOf(ids).delete();
+  await db.stock_movements.where("product_id").anyOf(ids).delete();
+}

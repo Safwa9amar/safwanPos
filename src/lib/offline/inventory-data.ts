@@ -1,3 +1,4 @@
+import type { PosLocalDb } from "@/lib/offline/db";
 import { toProduct, type ApiProduct, type Category, type ProductWithCategoryAndBarcodes } from "@/lib/blink/types/catalog";
 import type { ProductStock, StockBatch, StockMovement } from "@/lib/blink/types/inventory";
 import { marginPct } from "@/lib/inventory";
@@ -110,4 +111,17 @@ export function buildProductStock(i: ProductStockInput): ProductStock {
     batches: [...open, ...empty] as StockBatch[],
     movements: [...shownWaiting, ...sent] as StockMovement[],
   };
+}
+
+/** `GET /pos/catalog/products/{id}/stock`, answered from this PC (owner / manager). Waiting operations are listed too. */
+export async function loadProductStock(db: PosLocalDb, productId: string, reason?: string): Promise<ProductStock | null> {
+  const product = await db.products.get(productId);
+  if (!product) return null;
+  const [cost, batches, movements, waiting] = await Promise.all([
+    db.product_costs.get(productId),
+    db.stock_batches.where("product_id").equals(productId).toArray(),
+    db.stock_movements.where("product_id").equals(productId).toArray(),
+    db.outbox.where("status").equals("pending").sortBy("seq"),
+  ]);
+  return buildProductStock({ product, cost, batches, movements, waiting, reason });
 }
