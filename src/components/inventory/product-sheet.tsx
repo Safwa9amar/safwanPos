@@ -52,7 +52,7 @@ export function ProductSheet({ isOpen, onOpenChange, product, categories, initia
           <SheetTitle>{title}</SheetTitle>
           <SheetDescription>{description}</SheetDescription>
         </SheetHeader>
-        <ScrollArea className="h-[calc(100vh-80px)]">
+        <ScrollArea className="h-[calc(100vh-80px)] [&>[data-radix-scroll-area-viewport]>div]:!block">
             <div className="py-4 pe-6">
                 {product ? (
                   <Tabs value={tab} onValueChange={setTab}>
