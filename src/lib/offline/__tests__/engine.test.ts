@@ -39,6 +39,25 @@ function transport(over: Partial<SyncTransport> = {}): SyncTransport & { pushed:
 }
 
 describe("sync engine", () => {
+  it("writes the daily-money tables a pull sends", async () => {
+    const t = transport({
+      pull: async () => ({
+        ...emptyPull,
+        tables: {
+          customerPayments: { rows: [{ id: "p1", customer_id: "c1", amount: 60 }], deleted: [], next: null, replace: false },
+          expenses: { rows: [{ id: "e1", category_id: "k1", description: "Rent", amount: 100, expense_date: "2026-12-01T00:00:00Z" }], deleted: [], next: null, replace: false },
+          expenseCategories: { rows: [{ id: "k1", name: "Rent" }], deleted: [], next: null, replace: false },
+          debtSuppliers: { rows: [{ id: "s1", name: "Acme", balance: 5 }], deleted: [], next: null, replace: true },
+        },
+      }),
+    });
+    await db.debtSuppliers.put({ id: "old", name: "Gone", phone: null, balance: 1, last_payment_date: null });
+    await new SyncEngine(db, t).syncOnce();
+    expect((await db.customerPayments.toArray()).map((p) => p.id)).toEqual(["p1"]);
+    expect((await db.expenses.toArray()).map((p) => p.id)).toEqual(["e1"]);
+    expect((await db.expenseCategories.toArray()).map((p) => p.name)).toEqual(["Rent"]);
+    expect((await db.debtSuppliers.toArray()).map((p) => p.id)).toEqual(["s1"]);
+  });
   it("sends everything waiting, in order, then reports synced", async () => {
     for (let i = 1; i <= 3; i++) await enqueue(db, { kind: "sync.ping", payload: i });
     const t = transport();

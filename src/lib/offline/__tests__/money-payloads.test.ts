@@ -20,7 +20,7 @@ import {
   writeOffVerdict,
 } from "@/lib/offline/money-payloads";
 import { CustomerSchema } from "@/lib/offline/money-schemas";
-import type { LocalCustomer, LocalExpense } from "@/lib/offline/money-types";
+import type { LocalCustomer, LocalExpense } from "@/lib/offline/types";
 
 const at = new Date("2026-12-06T10:00:00.000Z");
 const karim: LocalCustomer = {

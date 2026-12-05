@@ -33,5 +33,12 @@ export function categoriesOf(products: LocalProduct[]): Category[] {
 }
 
 export function localToCustomer(c: LocalCustomer): Customer {
-  return toCustomer({ ...c, email: null, address: null, last_reminded_at: null, blink_user_id: null, created_at: c.updated_at });
+  return toCustomer({
+    ...c,
+    email: c.email ?? null,
+    address: c.address ?? null,
+    last_reminded_at: c.last_reminded_at ?? null,
+    blink_user_id: c.blink_user_id ?? null,
+    created_at: c.created_at ?? c.updated_at,
+  });
 }

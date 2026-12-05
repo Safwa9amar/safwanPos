@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { peopleOf, toCategories, toExpenses, toIncomeEntries } from "@/lib/offline/finance-data";
-import type { LocalExpense, LocalFinanceCategory, LocalIncome } from "@/lib/offline/money-types";
+import type { LocalExpense, LocalFinanceCategory, LocalIncome } from "@/lib/offline/types";
 
 const cats: LocalFinanceCategory[] = [{ id: "k2", name: "Rent", created_at: "c", updated_at: "u" }, { id: "k1", name: "Bills", created_at: "c", updated_at: "u" }];
 const expense = (over: Partial<LocalExpense> = {}): LocalExpense => ({ id: "e1", category_id: "k1", description: "Power", amount: 40, expense_date: "2026-12-01T00:00:00.000Z", person_name: "Hamza", staff_id: null, created_at: "c", updated_at: "u", ...over });

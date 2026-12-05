@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { buildCustomerDetail, buildDebtsOverview, buildStatement, buildStatementDto } from "@/lib/offline/customer-ledger";
-import type { LocalCustomer, LocalCustomerPayment, LocalCustomerRepair, LocalCustomerSale } from "@/lib/offline/money-types";
+import type { LocalCustomer, LocalCustomerPayment, LocalCustomerRepair, LocalCustomerSale } from "@/lib/offline/types";
 import type { LocalSale } from "@/lib/offline/types";
 
 const customer: LocalCustomer = {

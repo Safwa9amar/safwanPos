@@ -24,6 +24,13 @@ export function cleanPersonName(name: string): string {
   return name.trim().replace(/\s+/g, " ");
 }
 
+/** The name to store: an existing person's spelling when it matches ("hamza" files under "Hamza"). */
+export function canonicalPersonName(known: PersonTotals[], typed: string): string {
+  const cleaned = cleanPersonName(typed);
+  const key = personKey(cleaned);
+  return known.find((p) => personKey(p.name) === key)?.name ?? cleaned;
+}
+
 /**
  * Merges per-name sums from both tables into one row per person, keeping the
  * first spelling seen. Rows without a name are left out.

@@ -1,6 +1,21 @@
 import Dexie, { type Table } from "dexie";
 
-import type { LocalCustomer, LocalPack, LocalProduct, LocalSale, LocalSettings, LocalStaff, OutboxOp } from "@/lib/offline/types";
+import type {
+  LocalCustomer,
+  LocalCustomerPayment,
+  LocalCustomerRepair,
+  LocalCustomerSale,
+  LocalDebtSupplier,
+  LocalExpense,
+  LocalFinanceCategory,
+  LocalIncome,
+  LocalPack,
+  LocalProduct,
+  LocalSale,
+  LocalSettings,
+  LocalStaff,
+  OutboxOp,
+} from "@/lib/offline/types";
 
 interface MetaRow {
   key: string;
@@ -22,6 +37,14 @@ export class PosLocalDb extends Dexie {
   customers!: Table<LocalCustomer, string>;
   packs!: Table<LocalPack, string>;
   sales!: Table<LocalSale, string>;
+  customerPayments!: Table<LocalCustomerPayment, string>;
+  customerSales!: Table<LocalCustomerSale, string>;
+  customerRepairs!: Table<LocalCustomerRepair, string>;
+  expenses!: Table<LocalExpense, string>;
+  expenseCategories!: Table<LocalFinanceCategory, string>;
+  income!: Table<LocalIncome, string>;
+  incomeCategories!: Table<LocalFinanceCategory, string>;
+  debtSuppliers!: Table<LocalDebtSupplier, string>;
 
   constructor(readonly storeId: string) {
     super(`blink-pos:${storeId}`);
@@ -38,6 +61,20 @@ export class PosLocalDb extends Dexie {
       packs: "id",
       sales: "id, saleDate",
     });
+    // Stage 2: daily money. The upgrade forgets the pull cursor so the next sync is a full one and
+    // fills the new tables and the wider customer rows; the queue (outbox, seq) is not touched.
+    this.version(3)
+      .stores({
+        customerPayments: "id, customer_id",
+        customerSales: "id, customer_id",
+        customerRepairs: "id, customer_id",
+        expenses: "id, expense_date",
+        expenseCategories: "id",
+        income: "id, entry_date",
+        incomeCategories: "id",
+        debtSuppliers: "id",
+      })
+      .upgrade((tx) => tx.table("meta").delete("cursor"));
   }
 }
 

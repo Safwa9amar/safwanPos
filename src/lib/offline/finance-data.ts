@@ -1,5 +1,5 @@
 import type { Expense, ExpenseCategory, ExpenseWithCategory, IncomeEntryWithCategory } from "@/lib/blink/types/finance";
-import type { LocalExpense, LocalFinanceCategory, LocalIncome } from "@/lib/offline/money-types";
+import type { LocalExpense, LocalFinanceCategory, LocalIncome } from "@/lib/offline/types";
 import { mergePersonTotals, type PersonTotals } from "@/lib/people";
 
 const byDateDesc = (a: Date, b: Date) => b.getTime() - a.getTime();

@@ -14,7 +14,7 @@ import type {
   LocalCustomerRepair,
   LocalCustomerSale,
   LocalDebtSupplier,
-} from "@/lib/offline/money-types";
+} from "@/lib/offline/types";
 import type { LocalSale, LocalSettings } from "@/lib/offline/types";
 
 // ─── Debts overview (types the debts page already uses) ─────────────────

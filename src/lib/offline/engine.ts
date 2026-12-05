@@ -44,6 +44,14 @@ const pullTables = (db: PosLocalDb): Record<string, Table<any, string>> => ({
   products: db.products,
   customers: db.customers,
   packs: db.packs,
+  customerPayments: db.customerPayments,
+  customerSales: db.customerSales,
+  customerRepairs: db.customerRepairs,
+  expenses: db.expenses,
+  expenseCategories: db.expenseCategories,
+  income: db.income,
+  incomeCategories: db.incomeCategories,
+  debtSuppliers: db.debtSuppliers,
 });
 
 export class SyncEngine {

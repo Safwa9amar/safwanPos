@@ -1,9 +1,8 @@
 import { roundMoney } from "@/lib/money";
 import { CategorySchema, CustomerSchema, ExpenseSchema, IncomeEntrySchema } from "@/lib/offline/money-schemas";
-import type { LocalCustomer, LocalCustomerPayment, LocalExpense, LocalFinanceCategory, LocalIncome } from "@/lib/offline/money-types";
-import { canonicalPersonName } from "@/lib/offline/person-name";
+import type { LocalCustomer, LocalCustomerPayment, LocalExpense, LocalFinanceCategory, LocalIncome } from "@/lib/offline/types";
 import { blank } from "@/lib/offline/write-ctx";
-import type { PersonTotals } from "@/lib/people";
+import { canonicalPersonName, type PersonTotals } from "@/lib/people";
 import type { z } from "zod";
 
 /*
