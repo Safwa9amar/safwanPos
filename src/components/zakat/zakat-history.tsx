@@ -120,7 +120,7 @@ export function ZakatHistory({ data, onGive, onChanged }: Props) {
                 <TableRow>
                   <TableHead>{t("zakat.paidOn")}</TableHead>
                   <TableHead>{t("zakat.channel")}</TableHead>
-                  <TableHead>{t("zakat.recipient")}</TableHead>
+                  <TableHead>{t("zakat.recipientColumn")}</TableHead>
                   <TableHead className="text-end">{t("zakat.amount")}</TableHead>
                   <TableHead className="w-12" />
                 </TableRow>
