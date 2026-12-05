@@ -19,6 +19,7 @@ import {
   unlockStaff,
   type LockOptions,
 } from "@/lib/blink/auth-actions";
+import { setLocallyLocked } from "@/lib/offline/local-lock";
 import { cn } from "@/lib/utils";
 
 const MIN_PIN = 4;
@@ -82,10 +83,16 @@ export function LockScreen({ options }: { options: LockOptions }) {
         }
         return;
       }
+      setLocallyLocked(false);
       router.replace("/pos");
       router.refresh();
     });
   };
+
+  // The PIN screen is showing: remember it on this PC, so a cached till page cannot open offline.
+  useEffect(() => {
+    setLocallyLocked(true);
+  }, []);
 
   // Physical keyboard entry for tills that have one.
   useEffect(() => {
@@ -118,7 +125,10 @@ export function LockScreen({ options }: { options: LockOptions }) {
       <div className="absolute end-4 top-4 flex items-center gap-1">
         <LanguageSwitcher />
         <ThemeToggle />
-        <Button variant="ghost" size="sm" onClick={() => logout()}>
+        <Button variant="ghost" size="sm" onClick={() => {
+            setLocallyLocked(false);
+            void logout();
+          }}>
           <LogOut className="h-4 w-4 rtl:rotate-180" />
           <span className="hidden sm:inline">{t("lock.signOut")}</span>
         </Button>

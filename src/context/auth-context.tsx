@@ -10,6 +10,7 @@ import React, {
 
 import { logout as logoutAction } from "@/lib/blink/auth-actions";
 import type { AuthUser } from "@/lib/blink/types/core";
+import { setLocallyLocked } from "@/lib/offline/local-lock";
 
 /**
  * Client view of the Blink POS session. The server (root layout) resolves the
@@ -71,6 +72,7 @@ export const AuthProvider = ({
 
   const logout = useCallback(async () => {
     setUser(null);
+    setLocallyLocked(false);
     await logoutAction(); // revokes the session, clears cookies, redirects to /login
   }, [setUser]);
 
