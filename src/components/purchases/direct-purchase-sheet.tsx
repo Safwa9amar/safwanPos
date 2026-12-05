@@ -40,7 +40,7 @@ export function DirectPurchaseSheet({ isOpen, onOpenChange, products }: DirectPu
 
         setIsSaving(true);
         const result = await createDirectPurchase(
-            items.map(i => ({ productId: i.productId, quantity: Number(i.quantity), costPrice: Number(i.costPrice), updateProduct: i.updateProduct })),
+            items.map(i => ({ productId: i.productId, quantity: Number(i.quantity), costPrice: Number(i.costPrice), newPosPrice: Number(i.newPosPrice) > 0 ? Number(i.newPosPrice) : undefined, expiryDate: i.expiry || undefined })),
             storeName,
             notes,
         );

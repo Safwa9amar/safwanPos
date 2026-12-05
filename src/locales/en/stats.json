@@ -22,5 +22,7 @@
     "stats.topSuppliers": "Top Suppliers by Purchase Value",
     "stats.chart.sales": "Sales",
     "stats.chart.quantitySold": "Quantity Sold",
-    "stats.chart.totalValue": "Total Value"
+    "stats.chart.totalValue": "Total Value",
+    "stats.profitIncomplete": "Profit is incomplete: {{count}} units were sold without a buy price ({{revenue}} in sales not counted).",
+    "stats.profitIncompleteLink": "Add the missing buy prices"
 }

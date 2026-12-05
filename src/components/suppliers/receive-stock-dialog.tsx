@@ -32,6 +32,7 @@ type ReceivedItem = {
   ordered: number;
   alreadyReceived: number;
   receivedNow: number | string;
+  expiry: string;
 };
 
 export function ReceiveStockDialog({ isOpen, onOpenChange, purchaseOrder }: ReceiveStockDialogProps) {
@@ -47,6 +48,7 @@ export function ReceiveStockDialog({ isOpen, onOpenChange, purchaseOrder }: Rece
         ordered: item.quantity,
         alreadyReceived: item.receivedQuantity,
         receivedNow: '',
+        expiry: '',
       })));
     }
   }, [purchaseOrder]);
@@ -57,13 +59,23 @@ export function ReceiveStockDialog({ isOpen, onOpenChange, purchaseOrder }: Rece
     ));
   };
   
+  const handleExpiryChange = (itemId: string, value: string) => {
+    setReceivedItems(prev => prev.map(item =>
+        item.purchaseOrderItemId === itemId ? { ...item, expiry: value } : item
+    ));
+  };
+
   const handleSave = async () => {
     if (!purchaseOrder) return;
 
     setIsLoading(true);
 
     const itemsToReceive = receivedItems
-        .map(item => ({ ...item, receivedNow: Number(item.receivedNow) }))
+        .map(item => ({
+          purchaseOrderItemId: item.purchaseOrderItemId,
+          receivedNow: Number(item.receivedNow),
+          expiryDate: item.expiry || undefined,
+        }))
         .filter(item => !isNaN(item.receivedNow) && item.receivedNow > 0);
 
     const result = await receivePurchaseOrderItems(purchaseOrder.id, itemsToReceive);
@@ -95,6 +107,7 @@ export function ReceiveStockDialog({ isOpen, onOpenChange, purchaseOrder }: Rece
                 <TableHead className="text-center">{t('po.ordered')}</TableHead>
                 <TableHead className="text-center">{t('po.received')}</TableHead>
                 <TableHead className="w-32 text-center">{t('po.receivingNow')}</TableHead>
+                <TableHead className="w-40 text-center">{t('purchases.expiry')}</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -113,6 +126,14 @@ export function ReceiveStockDialog({ isOpen, onOpenChange, purchaseOrder }: Rece
                                 onChange={e => handleReceiveChange(item.id, e.target.value)}
                                 max={item.quantity - item.receivedQuantity}
                                 min={0}
+                            />
+                        </TableCell>
+                        <TableCell>
+                            <Input
+                                type="date"
+                                aria-label={t('purchases.expiry')}
+                                value={receivedItem?.expiry || ''}
+                                onChange={e => handleExpiryChange(item.id, e.target.value)}
                             />
                         </TableCell>
                     </TableRow>

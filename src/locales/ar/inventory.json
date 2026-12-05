@@ -252,5 +252,9 @@
     "inventory.stock.source.adjustment": "تعديل",
     "inventory.stock.source.import": "استيراد",
     "inventory.stock.source.return": "إرجاع",
-    "inventory.stock.source.backfill": "مخزون سابق"
+    "inventory.stock.source.backfill": "مخزون سابق",
+    "inventory.filters.noCost": "بدون سعر شراء",
+    "inventory.filters.oversold": "مباع زيادة",
+    "inventory.columns.buyPrice": "سعر الشراء",
+    "inventory.columns.margin": "الهامش"
 }

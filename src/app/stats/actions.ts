@@ -12,6 +12,9 @@ type StatsResult = {
   totalSales: number;
   totalItemsSold: number;
   totalProfit: number;
+  /** Units sold without a buy price: the profit excludes them. */
+  uncostedUnits: number;
+  revenueUncosted: number;
   salesChartData: { date: string; total: number }[];
   topProducts: { name: string; quantity: number }[];
   totalSuppliers: number;
@@ -25,6 +28,8 @@ const EMPTY_STATS: StatsResult = {
   totalSales: 0,
   totalItemsSold: 0,
   totalProfit: 0,
+  uncostedUnits: 0,
+  revenueUncosted: 0,
   salesChartData: [],
   topProducts: [],
   totalSuppliers: 0,
@@ -38,6 +43,8 @@ interface ApiStats {
   total_sales: number;
   total_items_sold: number;
   total_profit: number;
+  uncosted_units?: number;
+  revenue_uncosted?: number;
   sales_chart_data: { date: string; total: number }[];
   top_products: { name: string; quantity: number }[];
   total_suppliers: number;
@@ -68,6 +75,8 @@ export async function getStatsData(dateRange?: DateRange): Promise<StatsResult> 
       totalSales: s.total_sales,
       totalItemsSold: s.total_items_sold,
       totalProfit: s.total_profit,
+      uncostedUnits: s.uncosted_units ?? 0,
+      revenueUncosted: s.revenue_uncosted ?? 0,
       salesChartData: s.sales_chart_data,
       topProducts: s.top_products,
       totalSuppliers: s.total_suppliers,

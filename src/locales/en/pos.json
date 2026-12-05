@@ -66,5 +66,6 @@
     "pos.noPacksFound": "No packs found",
     "pos.noPacksFoundHint": "Only active packs whose products are in stock can be sold here.",
     "pos.searchPacksPlaceholder": "Search packs...",
-    "receipt.cancelled": "CANCELLED"
+    "receipt.cancelled": "CANCELLED",
+    "pos.soldPastZero": "Sold past zero: {{title}} (stock {{stock}})"
 }

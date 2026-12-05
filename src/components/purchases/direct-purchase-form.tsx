@@ -11,8 +11,7 @@ import { ChevronsUpDown, Trash2 } from "lucide-react";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableFooter } from "@/components/ui/table";
 import { Input } from "@/components/ui/input";
 import { useCurrency } from "@/hooks/use-currency";
-import { Label } from "../ui/label";
-import { Checkbox } from "../ui/checkbox";
+import { PriceMargin } from "../inventory/price-margin";
 import { useProductSearch } from "../suppliers/use-product-search";
 
 export type POItem = {
@@ -20,7 +19,10 @@ export type POItem = {
     name: string;
     quantity: number | string;
     costPrice: number | string;
-    updateProduct: boolean;
+    /** Optional new till price, applied to the product on save. */
+    newPosPrice: number | string;
+    /** Optional expiry of this arrival (YYYY-MM-DD). */
+    expiry: string;
 };
 
 interface DirectPurchaseFormProps {
@@ -45,23 +47,26 @@ export function DirectPurchaseForm({ products, items, setItems }: DirectPurchase
                 // Last known cost of the Blink product (the operator confirms what
                 // was actually paid for this purchase).
                 costPrice: product.costPrice ?? 0,
-                updateProduct: false
+                newPosPrice: '',
+                expiry: '',
             }]);
         }
         setOpen(false);
     };
 
-    const handleUpdateItem = (productId: string, field: 'quantity' | 'costPrice' | 'updateProduct', value: string | boolean) => {
-        if (typeof value === 'string') {
-            const numValue = parseFloat(value);
-            if (isNaN(numValue) && value !== '') return;
-        }
+    const handleUpdateItem = (productId: string, field: 'quantity' | 'costPrice' | 'newPosPrice', value: string) => {
+        const numValue = parseFloat(value);
+        if (isNaN(numValue) && value !== '') return;
 
         setItems(prev => prev.map(item =>
             item.productId === productId
-                ? { ...item, [field]: typeof value === 'string' ? (value === '' ? '' : Math.max(0, parseFloat(value))) : value }
+                ? { ...item, [field]: value === '' ? '' : Math.max(0, numValue) }
                 : item
         ));
+    };
+
+    const handleExpiry = (productId: string, value: string) => {
+        setItems(prev => prev.map(item => item.productId === productId ? { ...item, expiry: value } : item));
     };
     
     const handleRemoveItem = (productId: string) => {
@@ -111,7 +116,7 @@ export function DirectPurchaseForm({ products, items, setItems }: DirectPurchase
                         <TableRow>
                             <TableHead>{t('po.item')}</TableHead>
                             <TableHead className="w-24">{t('po.quantity')}</TableHead>
-                            <TableHead className="w-48">{t('po.costPrice')}</TableHead>
+                            <TableHead className="w-56">{t('po.costPrice')} · {t('purchases.newTillPrice')} · {t('purchases.expiry')}</TableHead>
                             <TableHead className="w-32 text-end">{t('po.total')}</TableHead>
                             <TableHead className="w-12"></TableHead>
                         </TableRow>
@@ -138,16 +143,27 @@ export function DirectPurchaseForm({ products, items, setItems }: DirectPurchase
                                         onChange={e => handleUpdateItem(item.productId, 'costPrice', e.target.value)}
                                         className="h-8"
                                     />
-                                     <div className="flex items-center space-x-2 rtl:space-x-reverse">
-                                        <Checkbox 
-                                            id={`update-${item.productId}`} 
-                                            checked={item.updateProduct}
-                                            onCheckedChange={(checked) => handleUpdateItem(item.productId, 'updateProduct', !!checked)}
-                                        />
-                                        <Label htmlFor={`update-${item.productId}`} className="text-xs text-muted-foreground">
-                                           Update product cost/sale price
-                                        </Label>
-                                    </div>
+                                     <Input
+                                        type="number"
+                                        step="0.01"
+                                        min="0"
+                                        placeholder={t('purchases.newTillPrice')}
+                                        aria-label={t('purchases.newTillPrice')}
+                                        value={item.newPosPrice}
+                                        onChange={e => handleUpdateItem(item.productId, 'newPosPrice', e.target.value)}
+                                        className="h-8"
+                                    />
+                                    {Number(item.newPosPrice) > 0 && (
+                                        <PriceMargin price={Number(item.newPosPrice)} cost={Number(item.costPrice) > 0 ? Number(item.costPrice) : null} />
+                                    )}
+                                     <Input
+                                        type="date"
+                                        aria-label={t('purchases.expiry')}
+                                        title={t('purchases.expiry')}
+                                        value={item.expiry}
+                                        onChange={e => handleExpiry(item.productId, e.target.value)}
+                                        className="h-8"
+                                    />
                                     </div>
                                 </TableCell>
                                 <TableCell className="text-end">

@@ -26,7 +26,10 @@ import { useToast } from "@/hooks/use-toast";
 type SortOption = 'name-asc' | 'name-desc' | 'price-asc' | 'price-desc' | 'stock-asc' | 'stock-desc';
 
 /** Narrows the table to products that need attention. */
-type StockFilter = 'all' | 'low' | 'out';
+type StockFilter = 'all' | 'low' | 'out' | 'no_cost' | 'negative';
+
+/** No usable buy price: none known, or some units on the shelf have none. */
+const hasNoCost = (p: ProductWithCategoryAndBarcodes) => (p.avgCost == null && p.lastCost == null) || p.unknownCostQty > 0;
 
 const INITIAL_INFINITE_LOAD = 50;
 const SUBSEQUENT_INFINITE_LOAD = 25;
@@ -79,6 +82,10 @@ export function InventoryPageClient({ initialProducts, categories }: { initialPr
   
   // Search palette "Add product" (/inventory?new=1)
   useDeepLink("new", () => handleAddProduct());
+  // /inventory?filter=no_cost|negative (e.g. from the stats "profit incomplete" notice)
+  useDeepLink("filter", (v) => {
+    if (v === 'no_cost' || v === 'negative') setStockFilter(v);
+  });
   // /inventory?product=<id>: open that product's edit sheet
   useDeepLink("product", (id) => {
     const p = initialProducts.find((x) => x.id === id);
@@ -100,7 +107,11 @@ export function InventoryPageClient({ initialProducts, categories }: { initialPr
         const matchesCategory = filterCategory === 'all' || product.categoryId === filterCategory;
         const lowerCaseSearchTerm = searchTerm.toLowerCase();
         const matchesSearch = product.name.toLowerCase().includes(lowerCaseSearchTerm) || product.barcodes.some(b => b.code.toLowerCase().includes(lowerCaseSearchTerm));
-        const matchesStock = stockFilter === 'all' || getStockLevel(product) === stockFilter;
+        const matchesStock =
+          stockFilter === 'all' ||
+          (stockFilter === 'no_cost' ? hasNoCost(product) :
+           stockFilter === 'negative' ? (product.owed > 0 || product.stock < 0) :
+           getStockLevel(product) === stockFilter);
         return matchesCategory && matchesSearch && matchesStock;
     });
 
@@ -350,6 +361,8 @@ export function InventoryPageClient({ initialProducts, categories }: { initialPr
                             <SelectItem value="all">{t('inventory.stockLevel.all')}</SelectItem>
                             <SelectItem value="low">{t('inventory.stockLevel.low')}</SelectItem>
                             <SelectItem value="out">{t('inventory.stockLevel.out')}</SelectItem>
+                            <SelectItem value="no_cost">{t('inventory.filters.noCost')}</SelectItem>
+                            <SelectItem value="negative">{t('inventory.filters.oversold')}</SelectItem>
                         </SelectContent>
                     </Select>
                     <Select value={sortBy} onValueChange={(value) => setSortBy(value as SortOption)}>

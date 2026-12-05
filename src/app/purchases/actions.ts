@@ -38,14 +38,15 @@ const PurchaseSchema = z.object({
         productId: z.string().min(1),
         quantity: z.coerce.number().positive(),
         costPrice: z.coerce.number().min(0),
-        updateProduct: z.boolean(),
+        newPosPrice: z.coerce.number().positive().optional(),
+        expiryDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
       })
     )
     .min(1, "Purchase must have at least one item."),
 });
 
 export async function createDirectPurchase(
-  items: { productId: string; quantity: number; costPrice: number; updateProduct: boolean }[],
+  items: { productId: string; quantity: number; costPrice: number; newPosPrice?: number; expiryDate?: string }[],
   storeName?: string,
   notes?: string
 ) {
@@ -68,7 +69,8 @@ export async function createDirectPurchase(
           product_id: i.productId,
           quantity: i.quantity,
           cost_price: roundMoney(i.costPrice),
-          update_product: i.updateProduct,
+          ...(i.newPosPrice ? { new_pos_price: roundMoney(i.newPosPrice) } : {}),
+          ...(i.expiryDate ? { expiry_date: i.expiryDate } : {}),
         })),
       },
     });

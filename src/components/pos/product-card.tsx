@@ -34,18 +34,18 @@ function ProductCardComponent({ product, onProductSelect }: ProductCardProps) {
          * This puts the tile in the tab order, gives it a focus ring and Enter
          * and Space activation for free, announces it to screen readers, and
          * lets `disabled` express out-of-stock instead of a CSS class that only
-         * looks unavailable while remaining clickable.
+         * looks unavailable while remaining clickable. (Out-of-stock tiles stay enabled: the till can oversell.)
          */
         <button
             type="button"
-            disabled={isOutOfStock}
             onClick={() => onProductSelect(product)}
             aria-label={`${product.name}, ${formatCurrency(product.price)}`}
             className={cn(
                 "text-start rounded-lg transition-all",
                 "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
+                // Out of stock is only a hint: the till may sell past zero.
                 isOutOfStock
-                    ? "opacity-50 cursor-not-allowed"
+                    ? "opacity-70 cursor-pointer hover:shadow-lg hover:-translate-y-1"
                     : "cursor-pointer hover:shadow-lg hover:-translate-y-1"
             )}
         >

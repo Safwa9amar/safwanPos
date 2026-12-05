@@ -61,7 +61,7 @@ export async function completeSale(input: CompleteSaleInput) {
   const { items, paymentType, customerId, amountPaid, discount, dueDate } = parsed.data;
 
   try {
-    const res = await blinkFetch<{ sale: ApiSale; store: ApiSaleStore; change: number }>("/pos/sales", {
+    const res = await blinkFetch<{ sale: ApiSale; store: ApiSaleStore; change: number; warnings?: { product_id: string; title: string; stock_after: number }[] }>("/pos/sales", {
       method: "POST",
       body: {
         items: items.map((i) => (i.packId ? { pack_id: i.packId, quantity: i.quantity } : { product_id: i.productId, quantity: i.quantity })),
@@ -79,7 +79,7 @@ export async function completeSale(input: CompleteSaleInput) {
     revalidatePath("/stats");
     if (customerId) revalidatePath(`/customers/${customerId}`);
 
-    return { success: true as const, sale: toSale(res.sale, res.store, session.tenantId), change: res.change };
+    return { success: true as const, sale: toSale(res.sale, res.store, session.tenantId), change: res.change, warnings: res.warnings ?? [] };
   } catch (error) {
     // Expected failures (not enough stock, credit limit, …) carry a user-facing message.
     const api = asApiError(error);

@@ -269,14 +269,18 @@ export async function deletePurchaseOrder(purchaseOrderId: string, supplierId?: 
  */
 export async function receivePurchaseOrderItems(
   purchaseOrderId: string,
-  receivedItems: { purchaseOrderItemId: string; receivedNow: number }[]
+  receivedItems: { purchaseOrderItemId: string; receivedNow: number; expiryDate?: string }[]
 ) {
   const session = await getSession();
   if (!session) return { error: "You are not signed in." };
 
   // Entries naming the same line are summed server-side before the over-receipt check.
   const items = (receivedItems ?? [])
-    .map((e) => ({ item_id: e?.purchaseOrderItemId, received_now: Number(e?.receivedNow) }))
+    .map((e) => ({
+      item_id: e?.purchaseOrderItemId,
+      received_now: Number(e?.receivedNow),
+      ...(typeof e?.expiryDate === "string" && /^\d{4}-\d{2}-\d{2}$/.test(e.expiryDate) ? { expiry_date: e.expiryDate } : {}),
+    }))
     .filter((e) => e.item_id && Number.isFinite(e.received_now) && e.received_now > 0);
 
   if (items.length === 0) {

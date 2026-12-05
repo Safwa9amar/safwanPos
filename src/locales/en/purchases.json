@@ -11,5 +11,7 @@
     "purchases.log_and_update_stock": "Log & Update Stock",
     "purchases.purchase_from": "Purchase from",
     "purchases.delete_confirm_title": "Delete this Purchase?",
-    "purchases.delete_confirm_desc": "This action will permanently delete this purchase record and revert the stock quantities. This action cannot be undone."
+    "purchases.delete_confirm_desc": "This action will permanently delete this purchase record and revert the stock quantities. This action cannot be undone.",
+    "purchases.newTillPrice": "New till price",
+    "purchases.expiry": "Expiry date"
 }

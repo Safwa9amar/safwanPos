@@ -11,5 +11,7 @@
     "purchases.log_and_update_stock": "تسجيل وتحديث المخزون",
     "purchases.purchase_from": "شراء من",
     "purchases.delete_confirm_title": "حذف هذه العملية الشرائية؟",
-    "purchases.delete_confirm_desc": "سيؤدي هذا الإجراء إلى حذف سجل الشراء هذا بشكل دائم وإعادة الكميات إلى المخزون. لا يمكن التراجع عن هذا الإجراء."
+    "purchases.delete_confirm_desc": "سيؤدي هذا الإجراء إلى حذف سجل الشراء هذا بشكل دائم وإعادة الكميات إلى المخزون. لا يمكن التراجع عن هذا الإجراء.",
+    "purchases.newTillPrice": "سعر الصندوق الجديد",
+    "purchases.expiry": "تاريخ الانتهاء"
 }

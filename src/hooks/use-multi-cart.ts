@@ -91,38 +91,19 @@ export const useMultiCart = () => {
 
     let newItems: CartItem[];
     if (existingItem) {
+      // The till may sell past zero: no stock cap here. The server warns after the sale.
       const newQuantity = existingItem.quantity + quantity;
-      if (newQuantity <= product.stock) {
-        newItems = activeCartItems.map((item) =>
-          item.productId === product.id
-            ? { ...item, quantity: newQuantity }
-            : item
-        );
-      } else {
-        toast({
-          variant: "destructive",
-          sound: "warning",
-          title: t('cart.outOfStockTitle'),
-          description: t('cart.cannotAddMore', { productName: product.name }),
-        });
-        return;
-      }
+      newItems = activeCartItems.map((item) =>
+        item.productId === product.id
+          ? { ...item, quantity: newQuantity }
+          : item
+      );
     } else {
-      if (product.stock >= quantity) {
-        newItems = [...activeCartItems, { productId: product.id, name: product.name, price: product.price, quantity, stock: product.stock, unit: product.unit as 'EACH' | 'KG' | 'G' | 'L' | 'ML' }];
-      } else {
-        toast({
-          variant: "destructive",
-          sound: "warning",
-          title: t('cart.outOfStockTitle'),
-          description: t('cart.isOutOfStock', { productName: product.name }),
-        });
-        return;
-      }
+      newItems = [...activeCartItems, { productId: product.id, name: product.name, price: product.price, quantity, stock: product.stock, unit: product.unit as 'EACH' | 'KG' | 'G' | 'L' | 'ML' }];
     }
     playScanBeep();
     updateCart(activeCartIndex, newItems);
-  }, [carts, activeCartIndex, toast, t, playScanBeep]);
+  }, [carts, activeCartIndex, playScanBeep]);
 
   /** A pack is one line at its pack price: `pack:<id>` keys it, `packId` is what the sale sends. */
   const addPack = useCallback((pack: SellablePack) => {

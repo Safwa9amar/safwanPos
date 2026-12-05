@@ -189,6 +189,10 @@ export function PosPageClient({ initialProducts, categories, customers, packs = 
             ? `${t('pos.changeDue')}: ${formatCurrency(result.change)}`
             : `${t('pos.saleCompletedDescription')} #${result.sale.receiptNo}`,
         });
+        // Sold past zero: one non-blocking toast per product (max 3).
+        for (const w of (result.warnings ?? []).slice(0, 3)) {
+          toast({ variant: "destructive", sound: 'warning', title: t('pos.soldPastZero', { title: w.title, stock: w.stock_after }) });
+        }
       } else {
         throw new Error(("error" in result && result.error) || "An unknown error occurred.");
       }

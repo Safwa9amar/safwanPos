@@ -22,5 +22,7 @@
     "stats.topSuppliers": "أبرز الموردين حسب قيمة المشتريات",
     "stats.chart.sales": "المبيعات",
     "stats.chart.quantitySold": "الكمية المباعة",
-    "stats.chart.totalValue": "القيمة الإجمالية"
+    "stats.chart.totalValue": "القيمة الإجمالية",
+    "stats.profitIncomplete": "الربح غير مكتمل: بيعت {{count}} وحدة بدون سعر شراء (مبيعات بقيمة {{revenue}} غير محتسبة).",
+    "stats.profitIncompleteLink": "أضف أسعار الشراء الناقصة"
 }

@@ -248,5 +248,9 @@
     "inventory.stock.source.adjustment": "Ajustement",
     "inventory.stock.source.import": "Import",
     "inventory.stock.source.return": "Retour",
-    "inventory.stock.source.backfill": "Stock existant"
+    "inventory.stock.source.backfill": "Stock existant",
+    "inventory.filters.noCost": "Sans prix d'achat",
+    "inventory.filters.oversold": "Vendus en trop",
+    "inventory.columns.buyPrice": "Prix d'achat",
+    "inventory.columns.margin": "Marge"
 }

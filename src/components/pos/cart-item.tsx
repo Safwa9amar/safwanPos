@@ -27,7 +27,8 @@ export function CartItem({ item, cart }: { item: CartItemType, cart: ReturnType<
         return;
     }
 
-    if(newQuantity > item.stock) {
+    // Products may be sold past zero (the server warns after the sale); packs stay capped.
+    if(item.packId && newQuantity > item.stock) {
         cart.updateQuantity(item.productId, item.stock);
         toast({
           variant: "destructive",
@@ -40,7 +41,7 @@ export function CartItem({ item, cart }: { item: CartItemType, cart: ReturnType<
   }
 
   const increment = () => {
-    if (item.quantity < item.stock) {
+    if (!item.packId || item.quantity < item.stock) {
         const newQuantity = isWeighted ? item.quantity + 0.1 : item.quantity + 1;
         // toFixed to avoid floating point issues
         cart.updateQuantity(item.productId, parseFloat(newQuantity.toFixed(3)));
@@ -75,7 +76,7 @@ export function CartItem({ item, cart }: { item: CartItemType, cart: ReturnType<
             onChange={(e) => handleQuantityChange(e.target.value)}
             onBlur={(e) => { if(e.target.value === '' || parseFloat(e.target.value) <= 0) handleQuantityChange('1')}}
         />
-        <Button variant="outline" size="icon" className="h-8 w-8" onClick={increment} disabled={item.quantity >= item.stock}>
+        <Button variant="outline" size="icon" className="h-8 w-8" onClick={increment} disabled={!!item.packId && item.quantity >= item.stock}>
           <Plus className="h-4 w-4" />
         </Button>
       </div>

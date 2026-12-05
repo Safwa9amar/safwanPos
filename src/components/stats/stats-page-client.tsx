@@ -2,6 +2,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import Link from "next/link";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { useTranslation } from "react-i18next";
 import { BarChart as BarChartIcon, ShoppingCart, DollarSign, TrendingUp, Loader2, Truck, FileText } from "lucide-react";
@@ -30,6 +31,8 @@ type StatsData = {
   totalSales: number;
   totalItemsSold: number;
   totalProfit: number;
+  uncostedUnits?: number;
+  revenueUncosted?: number;
   salesChartData: { date: string; total: number }[];
   topProducts: { name: string; quantity: number }[];
   totalSuppliers: number;
@@ -194,6 +197,12 @@ export function StatsPageClient() {
             <div className={cn("text-2xl font-bold", totalProfit >= 0 ? "text-green-600" : "text-red-600")}>
                 {formatCurrency(totalProfit)}
             </div>
+            {(stats.uncostedUnits ?? 0) > 0 && (
+              <p className="mt-2 text-xs text-amber-700 dark:text-amber-400">
+                {t('stats.profitIncomplete', { count: stats.uncostedUnits, revenue: formatCurrency(stats.revenueUncosted ?? 0) })}{" "}
+                <Link href="/inventory?filter=no_cost" className="underline">{t('stats.profitIncompleteLink')}</Link>
+              </p>
+            )}
           </CardContent>
         </Card>
         <Card className="shadow-lg">

@@ -11,5 +11,7 @@
     "purchases.log_and_update_stock": "Enregistrer et mettre à jour le stock",
     "purchases.purchase_from": "Achat chez",
     "purchases.delete_confirm_title": "Supprimer cet achat ?",
-    "purchases.delete_confirm_desc": "Cette action supprimera définitivement cet achat et rétablira les quantités en stock. Elle est irréversible."
+    "purchases.delete_confirm_desc": "Cette action supprimera définitivement cet achat et rétablira les quantités en stock. Elle est irréversible.",
+    "purchases.newTillPrice": "Nouveau prix en caisse",
+    "purchases.expiry": "Date de péremption"
 }

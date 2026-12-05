@@ -22,5 +22,7 @@
     "stats.topSuppliers": "Principaux fournisseurs par valeur d'achat",
     "stats.chart.sales": "Ventes",
     "stats.chart.quantitySold": "Quantité vendue",
-    "stats.chart.totalValue": "Valeur totale"
+    "stats.chart.totalValue": "Valeur totale",
+    "stats.profitIncomplete": "Le bénéfice est incomplet : {{count}} unités ont été vendues sans prix d'achat ({{revenue}} de ventes non comptées).",
+    "stats.profitIncompleteLink": "Ajouter les prix d'achat manquants"
 }
