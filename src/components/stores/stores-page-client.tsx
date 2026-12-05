@@ -14,6 +14,7 @@ import { switchStore } from "@/lib/blink/auth-actions";
 import { sortStores, toStoreCard } from "@/lib/blink/types/stores";
 import { GlobalDashboard } from "./global-dashboard";
 import { StoreCard } from "./store-card";
+import { clearLocalSession } from "@/lib/offline/session";
 
 type Tx = (k: string, o?: Record<string, unknown>) => string;
 export type StoresView = "stores" | "dashboard";
@@ -43,6 +44,7 @@ export function StoresPageClient({ data, initialView }: { data: StoresPageData; 
       toast({ variant: "destructive", title: tx("stores.switch_failed"), description: res.error });
       return;
     }
+    void clearLocalSession();
     const name = cards.find((c) => c.id === id)?.name ?? "";
     toast({ title: tx("stores.switched", { store: name }) });
     // The session cookies changed: re-render the shell (sidebar store card) and this page.

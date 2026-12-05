@@ -97,5 +97,19 @@
     "pos.tillSales.confirmCancel": "Annuler la vente",
     "pos.tillSales.back": "Retour",
     "pos.tillSales.cancelled": "Vente #{{receipt}} annulée. Le stock est remis en rayon.",
-    "pos.tillSales.cancelFailed": "La vente n'a pas pu être annulée"
+    "pos.tillSales.cancelFailed": "La vente n'a pas pu être annulée",
+    "pos.errors.invalid_quantity": "Une quantité du panier n'est pas autorisée (entre 0,001 et 999999). Corrigez-la et réessayez.",
+    "pos.errors.invalid_price": "Un prix du panier n'est pas autorisé. Corrigez-le et réessayez.",
+    "pos.errors.too_many_lines": "Une vente peut avoir 500 lignes au maximum. Séparez-la en deux ventes.",
+    "pos.errors.total_too_large": "Le total de la vente est trop élevé pour être enregistré.",
+    "pos.repairCannotSell": "Le personnel de réparation ne peut pas effectuer de ventes. Demandez au propriétaire ou à un caissier.",
+    "pos.quantityRange": "La quantité doit être comprise entre {{min}} et {{max}}.",
+    "pos.pricesChangedTitle": "Les prix ont changé — vente non terminée",
+    "pos.priceChangeLine": "{{name}} : {{oldPrice}} → {{newPrice}}",
+    "pos.priceChangeRemoved": "{{name}} : n'est plus vendu, retiré",
+    "pos.priceChangeMore": "et {{count}} autre(s)",
+    "pos.pricesChangedConfirm": "Vérifiez le nouveau total, puis confirmez à nouveau.",
+    "pos.dbUnavailableTitle": "Ce navigateur ne peut pas stocker les données de la caisse",
+    "pos.dbUnavailableBody": "La caisse garde ses produits et ses ventes sur ce PC pour fonctionner sans internet. Désactivez la navigation privée, libérez de l'espace disque ou utilisez un autre navigateur (Chrome, Edge ou Firefox), puis rechargez la page.",
+    "pos.tillSales.refusedWhy": "Refusé :"
 }

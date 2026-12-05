@@ -63,5 +63,15 @@
     "sync.review.line.deleted": "{{title}} × {{quantity}} à {{price}} : le produit n'existe plus, aucun stock n'a donc été modifié.",
     "sync.review.line.limit": "{{debt}} ajoutés à crédit. Le client doit maintenant {{balance}} ; sa limite est de {{limit}}.",
     "sync.review.line.customer": "{{debt}} ont été vendus à crédit à un client supprimé. Personne ne les doit dans les comptes.",
-    "sync.review.line.late": "Cette vente est arrivée chez Blink {{hours}} heures après avoir été faite."
+    "sync.review.line.late": "Cette vente est arrivée chez Blink {{hours}} heures après avoir été faite.",
+    "sync.pill.refused": "{{count}} refusé(s)",
+    "sync.toast.refused_title": "Un enregistrement a été refusé",
+    "sync.toast.refused_body": "Un enregistrement a été refusé par Blink. Ouvrez « Ventes de cette caisse ».",
+    "sync.review.kind.operation_refused": "Un enregistrement a été refusé",
+    "sync.review.line.refused_sale": "Une vente a été refusée : {{error}} ({{code}}).",
+    "sync.review.line.refused_cancel": "L'annulation d'une vente a été refusée : {{error}} ({{code}}).",
+    "sync.review.line.refused_other": "Un enregistrement a été refusé : {{error}} ({{code}}).",
+    "sync.review.load_failed_title": "Impossible de charger la liste",
+    "sync.review.load_failed_body": "Blink n'a pas répondu. Vérifiez la connexion internet et réessayez.",
+    "sync.review.retry": "Réessayer"
 }

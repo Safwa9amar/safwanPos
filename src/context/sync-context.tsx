@@ -1,6 +1,7 @@
 "use client";
 
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import { useLiveQuery } from "dexie-react-hooks";
 import { useTranslation } from "react-i18next";
 
@@ -13,12 +14,17 @@ import { enqueue as enqueueOp, pendingCount, type EnqueueInput } from "@/lib/off
 import { setLocallyLocked } from "@/lib/offline/local-lock";
 import { mustReauthenticate } from "@/lib/offline/reconcile";
 import { httpTransport } from "@/lib/offline/transport";
+import { unseenRefusedCount } from "@/lib/offline/till-sales";
 
 interface SyncContextValue {
   state: SyncState;
   /** The local database of the signed-in store; null while signed out. */
   db: PosLocalDb | null;
   syncNow: () => void;
+  /** True when this browser cannot keep the till's data (no IndexedDB, or opening it failed). */
+  dbError: boolean;
+  /** Refused records the cashier has not seen yet (the header shows a problem until then). */
+  refusedCount: number;
   /** Queue a change and start sending it. The only way screens write once they are offline-capable. */
   enqueue: (input: EnqueueInput) => Promise<void>;
 }
@@ -26,6 +32,8 @@ interface SyncContextValue {
 const SyncContext = createContext<SyncContextValue>({
   state: INITIAL_SYNC_STATE,
   db: null,
+  dbError: false,
+  refusedCount: 0,
   syncNow: () => {},
   enqueue: async () => {},
 });
@@ -39,19 +47,38 @@ export function SyncProvider({ children }: { children: React.ReactNode }) {
   const { t } = useTranslation();
   const [state, setState] = useState<SyncState>(INITIAL_SYNC_STATE);
   const [db, setDb] = useState<PosLocalDb | null>(null);
+  const [dbError, setDbError] = useState(false);
+  const router = useRouter();
   const live = useRef<{ engine: SyncEngine; kick: () => void } | null>(null);
 
   useEffect(() => {
-    if (!storeId || typeof indexedDB === "undefined") return;
+    if (!storeId) return;
+    if (typeof indexedDB === "undefined") {
+      setDbError(true);
+      return;
+    }
+    setDbError(false);
     const local = new PosLocalDb(storeId);
+    let closed = false;
     const engine = new SyncEngine(local, httpTransport());
     const unsubscribe = engine.subscribe(setState);
     const loop = startSyncLoop(engine, `blink-pos-sync:${storeId}`);
     live.current = { engine, kick: loop.kick };
+    // Opening fails when the browser blocks storage (private window, disk full, corrupted database).
+    local.open().catch((e) => {
+      if (closed) return;
+      console.error("[sync] cannot open the local database", e);
+      loop.stop();
+      unsubscribe();
+      live.current = null;
+      setDb(null);
+      setDbError(true);
+    });
     setDb(local);
     // Ask the browser not to evict this till's data when the disk is low.
     void navigator.storage?.persist?.().catch(() => false);
     return () => {
+      closed = true;
       loop.stop();
       unsubscribe();
       live.current = null;
@@ -76,13 +103,23 @@ export function SyncProvider({ children }: { children: React.ReactNode }) {
     }
   }, [state.connectivity, state.pending, toast, t]);
 
+  // Say it once when the server refuses a record: the till already took its effect back.
+  const refusedBefore = useRef(0);
+  useEffect(() => {
+    if (state.refusedTotal > refusedBefore.current) {
+      toast({ variant: "destructive", title: t("sync.toast.refused_title"), description: t("sync.toast.refused_body") });
+    }
+    refusedBefore.current = state.refusedTotal;
+  }, [state.refusedTotal, toast, t]);
+
   // Back online after someone unlocked the till offline: one PIN, so the server session matches.
   useEffect(() => {
     if (!storeId) return;
     if (!mustReauthenticate({ connectivity: state.connectivity, sessionStaffId, acting: readActingStaff(storeId) })) return;
     setLocallyLocked(true);
-    if (window.location.pathname !== "/lock") window.location.assign("/lock");
-  }, [state.connectivity, sessionStaffId, storeId]);
+    // The Next router, not a hard navigation: this can fire in the middle of a sale.
+    if (window.location.pathname !== "/lock") router.replace("/lock");
+  }, [state.connectivity, sessionStaffId, storeId, router]);
 
   const syncNow = useCallback(() => live.current?.kick(), []);
 
@@ -101,5 +138,7 @@ export function SyncProvider({ children }: { children: React.ReactNode }) {
   const livePending = useLiveQuery(async () => (db ? pendingCount(db) : undefined), [db]);
   const shown = livePending === undefined || livePending === state.pending ? state : { ...state, pending: livePending };
 
-  return <SyncContext.Provider value={{ state: shown, db, syncNow, enqueue }}>{children}</SyncContext.Provider>;
+  const refusedCount = useLiveQuery(async () => (db ? unseenRefusedCount(db) : 0), [db]) ?? 0;
+
+  return <SyncContext.Provider value={{ state: shown, db, dbError, refusedCount, syncNow, enqueue }}>{children}</SyncContext.Provider>;
 }

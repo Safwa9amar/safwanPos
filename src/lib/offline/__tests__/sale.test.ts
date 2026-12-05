@@ -75,4 +75,26 @@ describe("buildSale", () => {
     expect(r.stockChanges).toEqual([{ productId: "p2", delta: -3.25 }]);
     expect(r.soldPastZero).toEqual([{ title: "Rice", stockAfter: -0.75 }]);
   });
+
+  it("sends quantity at 3 decimals and price at 2, and totals with the server's line rule", () => {
+    const r = buildSale(input({ items: [{ productId: "p1", name: "Rice", price: 148.7, quantity: 0.25, stock: 9, unit: "KG" }, { productId: "p2", name: "Oil", price: 25.004, quantity: 2.5294, stock: 9, unit: "KG" }] }));
+    expect(r.sale.totalAmount).toBe(100.41); // 37.18 + 63.23
+    expect(r.payload.items).toMatchObject([{ quantity: 0.25, price: 148.7 }, { quantity: 2.529, price: 25 }]);
+  });
+
+  it("refuses what the server would refuse, before anything is saved", () => {
+    const one = (over: Record<string, number>) => input({ items: [{ productId: "p1", name: "A", price: 10, quantity: 1, stock: 9, unit: "EACH", ...over }] });
+    expect(() => buildSale(one({ quantity: 0.0004 }))).toThrow("invalid_quantity");
+    expect(() => buildSale(one({ quantity: 1_000_000 }))).toThrow("invalid_quantity");
+    expect(() => buildSale(one({ price: 100_000_000 }))).toThrow("invalid_price");
+    expect(() => buildSale(one({ price: -1 }))).toThrow("invalid_price");
+    expect(() => buildSale(one({ price: 99_999_999, quantity: 200 }))).toThrow("total_too_large");
+    const many = Array.from({ length: 501 }, (_, i) => ({ productId: `p${i}`, name: "A", price: 1, quantity: 1, stock: 9, unit: "EACH" as const }));
+    expect(() => buildSale(input({ items: many }))).toThrow("too_many_lines");
+  });
+
+  it("cuts long titles to the server's 300 characters", () => {
+    const r = buildSale(input({ items: [{ productId: "p1", name: "x".repeat(400), price: 10, quantity: 1, stock: 9, unit: "EACH" }] }));
+    expect((r.payload.items[0] as { title: string }).title).toHaveLength(300);
+  });
 });

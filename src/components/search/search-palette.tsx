@@ -37,6 +37,7 @@ import {
   readRecentRecords,
 } from "@/lib/search-recent";
 import { cn } from "@/lib/utils";
+import { clearLocalSession } from "@/lib/offline/session";
 
 const DEBOUNCE_MS = 200;
 const MIN_CHARS = 2;
@@ -231,6 +232,7 @@ export function SearchPaletteDialog({ close }: { close: () => void }) {
             toast({ variant: "destructive", title: tt("user.storeSwitchFailed"), description: res.error });
             return;
           }
+          void clearLocalSession();
           startNavigationProgress();
           router.replace("/pos");
           router.refresh();

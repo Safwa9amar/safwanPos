@@ -14,6 +14,7 @@ import { PAPERS, usePrintSettings } from '@/lib/print';
 import type { ReceiptSale } from '@/lib/print/templates/receipt';
 import { usePrintReceipt } from '@/hooks/use-print-receipt';
 import { packContentsLabel } from "@/lib/blink/types/sales";
+import { lineTotal } from "@/lib/cart-math";
 
 
 type ReceiptProps = {
@@ -130,7 +131,7 @@ export function Receipt({ sale, onDone, autoPrint = false }: ReceiptProps) {
                                     {item.quantity}{item.product.unit !== 'EACH' ? item.product.unit : ''} x {formatCurrency(item.price)}
                                 </p>
                             </div>
-                            <p>{formatCurrency(item.quantity * item.price)}</p>
+                            <p>{formatCurrency(lineTotal(item.price, item.quantity))}</p>
                         </div>
                     ))}
                 </div>

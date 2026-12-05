@@ -22,6 +22,7 @@ import { switchStore } from "@/lib/blink/auth-actions";
 import type { AuthUser } from "@/lib/blink/types/core";
 import type { NavStatus } from "@/lib/blink/types/nav";
 import { cn } from "@/lib/utils";
+import { clearLocalSession } from "@/lib/offline/session";
 
 /**
  * The store at the top of the sidebar: logo, name, a live open/closed dot (from
@@ -58,6 +59,7 @@ export function SidebarStoreCard({
         toast({ variant: "destructive", title: t("user.storeSwitchFailed"), description: res.error });
         return;
       }
+      void clearLocalSession();
       startNavigationProgress();
       router.replace("/pos");
       router.refresh();

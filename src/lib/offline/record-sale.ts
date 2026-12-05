@@ -1,9 +1,9 @@
 import { toCompanyProfile } from "@/lib/blink/types/sales";
 import { getMeta, setMeta, type PosLocalDb } from "@/lib/offline/db";
+import { applySaleCreate } from "@/lib/offline/effects";
 import { enqueue } from "@/lib/offline/outbox";
 import { buildSale, formatReceiptNo, type BuildSaleInput, type BuiltSale } from "@/lib/offline/sale";
 import type { SyncDevice } from "@/lib/offline/types";
-import { roundMoney } from "@/lib/money";
 
 export type RecordSaleInput = Pick<BuildSaleInput, "items" | "paymentType" | "customer" | "amountPaid" | "discount" | "dueDate" | "cashier"> & { now?: Date };
 
@@ -41,14 +41,7 @@ export async function recordSale(db: PosLocalDb, input: RecordSaleInput): Promis
       () => built.sale.saleDate
     );
     await db.sales.put({ ...built.sale, stockChanges: built.stockChanges, debt: built.debt, cancellation: null });
-    for (const change of built.stockChanges) {
-      const p = await db.products.get(change.productId);
-      if (p) await db.products.update(p.id, { stock: Math.round((p.stock + change.delta + Number.EPSILON) * 1000) / 1000 });
-    }
-    if (built.debt > 0 && built.sale.customerId) {
-      const c = await db.customers.get(built.sale.customerId);
-      if (c) await db.customers.update(c.id, { balance: roundMoney(c.balance + built.debt) });
-    }
+    await applySaleCreate(db, { stockChanges: built.stockChanges, debt: built.debt, customerId: built.sale.customerId });
     return built;
   });
 }

@@ -13,6 +13,9 @@ describe("issueText", () => {
     expect(issueText({ kind: "customer_missing", details: { debt: 110 } }).lines[0]).toEqual({ key: "sync.review.line.customer", vars: { debt: 110 } });
     expect(issueText({ kind: "late_offline", details: { hours_late: 80 } }).lines[0]).toEqual({ key: "sync.review.line.late", vars: { hours: 80 } });
     expect(issueText({ kind: "receipt_renumbered", details: { receipt_no: "1-000001-F000" } }).lines).toEqual([]);
+    expect(issueText({ kind: "operation_refused", details: { op_kind: "sale.create", code: "unrecordable", error: "Too big." } })).toMatchObject({ key: "sync.review.kind.operation_refused", lines: [{ key: "sync.review.line.refused_sale", vars: { error: "Too big.", code: "unrecordable" } }] });
+    expect(issueText({ kind: "operation_refused", details: { op_kind: "sale.cancel" } }).lines[0].key).toBe("sync.review.line.refused_cancel");
+    expect(issueText({ kind: "operation_refused", details: { op_kind: "x" } }).lines[0].key).toBe("sync.review.line.refused_other");
     expect(issueText({ kind: "something_new", details: {} })).toMatchObject({ key: "sync.review.kind.unknown", lines: [] });
   });
 });

@@ -19,6 +19,7 @@ import { useToast } from "@/hooks/use-toast";
 import { useTranslation } from "@/hooks/use-translation";
 import { switchStore } from "@/lib/blink/auth-actions";
 import type { AuthUser } from "@/lib/blink/types/core";
+import { clearLocalSession } from "@/lib/offline/session";
 
 /**
  * Header chip showing the current store. With several stores it becomes a
@@ -55,6 +56,7 @@ export function StoreSwitcher({ user }: { user: AuthUser }) {
         toast({ variant: "destructive", title: t("user.storeSwitchFailed"), description: res.error });
         return;
       }
+      void clearLocalSession();
       startNavigationProgress();
       router.replace("/pos");
       router.refresh();

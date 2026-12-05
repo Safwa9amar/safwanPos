@@ -9,6 +9,7 @@ import type { SellablePack } from "@/lib/blink/types/sales";
 import { useToast } from "@/hooks/use-toast";
 import { useTranslation } from 'react-i18next';
 import { useSound } from '@/context/sound-context';
+import { useAuth } from '@/context/auth-context';
 import { playSound } from '@/lib/sounds';
 
 type Cart = {
@@ -36,12 +37,18 @@ const emptyState = (): MultiCartState => ({
   activeCartIndex: 0,
 });
 
-const getInitialState = (): MultiCartState => {
+/** One basket set per store: switching store must never show (or sell) another shop's parked carts. */
+const storageKey = (storeId: string) => `multiCartState:${storeId}`;
+/** The key before carts were scoped by store. Ignored, and removed so it cannot leak either. */
+const LEGACY_KEY = 'multiCartState';
+
+const readState = (storeId: string | null): MultiCartState => {
     if (typeof window === 'undefined') {
         return emptyState();
     }
     try {
-        const storedState = localStorage.getItem('multiCartState');
+        localStorage.removeItem(LEGACY_KEY);
+        const storedState = storeId ? localStorage.getItem(storageKey(storeId)) : null;
         if (storedState) {
             // `JSON.parse` is `any`; the checks below are what make it a
             // `MultiCartState`, so the cast happens after they pass.
@@ -61,7 +68,15 @@ const getInitialState = (): MultiCartState => {
 
 
 export const useMultiCart = () => {
-  const [state, setState] = useState<MultiCartState>(getInitialState);
+  const { user } = useAuth();
+  const storeId = user?.storeId ?? null;
+  const [state, setState] = useState<MultiCartState>(() => readState(storeId));
+  const [loadedFor, setLoadedFor] = useState<string | null>(storeId);
+  // Another store signed in: load ITS carts (state adjusted during render, not in an effect).
+  if (loadedFor !== storeId) {
+    setLoadedFor(storeId);
+    setState(readState(storeId));
+  }
   const { toast } = useToast();
   const { t } = useTranslation("translation");
   const { playScanBeep } = useSound();
@@ -69,12 +84,13 @@ export const useMultiCart = () => {
   const { carts, activeCartIndex } = state;
 
   useEffect(() => {
+    if (!storeId || loadedFor !== storeId) return;
     try {
-        localStorage.setItem('multiCartState', JSON.stringify(state));
+        localStorage.setItem(storageKey(storeId), JSON.stringify(state));
     } catch (error) {
         console.error("Error writing to localStorage", error);
     }
-  }, [state]);
+  }, [state, storeId, loadedFor]);
 
   const updateCart = useCallback((index: number, newItems: CartItem[]) => {
     setState(prevState => {
@@ -165,6 +181,21 @@ export const useMultiCart = () => {
     })
   }, []);
   
+  /** Empties ONE basket (the one that was sold, not whichever is active by the time the sale is saved). */
+  const clearCartAt = useCallback((index: number) => {
+    setState(prevState => {
+        if (index < 0 || index >= prevState.carts.length) return prevState;
+        const newCarts = [...prevState.carts];
+        newCarts[index] = createEmptyCart();
+        return { ...prevState, carts: newCarts };
+    })
+  }, []);
+
+  /** Swaps a basket's lines (e.g. after re-pricing them) and recomputes its totals. */
+  const replaceItems = useCallback((index: number, items: CartItem[]) => {
+    updateCart(index, items);
+  }, [updateCart]);
+
   const addCart = useCallback(() => {
     if (carts.length < 9) {
       setState(prev => {
@@ -220,6 +251,8 @@ export const useMultiCart = () => {
       updateQuantity,
       removeItem,
       clearCart,
+      clearCartAt,
+      replaceItems,
       addCart,
       removeCart,
       switchCart,
@@ -234,6 +267,8 @@ export const useMultiCart = () => {
       updateQuantity,
       removeItem,
       clearCart,
+      clearCartAt,
+      replaceItems,
       addCart,
       removeCart,
       switchCart,

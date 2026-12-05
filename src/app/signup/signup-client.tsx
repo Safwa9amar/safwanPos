@@ -17,6 +17,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { clearLocalSession } from "@/lib/offline/session";
 import { getNavigationPreference } from "@/context/navigation-context";
 import { useTranslation } from "@/hooks/use-translation";
 import {
@@ -60,6 +61,8 @@ export function SignupClient() {
   const [error, setError] = useState<string | null>(null);
 
   const done = useCallback(() => {
+    // A fresh sign-in: forget the previous session's cached pages, acting staff and lock flag.
+    void clearLocalSession();
     const preferred = getNavigationPreference();
     router.replace(preferred === "launchpad" ? "/home" : "/pos");
     router.refresh();

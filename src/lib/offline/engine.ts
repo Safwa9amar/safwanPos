@@ -1,7 +1,9 @@
 import type { Table } from "dexie";
 
 import { getDeviceId, getMeta, setMeta, type PosLocalDb } from "@/lib/offline/db";
-import { applyResults, oldestPendingAt, pendingCount, pendingOps, pruneApplied } from "@/lib/offline/outbox";
+import { EVERYTHING, reapplyPending, undoRefused, type Touched } from "@/lib/offline/effects";
+import { applyResultsDetailed, oldestPendingAt, pendingCount, pendingOps, pruneApplied } from "@/lib/offline/outbox";
+import { pruneSales } from "@/lib/offline/till-sales";
 import { TransportError, type SyncTransport, type TransportErrorKind } from "@/lib/offline/transport";
 import type { PullResponse, SyncLimits } from "@/lib/offline/types";
 
@@ -16,6 +18,8 @@ export interface SyncState {
   lastSyncAt: string | null;
   problem: Exclude<TransportErrorKind, "offline"> | null;
   device: { code: number; name: string } | null;
+  /** Operations the server refused since this app opened (the header toasts when it grows). */
+  refusedTotal: number;
 }
 
 export const INITIAL_SYNC_STATE: SyncState = {
@@ -27,6 +31,7 @@ export const INITIAL_SYNC_STATE: SyncState = {
   lastSyncAt: null,
   problem: null,
   device: null,
+  refusedTotal: 0,
 };
 
 const PUSH_BATCH = 50;
@@ -110,10 +115,15 @@ export class SyncEngine {
         const res = await this.transport.push({
           device_id: deviceId,
           device_now: this.now().toISOString(),
-          ops: ops.map((o) => ({ op_id: o.opId, seq: o.seq, kind: o.kind, occurred_at: o.occurredAt, payload: o.payload, staff_id: o.staffId ?? null })),
+          ops: ops.map((o) => ({ op_id: o.opId, seq: o.seq, kind: o.kind, occurred_at: o.occurredAt, payload: o.payload, staff_id: o.staffId ?? null, attempts: o.attempts })),
         });
-        const settled = await applyResults(this.db, res.results, () => this.now());
+        const { settled, rejected } = await applyResultsDetailed(this.db, res.results, () => this.now());
         done += settled;
+        if (rejected.length) {
+          // The server refused them for good: take their effect off this till, and tell the cashier.
+          await undoRefused(this.db, rejected);
+          this.set({ refusedTotal: this.state.refusedTotal + rejected.length });
+        }
         this.set({ done, pending: await pendingCount(this.db) });
         // Anything answered "retry" must wait for the next round, and so must everything after it.
         if (settled < ops.length) break;
@@ -124,9 +134,25 @@ export class SyncEngine {
       const stuck = !!head && head.attempts >= STUCK_ATTEMPTS;
 
       this.set({ phase: "pulling" });
-      const cursor = (await getMeta<string>(this.db, "cursor")) ?? null;
-      const first = await this.transport.pull(cursor);
-      await this.applyTables(first);
+      let cursor = (await getMeta<string>(this.db, "cursor")) ?? null;
+      let first = await this.transport.pull(cursor);
+      if (first.resync) {
+        // The server asks for everything again (our cursor is too old or unknown). Fetch from scratch FIRST,
+        // so a failed download leaves the old copy in place; then swap the delta tables in one transaction.
+        cursor = null;
+        first = await this.transport.pull(null);
+        // A second resync in the same round would loop: report it instead.
+        if (first.resync) throw new Error("the server asked for a second resync in one round");
+        await this.db.transaction("rw", this.db.tables, async () => {
+          await this.db.products.clear();
+          await this.db.customers.clear();
+          await this.db.staff.clear();
+          await this.db.meta.delete("cursor");
+          await this.applyTablesIn(first, EVERYTHING);
+        });
+      } else {
+        await this.applyTables(first);
+      }
       // Big tables come in pages; the cursor is saved only when every page is in, so a pull
       // interrupted half-way starts again from the same point.
       for (const [name, table] of Object.entries(first.tables)) {
@@ -142,6 +168,7 @@ export class SyncEngine {
       const lastSyncAt = this.now().toISOString();
       await setMeta(this.db, "lastSyncAt", lastSyncAt);
       await pruneApplied(this.db);
+      await pruneSales(this.db, this.now());
       this.set({ phase: "idle", lastSyncAt, pending: await pendingCount(this.db), ...(stuck ? { problem: "server" as const } : {}) });
     } catch (e) {
       const pending = await pendingCount(this.db).catch(() => this.state.pending);
@@ -158,16 +185,35 @@ export class SyncEngine {
   }
 
   private async applyTables(res: PullResponse): Promise<void> {
+    await this.db.transaction("rw", this.db.tables, () => this.applyTablesIn(res));
+  }
+
+  /**
+   * Writes the pulled rows and, in the same transaction, puts back the effect of operations still waiting on
+   * the products and customers the pull just overwrote (the server's value does not include them yet).
+   * `forceTouched` = treat these rows as all overwritten (a resync cleared the tables).
+   */
+  private async applyTablesIn(res: PullResponse, forceTouched?: Touched): Promise<void> {
     const tables = pullTables(this.db);
-    await this.db.transaction("rw", this.db.tables, async () => {
-      for (const [name, change] of Object.entries(res.tables)) {
-        const table = tables[name];
-        if (!table) continue;
-        if (change.replace) await table.clear();
-        if (change.rows.length) await table.bulkPut(change.rows);
-        if (change.deleted.length) await table.bulkDelete(change.deleted);
+    const products = new Set<string>();
+    const customers = new Set<string>();
+    let allProducts = false;
+    let allCustomers = false;
+    for (const [name, change] of Object.entries(res.tables)) {
+      const table = tables[name];
+      if (!table) continue;
+      if (change.replace) await table.clear();
+      if (change.rows.length) await table.bulkPut(change.rows);
+      if (change.deleted.length) await table.bulkDelete(change.deleted);
+      if (name === "products") {
+        if (change.replace) allProducts = true;
+        for (const r of change.rows) products.add(String(r.id));
+      } else if (name === "customers") {
+        if (change.replace) allCustomers = true;
+        for (const r of change.rows) customers.add(String(r.id));
       }
-    });
+    }
+    await reapplyPending(this.db, forceTouched ?? { products: allProducts ? "all" : products, customers: allCustomers ? "all" : customers });
   }
 }
 

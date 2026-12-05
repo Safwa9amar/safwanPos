@@ -14,6 +14,7 @@ import { useTranslation } from "@/hooks/use-translation";
 import { oauthSignIn, selectStore } from "@/lib/blink/auth-actions";
 import type { PosStoreDto } from "@/lib/blink/types/core";
 import { getSupabaseBrowser, oauthConfigured } from "@/lib/supabase-browser";
+import { clearLocalSession } from "@/lib/offline/session";
 
 /** Lands here after Google/Apple: PKCE code → Supabase session → POS outcome. */
 export function CallbackClient() {
@@ -28,6 +29,8 @@ export function CallbackClient() {
   const [error, setError] = useState<string | null>(null);
 
   const done = useCallback(() => {
+    // A fresh sign-in: forget the previous session's cached pages, acting staff and lock flag.
+    void clearLocalSession();
     const preferred = getNavigationPreference();
     router.replace(preferred === "launchpad" ? "/home" : "/pos");
     router.refresh();

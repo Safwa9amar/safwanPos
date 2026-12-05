@@ -35,6 +35,17 @@ describe("cancelSaleLocal", () => {
     await cancelSaleLocal(db, { saleId, reason: "mistake", by });
     expect((await db.customers.get("c1"))?.balance).toBe(0);
   });
+  it("leaves a negative balance alone (reduces by min(debt, max(balance, 0)))", async () => {
+    await db.customers.update("c1", { balance: -20 });
+    await cancelSaleLocal(db, { saleId, reason: "mistake", by });
+    expect((await db.customers.get("c1"))?.balance).toBe(-20);
+    expect((await db.sales.get(saleId))?.cancellation?.balanceReduced).toBe(0);
+  });
+  it("never sends an empty actor name", async () => {
+    await cancelSaleLocal(db, { saleId, reason: "mistake", by: { ...by, name: "  " } });
+    const cancel = (await pendingOps(db)).find((o) => o.kind === "sale.cancel");
+    expect((cancel?.payload as { actor_name: string }).actor_name).toBe("Owner");
+  });
   it("refuses a cashier, a second cancel and a sale this till does not have", async () => {
     await expect(cancelSaleLocal(db, { saleId, reason: "mistake", by: { ...by, role: "cashier" } })).rejects.toThrow("not_allowed");
     await cancelSaleLocal(db, { saleId, reason: "mistake", by });

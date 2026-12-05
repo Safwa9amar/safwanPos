@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { getReviewItems } from "@/app/settings/sync/review/actions";
 import { AuthGuard } from "@/components/auth-guard";
 import { MainLayout } from "@/components/main-layout";
+import { ReviewLoadError } from "@/components/sync/review-load-error";
 import { ReviewList } from "@/components/sync/review-list";
 import { getSession } from "@/lib/auth";
 
@@ -14,7 +15,7 @@ export default async function ReviewPage() {
   return (
     <AuthGuard>
       <MainLayout>
-        <ReviewList initialItems={res.items ?? []} />
+        {res.items ? <ReviewList initialItems={res.items} /> : <ReviewLoadError />}
       </MainLayout>
     </AuthGuard>
   );

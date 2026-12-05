@@ -17,6 +17,7 @@ import { DAY_ORDER, toWeekHours } from "@/lib/store-hours";
 import { cn } from "@/lib/utils";
 import { StoreReviewNote } from "./store-review-note";
 import { StoreStatusPill } from "./store-status-pill";
+import { clearLocalSession } from "@/lib/offline/session";
 
 type Tx = (k: string, o?: Record<string, unknown>) => string;
 
@@ -63,6 +64,7 @@ export function StoreDetailClient({ store, currentId }: { store: ApiOwnedStore; 
       toast({ variant: "destructive", title: tx("stores.switch_failed"), description: res.error });
       return;
     }
+    void clearLocalSession();
     toast({ title: tx("stores.switched", { store: store.name }) });
     if (then === "manage") router.push("/store");
     router.refresh();
