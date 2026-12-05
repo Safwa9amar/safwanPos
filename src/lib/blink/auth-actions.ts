@@ -313,31 +313,6 @@ export interface LockOptions {
   staff: { id: string; name: string; role: StaffRole }[];
 }
 
-export async function getLockOptions(): Promise<LockOptions | null> {
-  if (!(await getPosSession())) return null;
-  const me = await getPosProfile();
-  if (!me) return null;
-
-  // `/pos/staff/pick`: active staff of this store, open to any POS token
-  // (so a cashier's lock screen can list colleagues too).
-  let staff: LockOptions["staff"] = [];
-  try {
-    const res = await blinkFetch<{ staff: PosStaffDto[] }>("/pos/staff/pick");
-    staff = res.staff.map((s) => ({ id: s.id, name: s.name, role: s.role }));
-  } catch (e) {
-    if (!(e instanceof BlinkApiError)) throw e;
-    if (me.staff) staff = [me.staff];
-  }
-
-  return {
-    ownerName: me.user.full_name,
-    storeName: me.store.name,
-    storeLogo: me.store.logo,
-    current: me.staff,
-    staff,
-  };
-}
-
 export async function unlockStaff(
   staffId: string,
   pin: string

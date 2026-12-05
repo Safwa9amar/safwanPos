@@ -1,10 +1,13 @@
 import { redirect } from "next/navigation";
 
 import { LockScreen } from "@/app/lock/lock-screen";
-import { getLockOptions } from "@/lib/blink/auth-actions";
+import { getPosSession } from "@/lib/blink/session";
 
+/**
+ * Thin page: who can unlock comes from this PC's copy of the staff list (and the cached session),
+ * so the PIN screen also opens with no internet.
+ */
 export default async function LockPage() {
-  const options = await getLockOptions();
-  if (!options) redirect("/login");
-  return <LockScreen options={options} />;
+  if (!(await getPosSession())) redirect("/login");
+  return <LockScreen />;
 }

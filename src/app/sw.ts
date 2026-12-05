@@ -15,7 +15,7 @@ const DAY = 24 * 60 * 60;
  * Thin pages: their server-rendered HTML holds no shop data (they read the local database), so the
  * shell may be cached and served with no internet. ONLY add a path here once its page is thin.
  */
-const THIN_PAGES = new Set(["/pos"]);
+const THIN_PAGES = new Set(["/pos", "/lock"]);
 
 /** Document, RSC payload and RSC prefetch are different answers for the same path. */
 const shellKind = (request: Request) =>

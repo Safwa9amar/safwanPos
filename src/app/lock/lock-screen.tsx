@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
+import { useLiveQuery } from "dexie-react-hooks";
 import { ArrowLeft, ArrowRight, Delete, Loader2, LogOut, UserRound } from "lucide-react";
 
 import { BlinkWordmark } from "@/components/icons";
@@ -11,7 +12,9 @@ import { ThemeToggle } from "@/components/theme-toggle";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { useAuth } from "@/context/auth-context";
 import { useLanguage } from "@/context/language-context";
+import { useSync } from "@/context/sync-context";
 import { useTranslation } from "@/hooks/use-translation";
 import {
   logout,
@@ -19,7 +22,10 @@ import {
   unlockStaff,
   type LockOptions,
 } from "@/lib/blink/auth-actions";
+import { clearActingStaff, writeActingStaff } from "@/lib/offline/acting-staff";
+import { getMeta, setMeta } from "@/lib/offline/db";
 import { setLocallyLocked } from "@/lib/offline/local-lock";
+import { afterWrongPin, lockedForSeconds, verifyPinOffline, PIN_TRIES, type PinTries } from "@/lib/offline/pin";
 import { cn } from "@/lib/utils";
 
 const MIN_PIN = 4;
@@ -32,7 +38,19 @@ type Target = { kind: "owner" } | { kind: "staff"; id: string; name: string; rol
  * "Back to owner" asks the OWNER's PIN → /pos/staff/lock so a cashier can't
  * elevate. Wrong PINs never leave this screen.
  */
-export function LockScreen({ options }: { options: LockOptions }) {
+export function LockScreen() {
+  const { user } = useAuth();
+  const { db, state: syncState } = useSync();
+  const online = syncState.connectivity === "online";
+  const staffRows = useLiveQuery(async () => (db ? db.staff.toArray() : []), [db]) ?? [];
+  const shop = useLiveQuery(async () => (db && user ? db.settings.get(user.storeId) : undefined), [db, user?.storeId]);
+  const options: LockOptions = {
+    ownerName: user?.ownerName ?? null,
+    storeName: shop?.name ?? user?.store.name ?? "",
+    storeLogo: shop?.logo ?? user?.store.logo ?? null,
+    current: user?.staff ?? null,
+    staff: staffRows.filter((s) => s.is_active).map((s) => ({ id: s.id, name: s.name, role: s.role })).sort((a, b) => a.name.localeCompare(b.name)),
+  };
   const { t } = useTranslation();
   const { dir } = useLanguage();
   const router = useRouter();
@@ -55,18 +73,81 @@ export function LockScreen({ options }: { options: LockOptions }) {
     setPin((p) => (p.length < MAX_PIN ? p + digit : p));
   };
 
+  /** No internet: check the staff PIN against this PC's copy. The owner cannot unlock offline. */
+  const unlockOffline = async () => {
+    if (!db || !user || !target || target.kind !== "staff") {
+      setPin("");
+      setError("owner_needs_internet");
+      return;
+    }
+    const tries = (await getMeta<Record<string, PinTries>>(db, "pinTries")) ?? {};
+    const wait = lockedForSeconds(tries[target.id]);
+    if (wait > 0) {
+      setPin("");
+      setErrorVars({ minutes: Math.max(1, Math.ceil(wait / 60)) });
+      setError("pin_locked");
+      return;
+    }
+    const row = await db.staff.get(target.id);
+    if (!row?.is_active || !row.pin_verifier) {
+      setPin("");
+      setError("staff_needs_internet");
+      return;
+    }
+    if (!(await verifyPinOffline(pin, row.pin_verifier))) {
+      const next = afterWrongPin(tries[target.id] ?? { count: 0, until: null });
+      await setMeta(db, "pinTries", { ...tries, [target.id]: next });
+      setPin("");
+      if (next.until) {
+        setErrorVars({ minutes: 5 });
+        setError("pin_locked");
+      } else {
+        setErrorVars({ count: PIN_TRIES - next.count });
+        setError("attempts_left");
+      }
+      return;
+    }
+    await setMeta(db, "pinTries", { ...tries, [target.id]: { count: 0, until: null } });
+    writeActingStaff(user.storeId, { id: row.id, name: row.name, role: row.role });
+    setLocallyLocked(false);
+    // Hard navigation: offline, the till shell is served from the cache by the service worker.
+    window.location.assign("/pos");
+  };
+
   const submit = () => {
     if (!target || pin.length < MIN_PIN || pending) return;
     startTransition(async () => {
-      const res =
-        target.kind === "owner"
-          ? await lockToOwner(pin)
-          : await unlockStaff(target.id, pin);
+      if (!online) {
+        await unlockOffline();
+        return;
+      }
+      let res: Awaited<ReturnType<typeof unlockStaff>>;
+      try {
+        res = target.kind === "owner" ? await lockToOwner(pin) : await unlockStaff(target.id, pin);
+      } catch {
+        // The server action itself could not run (the connection dropped): staff fall back to the local check.
+        if (target.kind === "staff") {
+          await unlockOffline();
+        } else {
+          setPin("");
+          setError("owner_needs_internet");
+        }
+        return;
+      }
       if (!res.ok) {
         setPin("");
         if (res.status === 401) {
           // session_ended: nothing to unlock any more.
           router.replace("/login");
+          return;
+        }
+        // blink-server could not be reached (BlinkApiError status 0, code "network"): local check for staff.
+        if (res.code === "network") {
+          if (target.kind === "staff") {
+            await unlockOffline();
+          } else {
+            setError("owner_needs_internet");
+          }
           return;
         }
         if (res.code === "pin_locked") {
@@ -83,6 +164,8 @@ export function LockScreen({ options }: { options: LockOptions }) {
         }
         return;
       }
+      // The server session now matches whoever unlocked: the offline stand-in is no longer needed.
+      clearActingStaff();
       setLocallyLocked(false);
       router.replace("/pos");
       router.refresh();
@@ -151,6 +234,8 @@ export function LockScreen({ options }: { options: LockOptions }) {
           <CardContent className="space-y-4">
             {!target && (
               <div className="space-y-2">
+                {!online && <p className="px-1 pb-1 text-sm text-muted-foreground">{t("lock.offline_hint")}</p>}
+                {online && (
                 <button
                   type="button"
                   onClick={() => choose({ kind: "owner" })}
@@ -167,6 +252,7 @@ export function LockScreen({ options }: { options: LockOptions }) {
                   </span>
                   <Badge>{t("roles.owner")}</Badge>
                 </button>
+                )}
 
                 {options.staff.length === 0 && (
                   <p className="px-1 pt-2 text-sm text-muted-foreground">{t("lock.noStaff")}</p>
