@@ -143,5 +143,6 @@
     "sync.review.line.rejected_for": "{{what}} pour {{name}} ({{amount}}) n'a pas été enregistré : {{reason}}.",
     "sync.review.line.rejected_item": "{{what}} « {{text}} » ({{amount}}) n'a pas été enregistré : {{reason}}.",
     "sync.review.reason.unrecordable": "la valeur ne peut pas être enregistrée",
-    "sync.review.reason.id_conflict": "cet enregistrement existe déjà dans un autre magasin"
+    "sync.review.reason.id_conflict": "cet enregistrement existe déjà dans un autre magasin",
+    "sync.needsInternet.repair": "L'ouverture d'une fiche de réparation nécessite une connexion internet."
 }

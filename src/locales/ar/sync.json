@@ -143,5 +143,6 @@
     "sync.review.line.rejected_for": "{{what}} لـ {{name}} ({{amount}}) لم يُحفظ: {{reason}}.",
     "sync.review.line.rejected_item": "{{what}} «{{text}}» ({{amount}}) لم يُحفظ: {{reason}}.",
     "sync.review.reason.unrecordable": "لا يمكن تسجيل هذه القيمة",
-    "sync.review.reason.id_conflict": "هذا السجل موجود مسبقاً في متجر آخر"
+    "sync.review.reason.id_conflict": "هذا السجل موجود مسبقاً في متجر آخر",
+    "sync.needsInternet.repair": "فتح بطاقة الإصلاح يحتاج إلى اتصال بالانترنيت."
 }

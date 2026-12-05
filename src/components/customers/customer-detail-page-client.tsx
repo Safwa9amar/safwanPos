@@ -7,6 +7,8 @@ import { Button } from "@/components/ui/button";
 import { Pencil, DollarSign, Receipt, Ban, HandCoins, CalendarClock, Wrench } from "lucide-react";
 import Link from "next/link";
 import { formatTicket, repairCreditAsCharge } from "@/lib/repairs";
+import { NeedsInternetNote } from "@/components/offline/needs-internet-note";
+import { useIsOffline } from "@/hooks/use-is-offline";
 import { useTranslation } from "@/hooks/use-translation";
 import { CustomerSheet } from "./customer-sheet";
 import type { CustomerWithDetails } from "@/lib/blink/types/customers";
@@ -28,6 +30,8 @@ import { VoidPaymentDialog } from "./void-payment-dialog";
 
 export function CustomerDetailPageClient({ initialCustomer, shopName }: { initialCustomer: CustomerWithDetails; shopName: string | null }) {
   const { t } = useTranslation();
+  // A repair ticket is a page that needs the internet: offline it is shown as plain text, with a note.
+  const offline = useIsOffline();
   const { formatCurrency } = useCurrency();
   // Read straight from the prop: a server action's revalidation re-renders the
   // page with fresh data, which a copy in `useState` would silently ignore,
@@ -231,13 +235,20 @@ export function CustomerDetailPageClient({ initialCustomer, shopName }: { initia
                                     <div className="flex justify-between items-center gap-2">
                                         <CardTitle className="text-lg flex items-center gap-2">
                                             <Wrench />
-                                            <Link href={`/repairs/${entry.data.id}`} className="hover:underline">
-                                                {t('repairs.repair')} {formatTicket(entry.data.ticketNumber)}
-                                            </Link>
+                                            {offline ? (
+                                                <span title={t('sync.needsInternet.repair')}>
+                                                    {t('repairs.repair')} {formatTicket(entry.data.ticketNumber)}
+                                                </span>
+                                            ) : (
+                                                <Link href={`/repairs/${entry.data.id}`} className="hover:underline">
+                                                    {t('repairs.repair')} {formatTicket(entry.data.ticketNumber)}
+                                                </Link>
+                                            )}
                                         </CardTitle>
                                         <Badge variant="outline">{t(`repairs.statuses.${entry.data.status}`)}</Badge>
                                     </div>
                                     <CardDescription>{entry.data.deviceModel} · {format(new Date(entry.date), "PPP p")}</CardDescription>
+                                    {offline && <NeedsInternetNote messageKey="sync.needsInternet.repair" />}
                                     {entry.data.finalCost !== null && (
                                         <p className="text-sm pt-1">
                                             {t('pos.total')}: <span className="font-semibold">{formatCurrency(entry.data.finalCost)}</span>

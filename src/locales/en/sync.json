@@ -143,5 +143,6 @@
     "sync.review.line.rejected_for": "{{what}} for {{name}} ({{amount}}) was not saved: {{reason}}.",
     "sync.review.line.rejected_item": "{{what}} “{{text}}” ({{amount}}) was not saved: {{reason}}.",
     "sync.review.reason.unrecordable": "the value cannot be recorded",
-    "sync.review.reason.id_conflict": "this record already exists under another store"
+    "sync.review.reason.id_conflict": "this record already exists under another store",
+    "sync.needsInternet.repair": "Opening a repair ticket needs an internet connection."
 }
