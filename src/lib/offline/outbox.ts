@@ -1,0 +1,83 @@
+import Dexie from "dexie";
+
+import { getMeta, setMeta, type PosLocalDb } from "@/lib/offline/db";
+import type { OutboxOp, WireResult } from "@/lib/offline/types";
+
+export interface EnqueueInput {
+  kind: string;
+  payload: unknown;
+  /**
+   * Shows the change on this till at once (writes to the local tables). Runs in the SAME
+   * transaction as the queue insert: either both are saved or neither.
+   * Only touch `db` tables inside; do not await anything else (fetch, timers) or IndexedDB ends the transaction.
+   */
+  apply?: () => Promise<void>;
+}
+
+/** Queue a change. Returns as soon as it is safely stored; the sync engine sends it. */
+export async function enqueue(db: PosLocalDb, input: EnqueueInput, now: () => Date = () => new Date()): Promise<OutboxOp> {
+  return db.transaction("rw", db.tables, async () => {
+    const seq = ((await getMeta<number>(db, "seq")) ?? 0) + 1;
+    await setMeta(db, "seq", seq);
+    const op: OutboxOp = {
+      opId: crypto.randomUUID(),
+      seq,
+      kind: input.kind,
+      payload: input.payload,
+      occurredAt: now().toISOString(),
+      status: "pending",
+      attempts: 0,
+      error: null,
+      code: null,
+      result: null,
+      syncedAt: null,
+    };
+    await db.outbox.add(op);
+    if (input.apply) await input.apply();
+    return op;
+  });
+}
+
+/** Waiting operations, oldest first. */
+export function pendingOps(db: PosLocalDb, limit = 50): Promise<OutboxOp[]> {
+  return db.outbox.where("[status+seq]").between(["pending", Dexie.minKey], ["pending", Dexie.maxKey]).limit(limit).toArray();
+}
+
+export function pendingCount(db: PosLocalDb): Promise<number> {
+  return db.outbox.where("status").equals("pending").count();
+}
+
+export async function oldestPendingAt(db: PosLocalDb): Promise<string | null> {
+  return (await pendingOps(db, 1))[0]?.occurredAt ?? null;
+}
+
+/** Store the server's answers. Returns how many operations are now settled (not `retry`). */
+export async function applyResults(db: PosLocalDb, results: WireResult[], now: () => Date = () => new Date()): Promise<number> {
+  return db.transaction("rw", db.outbox, async () => {
+    let settled = 0;
+    for (const r of results) {
+      const op = await db.outbox.get(r.op_id);
+      if (!op || op.status !== "pending") continue;
+      if (r.status === "retry") {
+        await db.outbox.update(r.op_id, { attempts: op.attempts + 1 });
+        continue;
+      }
+      await db.outbox.update(r.op_id, {
+        status: r.status,
+        result: r.result ?? null,
+        error: r.error ?? null,
+        code: r.code ?? null,
+        syncedAt: now().toISOString(),
+      });
+      settled++;
+    }
+    return settled;
+  });
+}
+
+/** Keep the queue small: drop applied operations beyond the newest `keep`. Review/rejected ones stay. */
+export async function pruneApplied(db: PosLocalDb, keep = 500): Promise<void> {
+  const applied = await db.outbox.where("status").equals("applied").sortBy("seq");
+  const extra = applied.slice(0, Math.max(0, applied.length - keep)).map((o) => o.opId);
+  if (extra.length) await db.outbox.bulkDelete(extra);
+}
