@@ -157,5 +157,13 @@ For every `store_products` row with `stock > 0`: one `opening` batch of `stock` 
 3. POS deploy (new form, dialog, stock tab, till warning).
 4. Live test, then wiki update (`entities/blink-pos.md`).
 
+## 9b. Refinements made while planning
+- **Recording is a row trigger on `store_products.stock`** (`pos_stock_track`). Writers describe the change with transaction-local settings (`pos_stock_ctx(jsonb)`). A write without context (merchant app, PostgREST) is logged as `app_edit`, or `opening` on insert. No writer can bypass the history.
+- **Restores use the movement history.** An increase carrying the same `ref` as an earlier decrease puts back exactly that decrease's batches. No `batches` column is added on sale or order lines.
+- **`pos_sale_items` gets `uncosted_qty` and `unknown_cost_qty`;** `cost_known` is a generated column. Profit counts `cost_known` lines only.
+- **`cost_total` on a movement is the known part;** completeness comes from the qty columns.
+- **A batch with an unknown buy price can have it set once** (`pos_stock_batch_set_cost`). Sales that used it get their cost back-filled.
+- Online orders may oversell (stock goes negative); the next arrival covers them.
+
 ## 10. Out of scope (later stages)
 Stock counts / stocktake, reorder points and the suggested order list, expiry alerts list (stage B). Stock value / margin / dead-stock reports, transfers between stores, bulk price edit and markup rules, label printing, variants/IMEI (stage C). Batch-level backup/restore.
