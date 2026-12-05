@@ -2,6 +2,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { useDeepLink } from "@/hooks/use-deep-link";
 import type { IncomeEntryWithCategory, IncomeCategory } from "@/lib/blink/types/finance";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -38,6 +39,9 @@ export function IncomePageClient({ initialEntries, initialCategories, people }: 
     setIsSheetOpen(true);
   };
   
+  // `?new=1` (header "Create" menu, ⌘K) opens the new-income sheet.
+  useDeepLink("new", () => handleAddEntry());
+
   const handleEditEntry = (entry: IncomeEntryWithCategory) => {
     setEditingEntry(entry);
     setIsSheetOpen(true);

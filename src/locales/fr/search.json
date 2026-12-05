@@ -194,5 +194,9 @@
     "search.status.processing": "En traitement",
     "search.status.waiting_parts": "En attente de pièces",
     "search.status.in_repair": "En réparation",
-    "search.fields.cancelled": "Annulé"
+    "search.fields.cancelled": "Annulé",
+    "search.actions.from_library": "Ajouter depuis la bibliothèque Blink",
+    "search.actions.direct_purchase": "Achat direct",
+    "search.actions.new_supplier": "Nouveau fournisseur",
+    "search.actions.add_income": "Ajouter un revenu"
 }

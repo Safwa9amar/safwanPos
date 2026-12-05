@@ -71,5 +71,13 @@
     "sidebar.area.flexy": "Flexy & cards",
     "sidebar.flexy": "Flexy & cards",
     "sidebar.flexy_history": "Flexy history",
-    "sidebar.flexy_wallet": "Flexy wallet"
+    "sidebar.flexy_wallet": "Flexy wallet",
+    "shell.quick_create.button": "Create",
+    "shell.quick_create.title": "Create something new",
+    "shell.quick_create.tip": "Tip: press ⌘K / Ctrl+K to search everything.",
+    "shell.quick_create.groups.sell": "Sell",
+    "shell.quick_create.groups.products": "Products",
+    "shell.quick_create.groups.buying": "Buying",
+    "shell.quick_create.groups.money": "Money",
+    "shell.quick_create.groups.more": "More"
 }

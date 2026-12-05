@@ -194,5 +194,9 @@
     "search.status.processing": "قيد المعالجة",
     "search.status.waiting_parts": "بانتظار القطع",
     "search.status.in_repair": "قيد التصليح",
-    "search.fields.cancelled": "ملغى"
+    "search.fields.cancelled": "ملغى",
+    "search.actions.from_library": "إضافة من مكتبة بلينك",
+    "search.actions.direct_purchase": "شراء مباشر",
+    "search.actions.new_supplier": "مورد جديد",
+    "search.actions.add_income": "إضافة دخل"
 }

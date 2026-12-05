@@ -12,6 +12,7 @@ import { DirectPurchaseSheet } from "./direct-purchase-sheet";
 import { PurchasesList } from "./purchases-list";
 import { useCurrency } from "@/hooks/use-currency";
 import { ScanInvoiceButton } from "@/components/invoice-scan/scan-invoice-button";
+import { useDeepLink } from "@/hooks/use-deep-link";
 
 interface PurchasesPageClientProps {
   initialPurchases: DirectPurchase[];
@@ -23,6 +24,8 @@ export function PurchasesPageClient({ initialPurchases, allProducts }: Purchases
   const router = useRouter();
   const { formatCurrency } = useCurrency();
   const [isSheetOpen, setIsSheetOpen] = useState(false);
+  // `?new=1` (header "Create" menu, ⌘K) opens the direct-purchase sheet.
+  useDeepLink("new", () => setIsSheetOpen(true));
 
   const onSheetClose = () => {
     setIsSheetOpen(false);

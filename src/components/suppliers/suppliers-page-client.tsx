@@ -10,6 +10,7 @@ import { useTranslation } from "@/hooks/use-translation";
 import { SupplierSheet } from "./supplier-sheet";
 import { SupplierTable } from "./supplier-table";
 import { useRouter } from "next/navigation";
+import { useDeepLink } from "@/hooks/use-deep-link";
 import { Input } from "../ui/input";
 
 interface SuppliersPageClientProps {
@@ -27,6 +28,9 @@ export function SuppliersPageClient({ initialSuppliers }: SuppliersPageClientPro
     setEditingSupplier(null);
     setIsSheetOpen(true);
   };
+
+  // `?new=1` (header "Create" menu, ⌘K) opens the new-supplier sheet.
+  useDeepLink("new", () => handleAddSupplier());
 
   const handleEditSupplier = (supplier: Supplier) => {
     setEditingSupplier(supplier);

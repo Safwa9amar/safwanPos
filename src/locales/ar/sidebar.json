@@ -71,5 +71,13 @@
     "sidebar.area.flexy": "فليكسي و البطاقات",
     "sidebar.flexy": "فليكسي و البطاقات",
     "sidebar.flexy_history": "سجل فليكسي",
-    "sidebar.flexy_wallet": "محفظة فليكسي"
+    "sidebar.flexy_wallet": "محفظة فليكسي",
+    "shell.quick_create.button": "إنشاء",
+    "shell.quick_create.title": "إنشاء جديد",
+    "shell.quick_create.tip": "نصيحة: اضغط ⌘K / Ctrl+K للبحث في كل شيء.",
+    "shell.quick_create.groups.sell": "البيع",
+    "shell.quick_create.groups.products": "المنتجات",
+    "shell.quick_create.groups.buying": "المشتريات",
+    "shell.quick_create.groups.money": "المال",
+    "shell.quick_create.groups.more": "المزيد"
 }
