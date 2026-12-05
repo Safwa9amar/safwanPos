@@ -24,6 +24,8 @@ import { setLocallyLocked } from "@/lib/offline/local-lock";
 interface AuthContextType {
   user: AuthUser | null;
   loading: boolean;
+  /** The staff member of the SERVER session (not the offline stand-in); null = the owner. */
+  sessionStaffId: string | null;
   checkUser: () => Promise<void>;
   logout: () => Promise<void>;
 }
@@ -31,6 +33,7 @@ interface AuthContextType {
 const AuthContext = createContext<AuthContextType>({
   user: null,
   loading: true,
+  sessionStaffId: null,
   checkUser: async () => {},
   logout: async () => {},
 });
@@ -93,7 +96,7 @@ export const AuthProvider = ({
   }, [setUser]);
 
   return (
-    <AuthContext.Provider value={{ user: effectiveUser, loading, checkUser, logout }}>
+    <AuthContext.Provider value={{ user: effectiveUser, loading, sessionStaffId: user?.staff?.id ?? null, checkUser, logout }}>
       {children}
     </AuthContext.Provider>
   );

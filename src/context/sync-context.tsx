@@ -6,9 +6,12 @@ import { useTranslation } from "react-i18next";
 
 import { useAuth } from "@/context/auth-context";
 import { useToast } from "@/hooks/use-toast";
+import { readActingStaff } from "@/lib/offline/acting-staff";
 import { PosLocalDb } from "@/lib/offline/db";
 import { INITIAL_SYNC_STATE, SyncEngine, startSyncLoop, type SyncState } from "@/lib/offline/engine";
 import { enqueue as enqueueOp, pendingCount, type EnqueueInput } from "@/lib/offline/outbox";
+import { setLocallyLocked } from "@/lib/offline/local-lock";
+import { mustReauthenticate } from "@/lib/offline/reconcile";
 import { httpTransport } from "@/lib/offline/transport";
 
 interface SyncContextValue {
@@ -30,7 +33,7 @@ const SyncContext = createContext<SyncContextValue>({
 export const useSync = () => useContext(SyncContext);
 
 export function SyncProvider({ children }: { children: React.ReactNode }) {
-  const { user } = useAuth();
+  const { user, sessionStaffId } = useAuth();
   const storeId = user?.storeId ?? null;
   const { toast } = useToast();
   const { t } = useTranslation();
@@ -72,6 +75,14 @@ export function SyncProvider({ children }: { children: React.ReactNode }) {
       });
     }
   }, [state.connectivity, state.pending, toast, t]);
+
+  // Back online after someone unlocked the till offline: one PIN, so the server session matches.
+  useEffect(() => {
+    if (!storeId) return;
+    if (!mustReauthenticate({ connectivity: state.connectivity, sessionStaffId, acting: readActingStaff(storeId) })) return;
+    setLocallyLocked(true);
+    if (window.location.pathname !== "/lock") window.location.assign("/lock");
+  }, [state.connectivity, sessionStaffId, storeId]);
 
   const syncNow = useCallback(() => live.current?.kick(), []);
 
