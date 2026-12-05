@@ -52,6 +52,7 @@
     "search.actions.add_product": "Ajouter un produit",
     "search.actions.new_customer": "Nouveau client",
     "search.actions.new_repair": "Nouvelle réparation",
+    "search.actions.scan_invoice": "Scanner une facture fournisseur",
     "search.actions.new_purchase_order": "Nouveau bon de commande",
     "search.actions.create_pack": "Créer un pack",
     "search.actions.add_expense": "Ajouter une dépense",

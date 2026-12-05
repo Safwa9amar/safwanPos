@@ -52,6 +52,7 @@
     "search.actions.add_product": "Add product",
     "search.actions.new_customer": "New customer",
     "search.actions.new_repair": "New repair",
+    "search.actions.scan_invoice": "Scan supplier invoice",
     "search.actions.new_purchase_order": "New purchase order",
     "search.actions.create_pack": "Create pack",
     "search.actions.add_expense": "Add expense",

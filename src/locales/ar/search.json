@@ -52,6 +52,7 @@
     "search.actions.add_product": "إضافة منتج",
     "search.actions.new_customer": "زبون جديد",
     "search.actions.new_repair": "تصليح جديد",
+    "search.actions.scan_invoice": "مسح فاتورة مورد",
     "search.actions.new_purchase_order": "أمر شراء جديد",
     "search.actions.create_pack": "إنشاء باقة",
     "search.actions.add_expense": "إضافة مصروف",
