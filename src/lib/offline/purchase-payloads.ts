@@ -102,7 +102,7 @@ function costPatches(costs: LocalProductCost[], lines: { product_id: string; cos
 
 function checkLines(lines: { quantity: number; costPrice: number }[]): SupplierFailure | null {
   if (!lines.length) return fail("empty_order");
-  if (lines.some((l) => !Number.isFinite(l.quantity) || !(l.quantity > 0) || !Number.isFinite(l.costPrice) || l.costPrice < 0)) return fail("invalid_item");
+  if (lines.some((l) => !Number.isFinite(l.quantity) || !(round3(l.quantity) > 0) || !Number.isFinite(l.costPrice) || l.costPrice < 0)) return fail("invalid_item");
   return null;
 }
 
@@ -193,7 +193,7 @@ export function buildPurchaseOrderReceive(i: {
   if (po.status === "cancelled") return fail("po_cancelled");
   const wanted = new Map<string, { qty: number; expiry?: string }>();
   for (const l of i.lines) {
-    if (!(l.receivedNow > 0)) continue;
+    if (!(round3(l.receivedNow) > 0)) continue;
     const w = wanted.get(l.itemId) ?? { qty: 0 };
     wanted.set(l.itemId, { qty: round3(w.qty + l.receivedNow), expiry: l.expiryDate ?? w.expiry });
   }
