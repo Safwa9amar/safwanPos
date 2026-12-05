@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { NEEDS_RESYNC, PosLocalDb, getMeta } from "@/lib/offline/db";
 import { SyncEngine, nextDelay, startSyncLoop, type SyncLoopEnv } from "@/lib/offline/engine";
+import { offlineView } from "@/lib/offline/offline-state";
 import { enqueue, pendingCount } from "@/lib/offline/outbox";
 import { recordSale } from "@/lib/offline/record-sale";
 import { setMeta } from "@/lib/offline/db";
@@ -214,11 +215,24 @@ describe("clock and heartbeat", () => {
     expect(await getMeta<string>(db, "clockSeenAt")).toBe("2026-12-06T10:00:00.000Z");
   });
 
-  it("stamps lastSyncAt with the larger of the clock and the latest seen", async () => {
-    await setMeta(db, "clockSeenAt", "2026-12-06T10:00:00.000Z");
-    const state = await new SyncEngine(db, transport(), { now: clock("2026-12-01T10:00:00.000Z") }).syncOnce();
+  it("stamps lastSyncAt with Blink's clock, not the PC's", async () => {
+    const state = await new SyncEngine(db, transport(), { now: clock("2026-12-09T10:00:00.000Z") }).syncOnce();
     expect(state.lastSyncAt).toBe("2026-12-06T10:00:00.000Z");
     expect(await getMeta<string>(db, "lastSyncAt")).toBe("2026-12-06T10:00:00.000Z");
+  });
+
+  it("a clock set forward, a sync, then the clock set back does not leave the till looking synced for days", async () => {
+    // The PC clock jumps 3 days ahead and a sync runs; Blink says it is really 2026-12-06 10:00.
+    await new SyncEngine(db, transport(), { now: clock("2026-12-09T10:00:00.000Z") }).syncOnce();
+    expect(await getMeta<string>(db, "clockSeenAt")).toBe("2026-12-06T10:05:00.000Z");
+    const view = offlineView({
+      lastSyncAt: (await getMeta<string>(db, "lastSyncAt")) ?? null,
+      clockSeenAt: (await getMeta<string>(db, "clockSeenAt")) ?? null,
+      now: new Date("2026-12-06T10:10:00.000Z"),
+      pending: 0,
+      online: false,
+    });
+    expect(view.ageMs).toBe(10 * 60_000);
   });
 });
 

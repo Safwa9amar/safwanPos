@@ -48,6 +48,22 @@ export function nextClockSeen(clockSeenAt: string | null, now: Date): string | n
   return Number.isNaN(seen) || eff > seen ? new Date(eff).toISOString() : null;
 }
 
+/** How far ahead of Blink's clock the kept "latest clock reading" may stay. */
+export const CLOCK_AHEAD_SLACK_MS = 5 * 60_000;
+
+/**
+ * When a heartbeat shows the stored clock reading is further ahead of Blink's clock than the slack, bring it down to
+ * `server_now + slack` (a PC clock that was set forward and back must not keep the till looking freshly synced, nor
+ * blocked, for days). Returns the value to store, or null when it is fine.
+ */
+export function clampClockSeen(clockSeenAt: string | null, serverNow: string): string | null {
+  const seen = clockSeenAt ? Date.parse(clockSeenAt) : NaN;
+  const server = Date.parse(serverNow);
+  if (Number.isNaN(seen) || Number.isNaN(server)) return null;
+  const cap = server + CLOCK_AHEAD_SLACK_MS;
+  return seen > cap ? new Date(cap).toISOString() : null;
+}
+
 export function sanitizeLimits(l?: SyncLimits | null): SyncLimits {
   return l && Number.isFinite(l.warn_h) && Number.isFinite(l.block_h) && l.warn_h > 0 && l.block_h > l.warn_h ? l : DEFAULT_LIMITS;
 }

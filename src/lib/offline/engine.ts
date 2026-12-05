@@ -8,7 +8,7 @@ import { NEEDS_RESYNC, getDeviceId, getMeta, setMeta, type PosLocalDb } from "@/
 import { EVERYTHING, TOUCH_TABLES, reapplyPending, undoRefused, undoReviewed, type Touched, type TouchedSet } from "@/lib/offline/effects";
 import { capNeeds } from "@/lib/offline/op-links";
 import { aliasSupplierPayload } from "@/lib/offline/supplier-op-links";
-import { nextClockSeen } from "@/lib/offline/offline-state";
+import { clampClockSeen, nextClockSeen } from "@/lib/offline/offline-state";
 import { applyResultsDetailed, oldestPendingAt, pendingCount, pendingOps, pruneApplied } from "@/lib/offline/outbox";
 import { pruneSales } from "@/lib/offline/till-sales";
 import { TransportError, type SyncTransport, type TransportErrorKind } from "@/lib/offline/transport";
@@ -139,7 +139,11 @@ export class SyncEngine {
       await setMeta(this.db, "lastContactAt", heardAt.toISOString());
       // Blink's clock minus this PC's: kept for the rescue file, so Blink can place records made on a wrong clock.
       const serverMs = Date.parse(beat.server_now);
-      if (!Number.isNaN(serverMs)) await setMeta(this.db, "clockSkewMs", serverMs - heardAt.getTime());
+      if (!Number.isNaN(serverMs)) {
+        await setMeta(this.db, "clockSkewMs", serverMs - heardAt.getTime());
+        const clamped = clampClockSeen((await getMeta<string>(this.db, "clockSeenAt")) ?? null, beat.server_now);
+        if (clamped) await setMeta(this.db, "clockSeenAt", clamped);
+      }
       await setMeta(this.db, "limits", beat.limits satisfies SyncLimits);
       await setMeta(this.db, "device", beat.device);
       this.set({ connectivity: "online", problem: null, device: { code: beat.device.code, name: beat.device.name } });
@@ -240,8 +244,9 @@ export class SyncEngine {
       // Owner / manager only: buy prices, batches and the stock history, asked for by name with their own cursor.
       if (this.opts.canHoldCosts?.()) await this.pullCosts();
 
-      // The larger of the PC clock and the latest time seen, so a clock set back cannot make the till look freshly synced.
-      const lastSyncAt = (await this.ratchetClock()).toISOString();
+      // Blink's own clock (from the heartbeat), so a PC clock set forward cannot stretch or fake "last synced". The PC clock
+      // only stands in when the answer carried no usable time.
+      const lastSyncAt = Number.isNaN(serverMs) ? (await this.ratchetClock()).toISOString() : new Date(serverMs).toISOString();
       await setMeta(this.db, "lastSyncAt", lastSyncAt);
       await pruneApplied(this.db);
       await pruneSales(this.db, this.now());
