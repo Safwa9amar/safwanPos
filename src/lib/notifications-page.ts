@@ -126,6 +126,8 @@ export type NotificationVariant =
   | "store_documents"
   | "dues_reminder"
   | "low_stock"
+  | "pos_offline"
+  | "pos_sync_review"
   | "store_driver"
   | "store_access_request"
   | "generic";
@@ -141,6 +143,8 @@ export function notificationVariant(n: Typed): NotificationVariant {
     case "pricing_flagged":
     case "product_rejected":
     case "low_stock":
+    case "pos_offline":
+    case "pos_sync_review":
     case "store_driver":
     case "store_access_request":
     case "dues_reminder":
@@ -174,6 +178,8 @@ const DIRECT_KINDS = new Set([
   "store_document_rejected",
   "store_documents_verified",
   "dues_reminder",
+  "pos_offline",
+  "pos_sync_review",
 ]);
 
 // ─── Call to action ───────────────────────────────────────────────────
@@ -232,6 +238,10 @@ export function notificationCta(n: Typed, isOwner: boolean): NotificationCta | n
       return isOwner ? { href: "/blink-cash", labelKey: "account.notif.detail.open_blink_cash" } : null;
     case "low_stock":
       return { href: "/inventory", labelKey: "account.notif.detail.update_stock" };
+    case "pos_offline":
+      return { href: "/settings/sync", labelKey: "offline.notif.open_sync" };
+    case "pos_sync_review":
+      return { href: "/settings/sync/review", labelKey: "offline.notif.open_review" };
     case "store_driver":
       return { href: "/store/riders", labelKey: "account.notif.detail.manage_riders" };
     case "store_access_request":

@@ -2,7 +2,8 @@ import "fake-indexeddb/auto";
 
 import { beforeEach, describe, expect, it } from "vitest";
 
-import { PosLocalDb } from "@/lib/offline/db";
+import { PosLocalDb, getMeta, setMeta } from "@/lib/offline/db";
+import { OfflineBlockedError } from "@/lib/offline/offline-blocked";
 import { applyResults, enqueue, oldestPendingAt, pendingCount, pendingOps } from "@/lib/offline/outbox";
 
 let n = 0;
@@ -79,5 +80,44 @@ describe("outbox", () => {
     expect(op.opId).toBe("11111111-1111-4111-8111-111111111111");
     expect(op.staffId).toBe("staff-a");
     expect((await enqueue(db, { kind: "sync.ping", payload: 1 })).staffId).toBeNull();
+  });
+});
+
+describe("enqueue while offline too long", () => {
+  const H = 3_600_000;
+  const T0 = Date.parse("2026-12-01T00:00:00.000Z");
+  const after = (h: number) => () => new Date(T0 + h * H);
+  const synced = () => setMeta(db, "lastSyncAt", new Date(T0).toISOString());
+
+  it("refuses at the block limit and leaves nothing behind", async () => {
+    await synced();
+    await expect(enqueue(db, { kind: "sync.ping", payload: 1, apply: async () => void (await db.staff.put({ id: "s", name: "x", role: "cashier", is_active: true, pin_verifier: null, updated_at: "x" })) }, after(72))).rejects.toBeInstanceOf(OfflineBlockedError);
+    expect(await pendingCount(db)).toBe(0);
+    expect(await db.staff.count()).toBe(0);
+    expect(await getMeta<number>(db, "seq")).toBeUndefined();
+  });
+
+  it("accepts before the limit and keeps the clock ratchet", async () => {
+    await synced();
+    const op = await enqueue(db, { kind: "sync.ping", payload: 1 }, after(71));
+    expect(op.seq).toBe(1);
+    expect(await getMeta<string>(db, "clockSeenAt")).toBe(new Date(T0 + 71 * H).toISOString());
+  });
+
+  it("uses the limits the server sent", async () => {
+    await synced();
+    await setMeta(db, "limits", { warn_h: 6, block_h: 24 });
+    await expect(enqueue(db, { kind: "sync.ping", payload: 1 }, after(25))).rejects.toBeInstanceOf(OfflineBlockedError);
+  });
+
+  it("is not unblocked by setting the clock back", async () => {
+    await synced();
+    await setMeta(db, "clockSeenAt", new Date(T0 + 80 * H).toISOString());
+    await expect(enqueue(db, { kind: "sync.ping", payload: 1 }, after(1))).rejects.toBeInstanceOf(OfflineBlockedError);
+  });
+
+  it("never blocks a till that has not synced yet", async () => {
+    const op = await enqueue(db, { kind: "sync.ping", payload: 1 }, after(500));
+    expect(op.seq).toBe(1);
   });
 });

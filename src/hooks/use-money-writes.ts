@@ -8,6 +8,7 @@ import { useTranslation } from "@/hooks/use-translation";
 import * as customer from "@/lib/offline/customer-writes";
 import * as finance from "@/lib/offline/finance-writes";
 import { keepMine } from "@/lib/offline/keep-mine";
+import { isOfflineBlocked } from "@/lib/offline/offline-blocked";
 import type { Translate, WriteCtx } from "@/lib/offline/write-ctx";
 
 type Values = Record<string, unknown>;
@@ -30,9 +31,18 @@ export function useMoneyWrites() {
       <A extends unknown[], R>(fn: (ctx: WriteCtx, ...args: A) => Promise<R>) =>
       async (...args: A): Promise<R> => {
         if (!db) return notReady as unknown as R;
-        const out = await fn({ db, staffId, userName, role, t: t as unknown as Translate }, ...args);
-        syncNow();
-        return out;
+        try {
+          const out = await fn({ db, staffId, userName, role, t: t as unknown as Translate }, ...args);
+          syncNow();
+          return out;
+        } catch (e) {
+          // Offline past the block limit: `enqueue` refused before anything was saved (one transaction).
+          if (isOfflineBlocked(e)) {
+            const blocked = t("offline.blocked.error");
+            return { error: blocked, message: blocked } as unknown as R;
+          }
+          throw e;
+        }
       };
     return {
       upsertCustomer: run(customer.upsertCustomer),

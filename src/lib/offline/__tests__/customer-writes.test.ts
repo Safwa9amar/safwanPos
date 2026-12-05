@@ -5,6 +5,8 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { addPayment, deleteCustomer, markCustomerReminded, upsertCustomer, voidPayment, writeOffDebt } from "@/lib/offline/customer-writes";
 import { PosLocalDb } from "@/lib/offline/db";
 import { EVERYTHING, reapplyPending, undoRefused, undoReviewed } from "@/lib/offline/effects";
+import { setMeta } from "@/lib/offline/db";
+import { isOfflineBlocked } from "@/lib/offline/offline-blocked";
 import { applyResultsDetailed, pendingOps } from "@/lib/offline/outbox";
 import type { WriteCtx } from "@/lib/offline/write-ctx";
 
@@ -182,5 +184,20 @@ describe("effects: pending payments survive a pull, refused ones are undone", ()
     const { reviewed } = await applyResultsDetailed(db, [{ op_id: op.opId, status: "review", duplicate: false, result: { deleted: false, reason: "has_balance" } }]);
     await undoReviewed(db, reviewed);
     expect(await db.customers.get("c1")).toBeTruthy();
+  });
+});
+
+describe("offline past the block limit", () => {
+  it("a customer write is refused as a blocked error and saves nothing (no customer, no queued op)", async () => {
+    await setMeta(db, "lastSyncAt", "2026-11-01T00:00:00.000Z");
+    const late = () => new Date("2026-12-06T10:00:00.000Z");
+    const before = await db.customers.count();
+    const err = await upsertCustomer(ctx({ now: late }), { name: "Late", phone: "0661000001", email: "", address: "", creditLimit: "" }).catch((e) => e);
+    expect(isOfflineBlocked(err)).toBe(true);
+    expect(await db.customers.count()).toBe(before);
+    expect(await pendingOps(db)).toEqual([]);
+    const pay = await addPayment(ctx({ now: late }), { customerId: "c1", amount: "10", notes: "" }).catch((e) => e);
+    expect(isOfflineBlocked(pay)).toBe(true);
+    expect((await db.customers.get("c1"))?.balance).toBe(100);
   });
 });

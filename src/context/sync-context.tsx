@@ -9,13 +9,16 @@ import { useAuth } from "@/context/auth-context";
 import { useToast } from "@/hooks/use-toast";
 import { readActingStaff } from "@/lib/offline/acting-staff";
 import { PosLocalDb } from "@/lib/offline/db";
-import { INITIAL_SYNC_STATE, SyncEngine, startSyncLoop, type SyncState } from "@/lib/offline/engine";
+import { INITIAL_SYNC_STATE, SyncEngine, runLocked, startSyncLoop, type SyncState } from "@/lib/offline/engine";
 import { enqueue as enqueueOp, pendingCount, type EnqueueInput } from "@/lib/offline/outbox";
 import { setLocallyLocked } from "@/lib/offline/local-lock";
 import { mustReauthenticate } from "@/lib/offline/reconcile";
 import { httpTransport } from "@/lib/offline/transport";
 import { unseenRefusedCount } from "@/lib/offline/till-sales";
 import { warmShells } from "@/lib/offline/warm-shells";
+import { OFFLINE_IDLE, type OfflineView } from "@/lib/offline/offline-state";
+import { loadOfflineView } from "@/lib/offline/offline-view-db";
+import { getDeviceId } from "@/lib/offline/db";
 
 interface SyncContextValue {
   state: SyncState;
@@ -28,6 +31,13 @@ interface SyncContextValue {
   refusedCount: number;
   /** Queue a change and start sending it. The only way screens write once they are offline-capable. */
   enqueue: (input: EnqueueInput) => Promise<void>;
+  /** How long this till has been offline and what that means now (banners, pill, blocked screen). */
+  offline: OfflineView;
+  /** Run one sync round now and report whether Blink could be reached ("Try to sync"). */
+  trySync: () => Promise<void>;
+  trying: boolean;
+  /** The last "Try to sync" finished and Blink still could not be reached. */
+  stillOffline: boolean;
 }
 
 const SyncContext = createContext<SyncContextValue>({
@@ -37,6 +47,10 @@ const SyncContext = createContext<SyncContextValue>({
   refusedCount: 0,
   syncNow: () => {},
   enqueue: async () => {},
+  offline: OFFLINE_IDLE,
+  trySync: async () => {},
+  trying: false,
+  stillOffline: false,
 });
 
 export const useSync = () => useContext(SyncContext);
@@ -45,12 +59,20 @@ export function SyncProvider({ children }: { children: React.ReactNode }) {
   const { user, sessionStaffId } = useAuth();
   const storeId = user?.storeId ?? null;
   const { toast } = useToast();
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const [state, setState] = useState<SyncState>(INITIAL_SYNC_STATE);
   const [db, setDb] = useState<PosLocalDb | null>(null);
   const [dbError, setDbError] = useState(false);
   const router = useRouter();
   const live = useRef<{ engine: SyncEngine; kick: () => void } | null>(null);
+  const [offlineState, setOffline] = useState<OfflineView>(OFFLINE_IDLE);
+  const [trying, setTrying] = useState(false);
+  const [stillOffline, setStillOffline] = useState(false);
+  const [tick, setTick] = useState(0);
+  const language = useRef(i18n.language);
+  useEffect(() => {
+    language.current = i18n.language;
+  }, [i18n.language]);
 
   useEffect(() => {
     if (!storeId) return;
@@ -61,7 +83,7 @@ export function SyncProvider({ children }: { children: React.ReactNode }) {
     setDbError(false);
     const local = new PosLocalDb(storeId);
     let closed = false;
-    const engine = new SyncEngine(local, httpTransport());
+    const engine = new SyncEngine(local, httpTransport(), { lang: () => language.current.slice(0, 2) });
     const unsubscribe = engine.subscribe(setState);
     const loop = startSyncLoop(engine, `blink-pos-sync:${storeId}`);
     live.current = { engine, kick: loop.kick };
@@ -131,12 +153,31 @@ export function SyncProvider({ children }: { children: React.ReactNode }) {
     void warmShells();
   }, [state.connectivity, state.lastSyncAt]);
 
+  const trySync = useCallback(async () => {
+    const l = live.current;
+    if (!l || !storeId) return;
+    setTrying(true);
+    setStillOffline(false);
+    try {
+      const r = await runLocked(l.engine, `blink-pos-sync:${storeId}`, typeof navigator !== "undefined" ? (navigator.locks as never) : undefined);
+      setStillOffline(r.state.connectivity === "offline");
+    } finally {
+      setTrying(false);
+      setTick((n) => n + 1);
+    }
+  }, [storeId]);
+
   const syncNow = useCallback(() => live.current?.kick(), []);
 
   const enqueue = useCallback(
     async (input: EnqueueInput) => {
       if (!db || !live.current) throw new Error("The local database is not ready.");
-      await enqueueOp(db, input);
+      try {
+        await enqueueOp(db, input);
+      } finally {
+        // A refused (blocked) enqueue still may have moved the clock reading: show the phase as it is now.
+        setTick((n) => n + 1);
+      }
       await live.current.engine.refreshPending();
       live.current.kick();
     },
@@ -150,5 +191,50 @@ export function SyncProvider({ children }: { children: React.ReactNode }) {
 
   const refusedCount = useLiveQuery(async () => (db ? unseenRefusedCount(db) : 0), [db]) ?? 0;
 
-  return <SyncContext.Provider value={{ state: shown, db, dbError, refusedCount, syncNow, enqueue }}>{children}</SyncContext.Provider>;
+  // The offline view: recomputed every minute, after each sync round, and after a record is queued.
+  const online = shown.connectivity === "online";
+  const offline = db ? offlineState : OFFLINE_IDLE;
+  useEffect(() => {
+    if (!db) return;
+    let cancelled = false;
+    void loadOfflineView(db, online)
+      .then((v) => !cancelled && setOffline(v))
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [db, online, tick, state.lastSyncAt, shown.pending]);
+  useEffect(() => {
+    if (!db) return;
+    const id = setInterval(() => setTick((n) => n + 1), 60_000);
+    return () => clearInterval(id);
+  }, [db]);
+
+  // Closing the window: tell Blink at once. Only a till with nothing waiting says "closing" (a clean close);
+  // otherwise Blink gets the real waiting count and keeps watching.
+  const closing = useRef<{ deviceId: string | null; pending: number }>({ deviceId: null, pending: 0 });
+  useEffect(() => {
+    closing.current.pending = shown.pending;
+  }, [shown.pending]);
+  useEffect(() => {
+    if (!db) return;
+    let alive = true;
+    void getDeviceId(db).then((id) => alive && (closing.current.deviceId = id)).catch(() => undefined);
+    return () => {
+      alive = false;
+      closing.current.deviceId = null;
+    };
+  }, [db]);
+  useEffect(() => {
+    const onHide = () => {
+      const { deviceId, pending } = closing.current;
+      if (!deviceId || typeof navigator === "undefined" || !navigator.sendBeacon) return;
+      const body = JSON.stringify({ device_id: deviceId, pending, ...(pending === 0 ? { closing: true } : {}), lang: language.current.slice(0, 2) });
+      navigator.sendBeacon("/sync-api/beat", new Blob([body], { type: "application/json" }));
+    };
+    window.addEventListener("pagehide", onHide);
+    return () => window.removeEventListener("pagehide", onHide);
+  }, []);
+
+  return <SyncContext.Provider value={{ state: shown, db, dbError, refusedCount, syncNow, enqueue, offline, trySync, trying, stillOffline }}>{children}</SyncContext.Provider>;
 }

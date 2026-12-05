@@ -198,6 +198,30 @@ describe("sync engine", () => {
   });
 });
 
+describe("clock and heartbeat", () => {
+  const clock = (iso: string) => () => new Date(iso);
+  it("sends the language and stores the clock skew (Blink minus this PC)", async () => {
+    const beats: unknown[] = [];
+    const t = transport({ beat: async (b) => (beats.push(b), { ...beatOk, server_now: "2026-12-06T10:02:00.000Z" }) });
+    await new SyncEngine(db, t, { now: clock("2026-12-06T10:00:00.000Z"), lang: () => "fr" }).syncOnce();
+    expect(beats[0]).toMatchObject({ lang: "fr" });
+    expect(await getMeta<number>(db, "clockSkewMs")).toBe(120_000);
+  });
+
+  it("keeps the latest clock reading and never goes back", async () => {
+    await new SyncEngine(db, transport(), { now: clock("2026-12-06T10:00:00.000Z") }).syncOnce();
+    await new SyncEngine(db, transport(), { now: clock("2026-12-01T10:00:00.000Z") }).syncOnce();
+    expect(await getMeta<string>(db, "clockSeenAt")).toBe("2026-12-06T10:00:00.000Z");
+  });
+
+  it("stamps lastSyncAt with the larger of the clock and the latest seen", async () => {
+    await setMeta(db, "clockSeenAt", "2026-12-06T10:00:00.000Z");
+    const state = await new SyncEngine(db, transport(), { now: clock("2026-12-01T10:00:00.000Z") }).syncOnce();
+    expect(state.lastSyncAt).toBe("2026-12-06T10:00:00.000Z");
+    expect(await getMeta<string>(db, "lastSyncAt")).toBe("2026-12-06T10:00:00.000Z");
+  });
+});
+
 describe("nextDelay", () => {
   const base = { connectivity: "online", pending: 0, problem: null } as const;
   it("checks every 2 minutes when idle and every 30 seconds with a queue", () => {
@@ -213,25 +237,28 @@ describe("nextDelay", () => {
 describe("sync loop", () => {
   function fakeEnv(locks: SyncLoopEnv["locks"]) {
     const delays: number[] = [];
+    let release!: () => void;
+    // Resolves when the loop has scheduled its next step, i.e. when the first step is over (no real timer involved).
+    const scheduled = new Promise<void>((r) => (release = r));
     const env: SyncLoopEnv = {
       locks,
       setTimeout: (_fn, ms) => {
         delays.push(ms);
+        release();
         return delays.length;
       },
       clearTimeout: () => undefined,
     };
-    return { env, delays };
+    return { env, delays, scheduled };
   }
-  const flush = () => new Promise((r) => setTimeout(r, 20));
 
   it("refreshes the count and retries in 5 s when the lock is busy", async () => {
     await enqueue(db, { kind: "sync.ping", payload: 1 });
     const t = transport();
     const engine = new SyncEngine(db, t);
-    const { env, delays } = fakeEnv({ request: async (_n, _o, cb) => cb(null) });
+    const { env, delays, scheduled } = fakeEnv({ request: async (_n, _o, cb) => cb(null) });
     const loop = startSyncLoop(engine, "lock", env);
-    await flush();
+    await scheduled;
     expect(delays).toEqual([5_000]);
     expect(engine.getState().pending).toBe(1);
     expect(t.pushed).toHaveLength(0);
@@ -242,13 +269,13 @@ describe("sync loop", () => {
     await enqueue(db, { kind: "sync.ping", payload: 1 });
     const t = transport();
     const engine = new SyncEngine(db, t);
-    const { env, delays } = fakeEnv({
+    const { env, delays, scheduled } = fakeEnv({
       request: async () => {
         throw new DOMException("denied", "SecurityError");
       },
     });
     const loop = startSyncLoop(engine, "lock", env);
-    await flush();
+    await scheduled;
     expect(t.pushed).toHaveLength(1);
     expect(delays).toEqual([120_000]);
     loop.stop();
@@ -258,9 +285,9 @@ describe("sync loop", () => {
     const engine = new SyncEngine(db, transport());
     vi.spyOn(engine, "syncOnce").mockRejectedValue(new Error("boom"));
     vi.spyOn(console, "error").mockImplementation(() => undefined);
-    const { env, delays } = fakeEnv(undefined);
+    const { env, delays, scheduled } = fakeEnv(undefined);
     const loop = startSyncLoop(engine, "lock", env);
-    await flush();
+    await scheduled;
     expect(delays).toHaveLength(1);
     loop.stop();
   });

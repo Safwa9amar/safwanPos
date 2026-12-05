@@ -6,11 +6,15 @@ import { useTranslation } from "react-i18next";
 
 import { useSync } from "@/context/sync-context";
 import type { SyncState } from "@/lib/offline/engine";
+import type { OfflineView } from "@/lib/offline/offline-state";
 import { cn } from "@/lib/utils";
 
 type Look = { icon: typeof Cloud; label: string; tone: string; spin?: boolean };
 
-function look(s: SyncState, refused: number, t: (k: string, o?: Record<string, unknown>) => string): Look {
+function look(s: SyncState, refused: number, offline: OfflineView, t: (k: string, o?: Record<string, unknown>) => string): Look {
+  if (offline.phase === "blocked") return { icon: AlertTriangle, label: t("offline.pill.blocked"), tone: "text-red-600 border-red-200 bg-red-50 dark:bg-red-950/40" };
+  if (offline.phase === "last_warning") return { icon: AlertTriangle, label: t("offline.pill.last_warning", { hours: offline.hours }), tone: "text-red-600 border-red-200 bg-red-50 dark:bg-red-950/40" };
+  if (offline.phase === "warning") return { icon: CloudOff, label: t("offline.pill.warning", { hours: offline.hours }), tone: "text-amber-700 border-amber-200 bg-amber-50 dark:bg-amber-950/40" };
   if (refused > 0) return { icon: AlertTriangle, label: t("sync.pill.refused", { count: refused }), tone: "text-red-600 border-red-200 bg-red-50 dark:bg-red-950/40" };
   if (s.problem) return { icon: AlertTriangle, label: t("sync.pill.problem"), tone: "text-red-600 border-red-200 bg-red-50 dark:bg-red-950/40" };
   if (s.phase === "pushing" && s.total > 0) {
@@ -31,8 +35,8 @@ function look(s: SyncState, refused: number, t: (k: string, o?: Record<string, u
 /** Header status: Synced / Offline · N waiting / Syncing a of b / Sync problem. Opens the sync centre. */
 export function SyncPill() {
   const { t } = useTranslation();
-  const { state, refusedCount } = useSync();
-  const { icon: Icon, label, tone, spin } = look(state, refusedCount, t as never);
+  const { state, refusedCount, offline } = useSync();
+  const { icon: Icon, label, tone, spin } = look(state, refusedCount, offline, t as never);
   const pct = state.phase === "pushing" && state.total > 0 ? Math.round((state.done / state.total) * 100) : null;
 
   return (

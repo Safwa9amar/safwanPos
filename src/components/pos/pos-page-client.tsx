@@ -31,13 +31,17 @@ import { recordSale } from '@/lib/offline/record-sale';
 import { repriceCart } from '@/lib/reprice-cart';
 import { useCurrency } from '@/hooks/use-currency';
 import { TillSalesSheet } from './till-sales-sheet';
+import { OfflineBlockedScreen } from '@/components/sync/offline-blocked-screen';
+import { useRescue } from '@/hooks/use-rescue';
+import { isOfflineBlocked } from '@/lib/offline/offline-blocked';
 
 /** A catalogue product as the POS page receives it, with its barcodes. */
 type PosProduct = ProductWithCategory & { barcodes?: { code: string }[] };
 
 export function PosPageClient() {
   const till = useTillData();
-  const { db, state: syncState, syncNow } = useSync();
+  const { db, state: syncState, syncNow, offline, trySync, trying, stillOffline } = useSync();
+  const rescue = useRescue();
   const initialProducts: PosProduct[] = till.products;
   const { categories, customers, packs } = till;
   const { user } = useAuth();
@@ -240,6 +244,10 @@ export function PosPageClient() {
         toast({ variant: "destructive", sound: 'warning', title: t('pos.soldPastZero', { title: w.title, stock: w.stockAfter }) });
       }
     } catch (error) {
+      if (isOfflineBlocked(error)) {
+        toast({ variant: "destructive", title: t('pos.saleFailedTitle'), description: t('offline.blocked.error') });
+        return;
+      }
       const code = error instanceof Error ? error.message : '';
       const known: Record<string, string> = {
         till_not_registered: t('pos.tillNotReady'),
@@ -340,6 +348,16 @@ export function PosPageClient() {
         <h2 className="font-poppins text-lg font-semibold">{t('pos.firstSyncTitle')}</h2>
         <p className="max-w-sm text-sm text-muted-foreground">{t('pos.firstSyncBody')}</p>
         <Button onClick={syncNow}>{t('pos.firstSyncRetry')}</Button>
+      </div>
+    );
+  }
+
+  // Offline too long: no new sales. Everything already saved can still be read, and receipts reprinted.
+  if (offline.phase === 'blocked') {
+    return (
+      <div className="flex flex-col gap-2 p-4">
+        <div className="flex justify-end"><TillSalesSheet /></div>
+        <OfflineBlockedScreen view={offline} pending={syncState.pending} trying={trying} stillOffline={stillOffline} onTrySync={() => void trySync()} onDownloadRescue={() => void rescue.download()} rescuing={rescue.rescuing} />
       </div>
     );
   }
