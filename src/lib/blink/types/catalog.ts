@@ -40,6 +40,17 @@ export interface ApiProduct {
   blink_price?: number | null;
   suggestion_status: "pending" | "accepted" | "declined" | null;
   library_product_id: string | null;
+  /** Average buy price of the units on the shelf (batches); null when unknown. */
+  avg_cost?: number | null;
+  /** Last / default buy price. */
+  last_cost?: number | null;
+  /** Till price vs avg (else last) buy price. */
+  margin_pct?: number | null;
+  /** Units sold past zero, not yet covered by an arrival. */
+  owed?: number;
+  /** On-shelf units with no buy price. */
+  unknown_cost_qty?: number;
+  next_expiry?: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -111,6 +122,14 @@ export interface Product {
   suggestionStatus: "pending" | "accepted" | "declined" | null;
   isAvailable: boolean;
   libraryProductId: string | null;
+  // ── Cost tracking (batches) ──
+  avgCost: number | null;
+  lastCost: number | null;
+  marginPct: number | null;
+  /** Units sold past zero, not yet covered. */
+  owed: number;
+  unknownCostQty: number;
+  nextExpiry: Date | null;
 }
 
 export interface ProductWithCategory extends Product {
@@ -154,6 +173,12 @@ export function toProduct(p: ApiProduct, storeId = ""): ProductWithCategoryAndBa
     suggestionStatus: p.suggestion_status,
     isAvailable: p.is_available,
     libraryProductId: p.library_product_id,
+    avgCost: p.avg_cost ?? null,
+    lastCost: p.last_cost ?? null,
+    marginPct: p.margin_pct ?? null,
+    owed: p.owed ?? 0,
+    unknownCostQty: p.unknown_cost_qty ?? 0,
+    nextExpiry: p.next_expiry ? new Date(p.next_expiry) : null,
     category: p.category ? { id: p.category, name: p.category, productCount: 0 } : null,
     barcodes: p.barcodes.map((code) => ({ id: code, code, productId: p.id })),
     priceHistory: p.cost_price != null ? [{ price: p.cost_price, purchaseDate: new Date(p.updated_at) }] : [],
