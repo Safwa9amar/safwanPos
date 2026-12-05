@@ -44,5 +44,10 @@
     "offline.today.items": "المواد المباعة",
     "offline.today.cash": "نقداً",
     "offline.today.card": "بطاقة",
-    "offline.today.credit": "بالدَّين"
+    "offline.today.credit": "بالدَّين",
+    "offline.pill.blocked": "توقف البيع",
+    "offline.pill.last_warning": "بدون اتصال {{hours}} س · سيتوقف البيع قريبا",
+    "offline.pill.warning": "بدون اتصال {{hours}} س",
+    "offline.notif.open_sync": "فتح المزامنة",
+    "offline.notif.open_review": "مراجعة السجلات"
 }

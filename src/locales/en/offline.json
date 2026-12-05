@@ -44,5 +44,10 @@
     "offline.today.items": "Items sold",
     "offline.today.cash": "Cash",
     "offline.today.card": "Card",
-    "offline.today.credit": "On credit"
+    "offline.today.credit": "On credit",
+    "offline.pill.blocked": "Selling stopped",
+    "offline.pill.last_warning": "Offline {{hours}} h · selling stops soon",
+    "offline.pill.warning": "Offline {{hours}} h",
+    "offline.notif.open_sync": "Open Sync",
+    "offline.notif.open_review": "Review records"
 }

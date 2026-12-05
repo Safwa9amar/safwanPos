@@ -44,5 +44,10 @@
     "offline.today.items": "Articles vendus",
     "offline.today.cash": "Espèces",
     "offline.today.card": "Carte",
-    "offline.today.credit": "À crédit"
+    "offline.today.credit": "À crédit",
+    "offline.pill.blocked": "Ventes arrêtées",
+    "offline.pill.last_warning": "Hors ligne {{hours}} h · ventes bientôt arrêtées",
+    "offline.pill.warning": "Hors ligne {{hours}} h",
+    "offline.notif.open_sync": "Ouvrir la synchronisation",
+    "offline.notif.open_review": "Vérifier les enregistrements"
 }
