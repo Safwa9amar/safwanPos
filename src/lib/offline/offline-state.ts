@@ -2,8 +2,18 @@ import type { SyncLimits } from "@/lib/offline/types";
 
 /** What the till uses until the first heartbeat has brought the server's limits (spec §7). */
 export const DEFAULT_LIMITS: SyncLimits = { warn_h: 12, block_h: 72 };
-/** The last warning starts this long before the block. */
+/** The last warning starts this long before the block (shorter when the store's limits are close together, see `lastWarningStartH`). */
 export const LAST_WARNING_BEFORE_BLOCK_H = 12;
+
+/**
+ * Hours offline at which the last warning starts: 12 h before the block, but never before the first warning and
+ * never so late that the ordinary warning has no room. When the gap between the two limits is under 24 h the last
+ * warning takes the second half of it (2 h / 6 h -> last warning from 4 h; 12 h / 72 h -> from 60 h, as before).
+ */
+export function lastWarningStartH(limits: SyncLimits): number {
+  const window = Math.min(LAST_WARNING_BEFORE_BLOCK_H, (limits.block_h - limits.warn_h) / 2);
+  return limits.block_h - window;
+}
 /** A warning (never a block) at this many waiting operations. */
 export const MANY_WAITING = 500;
 const HOUR_MS = 3_600_000;
@@ -77,7 +87,7 @@ export function offlineView(i: OfflineInput): OfflineView {
   const ageMs = Math.max(0, effectiveNowMs(i.now, i.clockSeenAt) - synced);
   const warn = limits.warn_h * HOUR_MS;
   const block = limits.block_h * HOUR_MS;
-  const last = Math.max(warn, block - LAST_WARNING_BEFORE_BLOCK_H * HOUR_MS);
+  const last = lastWarningStartH(limits) * HOUR_MS;
   const phase: OfflinePhase = ageMs >= block ? "blocked" : ageMs >= last ? "last_warning" : ageMs >= warn ? "warning" : i.online ? "synced" : "offline";
   return { phase, ageMs, hours: Math.floor(ageMs / HOUR_MS), limits, blocksInMs: Math.max(0, block - ageMs), manyWaiting };
 }

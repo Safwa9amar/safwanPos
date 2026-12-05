@@ -81,5 +81,6 @@
     "shell.quick_create.groups.money": "المال",
     "shell.quick_create.groups.more": "المزيد",
     "sidebar.sync": "المزامنة",
-    "sidebar.sync_review": "للمراجعة"
+    "sidebar.sync_review": "للمراجعة",
+    "sidebar.offline": "بدون إنترنت"
 }

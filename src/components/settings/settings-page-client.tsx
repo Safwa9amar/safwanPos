@@ -14,13 +14,14 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { useTranslation } from '@/hooks/use-translation';
-import { Languages, Milestone, Users, Palette, LayoutGrid, Sidebar, CheckCircle, Volume2, VolumeX } from 'lucide-react';
+import { Languages, Milestone, Users, Palette, LayoutGrid, Sidebar, CheckCircle, Volume2, VolumeX, WifiOff } from 'lucide-react';
 import Link from 'next/link';
 import { useNavigation, type NavigationStyle } from '@/context/navigation-context';
 import { useSound } from '@/context/sound-context';
 import { Switch } from '@/components/ui/switch';
 import { Slider } from '@/components/ui/slider';
 import { cn } from '@/lib/utils';
+import { useAuth } from '@/context/auth-context';
 
 type ThemeOption = {
     id: Theme;
@@ -74,6 +75,8 @@ export function SettingsPageClient() {
     const { soundEnabled, setSoundEnabled, volume, setVolume } = useSound();
     const { navigationStyle, setNavigationStyle } = useNavigation();
     const { t } = useTranslation();
+    const { user } = useAuth();
+    const isAdmin = user?.posRole === 'owner' || user?.posRole === 'manager';
 
     const handleThemeChange = (newTheme: Theme) => {
         setTheme(newTheme);
@@ -224,6 +227,19 @@ export function SettingsPageClient() {
                             </p>
                         </div>
                     </Link>
+                    {isAdmin && (
+                        <Link href="/settings/offline" className="flex items-center justify-between rounded-lg border p-4 hover:bg-accent transition-colors">
+                            <div className="space-y-0.5">
+                                <Label className="text-base flex items-center cursor-pointer">
+                                    <WifiOff className="me-2 h-5 w-5" />
+                                    {t('settings.offline.title')}
+                                </Label>
+                                <p className="text-sm text-muted-foreground">
+                                    {t('settings.offline.cardDescription')}
+                                </p>
+                            </div>
+                        </Link>
+                    )}
                 </CardContent>
             </Card>
         </div>

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { DEFAULT_LIMITS, MANY_WAITING, effectiveNowMs, nextClockSeen, offlineView, sanitizeLimits, splitDuration } from "@/lib/offline/offline-state";
+import { DEFAULT_LIMITS, MANY_WAITING, effectiveNowMs, lastWarningStartH, nextClockSeen, offlineView, sanitizeLimits, splitDuration } from "@/lib/offline/offline-state";
 
 const T0 = Date.parse("2026-12-10T08:00:00.000Z");
 const H = 3_600_000;
@@ -38,7 +38,8 @@ describe("offlineView phases", () => {
     const limits = { warn_h: 2, block_h: 20 };
     expect(view(1.9, { limits }).phase).toBe("offline");
     expect(view(2, { limits }).phase).toBe("warning");
-    expect(view(8, { limits }).phase).toBe("last_warning");
+    expect(view(10.9, { limits }).phase).toBe("warning");
+    expect(view(11, { limits }).phase).toBe("last_warning");
     expect(view(20, { limits }).phase).toBe("blocked");
   });
   it("falls back to 12 / 72 for missing or inconsistent limits", () => {
@@ -51,11 +52,34 @@ describe("offlineView phases", () => {
     expect(view(1000, { lastSyncAt: null, online: true }).phase).toBe("synced");
     expect(view(1000, { lastSyncAt: "garbage" }).blocksInMs).toBeNull();
   });
-  it("when the block is closer than 12 h after the warning, the last warning starts at the warning", () => {
+  it("when the limits are close together, the last warning takes the second half of the gap, after the first warning", () => {
     const limits = { warn_h: 5, block_h: 10 };
     expect(view(4.9, { limits }).phase).toBe("offline");
-    expect(view(5, { limits }).phase).toBe("last_warning");
-    expect(view(5, { limits }).blocksInMs).toBe(5 * H);
+    expect(view(5, { limits }).phase).toBe("warning");
+    expect(view(7.4, { limits }).phase).toBe("warning");
+    expect(view(7.5, { limits }).phase).toBe("last_warning");
+    expect(view(7.5, { limits }).blocksInMs).toBe(2.5 * H);
+    expect(view(10, { limits }).phase).toBe("blocked");
+  });
+  it("lastWarningStartH is 12 h before the block when there is room, otherwise the middle of the gap", () => {
+    expect(lastWarningStartH({ warn_h: 12, block_h: 72 })).toBe(60);
+    expect(lastWarningStartH({ warn_h: 48, block_h: 168 })).toBe(156);
+    expect(lastWarningStartH({ warn_h: 2, block_h: 6 })).toBe(4);
+    expect(lastWarningStartH({ warn_h: 1, block_h: 2 })).toBe(1.5);
+    expect(lastWarningStartH({ warn_h: 1, block_h: 168 })).toBe(156);
+    for (const [w, b] of [[1, 2], [2, 6], [5, 10], [1, 25], [12, 72], [167, 168]]) {
+      const start = lastWarningStartH({ warn_h: w, block_h: b });
+      expect(start).toBeGreaterThan(w);
+      expect(start).toBeLessThan(b);
+    }
+  });
+  it("small limits (2 h / 6 h) go offline, warning, last warning, blocked in that order", () => {
+    const limits = { warn_h: 2, block_h: 6 };
+    expect([1, 2, 3.9, 4, 5.9, 6].map((h) => view(h, { limits }).phase)).toEqual(["offline", "warning", "warning", "last_warning", "last_warning", "blocked"]);
+  });
+  it("large limits (48 h / 168 h) keep a 12 h last warning", () => {
+    const limits = { warn_h: 48, block_h: 168 };
+    expect([47, 48, 155, 156, 167, 168].map((h) => view(h, { limits }).phase)).toEqual(["offline", "warning", "warning", "last_warning", "last_warning", "blocked"]);
   });
 });
 

@@ -42,6 +42,7 @@ export const ONLINE_ONLY_CONTROLS: readonly OnlineOnlyControl[] = [
   { id: "po_library", label: "Blink Library tab of a purchase order", component: "src/components/purchase-order/po-finder.tsx", calls: "searchPurchaseProducts (library)", reason: "server_service", part: "3B" },
   { id: "supplier_invoice_scan", label: "Scan a supplier invoice from a supplier or the purchases page", component: "src/components/suppliers/supplier-detail-page-client.tsx", calls: "invoice scan", reason: "server_service", part: "3B" },
   { id: "purchases_invoice_scan", label: "Scan an invoice from the purchases page", component: "src/components/purchases/purchases-page-client.tsx", calls: "invoice scan", reason: "server_service", part: "3B" },
+  { id: "offline_limits", label: "Choose the offline warning and stop-selling hours", component: "src/components/settings/offline/offline-settings-client.tsx", calls: "saveOfflineSettings", reason: "server_service", part: "3B" },
   { id: "supplier_credit", label: "Supplier credits (debt adjustments)", component: "src/components/suppliers/supplier-credit-sheet.tsx", calls: "upsertSupplierCredit", reason: "out_of_scope", part: "3B" },
 ];
 

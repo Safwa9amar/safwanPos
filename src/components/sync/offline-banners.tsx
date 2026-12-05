@@ -55,7 +55,7 @@ function Bar({ tone, icon: Icon, title, body, className, children }: BarProps) {
   );
 }
 
-/** Persistent banners for the 12 h warning, the 60 h countdown, the 72 h block and 500 waiting records (spec §7). Renders nothing otherwise. */
+/** Persistent banners for the first warning, the last-warning countdown, the block and 500 waiting records (spec §7). Renders nothing otherwise. */
 export function OfflineBanners({ view, pending, trying = false, stillOffline = false, onTrySync, onDownloadRescue, rescuing = false, syncHref = "/settings/sync", onExpire, className }: OfflineBannersProps) {
   const { t } = useTranslation();
   const leftMs = useCountdown(view.phase === "last_warning" ? view.blocksInMs : null, onExpire);

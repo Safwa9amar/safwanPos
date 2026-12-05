@@ -2,7 +2,7 @@
 
 import { startNavigationProgress } from "@/components/shell/navigation-progress";
 import { useRouter } from "next/navigation";
-import { Contact, FileText, LogOut, Lock, Settings, User, UserCog } from "lucide-react";
+import { Contact, FileText, LogOut, Lock, Settings, User, UserCog, WifiOff } from "lucide-react";
 
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
@@ -114,6 +114,10 @@ export function UserMenu({
             <DropdownMenuItem onClick={() => go("/settings/invoice")}>
               <FileText className="me-2 h-4 w-4" />
               <span>{t("user.invoiceSettings")}</span>
+            </DropdownMenuItem>
+            <DropdownMenuItem onClick={() => go("/settings/offline")}>
+              <WifiOff className="me-2 h-4 w-4" />
+              <span>{t("user.offlineSettings")}</span>
             </DropdownMenuItem>
           </>
         )}

@@ -39,6 +39,7 @@ import {
   UserCog,
   Users,
   Wallet,
+  WifiOff,
   Wrench,
   type LucideIcon,
 } from "lucide-react";
@@ -178,6 +179,7 @@ export const NAV_AREAS: NavArea[] = [
       { href: "/strategy", labelKey: "sidebar.strategy", icon: Lightbulb, roles: ADMIN },
       { href: "/settings/users", labelKey: "sidebar.staff", icon: UserCog, roles: ADMIN },
       { href: "/settings/invoice", labelKey: "sidebar.invoice", icon: ReceiptText, roles: ADMIN_REPAIR },
+      { href: "/settings/offline", labelKey: "sidebar.offline", icon: WifiOff, roles: ADMIN },
       { href: "/settings/sync", labelKey: "sidebar.sync", icon: RefreshCw, roles: ALL },
       { href: "/settings/sync/review", labelKey: "sidebar.sync_review", icon: ClipboardCheck, roles: ADMIN, counter: { key: "sync_review", tone: "amber" } },
       { href: "/settings/backup", labelKey: "sidebar.backup", icon: DatabaseBackup, roles: OWNER },

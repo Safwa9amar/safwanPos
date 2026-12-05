@@ -81,5 +81,6 @@
     "shell.quick_create.groups.money": "Argent",
     "shell.quick_create.groups.more": "Plus",
     "sidebar.sync": "Synchronisation",
-    "sidebar.sync_review": "À vérifier"
+    "sidebar.sync_review": "À vérifier",
+    "sidebar.offline": "Hors ligne"
 }

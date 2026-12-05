@@ -22,6 +22,12 @@ describe("navForRole", () => {
     expect(ids("repair")).toContain("repairs");
     expect(hrefs("repair", "store")).toEqual(["/settings/invoice", "/settings/sync", "/settings"]);
   });
+  it("offers the offline hours page to the owner and managers only", () => {
+    expect(hrefs("owner", "store")).toContain("/settings/offline");
+    expect(hrefs("manager", "store")).toContain("/settings/offline");
+    expect(hrefs("cashier", "store")).not.toContain("/settings/offline");
+    expect(hrefs("repair", "store")).not.toContain("/settings/offline");
+  });
   it("keeps account pages (stores, Blink Cash, earnings) for the owner only", () => {
     expect(hrefs("manager", "store")).not.toContain("/stores");
     expect(hrefs("manager", "money")).not.toContain("/blink-cash");
