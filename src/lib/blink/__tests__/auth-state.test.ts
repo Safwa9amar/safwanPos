@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { authMarker, chooseEffectiveUser, reasonFromApiFailure, shouldCacheShell } from "@/lib/blink/auth-state";
+import { authMarker, chooseEffectiveUser, preferLocalUser, shouldWriteLastUser, reasonFromApiFailure, shouldCacheShell } from "@/lib/blink/auth-state";
 
 const user = (storeId: string) => ({ id: "u", storeId, name: "x" }) as never;
 
@@ -52,5 +52,24 @@ describe("shell caching", () => {
     expect(authMarker({ user: user("s") })).toBe("ok");
     expect(authMarker({ user: null, reason: "unreachable", storeId: "s" })).toBe("unreachable");
     expect(authMarker({ user: null, reason: "signed_out", storeId: null })).toBe("signed-out");
+  });
+});
+
+describe("stale shell user", () => {
+  const owner = { id: "u", storeId: "s1", name: "Owner" } as never;
+  const cashier = { id: "u", storeId: "s1", name: "Amine", staff: { id: "c1" } } as never;
+  it("offline, a different last-known user of the same store wins over the shell's", () => {
+    expect(preferLocalUser({ serverUser: owner, snapshot: cashier, offline: true })).toBe(cashier);
+  });
+  it("online, or the same person, or another store: the server user stands", () => {
+    expect(preferLocalUser({ serverUser: owner, snapshot: cashier, offline: false })).toBe(owner);
+    expect(preferLocalUser({ serverUser: cashier, snapshot: cashier, offline: true })).toBe(cashier);
+    expect(preferLocalUser({ serverUser: owner, snapshot: { ...(cashier as object), storeId: "s2" } as never, offline: true })).toBe(owner);
+    expect(preferLocalUser({ serverUser: owner, snapshot: null, offline: true })).toBe(owner);
+  });
+  it("the snapshot is only rewritten from a live answer", () => {
+    expect(shouldWriteLastUser({ offline: true, snapshot: cashier })).toBe(false);
+    expect(shouldWriteLastUser({ offline: true, snapshot: null })).toBe(true);
+    expect(shouldWriteLastUser({ offline: false, snapshot: cashier })).toBe(true);
   });
 });

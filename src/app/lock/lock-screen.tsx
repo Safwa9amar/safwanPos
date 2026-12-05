@@ -28,7 +28,7 @@ import { getMeta, setMeta } from "@/lib/offline/db";
 import { setLocallyLocked } from "@/lib/offline/local-lock";
 import { afterWrongPin, lockedForSeconds, verifyPinOffline, PIN_TRIES, type PinTries } from "@/lib/offline/pin";
 import { cn } from "@/lib/utils";
-import { clearLocalSession } from "@/lib/offline/session";
+import { clearLocalSession, refreshShells } from "@/lib/offline/session";
 
 const MIN_PIN = 4;
 const MAX_PIN = 6;
@@ -193,6 +193,8 @@ export function LockScreen() {
       // The server session now matches whoever unlocked: the offline stand-in is no longer needed.
       clearActingStaff();
       setLocallyLocked(false);
+      // The cached page shells still carry the previous person's name and role.
+      await refreshShells();
       router.replace("/pos");
       router.refresh();
     });

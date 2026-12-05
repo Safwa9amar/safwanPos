@@ -10,7 +10,7 @@ import React, {
   ReactNode,
 } from "react";
 
-import { chooseEffectiveUser, type AuthReason } from "@/lib/blink/auth-state";
+import { chooseEffectiveUser, preferLocalUser, shouldWriteLastUser, type AuthReason } from "@/lib/blink/auth-state";
 import { logout as logoutAction } from "@/lib/blink/auth-actions";
 import type { AuthUser } from "@/lib/blink/types/core";
 import { applyActingStaff, readActingStaff, ACTING_STAFF_EVENT, type ActingStaff } from "@/lib/offline/acting-staff";
@@ -67,14 +67,27 @@ export const AuthProvider = ({
   const serverUser = state.user;
   // Last-known user (localStorage), read after mount to avoid a hydration mismatch; undefined = not read yet.
   const [snapshot, setSnapshot] = useState<AuthUser | null | undefined>(undefined);
+  // Offline, the page may be a cached shell (its user is from when it was cached): see `preferLocalUser`.
+  const [offline, setOffline] = useState(false);
   useEffect(() => {
-    if (serverUser) writeLastUser(serverUser);
-    else if (reason === "signed_out") clearLastUser();
-  }, [serverUser, reason]);
+    const sync = () => setOffline(typeof navigator !== "undefined" && navigator.onLine === false);
+    sync();
+    window.addEventListener("online", sync);
+    window.addEventListener("offline", sync);
+    return () => {
+      window.removeEventListener("online", sync);
+      window.removeEventListener("offline", sync);
+    };
+  }, []);
   useEffect(() => {
-    if (!serverUser && reason === "unreachable") setSnapshot(readLastUser());
-  }, [serverUser, reason]);
-  const chosen = chooseEffectiveUser({ serverUser, reason: serverUser ? null : reason ?? "signed_out", snapshot, storeId });
+    const last = readLastUser();
+    setSnapshot(last);
+    if (serverUser) {
+      if (shouldWriteLastUser({ offline, snapshot: last })) writeLastUser(serverUser);
+    } else if (reason === "signed_out") clearLastUser();
+  }, [serverUser, reason, offline]);
+  const shownServerUser = useMemo(() => preferLocalUser({ serverUser, snapshot, offline }), [serverUser, snapshot, offline]);
+  const chosen = chooseEffectiveUser({ serverUser: shownServerUser, reason: serverUser ? null : reason ?? "signed_out", snapshot, storeId });
   const user = chosen.user;
   const authStatus = chosen.user ? "ok" : chosen.status;
   // An offline staff switch (lock screen, no internet) on top of the cached server session.

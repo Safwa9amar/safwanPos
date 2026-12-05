@@ -60,3 +60,22 @@ export const SHELL_PREFIX_BYTES = 8192;
 export function shouldCacheShell(bodyPrefix: string): boolean {
   return bodyPrefix.includes('data-auth="ok"');
 }
+
+const staffIdOf = (u: AuthUser | null | undefined) => u?.staff?.id ?? null;
+
+/**
+ * While offline, the page can be a cached shell: its embedded user is whoever was signed in when the shell was
+ * cached, which may be a higher role than the one now on the till. When the last-known user of the same store is a
+ * different person (staff id differs), that record wins; otherwise the shell's user stands.
+ */
+export function preferLocalUser(input: { serverUser: AuthUser | null; snapshot: AuthUser | null | undefined; offline: boolean }): AuthUser | null {
+  const { serverUser, snapshot, offline } = input;
+  if (!serverUser || !offline || !snapshot) return serverUser;
+  if (snapshot.storeId === serverUser.storeId && staffIdOf(snapshot) !== staffIdOf(serverUser)) return snapshot;
+  return serverUser;
+}
+
+/** The last-known-user snapshot is written from a live server answer, never from a (possibly stale) shell seen offline. */
+export function shouldWriteLastUser(input: { offline: boolean; snapshot: AuthUser | null | undefined }): boolean {
+  return !input.offline || !input.snapshot;
+}
