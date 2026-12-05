@@ -165,5 +165,18 @@
     "inventory.image.error.fetch_failed": "The image could not be downloaded from that link.",
     "inventory.image.error.timeout": "The download took too long. Try another link.",
     "inventory.image.error.forbidden": "Only the owner or a manager can change product photos.",
-    "inventory.image.error.failed": "The photo could not be saved. Try again."
+    "inventory.image.error.failed": "The photo could not be saved. Try again.",
+    "inventory.form.pricesStock": "Prices & stock",
+    "inventory.form.buyPrice": "Buy price",
+    "inventory.form.avgCost": "Average of stock on hand",
+    "inventory.form.lastCost": "Last purchase",
+    "inventory.form.noBuyPrice": "No buy price",
+    "inventory.form.tillPrice": "Till price",
+    "inventory.form.tillRequired": "Enter a till price greater than 0",
+    "inventory.form.openingStock": "Opening stock",
+    "inventory.form.openingCost": "Buy price of the opening stock",
+    "inventory.form.openingExpiry": "Expiry date (optional)",
+    "inventory.form.adjust": "Adjust stock",
+    "inventory.form.viewHistory": "View history",
+    "inventory.form.oversold": "{{count}} oversold"
 }

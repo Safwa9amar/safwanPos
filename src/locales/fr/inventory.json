@@ -165,5 +165,18 @@
     "inventory.image.error.fetch_failed": "L'image n'a pas pu être téléchargée depuis ce lien.",
     "inventory.image.error.timeout": "Le téléchargement a pris trop de temps. Essayez un autre lien.",
     "inventory.image.error.forbidden": "Seul le propriétaire ou un gérant peut modifier les photos des produits.",
-    "inventory.image.error.failed": "La photo n'a pas pu être enregistrée. Réessayez."
+    "inventory.image.error.failed": "La photo n'a pas pu être enregistrée. Réessayez.",
+    "inventory.form.pricesStock": "Prix et stock",
+    "inventory.form.buyPrice": "Prix d'achat",
+    "inventory.form.avgCost": "Moyenne du stock en rayon",
+    "inventory.form.lastCost": "Dernier achat",
+    "inventory.form.noBuyPrice": "Prix d'achat inconnu",
+    "inventory.form.tillPrice": "Prix en caisse",
+    "inventory.form.tillRequired": "Saisissez un prix en caisse supérieur à 0",
+    "inventory.form.openingStock": "Stock initial",
+    "inventory.form.openingCost": "Prix d'achat du stock initial",
+    "inventory.form.openingExpiry": "Date de péremption (facultatif)",
+    "inventory.form.adjust": "Ajuster le stock",
+    "inventory.form.viewHistory": "Voir l'historique",
+    "inventory.form.oversold": "{{count}} vendus en trop"
 }

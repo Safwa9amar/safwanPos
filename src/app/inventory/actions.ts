@@ -29,7 +29,7 @@ const ProductSchema = z.object({
   id: z.string().optional(),
   name: z.string().min(1, "Name is required"),
   barcodes: z.array(z.string().min(1, "Barcode cannot be empty")).min(1, "At least one barcode is required"),
-  price: z.coerce.number().min(0, "Price cannot be negative"),
+  price: z.coerce.number().positive("Till price must be greater than 0"),
   onlinePrice: z.coerce.number().positive("Online price must be greater than 0").optional(),
   stock: z.coerce.number().min(0, "Stock cannot be negative for items sold by EACH. For weighted items, this can be a decimal."),
   // Stock at or below this counts as low. Zero turns the warning off.
@@ -234,7 +234,7 @@ export async function updateProduct(formData: FormData): Promise<ProductSaveResu
         online_price: v.onlinePrice,
         // Only the submitted value: an absent field must not wipe the buying price.
         ...(costPrice !== null && { cost_price: costPrice }),
-        stock: v.stock,
+        // No `stock` here: it only changes through /stock/adjust.
         min_stock: v.minStock,
         category: v.categoryId ?? "",
         sale_unit: v.unit.toLowerCase(),

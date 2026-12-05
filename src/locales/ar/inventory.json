@@ -169,5 +169,18 @@
     "inventory.image.error.fetch_failed": "تعذّر تنزيل الصورة من هذا الرابط.",
     "inventory.image.error.timeout": "استغرق التنزيل وقتًا طويلًا. جرّب رابطًا آخر.",
     "inventory.image.error.forbidden": "المالك أو المدير فقط يمكنه تغيير صور المنتجات.",
-    "inventory.image.error.failed": "تعذّر حفظ الصورة. حاول مرة أخرى."
+    "inventory.image.error.failed": "تعذّر حفظ الصورة. حاول مرة أخرى.",
+    "inventory.form.pricesStock": "الأسعار والمخزون",
+    "inventory.form.buyPrice": "سعر الشراء",
+    "inventory.form.avgCost": "متوسط المخزون الحالي",
+    "inventory.form.lastCost": "آخر شراء",
+    "inventory.form.noBuyPrice": "بدون سعر شراء",
+    "inventory.form.tillPrice": "سعر الصندوق",
+    "inventory.form.tillRequired": "أدخل سعر صندوق أكبر من 0",
+    "inventory.form.openingStock": "المخزون الافتتاحي",
+    "inventory.form.openingCost": "سعر شراء المخزون الافتتاحي",
+    "inventory.form.openingExpiry": "تاريخ الانتهاء (اختياري)",
+    "inventory.form.adjust": "تعديل المخزون",
+    "inventory.form.viewHistory": "عرض السجل",
+    "inventory.form.oversold": "{{count}} مباعة زيادة"
 }

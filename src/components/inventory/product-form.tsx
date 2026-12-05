@@ -21,6 +21,8 @@ import { PRODUCT_UNITS } from "@/lib/blink/types/catalog";
 import { ProductImagePicker } from "./product-image-picker";
 import { ProductPricingPanel } from "./product-pricing-panel";
 import { decidePrice, referencePrice } from "@/lib/blink/pricing";
+import { PriceMargin } from "./price-margin";
+import { useCurrency } from "@/hooks/use-currency";
 
 const units = PRODUCT_UNITS;
 
@@ -29,7 +31,7 @@ const ProductSchema = z.object({
   id: z.string().optional(),
   name: z.string().min(1, "Name is required"),
   barcodes: z.array(z.object({ value: z.string().min(1, "Barcode cannot be empty") })).min(1, "At least one barcode is required"),
-  price: z.coerce.number().min(0, "Price cannot be negative"),
+  price: z.coerce.number({ invalid_type_error: "Till price is required" }).positive("Till price must be greater than 0"),
   stock: z.coerce.number().min(0, "Stock cannot be negative"),
   minStock: z.coerce.number().min(0, "Low stock alert cannot be negative"),
   categoryId: z.string().optional().nullable(),
@@ -61,6 +63,7 @@ interface ProductFormProps {
 export function ProductForm({ product, categories, onFinished, initialData }: ProductFormProps) {
   const { t } = useTranslation("translation");
   const { toast } = useToast();
+  const { formatCurrency } = useCurrency();
 
   const getDefaultValues = (): ProductFormValues => {
     if (product) { // Editing existing product
@@ -68,7 +71,7 @@ export function ProductForm({ product, categories, onFinished, initialData }: Pr
             id: product.id,
             name: product.name || "",
             barcodes: product.barcodes?.map(b => ({ value: b.code })) || [{ value: "" }],
-            price: product.price || 0,
+            price: product.posPrice ?? product.onlinePrice ?? product.price,
             onlinePrice: product.onlinePrice,
             stock: product.stock || 0,
             minStock: product.minStock ?? 0,
@@ -108,9 +111,14 @@ export function ProductForm({ product, categories, onFinished, initialData }: Pr
     }
   }
 
-  const form = useForm<ProductFormValues & { costPrice: number }>({
-    resolver: zodResolver(ProductSchema.extend({ costPrice: z.coerce.number().min(0, "Cost price cannot be negative") })),
-    defaultValues: { ...getDefaultValues(), costPrice: product?.costPrice ?? 0 },
+  const costSchema = z.preprocess(
+    (v) => (v === "" || v == null || Number.isNaN(v) ? undefined : v),
+    z.coerce.number().min(0, "Buy price cannot be negative").optional(),
+  );
+  // Create only: the buy price of the opening stock. Empty = unknown (no 0 default).
+  const form = useForm<ProductFormValues & { costPrice?: number }>({
+    resolver: zodResolver(ProductSchema.extend({ costPrice: costSchema })),
+    defaultValues: { ...getDefaultValues(), costPrice: undefined },
   });
   
   useEffect(() => {
@@ -121,7 +129,7 @@ export function ProductForm({ product, categories, onFinished, initialData }: Pr
         image: initialData.image || "",
         barcodes: [{ value: "" }],
         price: 0,
-        costPrice: 0,
+        costPrice: undefined,
         stock: 0,
         minStock: 0,
         categoryId: initialData.categoryId || "__none__",
@@ -136,13 +144,31 @@ export function ProductForm({ product, categories, onFinished, initialData }: Pr
   const [imageBusy, setImageBusy] = useState(false);
   const { control, formState, register, handleSubmit, setValue, watch } = form;
   const watchedOnline = watch("onlinePrice");
+  const watchedPrice = Number(watch("price")) || 0;
+  const watchedCost = watch("costPrice");
+  const [onlineTouched, setOnlineTouched] = useState(false);
+  // Live stock after an adjustment (the product prop is a snapshot).
+  const [stockNow] = useState<number | null>(null);
+  const stockActions = null;
+  const marginCost = product
+    ? (product.avgCost ?? product.lastCost)
+    : watchedCost == null || Number.isNaN(Number(watchedCost))
+      ? null
+      : Number(watchedCost);
+
+  // New product: the online price follows the till price until the user edits it.
+  useEffect(() => {
+    if (!product && !onlineTouched) {
+      setValue("onlinePrice", watchedPrice > 0 ? watchedPrice : undefined);
+    }
+  }, [product, onlineTouched, watchedPrice, setValue]);
 
   const { fields, append, remove } = useFieldArray({
     control,
     name: "barcodes"
   });
 
-  const onSubmit = async (data: ProductFormValues & { costPrice: number }) => {
+  const onSubmit = async (data: ProductFormValues & { costPrice?: number }) => {
     const formData = new FormData();
     const { barcodes, costPrice, ...restOfData } = data;
     
@@ -151,12 +177,14 @@ export function ProductForm({ product, categories, onFinished, initialData }: Pr
         formData.append(`barcodes[]`, barcode.value);
     });
     
-    // Append the costPrice separately as it's not part of the main product model
-    formData.append('costPrice', String(costPrice));
+    // Create only: the buy price of the opening stock (empty = unknown). Edits never send it.
+    if (!product && costPrice != null && !Number.isNaN(costPrice)) formData.append('costPrice', String(costPrice));
     if (product) formData.append('expectedUpdatedAt', new Date(product.updatedAt).toISOString());
 
     // Append the rest of the data
     Object.entries(restOfData).forEach(([key, value]) => {
+        // Stock only changes through "Adjust stock" once the product exists.
+        if (product && key === 'stock') return;
         if (key === 'categoryId' && value === '__none__') {
             formData.append(key, 'null');
         } else if (key === 'onlinePrice' && (value === undefined || value === null || Number.isNaN(value))) {
@@ -178,7 +206,7 @@ export function ProductForm({ product, categories, onFinished, initialData }: Pr
     } else if (result.errors) {
         Object.entries(result.errors).forEach(([field, messages]) => {
             if(messages){
-                form.setError(field as keyof (ProductFormValues & { costPrice: number }), { type: 'manual', message: messages.join(', ') });
+                form.setError(field as keyof (ProductFormValues & { costPrice?: number }), { type: 'manual', message: messages.join(', ') });
             }
         })
     } else {
@@ -235,39 +263,94 @@ export function ProductForm({ product, categories, onFinished, initialData }: Pr
 
       {product && <ProductPricingPanel product={product as ProductWithCategoryAndBarcodes} />}
 
-      <div className="grid grid-cols-2 gap-4">
-        <div className="space-y-2">
-          <Label htmlFor="price">{t("inventory.price")}</Label>
-          <Input id="price" type="number" step="0.01" {...register("price")} />
-          {formState.errors.price && <p className="text-sm text-destructive">{formState.errors.price.message}</p>}
-        </div>
-        <div className="space-y-2">
-          <Label htmlFor="onlinePrice">{t("inventory.onlinePrice")}</Label>
-          <Input id="onlinePrice" type="number" step="0.01" {...register("onlinePrice")} />
-          <p className="text-xs text-muted-foreground">{t("inventory.onlinePriceHelp")}</p>
-          {product && Number(watchedOnline) > 0 && Number(watchedOnline) !== product.onlinePrice && (() => {
-            const ref = referencePrice(product.blinkPrice, product.onlinePrice);
-            return decidePrice(ref, Number(watchedOnline)) === "review"
-              ? <p className="text-xs text-warning">{t("inventory.pricing.outsideRangeReview")}</p>
-              : <p className="text-xs text-success">{t("inventory.pricing.appliesNow")}</p>;
-          })()}
-          {formState.errors.onlinePrice && <p className="text-sm text-destructive">{formState.errors.onlinePrice.message}</p>}
-        </div>
-        <div className="space-y-2">
-            <Label htmlFor="costPrice">
-              {product ? "Latest " : ""}{t("inventory.costPrice")}
-            </Label>
-            <Input id="costPrice" type="number" step="0.01" {...register("costPrice")} />
-            {formState.errors.costPrice && <p className="text-sm text-destructive">{formState.errors.costPrice.message}</p>}
-        </div>
-      </div>
-      
-       <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
+      <section className="space-y-4 rounded-md border p-3" aria-label={t("inventory.form.pricesStock")}>
+        <h3 className="text-sm font-semibold">{t("inventory.form.pricesStock")}</h3>
+
+        {product ? (
+          <div className="space-y-1 text-sm">
+            <Label>{t("inventory.form.buyPrice")}</Label>
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+              <span>
+                <span className="text-xs text-muted-foreground">{t("inventory.form.avgCost")}: </span>
+                <span className="font-medium">{product.avgCost != null ? formatCurrency(product.avgCost) : "—"}</span>
+              </span>
+              <span>
+                <span className="text-xs text-muted-foreground">{t("inventory.form.lastCost")}: </span>
+                <span className="font-medium">{product.lastCost != null ? formatCurrency(product.lastCost) : "—"}</span>
+              </span>
+              {(product.unknownCostQty > 0 || (product.avgCost == null && product.lastCost == null)) && (
+                <Badge variant="outline" className="border-amber-500 text-amber-700 dark:text-amber-400">
+                  {t("inventory.form.noBuyPrice")}
+                </Badge>
+              )}
+            </div>
+          </div>
+        ) : (
           <div className="space-y-2">
-              <Label htmlFor="stock">{t("inventory.stock")}</Label>
+            <Label htmlFor="costPrice">{t("inventory.form.openingCost")}</Label>
+            <Input id="costPrice" type="number" step="0.01" min="0" {...register("costPrice")} />
+            {formState.errors.costPrice && <p className="text-sm text-destructive">{formState.errors.costPrice.message}</p>}
+          </div>
+        )}
+
+        <div className="grid grid-cols-2 gap-4">
+          <div className="space-y-2">
+            <Label htmlFor="price">{t("inventory.form.tillPrice")}</Label>
+            <Input id="price" type="number" step="0.01" min="0" required {...register("price")} />
+            <PriceMargin price={watchedPrice} cost={marginCost} />
+            {formState.errors.price && <p className="text-sm text-destructive">{t("inventory.form.tillRequired")}</p>}
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="onlinePrice">{t("inventory.onlinePrice")}</Label>
+            <Input
+              id="onlinePrice"
+              type="number"
+              step="0.01"
+              {...register("onlinePrice", { onChange: () => setOnlineTouched(true) })}
+            />
+            {Number(watchedOnline) > 0 && <PriceMargin price={Number(watchedOnline)} cost={marginCost} />}
+            <p className="text-xs text-muted-foreground">{t("inventory.onlinePriceHelp")}</p>
+            {product && Number(watchedOnline) > 0 && Number(watchedOnline) !== product.onlinePrice && (() => {
+              const ref = referencePrice(product.blinkPrice, product.onlinePrice);
+              return decidePrice(ref, Number(watchedOnline)) === "review"
+                ? <p className="text-xs text-warning">{t("inventory.pricing.outsideRangeReview")}</p>
+                : <p className="text-xs text-success">{t("inventory.pricing.appliesNow")}</p>;
+            })()}
+            {formState.errors.onlinePrice && <p className="text-sm text-destructive">{formState.errors.onlinePrice.message}</p>}
+          </div>
+        </div>
+
+        {product ? (
+          <div className="space-y-1">
+            <Label>{t("inventory.stock")}</Label>
+            <div className="flex flex-wrap items-center gap-2 text-sm">
+              <span className="font-semibold" dir="ltr">{stockNow ?? product.stock}</span>
+              {product.owed > 0 && (
+                <Badge variant="destructive">{t("inventory.form.oversold", { count: product.owed })}</Badge>
+              )}
+              {stockActions}
+            </div>
+          </div>
+        ) : (
+          <div className="grid grid-cols-2 gap-4">
+            <div className="space-y-2">
+              <Label htmlFor="stock">{t("inventory.form.openingStock")}</Label>
               <Input id="stock" type="number" step={isWeightedUnit(watch('unit')) ? '0.001' : '1'} {...register("stock")} />
               {formState.errors.stock && <p className="text-sm text-destructive">{formState.errors.stock.message}</p>}
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="openingExpiry">{t("inventory.form.openingExpiry")}</Label>
+              <Input
+                id="openingExpiry"
+                type="date"
+                onChange={(e) => setValue('expiryDate', e.target.value ? new Date(e.target.value) : null)}
+              />
+            </div>
           </div>
+        )}
+      </section>
+
+      <div className="grid grid-cols-2 gap-4">
           <div className="space-y-2">
               <Label htmlFor="minStock">{t("inventory.minStock")}</Label>
               <Input
@@ -333,7 +416,7 @@ export function ProductForm({ product, categories, onFinished, initialData }: Pr
              onChange={(e) => setValue('productionDate', e.target.value ? new Date(e.target.value) : null)}
            />
         </div>
-        <div className="space-y-2">
+        {product && <div className="space-y-2">
           <Label htmlFor="expiryDate">{t("inventory.expiryDate")}</Label>
           <Input 
              id="expiryDate"
@@ -341,7 +424,7 @@ export function ProductForm({ product, categories, onFinished, initialData }: Pr
              defaultValue={formatDateForInput(watch('expiryDate'))}
              onChange={(e) => setValue('expiryDate', e.target.value ? new Date(e.target.value) : null)}
            />
-        </div>
+        </div>}
       </div>
 
       <Button type="submit" disabled={formState.isSubmitting || imageBusy} className="w-full">
