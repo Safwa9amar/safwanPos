@@ -8,6 +8,7 @@ import { CurrencyProvider } from "@/context/currency-context";
 import { LanguageProvider, useLanguage } from "@/context/language-context";
 import { NavigationProvider } from "@/context/navigation-context";
 import { SoundProvider } from "@/context/sound-context";
+import { SyncProvider } from "@/context/sync-context";
 import { ThemeProvider } from "@/context/theme-context";
 import { ProductExpirationNotifier } from "@/components/product-expiration-notifier";
 import { NavigationProgress } from "@/components/shell/navigation-progress";
@@ -110,9 +111,11 @@ export function Providers({
             <CurrencyProvider>
               <AuthProvider initialUser={initialUser}>
                 <SoundProvider>
-                  <ProductExpirationNotifier />
-                  {children}
-                  <Toaster />
+                  <SyncProvider>
+                    <ProductExpirationNotifier />
+                    {children}
+                    <Toaster />
+                  </SyncProvider>
                 </SoundProvider>
               </AuthProvider>
             </CurrencyProvider>

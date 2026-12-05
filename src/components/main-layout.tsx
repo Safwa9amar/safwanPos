@@ -5,6 +5,7 @@ import { SearchPaletteProvider } from "@/components/search/search-palette-provid
 import { SearchTrigger } from "@/components/search/search-trigger";
 import { HeaderInbox } from "@/components/shell/header-inbox";
 import { LanguageSwitcher } from "@/components/shell/language-switcher";
+import { SyncPill } from "@/components/sync/sync-pill";
 import { QuickCreateMenu } from "@/components/shell/quick-create-menu";
 import { OrdersHeaderLink } from "@/components/orders/orders-header-link";
 import { AppSidebar } from "@/components/shell/app-sidebar";
@@ -30,6 +31,7 @@ export function MainLayout({ children }: { children: React.ReactNode }) {
           <SidebarTrigger className="md:hidden" />
           <Breadcrumbs />
           <div className="flex flex-1 items-center justify-end gap-1 sm:gap-2">
+            {user && <SyncPill />}
             {user && <QuickCreateMenu />}
             {user && <SearchTrigger />}
             {user && <OrdersHeaderLink />}
