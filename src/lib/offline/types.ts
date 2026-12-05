@@ -84,6 +84,8 @@ export interface LocalStaff {
   name: string;
   role: "manager" | "cashier" | "repair";
   is_active: boolean;
+  /** The server's PIN hash; null for inactive staff. */
+  pin_verifier: string | null;
   updated_at: string;
 }
 export interface LocalSettings {

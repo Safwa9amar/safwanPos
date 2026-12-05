@@ -104,14 +104,14 @@ describe("sync engine", () => {
   });
 
   it("copies pulled rows, removes deleted ones and remembers the cursor", async () => {
-    await db.staff.put({ id: "old", name: "Gone", role: "cashier", is_active: true, updated_at: "x" });
+    await db.staff.put({ id: "old", name: "Gone", role: "cashier", is_active: true, pin_verifier: null, updated_at: "x" });
     const t = transport({
       pull: async (cursor) => {
         t.cursors.push(cursor);
         return {
           ...emptyPull,
           tables: {
-            staff: { rows: [{ id: "s1", name: "Amine", role: "cashier", is_active: true, updated_at: "y" }], deleted: ["old"], next: null, replace: false },
+            staff: { rows: [{ id: "s1", name: "Amine", role: "cashier", is_active: true, pin_verifier: null, updated_at: "y" }], deleted: ["old"], next: null, replace: false },
             unknown_future_table: { rows: [{ id: "z" }], deleted: [], next: null, replace: false },
           },
         };

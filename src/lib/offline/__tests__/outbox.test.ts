@@ -27,7 +27,7 @@ describe("outbox", () => {
       kind: "sync.ping",
       payload: null,
       apply: async () => {
-        await db.staff.put({ id: "s1", name: "Amine", role: "cashier", is_active: true, updated_at: "x" });
+        await db.staff.put({ id: "s1", name: "Amine", role: "cashier", is_active: true, pin_verifier: null, updated_at: "x" });
       },
     });
     expect(await db.staff.count()).toBe(1);
@@ -37,7 +37,7 @@ describe("outbox", () => {
         kind: "sync.ping",
         payload: null,
         apply: async () => {
-          await db.staff.put({ id: "s2", name: "Bad", role: "cashier", is_active: true, updated_at: "x" });
+          await db.staff.put({ id: "s2", name: "Bad", role: "cashier", is_active: true, pin_verifier: null, updated_at: "x" });
           throw new Error("local rule failed");
         },
       })
