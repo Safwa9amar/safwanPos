@@ -164,6 +164,11 @@ export interface LocalCustomerSale {
   amount_paid: number;
   due_date: string | null;
   cancelled_at: string | null;
+  cancelled_by_name?: string | null;
+  cancel_reason?: string | null;
+  cancel_note?: string | null;
+  refund_cash?: number | null;
+  refund_credit?: number | null;
   updated_at: string;
   items: { id: string; product_title: string; unit: string; quantity: number; price: number; discount: number }[];
 }

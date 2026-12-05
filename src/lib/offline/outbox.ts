@@ -58,16 +58,17 @@ export async function oldestPendingAt(db: PosLocalDb): Promise<string | null> {
 
 /**
  * Store the server's answers. Returns how many operations are now settled (not `retry`) and the ones that
- * just became `rejected` (the caller undoes their local effect).
+ * just became `rejected` (the caller undoes their local effect) or `review` (a delete the server skipped is put back).
  */
 export async function applyResultsDetailed(
   db: PosLocalDb,
   results: WireResult[],
   now: () => Date = () => new Date()
-): Promise<{ settled: number; rejected: OutboxOp[] }> {
+): Promise<{ settled: number; rejected: OutboxOp[]; reviewed: OutboxOp[] }> {
   return db.transaction("rw", db.outbox, async () => {
     let settled = 0;
     const rejected: OutboxOp[] = [];
+    const reviewed: OutboxOp[] = [];
     for (const r of results) {
       const op = await db.outbox.get(r.op_id);
       if (!op || op.status !== "pending") continue;
@@ -78,9 +79,10 @@ export async function applyResultsDetailed(
       const patch = { status: r.status, result: r.result ?? null, error: r.error ?? null, code: r.code ?? null, syncedAt: now().toISOString() };
       await db.outbox.update(r.op_id, patch);
       if (r.status === "rejected") rejected.push({ ...op, ...patch });
+      else if (r.status === "review") reviewed.push({ ...op, ...patch });
       settled++;
     }
-    return { settled, rejected };
+    return { settled, rejected, reviewed };
   });
 }
 
@@ -93,5 +95,8 @@ export async function applyResults(db: PosLocalDb, results: WireResult[], now: (
 export async function pruneApplied(db: PosLocalDb, keep = 500): Promise<void> {
   const applied = await db.outbox.where("status").equals("applied").sortBy("seq");
   const extra = applied.slice(0, Math.max(0, applied.length - keep)).map((o) => o.opId);
-  if (extra.length) await db.outbox.bulkDelete(extra);
+  if (extra.length) {
+    await db.outbox.bulkDelete(extra);
+    await db.meta.bulkDelete(extra.map((id) => `fx:${id}`));
+  }
 }

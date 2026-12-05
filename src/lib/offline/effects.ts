@@ -9,26 +9,49 @@ import { roundMoney } from "@/lib/money";
  * Every function must run inside a transaction over `db.tables` (callers open it).
  */
 
-/** Which rows a pull just overwrote (only those lose the waiting operations' effect). */
+/** Which rows a pull just overwrote (only those lose the waiting operations' effect). A table not listed was not touched. */
+export type TouchedSet = ReadonlySet<string> | "all";
 export interface Touched {
-  products: ReadonlySet<string> | "all";
-  customers: ReadonlySet<string> | "all";
+  products: TouchedSet;
+  customers: TouchedSet;
+  customerPayments?: TouchedSet;
+  expenses?: TouchedSet;
+  income?: TouchedSet;
+  expenseCategories?: TouchedSet;
+  incomeCategories?: TouchedSet;
 }
-export const EVERYTHING: Touched = { products: "all", customers: "all" };
+export const EVERYTHING: Touched = {
+  products: "all",
+  customers: "all",
+  customerPayments: "all",
+  expenses: "all",
+  income: "all",
+  expenseCategories: "all",
+  incomeCategories: "all",
+};
+/** The tables a pull tracks for `reapplyPending`. */
+export const TOUCH_TABLES = ["products", "customers", "customerPayments", "expenses", "income", "expenseCategories", "incomeCategories"] as const;
+export type TouchTable = (typeof TOUCH_TABLES)[number];
 
-const has = (set: ReadonlySet<string> | "all" | undefined, id: string) => set === undefined || set === "all" || set.has(id);
+/** `only` undefined = "no filter" (a write on this till): everything counts as touched. */
+const touchedIn = (only: Touched | undefined, table: TouchTable, id: string): boolean => {
+  if (!only) return true;
+  const set = only[table];
+  return set === "all" || (set !== undefined && set.has(id));
+};
+
 const round3 = (n: number) => Math.round((n + Number.EPSILON) * 1000) / 1000;
 
 async function moveStock(db: PosLocalDb, changes: LocalSale["stockChanges"], sign: 1 | -1, only?: Touched) {
   for (const change of changes) {
-    if (!has(only?.products, change.productId)) continue;
+    if (!touchedIn(only, "products", change.productId)) continue;
     const p = await db.products.get(change.productId);
     if (p) await db.products.update(p.id, { stock: round3(p.stock + sign * change.delta) });
   }
 }
 
 async function moveBalance(db: PosLocalDb, customerId: string | null, delta: number, only?: Touched) {
-  if (!customerId || delta === 0 || !has(only?.customers, customerId)) return;
+  if (!customerId || delta === 0 || !touchedIn(only, "customers", customerId)) return;
   const c = await db.customers.get(customerId);
   if (c) await db.customers.update(c.id, { balance: roundMoney(c.balance + delta) });
 }
@@ -51,7 +74,7 @@ export async function undoSaleCreate(db: PosLocalDb, sale: Pick<LocalSale, "stoc
  */
 export async function applySaleCancel(db: PosLocalDb, sale: Pick<LocalSale, "stockChanges" | "debt" | "customerId">, only?: Touched): Promise<number> {
   await moveStock(db, sale.stockChanges, -1, only);
-  if (!(sale.debt > 0) || !sale.customerId || !has(only?.customers, sale.customerId)) return 0;
+  if (!(sale.debt > 0) || !sale.customerId || !touchedIn(only, "customers", sale.customerId)) return 0;
   const c = await db.customers.get(sale.customerId);
   if (!c) return 0;
   const reduced = roundMoney(Math.min(sale.debt, Math.max(c.balance, 0)));
@@ -72,7 +95,7 @@ export async function undoSaleCancel(db: PosLocalDb, sale: Pick<LocalSale, "stoc
  * an untouched row already carries the effect. Applied operations are not re-applied: the server has them.
  */
 export async function reapplyPending(db: PosLocalDb, touched: Touched): Promise<void> {
-  if (touched.products instanceof Set && touched.products.size === 0 && touched.customers instanceof Set && touched.customers.size === 0) return;
+  if (TOUCH_TABLES.every((t) => touched[t] === undefined || (touched[t] instanceof Set && touched[t].size === 0))) return;
   const ops = await db.outbox.where("status").equals("pending").sortBy("seq");
   for (const op of ops) {
     if (op.kind === "sale.create") {
@@ -82,6 +105,8 @@ export async function reapplyPending(db: PosLocalDb, touched: Touched): Promise<
       const id = (op.payload as { sale_id?: string } | null)?.sale_id;
       const sale = id ? await db.sales.get(id) : undefined;
       if (sale) await applySaleCancel(db, sale, touched);
+    } else if (isMoneyKind(op.kind)) {
+      await applyMoneyOp(db, op, touched);
     }
   }
 }
@@ -106,7 +131,188 @@ export async function undoRefused(db: PosLocalDb, ops: OutboxOp[]): Promise<void
         if (!sale?.cancellation) continue;
         if (!sale.refused) await undoSaleCancel(db, sale);
         await db.sales.update(sale.id, { cancellation: null });
+      } else if (isMoneyKind(op.kind)) {
+        await undoMoneyOp(db, op);
+        await db.meta.delete(fxKey(op.opId));
       }
     }
   });
+}
+
+/**
+ * The server did not carry out a delete it was asked for (the row changed, or a rule says no: result
+ * `deleted: false`, a `delete_skipped` review item): the row stands again on this till.
+ */
+export async function undoReviewed(db: PosLocalDb, ops: OutboxOp[]): Promise<void> {
+  const skipped = ops.filter((o) => o.kind.endsWith(".delete") && isMoneyKind(o.kind) && (o.result as { deleted?: boolean; already_gone?: boolean } | null)?.deleted === false && !(o.result as { already_gone?: boolean } | null)?.already_gone);
+  if (!skipped.length) return;
+  await db.transaction("rw", db.tables, async () => {
+    for (const op of skipped.sort((a, b) => a.seq - b.seq)) await undoMoneyOp(db, op);
+  });
+}
+
+// ─── Daily money (stage 2): customers, payments, expenses, income, categories ───
+// Same two moves as for sales: `applyMoneyOp` is the effect of one queued operation (when it is written, and
+// again after a pull overwrote the rows it touched), `undoMoneyOp` takes it back (refused, or a delete the
+// server skipped). The write functions (customer-writes.ts, finance-writes.ts) call `applyMoneyOp` inside the
+// enqueue transaction, after `saveFx` stored the local row / the row a delete removed.
+
+type MoneyOp = Pick<OutboxOp, "opId" | "kind" | "payload" | "occurredAt">;
+
+const MONEY_KINDS = new Set([
+  "customer.create",
+  "customer.update",
+  "customer.delete",
+  "customer.payment",
+  "customer.writeoff",
+  "customer.payment.void",
+  "customer.remind",
+  "expense.create",
+  "expense.update",
+  "expense.delete",
+  "income.create",
+  "income.update",
+  "income.delete",
+  "finance_category.create",
+  "finance_category.update",
+  "finance_category.delete",
+]);
+export const isMoneyKind = (kind: string): boolean => MONEY_KINDS.has(kind);
+
+/** What a write stored about an operation so its effect can be rebuilt or taken back. */
+export interface Fx {
+  /** The local row a create made (kept so a full re-download can put it back while it waits). */
+  row?: Record<string, unknown>;
+  /** What a delete removed (a refused or skipped delete puts it back). */
+  prior?: Record<string, unknown>;
+  /** A deleted customer's payments. */
+  payments?: Record<string, unknown>[];
+  /** Shown as "voided by". */
+  userName?: string;
+}
+export const fxKey = (opId: string) => `fx:${opId}`;
+export const saveFx = (db: PosLocalDb, opId: string, fx: Fx) => db.meta.put({ key: fxKey(opId), value: fx });
+const loadFx = async (db: PosLocalDb, opId: string): Promise<Fx> => ((await db.meta.get(fxKey(opId)))?.value as Fx | undefined) ?? {};
+
+type Dict = Record<string, unknown>;
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type AnyTable = import("dexie").Table<any, string>;
+
+/** The table an operation of a finance kind works on. */
+function financeTable(db: PosLocalDb, kind: string, p: Dict): { table: AnyTable; id: string; touch: TouchTable } | null {
+  if (kind.startsWith("expense.")) return { table: db.expenses, id: String(p.expense_id), touch: "expenses" };
+  if (kind.startsWith("income.")) return { table: db.income, id: String(p.income_id), touch: "income" };
+  if (kind.startsWith("finance_category.")) {
+    const expense = p.type === "expense";
+    return { table: expense ? db.expenseCategories : db.incomeCategories, id: String(p.category_id), touch: expense ? "expenseCategories" : "incomeCategories" };
+  }
+  return null;
+}
+
+async function putIfMissing(table: AnyTable, row: Dict | undefined) {
+  if (row && !(await table.get(String(row.id)))) await table.put(row);
+}
+
+export async function applyMoneyOp(db: PosLocalDb, op: MoneyOp, only?: Touched): Promise<void> {
+  const p = (op.payload ?? {}) as Dict;
+  const fx = await loadFx(db, op.opId);
+  const when = op.occurredAt;
+
+  switch (op.kind) {
+    case "customer.create":
+      await putIfMissing(db.customers, fx.row);
+      return;
+    case "customer.update": {
+      const id = String(p.customer_id);
+      if (touchedIn(only, "customers", id) && (await db.customers.get(id))) await db.customers.update(id, { ...(p.changes as Dict), updated_at: when });
+      return;
+    }
+    case "customer.delete": {
+      const id = String(p.customer_id);
+      if (!touchedIn(only, "customers", id)) return;
+      await db.customerPayments.where("customer_id").equals(id).delete();
+      await db.customers.delete(id);
+      return;
+    }
+    case "customer.payment":
+    case "customer.writeoff": {
+      const customerId = String(p.customer_id);
+      await putIfMissing(db.customerPayments, fx.row);
+      await moveBalance(db, customerId, -roundMoney(Number(p.amount)), only);
+      return;
+    }
+    case "customer.payment.void": {
+      const payment = await db.customerPayments.get(String(p.payment_id));
+      if (!payment) return;
+      if (touchedIn(only, "customerPayments", payment.id)) {
+        await db.customerPayments.update(payment.id, { voided_at: when, void_reason: String(p.reason ?? ""), voided_by: fx.userName ?? null });
+      }
+      await moveBalance(db, payment.customer_id, roundMoney(payment.amount), only);
+      return;
+    }
+    case "customer.remind": {
+      const id = String(p.customer_id);
+      if (touchedIn(only, "customers", id) && (await db.customers.get(id))) await db.customers.update(id, { last_reminded_at: when });
+      return;
+    }
+  }
+
+  const f = financeTable(db, op.kind, p);
+  if (!f) return;
+  if (op.kind.endsWith(".create")) await putIfMissing(f.table, fx.row);
+  else if (op.kind.endsWith(".update")) {
+    if (touchedIn(only, f.touch, f.id) && (await f.table.get(f.id))) await f.table.update(f.id, { ...(p.changes as Dict), updated_at: when });
+  } else if (op.kind.endsWith(".delete")) {
+    if (touchedIn(only, f.touch, f.id)) await f.table.delete(f.id);
+  }
+}
+
+/** Puts back the fields an edit changed, unless something else has changed them since. */
+async function revertEdit(table: AnyTable, id: string, changes: Dict, base: Dict) {
+  const row = (await table.get(id)) as Dict | undefined;
+  if (!row) return;
+  const back: Dict = {};
+  for (const [field, mine] of Object.entries(changes)) if (row[field] === mine) back[field] = base[field] ?? null;
+  if (Object.keys(back).length) await table.update(id, back);
+}
+
+export async function undoMoneyOp(db: PosLocalDb, op: MoneyOp): Promise<void> {
+  const p = (op.payload ?? {}) as Dict;
+  const fx = await loadFx(db, op.opId);
+
+  switch (op.kind) {
+    case "customer.create":
+      await db.customers.delete(String(p.customer_id));
+      return;
+    case "customer.update":
+      await revertEdit(db.customers, String(p.customer_id), (p.changes ?? {}) as Dict, (p.base ?? {}) as Dict);
+      return;
+    case "customer.delete":
+      await putIfMissing(db.customers, fx.prior);
+      for (const pay of fx.payments ?? []) await putIfMissing(db.customerPayments, pay);
+      return;
+    case "customer.payment":
+    case "customer.writeoff": {
+      const payment = await db.customerPayments.get(String(p.payment_id));
+      await db.customerPayments.delete(String(p.payment_id));
+      if (payment) await moveBalance(db, payment.customer_id, roundMoney(payment.amount));
+      else await moveBalance(db, String(p.customer_id), roundMoney(Number(p.amount)));
+      return;
+    }
+    case "customer.payment.void": {
+      const payment = await db.customerPayments.get(String(p.payment_id));
+      if (!payment || !payment.voided_at) return;
+      await db.customerPayments.update(payment.id, { voided_at: null, void_reason: null, voided_by: null });
+      await moveBalance(db, payment.customer_id, -roundMoney(payment.amount));
+      return;
+    }
+    case "customer.remind":
+      return;
+  }
+
+  const f = financeTable(db, op.kind, p);
+  if (!f) return;
+  if (op.kind.endsWith(".create")) await f.table.delete(f.id);
+  else if (op.kind.endsWith(".update")) await revertEdit(f.table, f.id, (p.changes ?? {}) as Dict, (p.base ?? {}) as Dict);
+  else if (op.kind.endsWith(".delete")) await putIfMissing(f.table, fx.prior);
 }

@@ -1,7 +1,7 @@
 import type { Table } from "dexie";
 
 import { getDeviceId, getMeta, setMeta, type PosLocalDb } from "@/lib/offline/db";
-import { EVERYTHING, reapplyPending, undoRefused, type Touched } from "@/lib/offline/effects";
+import { EVERYTHING, TOUCH_TABLES, reapplyPending, undoRefused, undoReviewed, type Touched, type TouchedSet } from "@/lib/offline/effects";
 import { applyResultsDetailed, oldestPendingAt, pendingCount, pendingOps, pruneApplied } from "@/lib/offline/outbox";
 import { pruneSales } from "@/lib/offline/till-sales";
 import { TransportError, type SyncTransport, type TransportErrorKind } from "@/lib/offline/transport";
@@ -125,13 +125,14 @@ export class SyncEngine {
           device_now: this.now().toISOString(),
           ops: ops.map((o) => ({ op_id: o.opId, seq: o.seq, kind: o.kind, occurred_at: o.occurredAt, payload: o.payload, staff_id: o.staffId ?? null, attempts: o.attempts })),
         });
-        const { settled, rejected } = await applyResultsDetailed(this.db, res.results, () => this.now());
+        const { settled, rejected, reviewed } = await applyResultsDetailed(this.db, res.results, () => this.now());
         done += settled;
         if (rejected.length) {
           // The server refused them for good: take their effect off this till, and tell the cashier.
           await undoRefused(this.db, rejected);
           this.set({ refusedTotal: this.state.refusedTotal + rejected.length });
         }
+        if (reviewed.length) await undoReviewed(this.db, reviewed);
         this.set({ done, pending: await pendingCount(this.db) });
         // Anything answered "retry" must wait for the next round, and so must everything after it.
         if (settled < ops.length) break;
@@ -154,6 +155,13 @@ export class SyncEngine {
         await this.db.transaction("rw", this.db.tables, async () => {
           await this.db.products.clear();
           await this.db.customers.clear();
+          await this.db.customerPayments.clear();
+          await this.db.customerSales.clear();
+          await this.db.customerRepairs.clear();
+          await this.db.expenses.clear();
+          await this.db.expenseCategories.clear();
+          await this.db.income.clear();
+          await this.db.incomeCategories.clear();
           await this.db.staff.clear();
           await this.db.meta.delete("cursor");
           await this.applyTablesIn(first, EVERYTHING);
@@ -203,25 +211,33 @@ export class SyncEngine {
    */
   private async applyTablesIn(res: PullResponse, forceTouched?: Touched): Promise<void> {
     const tables = pullTables(this.db);
-    const products = new Set<string>();
-    const customers = new Set<string>();
-    let allProducts = false;
-    let allCustomers = false;
+    const seen = new Map<string, Set<string> | "all">();
     for (const [name, change] of Object.entries(res.tables)) {
       const table = tables[name];
       if (!table) continue;
       if (change.replace) await table.clear();
       if (change.rows.length) await table.bulkPut(change.rows);
       if (change.deleted.length) await table.bulkDelete(change.deleted);
-      if (name === "products") {
-        if (change.replace) allProducts = true;
-        for (const r of change.rows) products.add(String(r.id));
-      } else if (name === "customers") {
-        if (change.replace) allCustomers = true;
-        for (const r of change.rows) customers.add(String(r.id));
+      if ((TOUCH_TABLES as readonly string[]).includes(name)) {
+        if (change.replace) seen.set(name, "all");
+        else if (seen.get(name) !== "all") {
+          const ids = (seen.get(name) as Set<string> | undefined) ?? new Set<string>();
+          for (const r of change.rows) ids.add(String(r.id));
+          seen.set(name, ids);
+        }
       }
     }
-    await reapplyPending(this.db, forceTouched ?? { products: allProducts ? "all" : products, customers: allCustomers ? "all" : customers });
+    const touchedOf = (name: string): TouchedSet => seen.get(name) ?? new Set<string>();
+    const touched: Touched = {
+      products: touchedOf("products"),
+      customers: touchedOf("customers"),
+      customerPayments: touchedOf("customerPayments"),
+      expenses: touchedOf("expenses"),
+      income: touchedOf("income"),
+      expenseCategories: touchedOf("expenseCategories"),
+      incomeCategories: touchedOf("incomeCategories"),
+    };
+    await reapplyPending(this.db, forceTouched ?? touched);
   }
 }
 
