@@ -37,6 +37,7 @@ import sidebarEN from '@/locales/en/sidebar.json';
 import backupEN from '@/locales/en/backup.json';
 import statsEN from '@/locales/en/stats.json';
 import suppliersEN from '@/locales/en/suppliers.json';
+import zakatEN from '@/locales/en/zakat.json';
 
 // --- fr ---
 import authFR from '@/locales/fr/auth.json';
@@ -71,6 +72,7 @@ import sidebarFR from '@/locales/fr/sidebar.json';
 import backupFR from '@/locales/fr/backup.json';
 import statsFR from '@/locales/fr/stats.json';
 import suppliersFR from '@/locales/fr/suppliers.json';
+import zakatFR from '@/locales/fr/zakat.json';
 
 // --- ar ---
 import authAR from '@/locales/ar/auth.json';
@@ -105,6 +107,7 @@ import sidebarAR from '@/locales/ar/sidebar.json';
 import backupAR from '@/locales/ar/backup.json';
 import statsAR from '@/locales/ar/stats.json';
 import suppliersAR from '@/locales/ar/suppliers.json';
+import zakatAR from '@/locales/ar/zakat.json';
 
 const resources = {
   en: {
@@ -141,6 +144,7 @@ const resources = {
       ...backupEN,
       ...statsEN,
       ...suppliersEN,
+      ...zakatEN,
     },
   },
   fr: {
@@ -177,6 +181,7 @@ const resources = {
       ...backupFR,
       ...statsFR,
       ...suppliersFR,
+      ...zakatFR,
     },
   },
   ar: {
@@ -213,6 +218,7 @@ const resources = {
       ...backupAR,
       ...statsAR,
       ...suppliersAR,
+      ...zakatAR,
     },
   },
 };

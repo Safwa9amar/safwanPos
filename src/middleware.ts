@@ -57,6 +57,7 @@ const protectedRoutes: { path: string; roles: PosRole[] }[] = [
   { path: "/expenses", roles: ADMIN_REPAIR },
   { path: "/settings", roles: ADMIN_REPAIR },
   { path: "/income", roles: ADMIN_REPAIR },
+  { path: "/zakat", roles: ADMIN },
 ];
 
 const PUBLIC_PATHS = ["/login", "/signup", "/auth/handoff", "/auth/callback"];
