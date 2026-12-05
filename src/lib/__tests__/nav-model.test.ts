@@ -12,13 +12,15 @@ describe("navForRole", () => {
     expect(ids("owner")).toEqual(["sell", "online", "catalog", "customers", "repairs", "money", "store"]);
   });
   it("hides owner-only pages and empty areas from a cashier", () => {
-    expect(ids("cashier")).toEqual(["sell", "online", "catalog", "customers"]);
+    // Every role gets the Store area because Sync (/settings/sync) is open to all.
+    expect(ids("cashier")).toEqual(["sell", "online", "catalog", "customers", "store"]);
+    expect(hrefs("cashier", "store")).toEqual(["/settings/sync"]);
     expect(hrefs("cashier", "catalog")).not.toContain("/packs");
     expect(hrefs("cashier", "sell")).not.toContain("/reports/history");
   });
   it("gives repair staff repairs, money and the settings pages but not store settings", () => {
     expect(ids("repair")).toContain("repairs");
-    expect(hrefs("repair", "store")).toEqual(["/settings/invoice", "/settings"]);
+    expect(hrefs("repair", "store")).toEqual(["/settings/invoice", "/settings/sync", "/settings"]);
   });
   it("keeps account pages (stores, Blink Cash, earnings) for the owner only", () => {
     expect(hrefs("manager", "store")).not.toContain("/stores");

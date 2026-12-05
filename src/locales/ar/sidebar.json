@@ -79,5 +79,6 @@
     "shell.quick_create.groups.products": "المنتجات",
     "shell.quick_create.groups.buying": "المشتريات",
     "shell.quick_create.groups.money": "المال",
-    "shell.quick_create.groups.more": "المزيد"
+    "shell.quick_create.groups.more": "المزيد",
+    "sidebar.sync": "المزامنة"
 }

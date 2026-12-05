@@ -79,5 +79,6 @@
     "shell.quick_create.groups.products": "Products",
     "shell.quick_create.groups.buying": "Buying",
     "shell.quick_create.groups.money": "Money",
-    "shell.quick_create.groups.more": "More"
+    "shell.quick_create.groups.more": "More",
+    "sidebar.sync": "Sync"
 }
