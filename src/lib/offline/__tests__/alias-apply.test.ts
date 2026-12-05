@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { aliasMap, aliasPayload, planAliases } from "@/lib/offline/alias-apply";
+import { aliasMap, aliasPayload, aliasPlan, planAliases } from "@/lib/offline/alias-apply";
 
 describe("aliases", () => {
   const rows = [
@@ -29,5 +29,27 @@ describe("aliases", () => {
     expect(aliasPayload("stock.adjust", p, map)).toBe(p);
     const q = { name: "Dairy" };
     expect(aliasPayload("category.save", q, map)).toBe(q);
+  });
+});
+
+describe("aliasPlan", () => {
+  const maps = { product: new Map([["C", "S"]]), supplier: new Map([["X", "Y"]]) };
+  it("rewrites product and supplier ids in every part of a plan, and keeps the object when nothing matches", () => {
+    const plan = {
+      stock: [{ productId: "C", delta: 2 }],
+      patches: [{ table: "product_costs", id: "C", fields: { last_cost: 1 } }],
+      deletes: [{ table: "products", id: "C" }],
+      puts: [{ table: "stock_batches", row: { id: "b", product_id: "C" } }],
+      balances: [{ table: "suppliers", id: "X", delta: 5 }],
+    };
+    expect(aliasPlan(plan, maps)).toEqual({
+      stock: [{ productId: "S", delta: 2 }],
+      patches: [{ table: "product_costs", id: "S", fields: { last_cost: 1 } }],
+      deletes: [{ table: "products", id: "S" }],
+      puts: [{ table: "stock_batches", row: { id: "b", product_id: "S" } }],
+      balances: [{ table: "suppliers", id: "Y", delta: 5 }],
+    });
+    const other = { stock: [{ productId: "Z", delta: 1 }] };
+    expect(aliasPlan(other, maps)).toBe(other);
   });
 });

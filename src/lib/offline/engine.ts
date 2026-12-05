@@ -1,11 +1,11 @@
 import type { Table } from "dexie";
 
 import { sendBisecting } from "@/lib/offline/bisect-send";
-import { aliasMap, aliasPayload, planAliases } from "@/lib/offline/alias-apply";
+import { aliasMap, aliasPayload, aliasPlan, aliasSaleChanges, aliasSalePayload, planAliases } from "@/lib/offline/alias-apply";
 import { customerAliases, mergeCustomers } from "@/lib/offline/customer-merge";
 import { COSTS_CURSOR_KEY, COST_TABLES, ZERO_ID, clearCosts, dropProductData } from "@/lib/offline/costs";
 import { NEEDS_RESYNC, getDeviceId, getMeta, setMeta, type PosLocalDb } from "@/lib/offline/db";
-import { EVERYTHING, TOUCH_TABLES, reapplyPending, undoRefused, undoReviewed, type Touched, type TouchedSet } from "@/lib/offline/effects";
+import { EVERYTHING, fxKey, type Fx, TOUCH_TABLES, reapplyPending, undoRefused, undoReviewed, type Touched, type TouchedSet } from "@/lib/offline/effects";
 import { capNeeds } from "@/lib/offline/op-links";
 import { aliasSupplierPayload } from "@/lib/offline/supplier-op-links";
 import { clampClockSeen, nextClockSeen } from "@/lib/offline/offline-state";
@@ -389,8 +389,19 @@ export class SyncEngine {
     }
     const maps = { product: aliasMap(products, "product"), supplier: aliasMap(suppliers, "supplier") };
     for (const op of await this.db.outbox.where("status").equals("pending").toArray()) {
-      const next = aliasSupplierPayload(op.kind, aliasPayload(op.kind, op.payload, maps.product), maps);
-      if (next !== op.payload) await this.db.outbox.update(op.opId, { payload: next });
+      const payload = aliasSalePayload(op.kind, aliasSupplierPayload(op.kind, aliasPayload(op.kind, op.payload, maps.product), maps), maps.product);
+      const undo = aliasPlan(op.undo, maps);
+      if (payload !== op.payload || undo !== op.undo) await this.db.outbox.update(op.opId, { payload, undo });
+      // The saved effect (rebuilt after every pull) and the till's own sale row name the same ids.
+      const fx = (await this.db.meta.get(fxKey(op.opId)))?.value as Fx | undefined;
+      const effect = fx ? aliasPlan(fx.effect, maps) : undefined;
+      if (fx && effect !== fx.effect) await this.db.meta.put({ key: fxKey(op.opId), value: { ...fx, effect } });
+      if (op.kind === "sale.create" || op.kind === "sale.cancel") {
+        const saleId = op.kind === "sale.create" ? op.opId : (op.payload as { sale_id?: string } | null)?.sale_id;
+        const sale = saleId ? await this.db.sales.get(saleId) : undefined;
+        const fixed = sale ? aliasSaleChanges(sale, maps.product) : undefined;
+        if (sale && fixed !== sale) await this.db.sales.put(fixed!);
+      }
     }
   }
 

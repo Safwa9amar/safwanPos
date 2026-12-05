@@ -4,8 +4,10 @@ import { beforeEach, describe, expect, it } from "vitest";
 
 import { adjustStockLocal, createProductLocal, updateProductLocal, type ProductForm } from "@/lib/offline/catalog-ops";
 import { clearCosts } from "@/lib/offline/costs";
-import { PosLocalDb, getMeta } from "@/lib/offline/db";
+import { PosLocalDb, getMeta, setMeta } from "@/lib/offline/db";
 import { SyncEngine } from "@/lib/offline/engine";
+import { recordSale } from "@/lib/offline/record-sale";
+import { undoRefused } from "@/lib/offline/effects";
 import { pendingOps } from "@/lib/offline/outbox";
 import type { SyncTransport } from "@/lib/offline/transport";
 import type { PullResponse, PushBody, WireResult } from "@/lib/offline/types";
@@ -164,5 +166,29 @@ describe("engine, stage 3A", () => {
     await clearCosts(db);
     expect(JSON.stringify((await db.outbox.get(op.opId))?.undo)).not.toContain("product_costs\",\"row");
     expect(a.id).toBeTruthy();
+  });
+
+  it("a product made and sold offline, then merged by barcode: the pending sale still applies to the survivor, and its undo works", async () => {
+    await setMeta(db, "device", { id: "d", code: 2, name: "Till 2", retired: false });
+    const made = (await createProductLocal(db, form({ stock: 10, price: 100 }), who)) as { id: string };
+    const sold = await recordSale(db, { items: [{ productId: made.id, name: "Rice", price: 100, quantity: 2, stock: 10, unit: "EACH" }], paymentType: "CASH", customer: null, amountPaid: 200, cashier: { id: null, name: "A" } });
+    const f = fake({
+      push: async () => ({ server_now: "n", results: [] }),
+      pull: async () => ({
+        ...empty(),
+        tables: {
+          id_aliases: { rows: [{ id: made.id, server_id: "S", entity: "product" }], deleted: [], next: null, replace: false },
+          products: { rows: [{ ...milk, id: "S", title: "Rice", stock: 10 }], deleted: [], next: null, replace: false },
+        },
+      }),
+    });
+    await new SyncEngine(db, f.t).syncOnce();
+    expect(await db.products.get(made.id)).toBeUndefined();
+    expect((await db.sales.get(sold.sale.id))?.stockChanges).toEqual([{ productId: "S", delta: -2 }]);
+    expect((await db.products.get("S"))?.stock).toBe(8);
+    const op = (await pendingOps(db)).find((o) => o.kind === "sale.create")!;
+    expect(JSON.stringify(op.payload)).not.toContain(made.id);
+    await undoRefused(db, [{ ...op, status: "rejected", code: "x", error: "x" }]);
+    expect((await db.products.get("S"))?.stock).toBe(10);
   });
 });
