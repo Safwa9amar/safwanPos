@@ -7,7 +7,9 @@ import { Loader2 } from "lucide-react";
 
 import { setBatchCost } from "@/app/inventory/stock-actions";
 import { OnlineOnly } from "@/components/offline/online-only";
+import { useAuth } from "@/context/auth-context";
 import { useSync } from "@/context/sync-context";
+import { canHoldCosts } from "@/lib/offline/costs";
 import { loadProductStock } from "@/lib/offline/inventory-data";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -45,13 +47,15 @@ export function ProductStockTab({ productId, version, onAdjust }: Props) {
   const { toast } = useToast();
   const { formatCurrency } = useCurrency();
   const { db } = useSync();
+  const { user } = useAuth();
+  const showCost = canHoldCosts(user?.posRole);
   const [reason, setReason] = useState(ALL);
   const [costBatch, setCostBatch] = useState<StockBatch | null>(null);
   const [costValue, setCostValue] = useState("");
   const [savingCost, setSavingCost] = useState(false);
 
   // Live: a change made here (or a sync) shows at once. `version` is bumped after an adjustment.
-  const data = useLiveQuery(async () => (db ? await loadProductStock(db, productId, reason === ALL ? undefined : reason) : undefined), [db, productId, reason, version]);
+  const data = useLiveQuery(async () => (db ? await loadProductStock(db, productId, reason === ALL ? undefined : reason, showCost) : undefined), [db, productId, reason, version, showCost]);
 
   const day = (iso: string) => format(new Date(iso), "PP");
   const dateTime = (iso: string) => format(new Date(iso), "PP p");

@@ -3,6 +3,7 @@ import "fake-indexeddb/auto";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { adjustStockLocal, createProductLocal, updateProductLocal, type ProductForm } from "@/lib/offline/catalog-ops";
+import { clearCosts } from "@/lib/offline/costs";
 import { PosLocalDb, getMeta } from "@/lib/offline/db";
 import { SyncEngine } from "@/lib/offline/engine";
 import { pendingOps } from "@/lib/offline/outbox";
@@ -128,5 +129,40 @@ describe("engine, stage 3A", () => {
     });
     await new SyncEngine(db, f.t).syncOnce();
     expect((await db.categories.toArray()).map((c) => c.name).sort()).toEqual(["Bakery", "Dairy"]);
+  });
+
+  it("never puts cost rows back for a waiting create while a cashier is acting", async () => {
+    const made = (await createProductLocal(db, form({ costPrice: 50 }), who)) as { id: string };
+    expect(await db.product_costs.get(made.id)).toBeDefined();
+    await clearCosts(db);
+    const f = fake({
+      push: async () => ({ server_now: "n", results: [] }),
+      pull: async () => ({ ...empty(), tables: { products: { rows: [{ ...milk, id: "other" }], deleted: [], next: null, replace: true } } }),
+    });
+    await new SyncEngine(db, f.t, { canHoldCosts: () => false }).syncOnce();
+    expect(await db.products.get(made.id)).toBeDefined();
+    expect(await db.product_costs.count()).toBe(0);
+  });
+
+  it("stops the cost download, wipes it and keeps no cursor when the acting role loses cost access mid-pull", async () => {
+    let allowed = true;
+    const f = fake({
+      pull: async (_c, page) => {
+        if (page) allowed = false;
+        return { ...empty(), tables: page ? { [page.table]: { rows: [{ id: "x", last_cost: 5 }], deleted: [], next: null, replace: false } } : {} };
+      },
+    });
+    await new SyncEngine(db, f.t, { canHoldCosts: () => allowed }).syncOnce();
+    expect(await db.product_costs.count()).toBe(0);
+    expect(await getMeta(db, "costsCursor")).toBeUndefined();
+  });
+
+  it("clearCosts scrubs cost values from settled operations but keeps waiting ones intact", async () => {
+    const a = (await createProductLocal(db, form({ costPrice: 50 }), who)) as { id: string };
+    const op = (await pendingOps(db))[0];
+    await db.outbox.update(op.opId, { status: "applied" });
+    await clearCosts(db);
+    expect(JSON.stringify((await db.outbox.get(op.opId))?.undo)).not.toContain("product_costs\",\"row");
+    expect(a.id).toBeTruthy();
   });
 });

@@ -3,7 +3,7 @@ import type { Table } from "dexie";
 import { sendBisecting } from "@/lib/offline/bisect-send";
 import { aliasMap, aliasPayload, planAliases } from "@/lib/offline/alias-apply";
 import { customerAliases, mergeCustomers } from "@/lib/offline/customer-merge";
-import { COSTS_CURSOR_KEY, COST_TABLES, ZERO_ID, dropProductData } from "@/lib/offline/costs";
+import { COSTS_CURSOR_KEY, COST_TABLES, ZERO_ID, clearCosts, dropProductData } from "@/lib/offline/costs";
 import { NEEDS_RESYNC, getDeviceId, getMeta, setMeta, type PosLocalDb } from "@/lib/offline/db";
 import { EVERYTHING, TOUCH_TABLES, reapplyPending, undoRefused, undoReviewed, type Touched, type TouchedSet } from "@/lib/offline/effects";
 import { capNeeds } from "@/lib/offline/op-links";
@@ -325,7 +325,9 @@ export class SyncEngine {
       purchase_orders: touchedOf("purchase_orders"),
       direct_purchases: touchedOf("direct_purchases"),
     };
-    await reapplyPending(this.db, forceTouched ?? touched);
+    // Whoever acts without cost access must not get cost rows back from a waiting operation's effect.
+    const costs = this.opts.canHoldCosts ? this.opts.canHoldCosts() : true;
+    await reapplyPending(this.db, { ...(forceTouched ?? touched), costs });
   }
 
   /**
@@ -395,6 +397,11 @@ export class SyncEngine {
       let after: string | null = ZERO_ID;
       while (after) {
         const res = await this.transport.pull(since, { table: name, after });
+        // The acting role may have changed to one without cost access while the page was downloading: stop, wipe, no cursor.
+        if (!this.opts.canHoldCosts?.()) {
+          await clearCosts(this.db);
+          return;
+        }
         next ??= res.cursor;
         await this.applyTables(res);
         after = res.tables[name]?.next ?? null;

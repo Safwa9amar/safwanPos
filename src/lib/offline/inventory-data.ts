@@ -69,6 +69,8 @@ export interface ProductStockInput {
   waiting: PendingOpLike[];
   /** Filter of the history by reason. */
   reason?: string;
+  /** false = the acting role cannot see costs: no averages, values, batch prices or movement costs (default true). */
+  showCost?: boolean;
 }
 
 /**
@@ -77,7 +79,10 @@ export interface ProductStockInput {
  * already includes them, so their before/after are worked back from it.
  */
 export function buildProductStock(i: ProductStockInput): ProductStock {
-  const { product, cost, reason } = i;
+  const { product, reason } = i;
+  const showCost = i.showCost !== false;
+  const cost = showCost ? i.cost : undefined;
+  const noCost = <T extends object>(o: T, patch: Partial<T>): T => (showCost ? o : { ...o, ...patch });
   const open = i.batches
     .filter((b) => b.remaining_qty > 0)
     .sort((a, b) => (a.expiry_date ?? "9999").localeCompare(b.expiry_date ?? "9999") || a.received_at.localeCompare(b.received_at));
@@ -108,20 +113,20 @@ export function buildProductStock(i: ProductStockInput): ProductStock {
     last_cost: cost?.last_cost ?? null,
     value_at_cost: cost?.value_at_cost ?? 0,
     unknown_qty: cost?.unknown_qty ?? 0,
-    batches: [...open, ...empty] as StockBatch[],
-    movements: [...shownWaiting, ...sent] as StockMovement[],
+    batches: [...open, ...empty].map((b) => noCost(b, { unit_cost: null })) as StockBatch[],
+    movements: [...shownWaiting, ...sent].map((m) => noCost(m, { cost_total: 0, uncosted_qty: 0, unknown_cost_qty: 0 })) as StockMovement[],
   };
 }
 
 /** `GET /pos/catalog/products/{id}/stock`, answered from this PC (owner / manager). Waiting operations are listed too. */
-export async function loadProductStock(db: PosLocalDb, productId: string, reason?: string): Promise<ProductStock | null> {
+export async function loadProductStock(db: PosLocalDb, productId: string, reason?: string, showCost = true): Promise<ProductStock | null> {
   const product = await db.products.get(productId);
   if (!product) return null;
   const [cost, batches, movements, waiting] = await Promise.all([
-    db.product_costs.get(productId),
+    showCost ? db.product_costs.get(productId) : Promise.resolve(undefined),
     db.stock_batches.where("product_id").equals(productId).toArray(),
     db.stock_movements.where("product_id").equals(productId).toArray(),
     db.outbox.where("status").equals("pending").sortBy("seq"),
   ]);
-  return buildProductStock({ product, cost, batches, movements, waiting, reason });
+  return buildProductStock({ product, cost, batches, movements, waiting, reason, showCost });
 }

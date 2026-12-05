@@ -100,4 +100,17 @@ describe("loadProductStock", () => {
     expect(await loadProductStock(db, "nope")).toBeNull();
     db.close();
   });
+
+  it("leaves out every cost figure when the role cannot see costs", async () => {
+    const db = new PosLocalDb("load-stock-nocost");
+    await db.products.put({ ...milk, id: "p1", stock: 5 });
+    await db.product_costs.put({ id: "p1", last_cost: 80, avg_cost: 75, value_at_cost: 375, unknown_qty: 0, next_expiry: null, updated_at: "u" });
+    await db.stock_batches.put({ id: "b1", product_id: "p1", remaining_qty: 2, unit_cost: 70, received_at: "2026-12-01", expiry_date: null, updated_at: "u" } as never);
+    await db.stock_movements.put({ id: "m1", product_id: "p1", created_at: "2026-12-01", reason: "sale", cost_total: 9, uncosted_qty: 1, unknown_cost_qty: 1 } as never);
+    const s = (await loadProductStock(db, "p1", undefined, false))!;
+    expect([s.avg_cost, s.last_cost, s.value_at_cost, s.batches[0].unit_cost, s.movements[0].cost_total]).toEqual([null, null, 0, null, 0]);
+    const full = (await loadProductStock(db, "p1"))!;
+    expect([full.avg_cost, full.batches[0].unit_cost]).toEqual([75, 70]);
+    db.close();
+  });
 });

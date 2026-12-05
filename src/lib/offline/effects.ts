@@ -1,4 +1,5 @@
 import { NEEDS_RESYNC, type PosLocalDb } from "@/lib/offline/db";
+import { COST_TABLES } from "@/lib/offline/costs";
 import { applyPlan, type TableState } from "@/lib/offline/op-undo";
 import { fieldKind, sameValue } from "@/lib/offline/same-value";
 import type { LocalSale, OutboxOp, UndoPlan } from "@/lib/offline/types";
@@ -30,6 +31,8 @@ export interface Touched {
   supplier_credits?: TouchedSet;
   purchase_orders?: TouchedSet;
   direct_purchases?: TouchedSet;
+  /** false = the acting role cannot hold costs: the cost tables are never (re-)written (default true). */
+  costs?: boolean;
 }
 export const EVERYTHING: Touched = {
   products: "all",
@@ -408,19 +411,22 @@ async function runPlan(db: PosLocalDb, plan: UndoPlan, only?: Touched): Promise<
     const t = touchTableOf(table);
     return t !== null && touchedIn(only, t, id);
   };
+  // A cashier / repair member must never get buy prices back on this PC (`clearCosts` took them off): skip cost tables.
+  const costBlocked = (table: string) => only?.costs === false && (COST_TABLES as readonly string[]).includes(table);
   const before = await loadPlanState(db, plan);
   const filtered: UndoPlan = {
     deletes: (plan.deletes ?? []).filter((d) => keep(d.table, d.id)),
     // After a pull a row is put back when it is missing, or when the pull just overwrote it with the server's older copy.
     puts: (plan.puts ?? []).filter((p) => {
+      if (costBlocked(p.table)) return false;
       if (!only) return true;
       const id = String(p.row.id);
       if (!before[p.table]?.[id]) return true;
       return keep(p.table, id) && touchTableOf(p.table) !== null && !["products", "product_costs", "categories"].includes(p.table);
     }),
-    patches: (plan.patches ?? []).filter((p) => keep(p.table, p.id)),
+    patches: (plan.patches ?? []).filter((p) => !costBlocked(p.table) && keep(p.table, p.id)),
     stock: (plan.stock ?? []).filter((s) => keep("products", s.productId)),
-    balances: (plan.balances ?? []).filter((b) => keep(b.table, b.id)),
+    balances: (plan.balances ?? []).filter((b) => !costBlocked(b.table) && keep(b.table, b.id)),
   };
   const { state } = applyPlan(before, filtered);
   for (const [t, rows] of Object.entries(state)) {
