@@ -1,6 +1,10 @@
+import "fake-indexeddb/auto";
+
+import { adjustStockLocal } from "@/lib/offline/catalog-ops";
+import { PosLocalDb } from "@/lib/offline/db";
 import { describe, expect, it } from "vitest";
 
-import { buildProductStock, inventoryCategories, localToInventoryProduct } from "@/lib/offline/inventory-data";
+import { buildProductStock, inventoryCategories, loadProductStock, localToInventoryProduct } from "@/lib/offline/inventory-data";
 import type { LocalBatch, LocalMovement, LocalProductCost, LocalProductFull } from "@/lib/offline/stock-types";
 
 const milk: LocalProductFull = {
@@ -83,10 +87,6 @@ describe("buildProductStock", () => {
 
 describe("loadProductStock", () => {
   it("lists open batches first and shows a waiting adjustment flagged", async () => {
-    await import("fake-indexeddb/auto");
-    const { PosLocalDb } = await import("@/lib/offline/db");
-    const { loadProductStock } = await import("@/lib/offline/inventory-data");
-    const { adjustStockLocal } = await import("@/lib/offline/catalog-ops");
     const db = new PosLocalDb("load-stock");
     await db.products.put({ ...milk, id: "p1", stock: 5 });
     await db.stock_batches.bulkPut([
