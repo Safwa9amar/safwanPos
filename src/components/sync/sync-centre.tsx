@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { useLiveQuery } from "dexie-react-hooks";
-import { Download, Pencil, RefreshCw } from "lucide-react";
+import { Download, FileDown, Pencil, RefreshCw } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 import { getTills, renameTill, type TillRow } from "@/app/settings/sync/actions";
@@ -17,6 +17,11 @@ import { useSync } from "@/context/sync-context";
 import { useToast } from "@/hooks/use-toast";
 import { getMeta } from "@/lib/offline/db";
 import type { OutboxOp, SyncDevice } from "@/lib/offline/types";
+import { RescueUploadPanel } from "@/components/sync/rescue-upload-panel";
+import { SoldTodayCard } from "@/components/sync/sold-today-card";
+import { useCurrency } from "@/hooks/use-currency";
+import { useRescue } from "@/hooks/use-rescue";
+import { soldToday } from "@/lib/offline/local-today";
 
 const STATE_TONE: Record<OutboxOp["status"], string> = {
   pending: "text-amber-700",
@@ -33,6 +38,15 @@ export function SyncCentre() {
   const { toast } = useToast();
   const debug = useSearchParams().get("debug") === "1";
   const canManage = user?.posRole === "owner" || user?.posRole === "manager";
+
+  const { formatCurrency } = useCurrency();
+  const rescue = useRescue();
+  // What this PC sold today, from its own sales (works offline); sales Blink refused are left out.
+  const today = useLiveQuery(async () => {
+    if (!db) return null;
+    const refusedIds = new Set((await db.outbox.where("status").equals("rejected").primaryKeys()) as string[]);
+    return soldToday(await db.sales.orderBy("saleDate").reverse().limit(500).toArray(), new Date(), { refusedIds });
+  }, [db]);
 
   const ops = useLiveQuery(async () => (db ? db.outbox.orderBy("seq").reverse().limit(100).toArray() : []), [db]) ?? [];
   const device = useLiveQuery(async () => (db ? ((await getMeta<SyncDevice>(db, "device")) ?? null) : null), [db, state.lastSyncAt]) ?? null;
@@ -97,6 +111,10 @@ export function SyncCentre() {
                 {t("sync.centre.install")}
               </Button>
             )}
+            <Button variant="outline" onClick={() => void rescue.download()} disabled={rescue.rescuing || state.pending === 0} title={t("offline.rescue.download_hint")}>
+              <FileDown className="h-4 w-4" aria-hidden />
+              {t("offline.rescue.download")}
+            </Button>
             {debug && (
               <Button variant="outline" onClick={() => void enqueue({ kind: "sync.ping", payload: { at: Date.now() } })}>
                 {t("sync.centre.test_record")}
@@ -105,6 +123,10 @@ export function SyncCentre() {
           </div>
         </CardContent>
       </Card>
+
+      {today && <SoldTodayCard totals={today} formatMoney={formatCurrency} />}
+
+      {canManage && <RescueUploadPanel onPickFile={(f) => void rescue.upload(f)} progress={rescue.progress} errorReason={rescue.errorReason} totals={rescue.totals} />}
 
       {canManage && tills.length > 0 && (
         <Card>

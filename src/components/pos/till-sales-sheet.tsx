@@ -15,6 +15,7 @@ import { useCurrency } from "@/hooks/use-currency";
 import { usePrintReceipt } from "@/hooks/use-print-receipt";
 import { useToast } from "@/hooks/use-toast";
 import { cancelSaleLocal, type CancelReason } from "@/lib/offline/cancel-sale";
+import { isOfflineBlocked } from "@/lib/offline/offline-blocked";
 import { markRefusedSeen, recentTillSales, type SaleSyncState, type TillSaleRow } from "@/lib/offline/till-sales";
 import type { ReceiptSale } from "@/lib/print/templates/receipt";
 
@@ -61,7 +62,7 @@ export function TillSalesSheet() {
       setCancelling(null);
       setNote("");
     } catch (e) {
-      toast({ variant: "destructive", title: t("pos.tillSales.cancelFailed"), description: e instanceof Error ? e.message : "" });
+      toast({ variant: "destructive", title: t("pos.tillSales.cancelFailed"), description: isOfflineBlocked(e) ? t("offline.blocked.error") : e instanceof Error ? e.message : "" });
     }
   };
 
