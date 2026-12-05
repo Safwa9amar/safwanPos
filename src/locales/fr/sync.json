@@ -183,5 +183,7 @@
     "sync.review.pfield.production_date": "date de production",
     "sync.review.pfield.expiry_date": "date de péremption",
     "sync.review.pfield.is_available": "disponible en ligne",
-    "sync.review.pfield.image": "photo"
+    "sync.review.pfield.image": "photo",
+    "sync.review.reason.handler_failed": "il n'a pas pu être traité côté Blink",
+    "sync.review.reason.unknown_kind": "ce type d'opération n'est pas encore pris en charge par Blink"
 }

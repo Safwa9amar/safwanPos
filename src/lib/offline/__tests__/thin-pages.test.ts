@@ -21,6 +21,15 @@ describe("shellKeyOf", () => {
   });
 });
 
+describe("shellKeyOf — static siblings of an item page", () => {
+  it("never treats a known static page as an item", () => {
+    for (const p of ["/customers/new", "/customers/import", "/suppliers/new-purchase-order", "/customers/new-purchase-order"]) expect(shellKeyOf(p)).toBeNull();
+  });
+  it("still answers an id that merely looks similar", () => {
+    expect(shellKeyOf("/customers/new-customer-id")).toBe("/customers/[id]");
+  });
+});
+
 describe("shellCacheable", () => {
   it("caches the documents of thin pages and never a navigation payload", () => {
     expect(shellCacheable("/customers", "")).toBe(true);

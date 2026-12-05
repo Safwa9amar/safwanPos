@@ -83,11 +83,12 @@ export async function applyResultsDetailed(
   db: PosLocalDb,
   results: WireResult[],
   now: () => Date = () => new Date()
-): Promise<{ settled: number; rejected: OutboxOp[]; reviewed: OutboxOp[] }> {
+): Promise<{ settled: number; rejected: OutboxOp[]; reviewed: OutboxOp[]; applied: OutboxOp[] }> {
   return db.transaction("rw", db.outbox, async () => {
     let settled = 0;
     const rejected: OutboxOp[] = [];
     const reviewed: OutboxOp[] = [];
+    const applied: OutboxOp[] = [];
     for (const r of results) {
       const op = await db.outbox.get(r.op_id);
       if (!op || op.status !== "pending") continue;
@@ -99,9 +100,12 @@ export async function applyResultsDetailed(
       await db.outbox.update(r.op_id, patch);
       if (r.status === "rejected") rejected.push({ ...op, ...patch });
       else if (r.status === "review") reviewed.push({ ...op, ...patch });
+      // A write-off with nothing to forgive may come back applied (an info item): its local row must still go.
+      else if (op.kind === "customer.writeoff" && r.result && (r.result as { payment_id?: unknown }).payment_id == null) reviewed.push({ ...op, ...patch });
+      if (r.status === "applied") applied.push({ ...op, ...patch });
       settled++;
     }
-    return { settled, rejected, reviewed };
+    return { settled, rejected, reviewed, applied };
   });
 }
 

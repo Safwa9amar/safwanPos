@@ -2,7 +2,7 @@ import "fake-indexeddb/auto";
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { PosLocalDb, getMeta } from "@/lib/offline/db";
+import { NEEDS_RESYNC, PosLocalDb, getMeta } from "@/lib/offline/db";
 import { SyncEngine, nextDelay, startSyncLoop, type SyncLoopEnv } from "@/lib/offline/engine";
 import { enqueue, pendingCount } from "@/lib/offline/outbox";
 import { recordSale } from "@/lib/offline/record-sale";
@@ -368,6 +368,36 @@ describe("sync engine: contract with the server", () => {
     expect(await getMeta(db, "cursor")).toBe("fresh");
   });
 
+  it("needsResync: downloads everything first, then replaces the copy, keeps the cursor readable until then, and clears the flag", async () => {
+    await setMeta(db, "cursor", "old");
+    await setMeta(db, NEEDS_RESYNC, true);
+    await db.products.put({ ...product(1), id: "gone" });
+    const t = transport();
+    t.pull = async (cursor) => {
+      t.cursors.push(cursor);
+      return pullWith({ products: rows([product(5)]) }, { cursor: "fresh" });
+    };
+    await new SyncEngine(db, t).syncOnce();
+    expect(t.cursors).toEqual([null]);
+    expect(await db.products.toArray()).toEqual([product(5)]);
+    expect(await getMeta(db, "cursor")).toBe("fresh");
+    expect(await getMeta(db, NEEDS_RESYNC)).toBeUndefined();
+  });
+
+  it("needsResync: a failed download leaves the old copy, the cursor and the flag alone", async () => {
+    await setMeta(db, "cursor", "old");
+    await setMeta(db, NEEDS_RESYNC, true);
+    await db.products.put({ ...product(1), id: "keep" });
+    const t = transport();
+    t.pull = async () => {
+      throw new TransportError("offline", 0, "down");
+    };
+    await new SyncEngine(db, t).syncOnce();
+    expect((await db.products.toArray()).map((p) => p.id)).toEqual(["keep"]);
+    expect(await getMeta(db, "cursor")).toBe("old");
+    expect(await getMeta(db, NEEDS_RESYNC)).toBe(true);
+  });
+
   it("resync: re-applies what is waiting, and a second resync in the same round is a problem, not a loop", async () => {
     await seedSale();
     const ok = transport({ push: async () => ({ server_now: "x", results: [] }) });
@@ -387,5 +417,25 @@ describe("sync engine: contract with the server", () => {
     const t = transport();
     await new SyncEngine(db, t).syncOnce();
     expect(await db.sales.get(old)).toBeUndefined();
+  });
+});
+
+describe("a customer the server merged", () => {
+  it("re-points the payment and the waiting operations at the survivor when customer.create answers another id", async () => {
+    const { upsertCustomer, addPayment } = await import("@/lib/offline/customer-writes");
+    const ctx = { db, staffId: null, userName: "h", role: "owner", t: (k: string) => k, now: () => new Date("2026-12-06T10:00:00.000Z") };
+    await upsertCustomer(ctx, { name: "Amine" });
+    const mine = (await db.customers.toArray())[0];
+    await addPayment(ctx, { customerId: mine.id, amount: "20" });
+    await db.customers.put({ id: "real", name: "Amine", phone: null, balance: 50, credit_limit: null, updated_at: "x" });
+    const t = transport({
+      push: async (b) => ({ server_now: "x", results: b.ops.filter((o) => o.kind === "customer.create").map((o): WireResult => ({ op_id: o.op_id, status: "applied", duplicate: false, result: { customer_id: "real", client_id: mine.id } })) }),
+    });
+    await new SyncEngine(db, t).syncOnce();
+    expect(await db.customers.get(mine.id)).toBeUndefined();
+    expect((await db.customerPayments.toArray())[0].customer_id).toBe("real");
+    const pay = (await db.outbox.toArray()).find((o) => o.kind === "customer.payment")!;
+    expect(pay.payload).toMatchObject({ customer_id: "real" });
+    expect((await db.customers.get("real"))?.balance).toBe(30);
   });
 });

@@ -1,8 +1,9 @@
 import type { Table } from "dexie";
 
 import { aliasMap, aliasPayload, planAliases } from "@/lib/offline/alias-apply";
+import { customerAliases, mergeCustomers } from "@/lib/offline/customer-merge";
 import { COSTS_CURSOR_KEY, COST_TABLES, ZERO_ID, dropProductData } from "@/lib/offline/costs";
-import { getDeviceId, getMeta, setMeta, type PosLocalDb } from "@/lib/offline/db";
+import { NEEDS_RESYNC, getDeviceId, getMeta, setMeta, type PosLocalDb } from "@/lib/offline/db";
 import { EVERYTHING, TOUCH_TABLES, reapplyPending, undoRefused, undoReviewed, type Touched, type TouchedSet } from "@/lib/offline/effects";
 import { nextClockSeen } from "@/lib/offline/offline-state";
 import { applyResultsDetailed, oldestPendingAt, pendingCount, pendingOps, pruneApplied } from "@/lib/offline/outbox";
@@ -139,7 +140,7 @@ export class SyncEngine {
           device_now: this.now().toISOString(),
           ops: ops.map((o) => ({ op_id: o.opId, seq: o.seq, kind: o.kind, occurred_at: o.occurredAt, payload: o.payload, staff_id: o.staffId ?? null, attempts: o.attempts, needs: o.needs ?? [] })),
         });
-        const { settled, rejected, reviewed } = await applyResultsDetailed(this.db, res.results, () => this.now());
+        const { settled, rejected, reviewed, applied } = await applyResultsDetailed(this.db, res.results, () => this.now());
         done += settled;
         if (rejected.length) {
           // The server refused them for good: take their effect off this till, and tell the cashier.
@@ -147,6 +148,7 @@ export class SyncEngine {
           this.set({ refusedTotal: this.state.refusedTotal + rejected.length });
         }
         if (reviewed.length) await undoReviewed(this.db, reviewed);
+        await this.followCustomerMerges(applied);
         this.set({ done, pending: await pendingCount(this.db) });
         // Anything answered "retry" must wait for the next round, and so must everything after it.
         if (settled < ops.length) break;
@@ -158,8 +160,12 @@ export class SyncEngine {
 
       this.set({ phase: "pulling" });
       let cursor = (await getMeta<string>(this.db, "cursor")) ?? null;
-      let first = await this.transport.pull(cursor);
-      if (first.resync) {
+      // `needsResync` (set by a database upgrade or a clash the server settled on its own) = the same as the server
+      // asking for a resync, except the stored copy stayed readable until now.
+      const forced = !!(await getMeta<boolean>(this.db, NEEDS_RESYNC));
+      const asked = forced ? null : await this.transport.pull(cursor);
+      let first: PullResponse;
+      if (!asked || asked.resync) {
         // The server asks for everything again (our cursor is too old or unknown). Fetch from scratch FIRST,
         // so a failed download leaves the old copy in place; then swap the delta tables in one transaction.
         cursor = null;
@@ -183,9 +189,11 @@ export class SyncEngine {
           await this.db.stock_movements.clear();
           await this.db.meta.delete("cursor");
           await this.db.meta.delete(COSTS_CURSOR_KEY);
+          await this.db.meta.delete(NEEDS_RESYNC);
           await this.applyTablesIn(first, EVERYTHING);
         });
       } else {
+        first = asked;
         await this.applyTables(first);
       }
       // Big tables come in pages; the cursor is saved only when every page is in, so a pull
@@ -243,10 +251,13 @@ export class SyncEngine {
   private async applyTablesIn(res: PullResponse, forceTouched?: Touched): Promise<void> {
     const tables = pullTables(this.db);
     const seen = new Map<string, Set<string> | "all">();
+    const mergedCustomers: string[] = [];
     for (const [name, change] of Object.entries(res.tables)) {
       if (name === "id_aliases") {
         // A product made here was merged into an existing one: keep one row, under the real id.
         await this.applyAliases(change.rows as unknown as AliasRow[]);
+        // Same for a customer: what pointed at the till's id moves to the survivor, whose row is then "touched" (re-applied once, below).
+        mergedCustomers.push(...(await mergeCustomers(this.db, customerAliases(change.rows as unknown as AliasRow[]))));
         continue;
       }
       const table = tables[name];
@@ -266,6 +277,7 @@ export class SyncEngine {
         }
       }
     }
+    if (mergedCustomers.length && seen.get("customers") !== "all") seen.set("customers", new Set([...((seen.get("customers") as Set<string> | undefined) ?? []), ...mergedCustomers]));
     const touchedOf = (name: string): TouchedSet => seen.get(name) ?? new Set<string>();
     const touched: Touched = {
       products: touchedOf("products"),
@@ -279,6 +291,23 @@ export class SyncEngine {
       product_costs: touchedOf("product_costs"),
     };
     await reapplyPending(this.db, forceTouched ?? touched);
+  }
+
+  /**
+   * A customer made here that the server merged into an existing one answers `customer.create` with the survivor's
+   * id: move what points at the till's id, then show the waiting operations on the survivor (once: a later pull that
+   * overwrites the survivor re-applies them from its own baseline).
+   */
+  private async followCustomerMerges(applied: { kind: string; payload: unknown; result?: unknown }[]): Promise<void> {
+    const aliases = applied
+      .filter((o) => o.kind === "customer.create")
+      .map((o) => ({ id: (o.payload as { customer_id?: string } | null)?.customer_id ?? "", server_id: (o.result as { customer_id?: string } | null)?.customer_id ?? "" }))
+      .filter((a) => a.id && a.server_id && a.id !== a.server_id);
+    if (!aliases.length) return;
+    await this.db.transaction("rw", this.db.tables, async () => {
+      const survivors = await mergeCustomers(this.db, aliases);
+      await reapplyPending(this.db, { products: new Set(), customers: new Set(survivors) });
+    });
   }
 
   /** The till's own ids that the server merged into existing rows: re-key the local rows and the waiting operations. */

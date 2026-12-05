@@ -6,6 +6,7 @@ import { useLiveQuery } from "dexie-react-hooks";
 import { useSync } from "@/context/sync-context";
 import { roundMoney } from "@/lib/money";
 import { buildCustomerDetail, buildDebtsOverview, buildStatementDto } from "@/lib/offline/customer-ledger";
+import { customerAliasOf } from "@/lib/offline/customer-merge";
 import { getMeta } from "@/lib/offline/db";
 import { peopleOf, toCategories, toExpenses, toIncomeEntries } from "@/lib/offline/finance-data";
 import { localToCustomer } from "@/lib/offline/till-data";
@@ -39,7 +40,7 @@ function useCustomerRows(customerId: string | null) {
       customer: (await db.customers.get(customerId)) ?? null,
       payments: await db.customerPayments.where("customer_id").equals(customerId).toArray(),
       sales: await db.customerSales.where("customer_id").equals(customerId).toArray(),
-      localSales: await db.sales.filter((s) => s.customerId === customerId).toArray(),
+      localSales: await db.sales.where("customerId").equals(customerId).toArray(),
       repairs: await db.customerRepairs.where("customer_id").equals(customerId).toArray(),
       settings: await db.settings.get(db.storeId),
     };
@@ -84,7 +85,7 @@ export function useDebts() {
             synced: !!(await getMeta<string>(db, "cursor")),
             customers: await db.customers.toArray(),
             sales: await db.customerSales.toArray(),
-            localSales: await db.sales.filter((s) => !!s.customerId && s.paymentType === "CREDIT").toArray(),
+            localSales: await db.sales.where("customerId").aboveOrEqual("").filter((s) => s.paymentType === "CREDIT").toArray(),
             repairs: await db.customerRepairs.toArray(),
             payments: await db.customerPayments.toArray(),
             suppliers: await db.debtSuppliers.toArray(),
@@ -125,4 +126,13 @@ export function useFinanceData(type: "expense" | "income") {
       people: peopleOf(rows.income, rows.expenses),
     };
   }, [rows, type]);
+}
+
+/**
+ * A customer this till made that the server merged into an existing one: an open page for the till's id
+ * moves to the survivor (`/customers/<id>` stays a valid link for as long as the alias is kept).
+ */
+export function useCustomerAlias(id: string | null): string | null {
+  const { db } = useSync();
+  return useLiveQuery(async () => (db && id ? customerAliasOf(db, id) : null), [db, id]) ?? null;
 }

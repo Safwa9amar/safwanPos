@@ -85,3 +85,10 @@ describe("moneyIssueText — scope", () => {
     expect(rawText({ kind: "nonsense", details: {} })).toBeNull();
   });
 });
+
+describe("refusal reasons the server can send for a money operation", () => {
+  it.each(["invalid_payload", "depends_on_rejected", "depends_on_missing", "handler_failed", "unknown_kind", "unrecordable", "id_conflict"])("words %s", (code) => {
+    const t = moneyIssueText({ kind: "operation_refused", details: { op_kind: "customer.payment", code } });
+    expect(t?.lines[0].vars.reason).toBe(`sync.review.reason.${code}`);
+  });
+});

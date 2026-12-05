@@ -1,10 +1,11 @@
 "use client";
 
-import { useSearchParams } from "next/navigation";
+import { useEffect } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 
 import { CustomerStatement } from "@/components/debts/customer-statement";
 import { DataGate } from "@/components/offline/data-gate";
-import { useStatement } from "@/hooks/use-money-data";
+import { useCustomerAlias, useStatement } from "@/hooks/use-money-data";
 import { useRouteId } from "@/hooks/use-route-id";
 import { useTranslation } from "@/hooks/use-translation";
 
@@ -16,6 +17,11 @@ export function CustomerStatementContainer() {
   const from = params.get("from") ?? "";
   const to = params.get("to") ?? "";
   const data = useStatement(id, from, to);
+  const router = useRouter();
+  const merged = useCustomerAlias(id);
+  useEffect(() => {
+    if (merged) router.replace(`/customers/${merged}/statement${params.toString() ? `?${params.toString()}` : ""}`);
+  }, [merged, router, params]);
   return (
     <DataGate loading={data.loading} ready={data.ready}>
       {data.customer && data.statement ? (

@@ -1,4 +1,4 @@
-import type { PosLocalDb } from "@/lib/offline/db";
+import { NEEDS_RESYNC, type PosLocalDb } from "@/lib/offline/db";
 import { applyPlan, type TableState } from "@/lib/offline/op-undo";
 import { productFieldKind, sameValue } from "@/lib/offline/same-value";
 import type { LocalSale, OutboxOp, UndoPlan } from "@/lib/offline/types";
@@ -126,7 +126,9 @@ export async function reapplyPending(db: PosLocalDb, touched: Touched): Promise<
  */
 export async function undoRefused(db: PosLocalDb, ops: OutboxOp[]): Promise<void> {
   await db.transaction("rw", db.tables, async () => {
-    for (const op of [...ops].sort((a, b) => a.seq - b.seq)) {
+    // Newest first: a chain (a payment then its void, two edits of one field) unwinds in reverse, so each undo
+    // finds the state its operation left.
+    for (const op of [...ops].sort((a, b) => b.seq - a.seq)) {
       const refusal = { code: op.code, error: op.error };
       if (op.kind === "sale.create") {
         const sale = await db.sales.get(op.opId);
@@ -157,12 +159,16 @@ export async function undoRefused(db: PosLocalDb, ops: OutboxOp[]): Promise<void
  */
 export async function undoReviewed(db: PosLocalDb, ops: OutboxOp[]): Promise<void> {
   // A product edit that clashed: the server kept its own value for those fields (and may not have touched the row,
-  // so no pull would bring it). Forget the pull cursor: the next pull is a full one and shows what the server has.
-  if (ops.some((o) => o.kind === "product.update")) await db.meta.delete("cursor");
-  const skipped = ops.filter((o) => o.kind.endsWith(".delete") && isMoneyKind(o.kind) && (o.result as { deleted?: boolean; already_gone?: boolean } | null)?.deleted === false && !(o.result as { already_gone?: boolean } | null)?.already_gone);
-  if (!skipped.length) return;
+  // so no pull would bring it). Ask for a full download on the next round (the copy stays readable meanwhile).
+  if (ops.some((o) => o.kind === "product.update")) await db.meta.put({ key: NEEDS_RESYNC, value: true });
+  const resultOf = (o: OutboxOp) => (o.result ?? null) as { deleted?: boolean; already_gone?: boolean; payment_id?: string | null } | null;
+  const skipped = ops.filter((o) => o.kind.endsWith(".delete") && isMoneyKind(o.kind) && resultOf(o)?.deleted === false && !resultOf(o)?.already_gone);
+  // A write-off with nothing to forgive: the server recorded no payment, so the one made here must go (and its amount comes back).
+  const ghosts = ops.filter((o) => o.kind === "customer.writeoff" && resultOf(o) && resultOf(o)?.payment_id == null);
   await db.transaction("rw", db.tables, async () => {
-    for (const op of skipped.sort((a, b) => a.seq - b.seq)) await undoMoneyOp(db, op);
+    for (const op of [...skipped, ...ghosts].sort((a, b) => b.seq - a.seq)) await undoMoneyOp(db, op);
+    // The server has settled these: their saved effect is no longer needed.
+    if (ops.length) await db.meta.bulkDelete(ops.map((o) => fxKey(o.opId)));
   });
 }
 

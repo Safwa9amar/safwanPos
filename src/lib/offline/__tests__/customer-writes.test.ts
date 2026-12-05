@@ -201,3 +201,63 @@ describe("offline past the block limit", () => {
     expect((await db.customers.get("c1"))?.balance).toBe(100);
   });
 });
+
+describe("review fixes: ghost write-off, chains", () => {
+  it("a write-off the server found nothing to forgive is removed and its amount goes back on the customer", async () => {
+    await writeOffDebt(ctx(), { customerId: "c1", amount: 30, reason: "gift" });
+    expect((await db.customers.get("c1"))?.balance).toBe(70);
+    const [op] = await pendingOps(db);
+    const { reviewed } = await applyResultsDetailed(db, [{ op_id: op.opId, status: "review", duplicate: false, result: { payment_id: null, customer_id: "c1", balance: 100, applied: 0 } }]);
+    await undoReviewed(db, reviewed);
+    expect((await db.customers.get("c1"))?.balance).toBe(100);
+    expect(await db.customerPayments.count()).toBe(0);
+  });
+  it("a write-off the server applied (a payment id came back) stays", async () => {
+    await writeOffDebt(ctx(), { customerId: "c1", amount: 30, reason: "gift" });
+    const [op] = await pendingOps(db);
+    const { reviewed } = await applyResultsDetailed(db, [{ op_id: op.opId, status: "review", duplicate: false, result: { payment_id: "x", customer_id: "c1", balance: 70, applied: 30 } }]);
+    await undoReviewed(db, reviewed);
+    expect((await db.customers.get("c1"))?.balance).toBe(70);
+    expect(await db.customerPayments.count()).toBe(1);
+  });
+  it("a payment and its void both refused leave the customer as before, in any order the server lists them", async () => {
+    await addPayment(ctx(), { customerId: "c1", amount: "60" });
+    const p = (await db.customerPayments.toArray())[0];
+    await voidPayment(ctx(), { paymentId: p.id, reason: "typo" });
+    const ops = await pendingOps(db);
+    const { rejected } = await applyResultsDetailed(db, ops.map((o) => ({ op_id: o.opId, status: "rejected" as const, duplicate: false, code: "x", error: "x" })));
+    await undoRefused(db, rejected);
+    expect((await db.customers.get("c1"))?.balance).toBe(100);
+    expect(await db.customerPayments.count()).toBe(0);
+  });
+  it("two chained edits of one field, both refused, give back the ORIGINAL value", async () => {
+    await upsertCustomer(ctx(), { id: "c1", name: "Karim B", phone: "0550123456", email: "k@x.dz", address: "" });
+    await upsertCustomer(ctx(), { id: "c1", name: "Karim C", phone: "0550123456", email: "k@x.dz", address: "" });
+    const ops = await pendingOps(db);
+    const { rejected } = await applyResultsDetailed(db, ops.map((o) => ({ op_id: o.opId, status: "rejected" as const, duplicate: false, code: "x", error: "x" })));
+    await undoRefused(db, rejected);
+    expect((await db.customers.get("c1"))?.name).toBe("Karim");
+  });
+});
+
+describe("indexed lookups", () => {
+  it("finds an email clash and a customer's sales through indexes", async () => {
+    expect(await upsertCustomer(ctx(), { name: "Other", email: "k@x.dz" })).toMatchObject({ errors: { email: expect.any(Array) } });
+    expect(await upsertCustomer(ctx(), { id: "c1", name: "Karim", email: "k@x.dz" })).toMatchObject({ success: true });
+    await db.sales.put({ id: "s1", customerId: "c1", saleDate: new Date() } as never);
+    await db.customers.update("c1", { balance: 0 });
+    expect(await deleteCustomer(ctx(), "c1")).toHaveProperty("error");
+  });
+});
+
+describe("snapshots of settled operations", () => {
+  it("the saved effect of an operation that ended in review is cleaned up once undoReviewed ran", async () => {
+    await addPayment(ctx(), { customerId: "c1", amount: "60" });
+    const [op] = await pendingOps(db);
+    expect(await db.meta.get(`fx:${op.opId}`)).toBeTruthy();
+    const { reviewed } = await applyResultsDetailed(db, [{ op_id: op.opId, status: "review", duplicate: false, result: { payment_id: op.opId, customer_id: "c1", balance: -10 } }]);
+    await undoReviewed(db, reviewed);
+    expect(await db.meta.get(`fx:${op.opId}`)).toBeUndefined();
+    expect((await db.customers.get("c1"))?.balance).toBe(40); // the payment itself stands
+  });
+});

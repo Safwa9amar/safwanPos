@@ -15,7 +15,8 @@ import {
 import { useTranslation } from "@/hooks/use-translation";
 import { useCurrency } from "@/hooks/use-currency";
 import { NeedsInternetNote } from "@/components/offline/needs-internet-note";
-import { useIsOffline } from "@/hooks/use-is-offline";
+import { useSync } from "@/context/sync-context";
+import { canSendReminder } from "@/lib/offline/reminder-gate";
 import { useMoneyWrites } from "@/hooks/use-money-writes";
 import { toInternationalPhone } from "@/lib/debt-aging";
 
@@ -39,7 +40,7 @@ export function ReminderMenu({ customer, shopName, size = "sm", labelAlways }: R
   const { formatCurrency } = useCurrency();
   const writes = useMoneyWrites();
   // WhatsApp / SMS links need the internet; the statement and the "reminded" mark do not.
-  const offline = useIsOffline();
+  const online = canSendReminder(useSync().state.connectivity);
 
   const message = t("debts.reminderMessage", {
     name: customer.name,
@@ -50,6 +51,8 @@ export function ReminderMenu({ customer, shopName, size = "sm", labelAlways }: R
   const smsNumber = customer.phone?.replace(/[^\d+]/g, "");
 
   const send = (url: string) => {
+    // Not online: nothing is opened and nobody is marked as reminded.
+    if (!online) return;
     window.open(url, "_blank", "noopener,noreferrer");
     void writes.markCustomerReminded(customer.id);
   };
@@ -64,7 +67,7 @@ export function ReminderMenu({ customer, shopName, size = "sm", labelAlways }: R
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
         <DropdownMenuItem
-          disabled={offline || !whatsappNumber}
+          disabled={!online || !whatsappNumber}
           onSelect={() =>
             send(`https://wa.me/${whatsappNumber}?text=${encodeURIComponent(plainText(message))}`)
           }
@@ -73,7 +76,7 @@ export function ReminderMenu({ customer, shopName, size = "sm", labelAlways }: R
           {t("debts.remindWhatsApp")}
         </DropdownMenuItem>
         <DropdownMenuItem
-          disabled={offline || !smsNumber}
+          disabled={!online || !smsNumber}
           onSelect={() => send(`sms:${smsNumber}?body=${encodeURIComponent(plainText(message))}`)}
         >
           <MessageSquare className="me-2 h-4 w-4" />
@@ -82,7 +85,7 @@ export function ReminderMenu({ customer, shopName, size = "sm", labelAlways }: R
         {!customer.phone && (
           <p className="px-2 py-1.5 text-xs text-muted-foreground">{t("debts.noPhone")}</p>
         )}
-        {offline && <NeedsInternetNote messageKey="sync.needsInternet.remind" />}
+        {!online && <NeedsInternetNote messageKey="sync.needsInternet.remind" />}
         <DropdownMenuSeparator />
         <DropdownMenuItem asChild>
           <Link href={`/customers/${customer.id}/statement`} target="_blank">

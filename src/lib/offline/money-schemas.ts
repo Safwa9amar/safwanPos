@@ -1,5 +1,23 @@
 import { z } from "zod";
 
+import { roundMoney } from "@/lib/money";
+
+/**
+ * The same limits as blink-server (`validators/pos-customers.ts`, `pos-finance.ts`): a value the till lets
+ * through but the server refuses would only come back later as a refused operation. Trimmed first, so a
+ * name of spaces is empty. `limits.contract.test.ts` lists them.
+ */
+export const MONEY_LIMITS = { name: 190, phone: 40, email: 190, address: 300, notes: 500, reason: 190, description: 500, details: 500, personName: 60, categoryName: 80, amount: 999_999_999 } as const;
+
+/** A positive amount that still is one at 2 decimals (0.004 would be recorded as 0) and fits the server's ceiling. */
+const amountOf = (positive: string) =>
+  z.coerce
+    .number()
+    .positive(positive)
+    .finite()
+    .max(MONEY_LIMITS.amount, "The amount is too large")
+    .refine((n) => roundMoney(n) > 0, positive);
+
 /**
  * The customer's credit ceiling. `FormData` only carries strings, so the raw value is normalised first:
  * a missing field is left `undefined` (the column is then left alone on an update), while an empty box
@@ -22,49 +40,49 @@ const CreditLimitSchema = z.preprocess(
 
 export const CustomerSchema = z.object({
   id: z.string().optional(),
-  name: z.string().min(1, "Name is required"),
-  phone: z.string().optional(),
-  email: z.string().email("Invalid email").optional().or(z.literal("")),
-  address: z.string().optional(),
+  name: z.string().trim().min(1, "Name is required").max(MONEY_LIMITS.name),
+  phone: z.string().trim().max(MONEY_LIMITS.phone).optional(),
+  email: z.string().trim().email("Invalid email").max(MONEY_LIMITS.email).optional().or(z.literal("")),
+  address: z.string().trim().max(MONEY_LIMITS.address).optional(),
   creditLimit: CreditLimitSchema,
 });
 
 export const PaymentSchema = z.object({
   customerId: z.string().min(1, "Customer ID is required"),
-  amount: z.coerce.number().positive("Payment amount must be positive"),
-  notes: z.string().optional(),
+  amount: amountOf("Payment amount must be positive"),
+  notes: z.string().trim().max(MONEY_LIMITS.notes).optional(),
 });
 
 export const VoidPaymentSchema = z.object({
   paymentId: z.string().min(1),
-  reason: z.string().trim().min(1, "Give a reason for voiding this entry.").max(190),
+  reason: z.string().trim().min(1, "Give a reason for voiding this entry.").max(MONEY_LIMITS.reason),
 });
 
 export const WriteOffSchema = z.object({
   customerId: z.string().min(1),
-  amount: z.coerce.number().positive("The amount must be positive").finite(),
-  reason: z.string().trim().min(1, "Give a reason for the write-off.").max(190),
+  amount: amountOf("The amount must be positive"),
+  reason: z.string().trim().min(1, "Give a reason for the write-off.").max(MONEY_LIMITS.reason),
 });
 
 export const ExpenseSchema = z.object({
   id: z.string().optional(),
-  description: z.string().min(1, "Description is required"),
-  amount: z.coerce.number().positive("Amount must be a positive number"),
+  description: z.string().trim().min(1, "Description is required").max(MONEY_LIMITS.description),
+  amount: amountOf("Amount must be a positive number"),
   expenseDate: z.coerce.date(),
   categoryId: z.string().min(1, "Category is required"),
-  personName: z.string().trim().min(1, "Name is required").max(60),
+  personName: z.string().trim().min(1, "Name is required").max(MONEY_LIMITS.personName),
 });
 
 export const IncomeEntrySchema = z.object({
   id: z.string().optional(),
-  details: z.string().min(1, "Details are required"),
-  amount: z.coerce.number().positive("Amount must be a positive number"),
+  details: z.string().trim().min(1, "Details are required").max(MONEY_LIMITS.details),
+  amount: amountOf("Amount must be a positive number"),
   entryDate: z.coerce.date(),
   categoryId: z.string().min(1, "Category is required"),
-  personName: z.string().trim().min(1, "Name is required").max(60),
+  personName: z.string().trim().min(1, "Name is required").max(MONEY_LIMITS.personName),
 });
 
 export const CategorySchema = z.object({
   id: z.string().optional(),
-  name: z.string().min(1, "Category name is required"),
+  name: z.string().trim().min(1, "Category name is required").max(MONEY_LIMITS.categoryName),
 });

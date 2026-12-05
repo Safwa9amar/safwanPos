@@ -35,7 +35,7 @@ const rec = (v: unknown): Record<string, unknown> => (v && typeof v === "object"
 const MONEY_FIELDS = new Set(["amount", "credit_limit"]);
 const DATE_FIELDS = new Set(["expense_date", "entry_date"]);
 const BLOCKED = new Set(["email_taken", "name_taken", "category_missing"]);
-const REASONS = new Set(["customer_not_found", "not_found", "category_not_found", "pos_role_denied", "unrecordable", "id_conflict"]);
+const REASONS = new Set(["customer_not_found", "not_found", "category_not_found", "pos_role_denied", "unrecordable", "id_conflict", "invalid_payload", "depends_on_rejected", "depends_on_missing", "handler_failed", "unknown_kind"]);
 const OP_GROUPS: [RegExp, string][] = [
   [/^customer\.payment\.void$/, "void"],
   [/^customer\.payment$/, "payment"],

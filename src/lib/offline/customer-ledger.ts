@@ -110,14 +110,45 @@ export function localSaleToDto(s: LocalSale): SaleDto {
   };
 }
 
-/** Server rows first; a sale made on this till shows until the server's copy arrives (same id). */
-function allSales(customerId: string, name: string | null, sales: LocalCustomerSale[], localSales: LocalSale[]): SaleDto[] {
-  const known = new Set(sales.map((s) => s.id));
+/** The sales of every customer, grouped ONCE (a customer's own list is then a lookup, not a scan of every sale). */
+export interface SalesIndex {
+  server: Map<string, LocalCustomerSale[]>;
+  local: Map<string, LocalSale[]>;
+  /** Ids the server has sent (a local sale with one of them is shown from the server's copy). */
+  known: Set<string>;
+}
+export function indexSales(sales: LocalCustomerSale[], localSales: LocalSale[]): SalesIndex {
+  const server = new Map<string, LocalCustomerSale[]>();
+  const known = new Set<string>();
+  for (const s of sales) {
+    known.add(s.id);
+    const list = server.get(s.customer_id);
+    if (list) list.push(s);
+    else server.set(s.customer_id, [s]);
+  }
+  const local = new Map<string, LocalSale[]>();
+  for (const s of localSales) {
+    if (!s.customerId) continue;
+    const list = local.get(s.customerId);
+    if (list) list.push(s);
+    else local.set(s.customerId, [s]);
+  }
+  return { server, local, known };
+}
+
+/**
+ * Server rows first; a sale made on this till shows until the server's copy arrives (same id).
+ * `forMoney`: for a statement or the debt aging, leave out a local sale the server refused (its debt was taken
+ * back from the balance); a cancelled one is already left out by its `cancelled_at`.
+ */
+function allSalesOf(idx: SalesIndex, customerId: string, name: string | null, forMoney = false): SaleDto[] {
   return [
-    ...sales.filter((s) => s.customer_id === customerId).map((s) => customerSaleDto(s, name)),
-    ...localSales.filter((s) => s.customerId === customerId && !known.has(s.id)).map(localSaleToDto),
+    ...(idx.server.get(customerId) ?? []).map((s) => customerSaleDto(s, name)),
+    ...(idx.local.get(customerId) ?? []).filter((s) => !idx.known.has(s.id) && !(forMoney && s.refused)).map(localSaleToDto),
   ].sort((a, b) => b.sale_date.localeCompare(a.sale_date));
 }
+const allSales = (customerId: string, name: string | null, sales: LocalCustomerSale[], localSales: LocalSale[], forMoney = false) =>
+  allSalesOf(indexSales(sales.filter((s) => s.customer_id === customerId), localSales.filter((s) => s.customerId === customerId)), customerId, name, forMoney);
 
 // ─── Customer detail ────────────────────────────────────────────────────
 export function buildCustomerDetail(input: {
@@ -223,7 +254,7 @@ export function buildStatementDto(input: {
 }): StatementDto {
   const { customer } = input;
   const entries: StatementEntry[] = [];
-  for (const s of allSales(customer.id, customer.name, input.sales, input.localSales)) {
+  for (const s of allSales(customer.id, customer.name, input.sales, input.localSales, true)) {
     if (s.payment_type !== "credit" || s.cancelled_at) continue; // a cancelled sale's debt was removed from the balance
     const charge = roundMoney(s.total_amount - s.discount - s.amount_paid);
     if (charge > 0) entries.push({ id: s.id, kind: "sale", date: s.sale_date, amount: charge, ref: s.receipt_no });
@@ -265,17 +296,23 @@ export function buildDebtsOverview(input: {
     if (p.kind === "payment" && !p.voided_at && !lastPayment.has(p.customer_id)) lastPayment.set(p.customer_id, p.payment_date);
   }
 
+  const idx = indexSales(input.sales, input.localSales);
+  const repairsBy = new Map<string, LocalCustomerRepair[]>();
+  for (const r of input.repairs) {
+    const list = repairsBy.get(r.customer_id);
+    if (list) list.push(r);
+    else repairsBy.set(r.customer_id, [r]);
+  }
   const buckets = emptyBuckets();
   const customers = input.customers
     // Float residue can leave a "paid" customer at 0.0000001.
     .filter((c) => roundMoney(c.balance) > 0)
     .map((c): CustomerDebtRow => {
       const charges: CreditSaleForAging[] = [
-        ...allSales(c.id, c.name, input.sales, input.localSales)
+        ...allSalesOf(idx, c.id, c.name, true)
           .filter((s) => s.payment_type === "credit" && !s.cancelled_at)
           .map((s) => ({ id: s.id, saleDate: s.sale_date, dueDate: s.due_date, totalAmount: s.total_amount, discount: s.discount, amountPaid: s.amount_paid })),
-        ...input.repairs
-          .filter((r) => r.customer_id === c.id)
+        ...(repairsBy.get(c.id) ?? [])
           .map((r) => repairCreditAsCharge({ id: r.id, collectedAt: r.collected_at, dueDate: r.due_date, creditAmount: r.credit_amount, updatedAt: r.updated_at }))
           .filter((r): r is CreditSaleForAging => r !== null),
       ];

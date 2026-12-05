@@ -21,6 +21,9 @@ import type {
   OutboxOp,
 } from "@/lib/offline/types";
 
+/** Meta flag: the next successful sync round downloads everything again, then swaps it in (like a server `resync`). */
+export const NEEDS_RESYNC = "needsResync";
+
 interface MetaRow {
   key: string;
   value: unknown;
@@ -70,36 +73,41 @@ export class PosLocalDb extends Dexie {
       packs: "id",
       sales: "id, saleDate",
     });
-    // Stage 2: daily money. The upgrade forgets the pull cursor so the next sync is a full one and
-    // fills the new tables and the wider customer rows; the queue (outbox, seq) is not touched.
-    this.version(3)
-      .stores({
-        customerPayments: "id, customer_id",
-        customerSales: "id, customer_id",
-        customerRepairs: "id, customer_id",
-        expenses: "id, expense_date",
-        expenseCategories: "id",
-        income: "id, entry_date",
-        incomeCategories: "id",
-        debtSuppliers: "id",
-      })
-      .upgrade((tx) => tx.table("meta").delete("cursor"));
+    // Stage 2: daily money (new tables; the queue is not touched).
+    this.version(3).stores({
+      customerPayments: "id, customer_id",
+      customerSales: "id, customer_id",
+      customerRepairs: "id, customer_id",
+      expenses: "id, expense_date",
+      expenseCategories: "id",
+      income: "id, entry_date",
+      incomeCategories: "id",
+      debtSuppliers: "id",
+    });
 
-    // Stage 3A: categories and the owner / manager-only cost tables. The upgrade forgets the pull cursor so
-    // the next pull is a full one (rows pulled before this version lack the new product fields).
-    this.version(4)
+    // Stage 3A: categories and the owner / manager-only cost tables.
+    this.version(4).stores({
+      products: "id, *barcodes, category",
+      categories: "id",
+      product_costs: "id",
+      stock_batches: "id, product_id",
+      stock_movements: "id, product_id, created_at",
+    });
+
+    // Indexes for the customer screens (sales by customer, customer by email), and the one upgrade step for
+    // everything since version 2: rows pulled before lack the wider fields, so ask for a full download. The
+    // pull cursor is NOT deleted: the stored copy stays readable (and "ready") until the engine's next
+    // successful round has downloaded everything and swapped it in (`needsResync`, see engine.ts).
+    this.version(5)
       .stores({
-        products: "id, *barcodes, category",
-        categories: "id",
-        product_costs: "id",
-        stock_batches: "id, product_id",
-        stock_movements: "id, product_id, created_at",
+        customers: "id, email",
+        sales: "id, saleDate, customerId",
       })
-      .upgrade((tx) => tx.table("meta").delete("cursor"));
+      .upgrade((tx) => tx.table("meta").put({ key: NEEDS_RESYNC, value: true }));
   }
 }
 
-/** Meta keys: deviceId, seq, cursor, lastContactAt, lastSyncAt, limits, device, receiptSeq (this till's receipt counter), costsCursor (pull cursor of the owner/manager cost tables). */
+/** Meta keys: deviceId, seq, cursor, needsResync, lastContactAt, lastSyncAt, limits, device, receiptSeq (this till's receipt counter), costsCursor (pull cursor of the owner/manager cost tables). */
 export async function getMeta<T>(db: PosLocalDb, key: string): Promise<T | undefined> {
   return (await db.meta.get(key))?.value as T | undefined;
 }

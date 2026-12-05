@@ -14,6 +14,13 @@ const ITEM_PAGES: { test: RegExp; key: string }[] = [
   { test: /^\/customers\/[^/]+$/, key: "/customers/[id]" },
   { test: /^\/customers\/[^/]+\/statement$/, key: "/customers/[id]/statement" },
 ];
+/**
+ * Static pages that sit next to an item page (`/suppliers/new-purchase-order` beside `/suppliers/<id>`): they
+ * are NOT an item, so the item pattern must not match them (a page cached under the wrong key would show the
+ * wrong screen offline). Matched on the segment after the section name, whatever the section.
+ */
+export const STATIC_SIBLINGS: ReadonlySet<string> = new Set(["new", "import", "export", "new-purchase-order", "purchases", "categories", "statement"]);
+const itemSegment = (path: string) => path.split("/")[2] ?? "";
 
 const clean = (pathname: string) => (pathname.length > 1 ? pathname.replace(/\/+$/, "") : pathname);
 
@@ -21,6 +28,7 @@ const clean = (pathname: string) => (pathname.length > 1 ? pathname.replace(/\/+
 export function shellKeyOf(pathname: string): string | null {
   const path = clean(pathname);
   if (LIST_PAGES.has(path)) return path;
+  if (STATIC_SIBLINGS.has(itemSegment(path))) return null;
   return ITEM_PAGES.find((p) => p.test.test(path))?.key ?? null;
 }
 

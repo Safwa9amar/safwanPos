@@ -84,3 +84,33 @@ describe("buildDebtsOverview", () => {
     expect(overview.customers[0]).toMatchObject({ id: "c1", balance: 100, overdueAmount: 100, oldestAgeDays: 40, lastPaymentDate: "2026-11-01T10:00:00.000Z" });
   });
 });
+
+describe("sales the server refused or that were cancelled do not count as debt", () => {
+  const local = (over: Record<string, unknown> = {}) =>
+    ({ id: "s9", receiptNo: "2-000001", saleDate: new Date("2026-12-05T10:00:00.000Z"), customerId: "c1", paymentType: "CREDIT", totalAmount: 30, discount: 0, amountPaid: 0, dueDate: null, items: [], customer: { name: "Karim", phone: null }, cancellation: null, ...over }) as unknown as LocalSale;
+  const input = (localSales: LocalSale[]) => ({ customer: { ...customer, balance: 0 }, payments: [], sales: [], localSales, repairs: [], settings: undefined });
+  it("a refused local sale is not in the statement", () => {
+    expect(buildStatementDto(input([local()])).lines.map((l) => l.id)).toEqual(["s9"]);
+    expect(buildStatementDto(input([local({ refused: { code: "x", error: "x" } })])).lines).toEqual([]);
+    expect(buildStatementDto(input([local({ cancellation: { at: new Date("2026-12-05T11:00:00Z"), reason: "r", note: null, byName: "a" } })])).lines).toEqual([]);
+  });
+  it("a refused local sale is not in the aging", () => {
+    const base = { customers: [{ ...customer, balance: 30 }], sales: [], repairs: [], payments: [], suppliers: [], shopName: null, now: new Date("2026-12-06T00:00:00Z") };
+    const ok = buildDebtsOverview({ ...base, localSales: [local()] });
+    const refused = buildDebtsOverview({ ...base, localSales: [local({ refused: { code: "x", error: "x" } })] });
+    expect(ok.customers[0].oldestAgeDays).toBeLessThan(refused.customers[0].oldestAgeDays);
+  });
+});
+
+describe("the debts overview scales", () => {
+  it("2,000 customers with 20,000 sales finish quickly", () => {
+    const customers: LocalCustomer[] = Array.from({ length: 2000 }, (_, i) => ({ ...customer, id: `c${i}`, name: `C${i}`, balance: 50 }));
+    const sales: LocalCustomerSale[] = Array.from({ length: 20000 }, (_, i) => sale({ id: `s${i}`, customer_id: `c${i % 2000}`, total_amount: 10 }));
+    const payments: LocalCustomerPayment[] = Array.from({ length: 4000 }, (_, i) => payment({ id: `p${i}`, customer_id: `c${i % 2000}` }));
+    const t0 = performance.now();
+    const o = buildDebtsOverview({ customers, sales, localSales: [], repairs: [], payments, suppliers: [], shopName: null, now: new Date("2026-12-06T00:00:00Z") });
+    const ms = performance.now() - t0;
+    expect(o.customers).toHaveLength(2000);
+    expect(ms).toBeLessThan(2000);
+  });
+});

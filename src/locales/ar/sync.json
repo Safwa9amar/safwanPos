@@ -183,5 +183,7 @@
     "sync.review.pfield.production_date": "تاريخ الإنتاج",
     "sync.review.pfield.expiry_date": "تاريخ الانتهاء",
     "sync.review.pfield.is_available": "متوفر على الانترنيت",
-    "sync.review.pfield.image": "الصورة"
+    "sync.review.pfield.image": "الصورة",
+    "sync.review.reason.handler_failed": "تعذّرت معالجته من جهة بلينك",
+    "sync.review.reason.unknown_kind": "هذا النوع من العمليات غير مدعوم بعد من بلينك"
 }

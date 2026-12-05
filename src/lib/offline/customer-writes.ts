@@ -52,7 +52,7 @@ export async function upsertCustomer(ctx: WriteCtx, values: Record<string, unkno
   const fields = buildCustomerFields(data);
 
   const email = fields.email as string | null;
-  if (email && (await ctx.db.customers.toArray()).some((c) => c.id !== id && c.email === email)) {
+  if (email && (await ctx.db.customers.where("email").equals(email).filter((c) => c.id !== id).count()) > 0) {
     return { errors: { email: [ctx.t("sync.money.err.email_taken")] } };
   }
 
@@ -77,7 +77,7 @@ export async function deleteCustomer(ctx: WriteCtx, customerId: string) {
   const history =
     (await ctx.db.customerSales.where("customer_id").equals(customerId).count()) +
     (await ctx.db.customerRepairs.where("customer_id").equals(customerId).count()) +
-    (await ctx.db.sales.filter((s) => s.customerId === customerId).count());
+    (await ctx.db.sales.where("customerId").equals(customerId).count());
   const verdict = customerDeleteVerdict(c.balance, history);
   if (verdict) return { error: ctx.t(`sync.money.err.${verdict}`) };
   const payments = await ctx.db.customerPayments.where("customer_id").equals(customerId).toArray();

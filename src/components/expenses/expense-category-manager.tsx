@@ -60,7 +60,7 @@ export function ExpenseCategoryManager({ initialCategories }: { initialCategorie
         const result = await writes.upsertExpenseCategory(Object.fromEntries(formData.entries()));
 
         if (result.success) {
-            toast({ title: editingCategory ? "Category Updated" : "Category Created" });
+            toast({ title: t(editingCategory ? "inventory.categoryToast.updated" : "inventory.categoryToast.created") });
             setIsSheetOpen(false);
         } else if (result.errors) {
             Object.entries(result.errors).forEach(([field, messages]) => {
@@ -84,7 +84,7 @@ export function ExpenseCategoryManager({ initialCategories }: { initialCategorie
         const result = await writes.deleteExpenseCategory(selectedCategory.id);
         setIsDeleting(false);
         if (result.success) {
-            toast({ title: "Category Deleted" });
+            toast({ title: t("inventory.categoryToast.deleted") });
             setIsAlertOpen(false);
         } else {
             toast({ variant: 'destructive', title: 'Error', description: result.error });
