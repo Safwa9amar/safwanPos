@@ -53,6 +53,35 @@ export function buildRescueFile(i: BuildRescueInput): RescueFile {
   };
 }
 
+/** The longest clock difference the server accepts (30 days). */
+const MAX_SKEW_MS = 30 * 86_400_000;
+
+export interface RescueBody {
+  format: typeof RESCUE_FORMAT;
+  version: 1;
+  file_id: string;
+  store_id: string;
+  device_id: string;
+  uploader_device_id?: string;
+  clock_skew_ms: number | null;
+  ops: WireOp[];
+}
+
+/** One upload request for `POST /pos/sync/rescue`. `fileId` is one per upload run: every slice of the same upload carries the same one. */
+export function buildRescueBody(file: Pick<RescueFile, "store_id" | "device_id" | "clock_skew_ms">, ops: WireOp[], o: { fileId: string; uploaderDeviceId?: string | null }): RescueBody {
+  const skew = file.clock_skew_ms;
+  return {
+    format: RESCUE_FORMAT,
+    version: RESCUE_VERSION,
+    file_id: o.fileId,
+    store_id: file.store_id,
+    device_id: file.device_id,
+    ...(o.uploaderDeviceId ? { uploader_device_id: o.uploaderDeviceId } : {}),
+    clock_skew_ms: typeof skew === "number" && Number.isFinite(skew) && Math.abs(skew) <= MAX_SKEW_MS ? Math.round(skew) : null,
+    ops,
+  };
+}
+
 export function rescueFileName(f: Pick<RescueFile, "created_at" | "device_code">): string {
   const stamp = f.created_at.slice(0, 16).replace(/[-:]/g, "").replace("T", "-");
   return `blink-rescue-till${f.device_code ?? "x"}-${stamp}.json`;

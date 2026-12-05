@@ -40,6 +40,7 @@ import suppliersEN from '@/locales/en/suppliers.json';
 import zakatEN from '@/locales/en/zakat.json';
 import invoiceScanEN from '@/locales/en/invoice-scan.json';
 import syncEN from '@/locales/en/sync.json';
+import offlineEN from '@/locales/en/offline.json';
 
 // --- fr ---
 import authFR from '@/locales/fr/auth.json';
@@ -77,6 +78,7 @@ import suppliersFR from '@/locales/fr/suppliers.json';
 import zakatFR from '@/locales/fr/zakat.json';
 import invoiceScanFR from '@/locales/fr/invoice-scan.json';
 import syncFR from '@/locales/fr/sync.json';
+import offlineFR from '@/locales/fr/offline.json';
 
 // --- ar ---
 import authAR from '@/locales/ar/auth.json';
@@ -114,6 +116,7 @@ import suppliersAR from '@/locales/ar/suppliers.json';
 import zakatAR from '@/locales/ar/zakat.json';
 import invoiceScanAR from '@/locales/ar/invoice-scan.json';
 import syncAR from '@/locales/ar/sync.json';
+import offlineAR from '@/locales/ar/offline.json';
 
 const resources = {
   en: {
@@ -153,6 +156,7 @@ const resources = {
       ...zakatEN,
       ...invoiceScanEN,
       ...syncEN,
+      ...offlineEN,
     },
   },
   fr: {
@@ -192,6 +196,7 @@ const resources = {
       ...zakatFR,
       ...invoiceScanFR,
       ...syncFR,
+      ...offlineFR,
     },
   },
   ar: {
@@ -231,6 +236,7 @@ const resources = {
       ...zakatAR,
       ...invoiceScanAR,
       ...syncAR,
+      ...offlineAR,
     },
   },
 };

@@ -1,7 +1,9 @@
 import Dexie from "dexie";
 
 import { getMeta, setMeta, type PosLocalDb } from "@/lib/offline/db";
-import type { OutboxOp, WireResult } from "@/lib/offline/types";
+import type { OutboxOp, SyncLimits, WireResult } from "@/lib/offline/types";
+import { assertNotBlocked } from "@/lib/offline/offline-blocked";
+import { nextClockSeen, offlineView } from "@/lib/offline/offline-state";
 
 export interface EnqueueInput {
   kind: string;
@@ -21,6 +23,14 @@ export interface EnqueueInput {
 /** Queue a change. Returns as soon as it is safely stored; the sync engine sends it. */
 export async function enqueue(db: PosLocalDb, input: EnqueueInput, now: () => Date = () => new Date()): Promise<OutboxOp> {
   return db.transaction("rw", db.tables, async () => {
+    // Offline too long: refuse before anything is written (the transaction ends with nothing saved).
+    const at = now();
+    const clockSeenAt = (await getMeta<string>(db, "clockSeenAt")) ?? null;
+    assertNotBlocked(
+      offlineView({ lastSyncAt: (await getMeta<string>(db, "lastSyncAt")) ?? null, clockSeenAt, now: at, limits: (await getMeta<SyncLimits>(db, "limits")) ?? null, pending: 0, online: false })
+    );
+    const seen = nextClockSeen(clockSeenAt, at);
+    if (seen) await setMeta(db, "clockSeenAt", seen);
     const seq = ((await getMeta<number>(db, "seq")) ?? 0) + 1;
     await setMeta(db, "seq", seq);
     const op: OutboxOp = {

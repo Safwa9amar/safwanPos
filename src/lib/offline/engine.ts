@@ -2,6 +2,7 @@ import type { Table } from "dexie";
 
 import { getDeviceId, getMeta, setMeta, type PosLocalDb } from "@/lib/offline/db";
 import { EVERYTHING, reapplyPending, undoRefused, type Touched } from "@/lib/offline/effects";
+import { nextClockSeen } from "@/lib/offline/offline-state";
 import { applyResultsDetailed, oldestPendingAt, pendingCount, pendingOps, pruneApplied } from "@/lib/offline/outbox";
 import { pruneSales } from "@/lib/offline/till-sales";
 import { TransportError, type SyncTransport, type TransportErrorKind } from "@/lib/offline/transport";
@@ -54,7 +55,7 @@ export class SyncEngine {
   constructor(
     private readonly db: PosLocalDb,
     private readonly transport: SyncTransport,
-    private readonly opts: { now?: () => Date; appVersion?: string } = {}
+    private readonly opts: { now?: () => Date; appVersion?: string; /** The UI language, sent with each heartbeat. */ lang?: () => string | undefined } = {}
   ) {}
 
   getState(): SyncState {
@@ -93,6 +94,7 @@ export class SyncEngine {
   private async round(): Promise<SyncState> {
     try {
       const deviceId = await getDeviceId(this.db);
+      await this.ratchetClock();
       const pending = await pendingCount(this.db);
       this.set({ pending, done: 0, total: pending, lastSyncAt: (await getMeta<string>(this.db, "lastSyncAt")) ?? null });
 
@@ -101,8 +103,13 @@ export class SyncEngine {
         pending,
         oldest_pending_at: await oldestPendingAt(this.db),
         app_version: this.opts.appVersion,
+        lang: this.opts.lang?.(),
       });
-      await setMeta(this.db, "lastContactAt", this.now().toISOString());
+      const heardAt = this.now();
+      await setMeta(this.db, "lastContactAt", heardAt.toISOString());
+      // Blink's clock minus this PC's: kept for the rescue file, so Blink can place records made on a wrong clock.
+      const serverMs = Date.parse(beat.server_now);
+      if (!Number.isNaN(serverMs)) await setMeta(this.db, "clockSkewMs", serverMs - heardAt.getTime());
       await setMeta(this.db, "limits", beat.limits satisfies SyncLimits);
       await setMeta(this.db, "device", beat.device);
       this.set({ connectivity: "online", problem: null, device: { code: beat.device.code, name: beat.device.name } });
@@ -165,7 +172,8 @@ export class SyncEngine {
       }
       await setMeta(this.db, "cursor", first.cursor);
 
-      const lastSyncAt = this.now().toISOString();
+      // The larger of the PC clock and the latest time seen, so a clock set back cannot make the till look freshly synced.
+      const lastSyncAt = (await this.ratchetClock()).toISOString();
       await setMeta(this.db, "lastSyncAt", lastSyncAt);
       await pruneApplied(this.db);
       await pruneSales(this.db, this.now());
@@ -182,6 +190,15 @@ export class SyncEngine {
       }
     }
     return this.state;
+  }
+
+  /** Keep the latest clock reading ever seen on this PC (it only moves forward). Returns the effective "now". */
+  private async ratchetClock(): Promise<Date> {
+    const now = this.now();
+    const seen = (await getMeta<string>(this.db, "clockSeenAt")) ?? null;
+    const next = nextClockSeen(seen, now);
+    if (next) await setMeta(this.db, "clockSeenAt", next);
+    return new Date(next ?? seen ?? now.toISOString());
   }
 
   private async applyTables(res: PullResponse): Promise<void> {

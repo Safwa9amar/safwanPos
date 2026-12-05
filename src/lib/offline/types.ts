@@ -39,7 +39,10 @@ export interface BeatBody {
   pending: number;
   oldest_pending_at: string | null;
   app_version?: string;
+  /** true from the beacon sent when the POS window closes (with `pending` 0 = a clean close). */
   closing?: boolean;
+  /** The POS language (en | fr | ar): the language of the owner's SMS alerts. */
+  lang?: string;
 }
 export interface BeatResponse {
   server_now: string;

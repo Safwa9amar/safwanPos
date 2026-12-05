@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 
-import { RESCUE_FORMAT, RESCUE_MAX_FILE_BYTES, buildRescueFile, chunkOps, parseRescueFile, rescueFileName, sumSlices, uploadRescue, type RescueSlice } from "@/lib/offline/rescue-format";
+import { RESCUE_FORMAT, RESCUE_MAX_FILE_BYTES, buildRescueFile, chunkOps, parseRescueFile, rescueFileName, sumSlices, uploadRescue, buildRescueBody, type RescueSlice } from "@/lib/offline/rescue-format";
 import type { WireOp } from "@/lib/offline/types";
 
-const op = (seq: number, pad = 0): WireOp => ({ op_id: `op-${seq}`, seq, kind: "sync.ping", occurred_at: "2026-12-10T10:00:00.000Z", payload: "x".repeat(pad), staff_id: null });
+const op = (seq: number, pad = 0): WireOp => ({ op_id: `op-${seq}`, seq, kind: "sync.ping", occurred_at: "2026-12-10T10:00:00.000Z", payload: "x".repeat(pad), staff_id: null, attempts: 0 });
 const NOW = new Date("2026-12-10T10:00:00.000Z");
 const make = (ops: WireOp[], over = {}) => buildRescueFile({ deviceId: "dev-1", storeId: "store-1", ops, clockSkewMs: 125_000.4, now: NOW, ...over });
 
@@ -119,5 +119,19 @@ describe("uploadRescue", () => {
   });
   it("sumSlices adds nothing for an empty answer", () => {
     expect(sumSlices({ results: [] })).toEqual({ applied: 0, duplicate: 0, review: 0, rejected: 0, retry: 0 });
+  });
+});
+
+describe("buildRescueBody", () => {
+  const file = make([op(1), op(2)]);
+  it("is the body the server's /pos/sync/rescue expects", () => {
+    const b = buildRescueBody(file, file.ops, { fileId: "f-1", uploaderDeviceId: "dev-9" });
+    expect(b).toEqual({ format: RESCUE_FORMAT, version: 1, file_id: "f-1", store_id: "store-1", device_id: "dev-1", uploader_device_id: "dev-9", clock_skew_ms: 125_000, ops: file.ops });
+  });
+  it("leaves out the uploader when unknown and nulls a skew the server would refuse", () => {
+    const wild = { ...file, clock_skew_ms: 99 * 86_400_000 };
+    const b = buildRescueBody(wild, wild.ops, { fileId: "f-1" });
+    expect(b).not.toHaveProperty("uploader_device_id");
+    expect(b.clock_skew_ms).toBeNull();
   });
 });
