@@ -494,3 +494,37 @@ describe("suppliers in the sync round", () => {
     expect(ops.find((o) => o.kind === "po.create")?.payload).toMatchObject({ supplier_id: "real" });
   });
 });
+
+describe("a batch the server answers 400", () => {
+  it("sets aside the op it cannot read, undoes it, and sends the rest in order", async () => {
+    const a = await enqueue(db, { kind: "sync.ping", payload: 1 });
+    const bad = await enqueue(db, { kind: "sync.ping", payload: "bad" });
+    const c = await enqueue(db, { kind: "sync.ping", payload: 3 });
+    const sentIds: string[][] = [];
+    const t = transport({
+      push: async (body) => {
+        sentIds.push(body.ops.map((o) => o.op_id));
+        if (body.ops.some((o) => o.op_id === bad.opId)) throw new TransportError("server", 400, "Invalid body");
+        return { server_now: beatOk.server_now, results: body.ops.map((o): WireResult => ({ op_id: o.op_id, status: "applied", duplicate: false })) };
+      },
+    });
+    const state = await new SyncEngine(db, t).syncOnce();
+    expect(await pendingCount(db)).toBe(0);
+    expect((await db.outbox.get(bad.opId))?.status).toBe("rejected");
+    expect((await db.outbox.get(bad.opId))?.code).toBe("till_unreadable");
+    expect((await db.outbox.get(a.opId))?.status).toBe("applied");
+    expect((await db.outbox.get(c.opId))?.status).toBe("applied");
+    expect(state.refusedTotal).toBe(1);
+    expect(state.problem).toBeNull();
+  });
+
+  it("does not quarantine anything when every op fails (the request itself is wrong)", async () => {
+    await enqueue(db, { kind: "sync.ping", payload: 1 });
+    await enqueue(db, { kind: "sync.ping", payload: 2 });
+    const t = transport({ push: async () => { throw new TransportError("server", 400, "Invalid body"); } });
+    const state = await new SyncEngine(db, t).syncOnce();
+    expect(await pendingCount(db)).toBe(2);
+    expect(state.problem).toBe("server");
+  });
+});
+

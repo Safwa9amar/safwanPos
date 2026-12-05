@@ -1,7 +1,7 @@
 import Dexie from "dexie";
 
 import { getMeta, setMeta, type PosLocalDb } from "@/lib/offline/db";
-import { computeNeeds, opRefs } from "@/lib/offline/op-links";
+import { CREATE_KINDS, computeNeeds, opRefs } from "@/lib/offline/op-links";
 import type { OutboxOp, SyncLimits, UndoPlan, WireResult } from "@/lib/offline/types";
 import { assertNotBlocked } from "@/lib/offline/offline-blocked";
 import { nextClockSeen, offlineView } from "@/lib/offline/offline-state";
@@ -38,7 +38,7 @@ export async function enqueue(db: PosLocalDb, input: EnqueueInput, now: () => Da
     await setMeta(db, "seq", seq);
     // Depends on whoever is still waiting to create an id this operation uses (a product made offline).
     const needs = opRefs(input.kind, input.payload).length
-      ? computeNeeds(await db.outbox.where("status").equals("pending").toArray(), input.kind, input.payload)
+      ? computeNeeds(await db.outbox.where("kind").anyOf(CREATE_KINDS).filter((o) => o.status === "pending").sortBy("seq"), input.kind, input.payload)
       : [];
     const op: OutboxOp = {
       opId: input.opId ?? crypto.randomUUID(),

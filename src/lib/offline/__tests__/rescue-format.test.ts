@@ -135,3 +135,16 @@ describe("buildRescueBody", () => {
     expect(b.clock_skew_ms).toBeNull();
   });
 });
+
+describe("uploadRescue with an unreadable operation", () => {
+  it("cuts a slice the server answers 400 until the bad op is alone, counts it rejected, and sends the rest", async () => {
+    const ops = Array.from({ length: 5 }, (_, i) => op(i + 1));
+    const bad = new Error("400") as Error & { status: number };
+    bad.status = 400;
+    const totals = await uploadRescue({ ops }, async (part) => {
+      if (part.some((o) => o.seq === 3)) throw bad;
+      return { results: part.map((o) => ({ op_id: o.op_id, status: "applied" as const, duplicate: false })) };
+    });
+    expect(totals).toEqual({ applied: 4, duplicate: 0, review: 0, rejected: 1, retry: 0, complete: true });
+  });
+});

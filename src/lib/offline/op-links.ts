@@ -43,7 +43,19 @@ export const opMovements = (kind: string, payload: unknown, productId: string) =
 export function computeNeeds(waiting: PendingOpLike[], kind: string, payload: unknown): string[] {
   const refs = opRefs(kind, payload);
   if (!refs.length) return [];
-  return waiting
-    .filter((o) => opCreates(o.kind, o.payload).some((id) => refs.includes(id)))
-    .map((o) => o.opId);
+  return capNeeds(waiting.filter((o) => opCreates(o.kind, o.payload).some((id) => refs.includes(id))).map((o) => o.opId));
 }
+
+/**
+ * The server accepts at most this many `needs` per operation (pos-sync validator: `needs: ...max(100)`); more makes
+ * it answer HTTP 400 for the whole push batch. An operation that references more than that (a purchase order with
+ * hundreds of products made offline) keeps the most recent ones: the earliest creates were queued first, so they
+ * are settled first, and the server refuses a dependent when ANY need failed, so the nearest dependencies matter most.
+ */
+export const MAX_NEEDS = 100;
+export const capNeeds = (needs: string[]): string[] => (needs.length > MAX_NEEDS ? needs.slice(-MAX_NEEDS) : needs);
+
+/** The operation kinds that bring ids into existence: the only ones another operation can depend on. */
+export const CREATE_KINDS: string[] = Object.entries(OP_LINKS)
+  .filter(([, l]) => l.creates)
+  .map(([k]) => k);

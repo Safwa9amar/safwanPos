@@ -4,7 +4,11 @@ import type { RescueBody, RescueSlice } from "@/lib/offline/rescue-format";
 export type RescueFailure = "offline" | "auth" | "denied" | "too_large" | "wrong_store" | "unknown_device" | "server";
 
 export class RescueError extends Error {
-  constructor(readonly reason: RescueFailure) {
+  constructor(
+    readonly reason: RescueFailure,
+    /** HTTP status when the server answered (400 = the slice was rejected as unreadable). */
+    readonly status?: number
+  ) {
     super(reason);
     this.name = "RescueError";
   }
@@ -41,5 +45,5 @@ export async function sendRescueSlice(body: RescueBody, fetchImpl: typeof fetch 
   if (json.code === "wrong_store") throw new RescueError("wrong_store");
   if (json.code === "unknown_device") throw new RescueError("unknown_device");
   if (json.code === "network" || res.status === 502 || res.status === 503 || res.status === 504) throw new RescueError("offline");
-  throw new RescueError("server");
+  throw new RescueError("server", res.status);
 }

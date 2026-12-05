@@ -1,17 +1,19 @@
 import type { Table } from "dexie";
 
+import { sendBisecting } from "@/lib/offline/bisect-send";
 import { aliasMap, aliasPayload, planAliases } from "@/lib/offline/alias-apply";
 import { customerAliases, mergeCustomers } from "@/lib/offline/customer-merge";
 import { COSTS_CURSOR_KEY, COST_TABLES, ZERO_ID, dropProductData } from "@/lib/offline/costs";
 import { NEEDS_RESYNC, getDeviceId, getMeta, setMeta, type PosLocalDb } from "@/lib/offline/db";
 import { EVERYTHING, TOUCH_TABLES, reapplyPending, undoRefused, undoReviewed, type Touched, type TouchedSet } from "@/lib/offline/effects";
+import { capNeeds } from "@/lib/offline/op-links";
 import { aliasSupplierPayload } from "@/lib/offline/supplier-op-links";
 import { nextClockSeen } from "@/lib/offline/offline-state";
 import { applyResultsDetailed, oldestPendingAt, pendingCount, pendingOps, pruneApplied } from "@/lib/offline/outbox";
 import { pruneSales } from "@/lib/offline/till-sales";
 import { TransportError, type SyncTransport, type TransportErrorKind } from "@/lib/offline/transport";
 import type { AliasRow } from "@/lib/offline/stock-types";
-import type { PullResponse, SyncLimits } from "@/lib/offline/types";
+import type { PullResponse, SyncLimits, WireResult } from "@/lib/offline/types";
 
 export interface SyncState {
   /** Decided by reaching Blink, never by `navigator.onLine` (true on a Wi-Fi without internet). */
@@ -41,6 +43,12 @@ export const INITIAL_SYNC_STATE: SyncState = {
 };
 
 const PUSH_BATCH = 50;
+
+/** Code and text kept on an operation the server could not read (HTTP 400 even when sent alone). */
+export const QUARANTINE_CODE = "till_unreadable";
+export const QUARANTINE_ERROR = "Blink could not read this operation (HTTP 400), so it was set aside.";
+/** The server rejected the request as malformed (schema), as opposed to refusing an operation. */
+export const isBadRequest = (e: unknown): boolean => e instanceof TransportError && e.status === 400;
 
 /** Local tables a pull may write. A table the server sends that is not listed here is ignored (older app, newer server). */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -141,11 +149,22 @@ export class SyncEngine {
         const ops = await pendingOps(this.db, PUSH_BATCH);
         if (!ops.length) break;
         this.set({ phase: "pushing" });
-        const res = await this.transport.push({
-          device_id: deviceId,
-          device_now: this.now().toISOString(),
-          ops: ops.map((o) => ({ op_id: o.opId, seq: o.seq, kind: o.kind, occurred_at: o.occurredAt, payload: o.payload, staff_id: o.staffId ?? null, attempts: o.attempts, needs: o.needs ?? [] })),
-        });
+        const { results, poisoned } = await sendBisecting(
+          ops,
+          async (part) =>
+            (
+              await this.transport.push({
+                device_id: deviceId,
+                device_now: this.now().toISOString(),
+                ops: part.map((o) => ({ op_id: o.opId, seq: o.seq, kind: o.kind, occurred_at: o.occurredAt, payload: o.payload, staff_id: o.staffId ?? null, attempts: o.attempts, needs: capNeeds(o.needs ?? []) })),
+              })
+            ).results,
+          isBadRequest
+        );
+        // An op the server cannot even read (HTTP 400 on its own) is refused for good, like a poisoned op: its local
+        // effect is undone, it shows in the sync centre, and the queue goes on. Ops that needed it are refused by the
+        // server (`depends_on_rejected`, the needed op is unknown to it).
+        const res = { results: [...results, ...poisoned.map((o): WireResult => ({ op_id: o.opId, status: "rejected", duplicate: false, code: QUARANTINE_CODE, error: QUARANTINE_ERROR }))] };
         const { settled, rejected, reviewed, applied } = await applyResultsDetailed(this.db, res.results, () => this.now());
         done += settled;
         if (rejected.length) {

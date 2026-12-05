@@ -122,6 +122,9 @@ export class PosLocalDb extends Dexie {
         direct_purchases: "id",
       })
       .upgrade((tx) => tx.table("meta").put({ key: NEEDS_RESYNC, value: true }));
+
+    // An index on the kind, so `enqueue` can find the waiting operations that create ids without reading the whole queue.
+    this.version(7).stores({ outbox: "opId, seq, status, [status+seq], kind" });
   }
 }
 

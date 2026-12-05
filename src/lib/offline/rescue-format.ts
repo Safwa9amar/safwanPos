@@ -1,3 +1,4 @@
+import { sendBisecting } from "@/lib/offline/bisect-send";
 import type { WireOp } from "@/lib/offline/types";
 
 /** The rescue file: the operations still waiting on a till, as JSON, so an owner can hand them to Blink from any connected till. Pure; no I/O. */
@@ -182,7 +183,10 @@ export async function uploadRescue(
   const total = file.ops.length;
   let done = 0;
   for (const slice of chunkOps(file.ops, maxOps)) {
-    const s = sumSlices(await send(slice));
+    // A slice the server rejects as unreadable (HTTP 400) is cut in halves until the offending operation is alone; that one is counted as rejected.
+    const { results, poisoned } = await sendBisecting(slice, async (part) => (await send(part)).results, (e) => (e as { status?: number } | null)?.status === 400);
+    const s = sumSlices({ results: results as RescueSlice["results"] });
+    s.rejected += poisoned.length;
     totals.applied += s.applied;
     totals.duplicate += s.duplicate;
     totals.review += s.review;

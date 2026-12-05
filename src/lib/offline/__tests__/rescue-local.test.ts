@@ -21,3 +21,14 @@ describe("buildLocalRescue", () => {
     expect(parseRescueFile(JSON.stringify(file)).ok).toBe(true);
   });
 });
+
+describe("buildLocalRescue needs", () => {
+  it("keeps each operation's needs so the server can refuse dependents together", async () => {
+    const db = new PosLocalDb("rescue-local-2");
+    const make = await enqueue(db, { kind: "product.create", payload: { product_id: "p1" } });
+    await enqueue(db, { kind: "product.update", payload: { product_id: "p1" } });
+    const file = await buildLocalRescue(db, new Date("2026-12-10T10:00:00.000Z"));
+    expect(file.ops.map((o) => o.needs)).toEqual([[], [make.opId]]);
+  });
+});
+
