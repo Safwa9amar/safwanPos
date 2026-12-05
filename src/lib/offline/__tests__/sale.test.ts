@@ -1,0 +1,78 @@
+import { describe, expect, it } from "vitest";
+
+import { buildSale, formatReceiptNo, type BuildSaleInput } from "@/lib/offline/sale";
+import type { LocalPack } from "@/lib/offline/types";
+
+const pack: LocalPack = {
+  id: "90000000-0000-4000-8000-000000000001", name: "Breakfast", description: null, image: null, price: 300, original_price: 340, savings: 40,
+  discount_percent: 12, item_count: 1, max_sellable: 5,
+  items: [{ product_id: "p1", name: "Milk", image: null, unit_price: 120, quantity: 1, free_qty: 1, stock: 8 }],
+};
+const input = (over: Partial<BuildSaleInput> = {}): BuildSaleInput => ({
+  saleId: "f0000000-0000-4000-8000-000000000001",
+  receiptNo: "2-000481",
+  now: new Date("2026-12-06T10:00:00.000Z"),
+  storeId: "store-1",
+  items: [
+    { productId: "p1", name: "Milk", price: 110, quantity: 2, stock: 8, unit: "EACH" },
+    { productId: "p2", name: "Rice", price: 249.99, quantity: 0.35, stock: 2.5, unit: "KG" },
+  ],
+  packs: new Map([[pack.id, pack]]),
+  paymentType: "CASH",
+  customer: null,
+  cashier: { id: "staff-a", name: "Amine" },
+  shop: { name: "Sinta", companyProfile: null },
+  ...over,
+});
+
+describe("buildSale", () => {
+  it("numbers receipts <till>-<six digits>", () => {
+    expect(formatReceiptNo(2, 481)).toBe("2-000481");
+    expect(formatReceiptNo(12, 1234567)).toBe("12-1234567");
+  });
+
+  it("totals like the server: each line rounded, then summed", () => {
+    const { sale, payload } = buildSale(input());
+    expect(sale.totalAmount).toBe(307.5); // 220 + round(249.99 * 0.35 = 87.4965) = 87.50
+    expect(sale.amountPaid).toBe(307.5);
+    expect(sale.receiptNo).toBe("2-000481");
+    expect(sale.saleDate.toISOString()).toBe("2026-12-06T10:00:00.000Z");
+    expect(sale.cashier).toEqual({ name: "Amine" });
+    expect(payload).toMatchObject({ sale_id: input().saleId, receipt_no: "2-000481", payment_type: "cash" });
+    expect(payload.items).toEqual([
+      { product_id: "p1", quantity: 2, price: 110, title: "Milk" },
+      { product_id: "p2", quantity: 0.35, price: 249.99, title: "Rice" },
+    ]);
+  });
+
+  it("clamps the discount and records a credit sale's debt on the customer", () => {
+    const customer = { id: "c1", name: "Karim", phone: null, balance: 100, creditLimit: 500 } as never;
+    const r = buildSale(input({ paymentType: "CREDIT", customer, amountPaid: 50, discount: 7.5, dueDate: "2026-12-20" }));
+    expect(r.sale.discount).toBe(7.5);
+    expect(r.sale.amountPaid).toBe(50);
+    expect(r.debt).toBe(250);
+    expect(r.sale.customer).toEqual({ name: "Karim", phone: null });
+    expect(r.sale.dueDate?.toISOString().slice(0, 10)).toBe("2026-12-20");
+    expect(r.payload).toMatchObject({ payment_type: "credit", customer_id: "c1", amount_paid: 50, discount: 7.5, due_date: "2026-12-20" });
+    expect(buildSale(input({ discount: 9999 })).sale.discount).toBe(307.5);
+  });
+
+  it("sends a pack with its contents and takes the contents from stock", () => {
+    const r = buildSale(input({ items: [{ productId: `pack:${pack.id}`, packId: pack.id, name: "Breakfast", price: 300, quantity: 2, stock: 5, unit: "EACH", packItems: [{ name: "Milk", quantity: 1, freeQty: 1 }] }] }));
+    expect(r.payload.items).toEqual([{ pack_id: pack.id, quantity: 2, price: 300, name: "Breakfast", items: [{ product_id: "p1", name: "Milk", quantity: 1, free_qty: 1 }] }]);
+    expect(r.stockChanges).toEqual([{ productId: "p1", delta: -4 }]);
+    expect(r.sale.items[0]).toMatchObject({ productId: null, packId: pack.id, quantity: 2, price: 300, product: { name: "Breakfast", unit: "PACK" } });
+  });
+
+  it("refuses a pack this till no longer has, and an empty cart", () => {
+    expect(() => buildSale(input({ packs: new Map(), items: [{ productId: `pack:${pack.id}`, packId: pack.id, name: "Breakfast", price: 300, quantity: 1, stock: 5, unit: "EACH" }] }))).toThrow("pack_unavailable");
+    expect(() => buildSale(input({ items: [] }))).toThrow("empty_cart");
+    expect(() => buildSale(input({ paymentType: "CREDIT" }))).toThrow("customer_required");
+  });
+
+  it("lists what leaves the shelf and which lines go below zero", () => {
+    const r = buildSale(input({ items: [{ productId: "p2", name: "Rice", price: 200, quantity: 3.25, stock: 2.5, unit: "KG" }] }));
+    expect(r.stockChanges).toEqual([{ productId: "p2", delta: -3.25 }]);
+    expect(r.soldPastZero).toEqual([{ title: "Rice", stockAfter: -0.75 }]);
+  });
+});
