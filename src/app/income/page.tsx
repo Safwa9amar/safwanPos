@@ -1,39 +1,17 @@
+import { redirect } from "next/navigation";
 
 import { AuthGuard } from "@/components/auth-guard";
+import { IncomePageContainer } from "@/components/income/income-page-container";
 import { MainLayout } from "@/components/main-layout";
 import { getSession } from "@/lib/blink/session";
-import { redirect } from "next/navigation";
-import { getIncomeEntries, getIncomeCategories } from "./actions";
-import { getPersonTotals } from "../expenses/actions";
-import { IncomePageClient } from "@/components/income/income-page-client";
 
-
+/** Thin page: the list is read from this PC's copy, so the shell can be cached. */
 export default async function IncomePage() {
-  const session = await getSession();
-  if (!session) {
-    redirect('/login');
-  }
-
-  const [entriesResult, categoriesResult, people] = await Promise.all([
-    getIncomeEntries(),
-    getIncomeCategories(),
-    getPersonTotals(),
-  ]);
-
-  const error = entriesResult.error || categoriesResult.error;
-
+  if (!(await getSession())) redirect("/login");
   return (
     <AuthGuard>
       <MainLayout>
-        {error ? (
-          <div className="p-4 text-destructive">{error}</div>
-        ) : (
-          <IncomePageClient 
-            initialEntries={entriesResult.entries || []} 
-            initialCategories={categoriesResult.categories || []}
-            people={people}
-          />
-        )}
+        <IncomePageContainer />
       </MainLayout>
     </AuthGuard>
   );

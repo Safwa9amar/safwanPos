@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
-import { upsertExpense } from "@/app/expenses/actions";
+import { useMoneyWrites } from "@/hooks/use-money-writes";
 import { Loader2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -37,6 +37,7 @@ const formatDateForInput = (date: Date | null | undefined): string => {
 export function ExpenseForm({ expense, categories, names, onFinished }: { expense: Expense | null, categories: ExpenseCategory[], names: string[], onFinished: () => void }) {
   const { t } = useTranslation();
   const { toast } = useToast();
+  const writes = useMoneyWrites();
   const { user } = useAuth();
 
   const form = useForm<ExpenseFormValues>({
@@ -63,7 +64,7 @@ export function ExpenseForm({ expense, categories, names, onFinished }: { expens
       }
     });
     
-    const result = await upsertExpense(formData);
+    const result = await writes.upsertExpense(Object.fromEntries(formData.entries()));
 
     if (result.success) {
       toast({ title: t('expenses.saveSuccess') });

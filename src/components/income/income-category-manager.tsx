@@ -13,7 +13,7 @@ import { Label } from "../ui/label";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "../ui/table";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "../ui/dropdown-menu";
 import { MoreHorizontal, Pencil, Trash2, Loader2, Plus } from "lucide-react";
-import { upsertIncomeCategory, deleteIncomeCategory } from "@/app/income/actions";
+import { useMoneyWrites } from "@/hooks/use-money-writes";
 import { useToast } from "@/hooks/use-toast";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "../ui/alert-dialog";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogClose } from "../ui/dialog";
@@ -30,6 +30,7 @@ type CategoryFormValues = z.infer<typeof CategorySchema>;
 export function IncomeCategoryManager({ initialCategories }: { initialCategories: IncomeCategory[] }) {
     const { t } = useTranslation();
     const { toast } = useToast();
+  const writes = useMoneyWrites();
     const { user } = useAuth();
     const [isSheetOpen, setIsSheetOpen] = useState(false);
     const [editingCategory, setEditingCategory] = useState<IncomeCategory | null>(null);
@@ -56,7 +57,7 @@ export function IncomeCategoryManager({ initialCategories }: { initialCategories
         if (data.id) formData.append('id', data.id);
         formData.append('name', data.name);
                 
-        const result = await upsertIncomeCategory(formData);
+        const result = await writes.upsertIncomeCategory(Object.fromEntries(formData.entries()));
 
         if (result.success) {
             toast({ title: editingCategory ? "Category Updated" : "Category Created" });
@@ -80,7 +81,7 @@ export function IncomeCategoryManager({ initialCategories }: { initialCategories
     const handleConfirmDelete = async () => {
         if (!selectedCategory || !user) return;
         setIsDeleting(true);
-        const result = await deleteIncomeCategory(selectedCategory.id);
+        const result = await writes.deleteIncomeCategory(selectedCategory.id);
         setIsDeleting(false);
         if (result.success) {
             toast({ title: "Category Deleted" });

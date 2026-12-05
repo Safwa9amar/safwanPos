@@ -1,42 +1,17 @@
-import { AuthGuard } from "@/components/auth-guard";
-import { MainLayout } from "@/components/main-layout";
-import { getExpenses, getExpenseCategories, getPersonTotals } from "./actions";
-import { ExpensesPageClient } from "@/components/expenses/expenses-page-client";
 import { redirect } from "next/navigation";
+
+import { AuthGuard } from "@/components/auth-guard";
+import { ExpensesPageContainer } from "@/components/expenses/expenses-page-container";
+import { MainLayout } from "@/components/main-layout";
 import { getSession } from "@/lib/blink/session";
 
+/** Thin page: the list is read from this PC's copy, so the shell can be cached. */
 export default async function ExpensesPage() {
-  const session = await getSession();
-  if (!session) {
-    redirect('/login');
-  }
-
-  const [expensesResult, categoriesResult, people] = await Promise.all([
-    getExpenses(),
-    getExpenseCategories(),
-    getPersonTotals(),
-  ]);
-
-  const error = expensesResult.error || categoriesResult.error;
-
-  if (error) {
-    return (
-      <AuthGuard>
-        <MainLayout>
-          <div className="p-4">Error loading data: {error}</div>
-        </MainLayout>
-      </AuthGuard>
-    );
-  }
-
+  if (!(await getSession())) redirect("/login");
   return (
     <AuthGuard>
       <MainLayout>
-        <ExpensesPageClient 
-          initialExpenses={expensesResult.expenses || []} 
-          initialCategories={categoriesResult.categories || []} 
-          people={people}
-        />
+        <ExpensesPageContainer />
       </MainLayout>
     </AuthGuard>
   );

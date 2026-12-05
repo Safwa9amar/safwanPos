@@ -22,7 +22,7 @@ import { Button } from "@/components/ui/button";
 import { MoreHorizontal, Pencil, Trash2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { useToast } from "@/hooks/use-toast";
-import { deleteExpense } from "@/app/expenses/actions";
+import { useMoneyWrites } from "@/hooks/use-money-writes";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "../ui/alert-dialog";
 import { format } from "date-fns";
 import { useCurrency } from "@/hooks/use-currency";
@@ -38,6 +38,7 @@ interface ExpenseTableProps {
 export function ExpenseTable({ expenses, onEdit }: ExpenseTableProps) {
   const { t } = useTranslation();
   const { toast } = useToast();
+  const writes = useMoneyWrites();
   const { user } = useAuth();
   const { formatCurrency } = useCurrency();
   const [isAlertOpen, setIsAlertOpen] = useState(false);
@@ -52,7 +53,7 @@ export function ExpenseTable({ expenses, onEdit }: ExpenseTableProps) {
   const handleConfirmDelete = async () => {
     if (!selectedExpense || !user) return;
     setIsDeleting(true);
-    const result = await deleteExpense(selectedExpense.id);
+    const result = await writes.deleteExpense(selectedExpense.id);
     setIsDeleting(false);
     if (result.success) {
       toast({ title: t('expenses.deleteSuccess') });

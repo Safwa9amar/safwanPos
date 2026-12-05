@@ -21,7 +21,7 @@ import { Button } from "@/components/ui/button";
 import { MoreHorizontal, Pencil, Trash2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { useToast } from "@/hooks/use-toast";
-import { deleteIncomeEntry } from "@/app/income/actions";
+import { useMoneyWrites } from "@/hooks/use-money-writes";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "../ui/alert-dialog";
 import { format } from "date-fns";
 import { useCurrency } from "@/hooks/use-currency";
@@ -36,6 +36,7 @@ interface IncomeTableProps {
 export function IncomeTable({ entries, onEdit }: IncomeTableProps) {
   const { t } = useTranslation();
   const { toast } = useToast();
+  const writes = useMoneyWrites();
   const { formatCurrency } = useCurrency();
   const [isAlertOpen, setIsAlertOpen] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
@@ -49,7 +50,7 @@ export function IncomeTable({ entries, onEdit }: IncomeTableProps) {
   const handleConfirmDelete = async () => {
     if (!selectedEntry) return;
     setIsDeleting(true);
-    const result = await deleteIncomeEntry(selectedEntry.id);
+    const result = await writes.deleteIncomeEntry(selectedEntry.id);
     setIsDeleting(false);
     if (result.success) {
       toast({ title: t('income.deleteSuccess') });

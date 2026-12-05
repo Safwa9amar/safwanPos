@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
-import { upsertIncomeEntry } from "@/app/income/actions";
+import { useMoneyWrites } from "@/hooks/use-money-writes";
 import { Loader2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Textarea } from "../ui/textarea";
@@ -39,6 +39,7 @@ const formatDateForInput = (date: Date | null | undefined): string => {
 export function IncomeForm({ entry, categories, names, onFinished }: { entry: IncomeEntry | null, categories: IncomeCategory[], names: string[], onFinished: () => void }) {
   const { t } = useTranslation();
   const { toast } = useToast();
+  const writes = useMoneyWrites();
   const { user } = useAuth();
 
   const form = useForm<IncomeFormValues>({
@@ -64,7 +65,7 @@ export function IncomeForm({ entry, categories, names, onFinished }: { entry: In
       }
     });
 
-    const result = await upsertIncomeEntry(formData);
+    const result = await writes.upsertIncomeEntry(Object.fromEntries(formData.entries()));
 
     if (result.success) {
       toast({ title: t('income.saveSuccess') });
