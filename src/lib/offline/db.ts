@@ -1,6 +1,6 @@
 import Dexie, { type Table } from "dexie";
 
-import type { LocalSettings, LocalStaff, OutboxOp } from "@/lib/offline/types";
+import type { LocalCustomer, LocalPack, LocalProduct, LocalSale, LocalSettings, LocalStaff, OutboxOp } from "@/lib/offline/types";
 
 interface MetaRow {
   key: string;
@@ -18,6 +18,10 @@ export class PosLocalDb extends Dexie {
   meta!: Table<MetaRow, string>;
   staff!: Table<LocalStaff, string>;
   settings!: Table<LocalSettings, string>;
+  products!: Table<LocalProduct, string>;
+  customers!: Table<LocalCustomer, string>;
+  packs!: Table<LocalPack, string>;
+  sales!: Table<LocalSale, string>;
 
   constructor(readonly storeId: string) {
     super(`blink-pos:${storeId}`);
@@ -27,10 +31,17 @@ export class PosLocalDb extends Dexie {
       staff: "id",
       settings: "id",
     });
+    // Stage 1A: the till's copy of the catalog and customers, and the sales it made.
+    this.version(2).stores({
+      products: "id, *barcodes",
+      customers: "id",
+      packs: "id",
+      sales: "id, saleDate",
+    });
   }
 }
 
-/** Meta keys: deviceId, seq, cursor, lastContactAt, lastSyncAt, limits, device. */
+/** Meta keys: deviceId, seq, cursor, lastContactAt, lastSyncAt, limits, device, receiptSeq (this till's receipt counter). */
 export async function getMeta<T>(db: PosLocalDb, key: string): Promise<T | undefined> {
   return (await db.meta.get(key))?.value as T | undefined;
 }

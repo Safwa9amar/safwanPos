@@ -1,3 +1,5 @@
+import type { ApiSellablePack, Sale } from "@/lib/blink/types/sales";
+
 /** Offline sync — shapes shared by the local DB, the engine and the `/sync-api` bridge (snake_case = wire). */
 
 export type OpStatus = "pending" | "applied" | "review" | "rejected";
@@ -17,6 +19,8 @@ export interface OutboxOp {
   code: string | null;
   result: unknown;
   syncedAt: string | null;
+  /** Who was unlocked on the till when it happened (null = the owner). */
+  staffId: string | null;
 }
 
 export interface SyncDevice {
@@ -49,6 +53,7 @@ export interface WireOp {
   kind: string;
   occurred_at: string;
   payload: unknown;
+  staff_id: string | null;
 }
 export interface PushBody {
   device_id: string;
@@ -71,7 +76,7 @@ export interface PushResponse {
 export interface PullResponse {
   server_now: string;
   cursor: string;
-  tables: Record<string, { rows: Record<string, unknown>[]; deleted: string[] }>;
+  tables: Record<string, { rows: Record<string, unknown>[]; deleted: string[]; next: string | null; replace: boolean }>;
 }
 
 export interface LocalStaff {
@@ -88,3 +93,29 @@ export interface LocalSettings {
   phone: string | null;
   pos_settings: Record<string, string>;
 }
+
+/** A product as the till keeps it: what selling needs, no cost fields. */
+export interface LocalProduct {
+  id: string;
+  title: string;
+  image: string;
+  category: string;
+  barcodes: string[];
+  /** Till price. */
+  price: number;
+  stock: number;
+  min_stock: number;
+  sale_unit: string;
+  updated_at: string;
+}
+export interface LocalCustomer {
+  id: string;
+  name: string;
+  phone: string | null;
+  balance: number;
+  credit_limit: number | null;
+  updated_at: string;
+}
+export type LocalPack = ApiSellablePack;
+/** A sale made on this till, as the receipt shows it. `id` is also its operation id in the outbox. */
+export type LocalSale = Sale;
