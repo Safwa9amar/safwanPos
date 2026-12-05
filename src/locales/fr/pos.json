@@ -67,5 +67,6 @@
     "pos.noPacksFoundHint": "Seuls les packs actifs dont les produits sont en stock peuvent être vendus ici.",
     "pos.searchPacksPlaceholder": "Rechercher des packs...",
     "receipt.cancelled": "ANNULÉE",
-    "pos.soldPastZero": "Vendu au-delà de zéro : {{title}} (stock {{stock}})"
+    "pos.soldPastZero": "Vendu au-delà de zéro : {{title}} (stock {{stock}})",
+    "cart.removeItem": "Retirer du panier"
 }

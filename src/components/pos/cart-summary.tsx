@@ -27,8 +27,11 @@ export function CartSummary({ cart }: { cart: ReturnType<typeof useMultiCart> })
               <p className="text-sm">{t('pos.scanToBegin')}</p>
             </div>
           ) : (
-            <ScrollArea className="h-full">
-              <div className="space-y-4 p-6">
+            // Radix wraps the content in a `display: table` div that grows to fit the
+            // widest line; force it to block so a long product name wraps instead of
+            // pushing the quantity controls out of the cart.
+            <ScrollArea className="h-full [&_[data-radix-scroll-area-viewport]>div]:!block">
+              <div className="space-y-3 p-4 sm:p-6">
                 {activeCart.items.map((item: CartItemType) => (
                   <CartItem key={item.productId} item={item} cart={cart} />
                 ))}

@@ -67,5 +67,6 @@
     "pos.noPacksFoundHint": "Only active packs whose products are in stock can be sold here.",
     "pos.searchPacksPlaceholder": "Search packs...",
     "receipt.cancelled": "CANCELLED",
-    "pos.soldPastZero": "Sold past zero: {{title}} (stock {{stock}})"
+    "pos.soldPastZero": "Sold past zero: {{title}} (stock {{stock}})",
+    "cart.removeItem": "Remove from cart"
 }

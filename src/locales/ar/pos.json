@@ -67,5 +67,6 @@
     "pos.noPacksFoundHint": "لا تُباع هنا إلا الباقات النشطة التي منتجاتها متوفرة في المخزون.",
     "pos.searchPacksPlaceholder": "ابحث في الباقات...",
     "receipt.cancelled": "ملغاة",
-    "pos.soldPastZero": "بيع بما يتجاوز المخزون: {{title}} (المخزون {{stock}})"
+    "pos.soldPastZero": "بيع بما يتجاوز المخزون: {{title}} (المخزون {{stock}})",
+    "cart.removeItem": "إزالة من السلة"
 }
