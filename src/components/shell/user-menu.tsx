@@ -2,7 +2,6 @@
 
 import { startNavigationProgress } from "@/components/shell/navigation-progress";
 import { useRouter } from "next/navigation";
-import { useTransition } from "react";
 import { Contact, FileText, LogOut, Lock, Settings, User, UserCog } from "lucide-react";
 
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -18,7 +17,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { useAuth } from "@/context/auth-context";
 import { useTranslation } from "@/hooks/use-translation";
-import { lockTill } from "@/lib/blink/auth-actions";
+import { useLockTill } from "@/hooks/use-lock-till";
 import type { AuthUser } from "@/lib/blink/types/core";
 
 function initials(name: string | null | undefined) {
@@ -34,7 +33,7 @@ function initials(name: string | null | undefined) {
 /** "Lock till" shortcut shown next to the user menu. */
 export function LockButton() {
   const { t } = useTranslation();
-  const [pending, startTransition] = useTransition();
+  const { lock, pending } = useLockTill();
   return (
     <Button
       variant="ghost"
@@ -42,7 +41,7 @@ export function LockButton() {
       disabled={pending}
       aria-label={t("lock.lockTill")}
       title={t("lock.lockTill")}
-      onClick={() => startTransition(() => lockTill())}
+      onClick={lock}
     >
       <Lock className="h-[1.2rem] w-[1.2rem]" />
     </Button>
@@ -62,7 +61,7 @@ export function UserMenu({
   const { t } = useTranslation();
   const { logout } = useAuth();
   const router = useRouter();
-  const [pending, startTransition] = useTransition();
+  const { lock, pending } = useLockTill();
   const isAdmin = user.posRole === "owner" || user.posRole === "manager";
   const go = (href: string) => {
     startNavigationProgress();
@@ -119,7 +118,7 @@ export function UserMenu({
           </>
         )}
         <DropdownMenuSeparator />
-        <DropdownMenuItem disabled={pending} onClick={() => startTransition(() => lockTill())}>
+        <DropdownMenuItem disabled={pending} onClick={lock}>
           <UserCog className="me-2 h-4 w-4" />
           <span>{t("lock.switchUser")}</span>
         </DropdownMenuItem>

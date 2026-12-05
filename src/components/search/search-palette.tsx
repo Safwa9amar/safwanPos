@@ -25,7 +25,8 @@ import { useAuth } from "@/context/auth-context";
 import { useLanguage } from "@/context/language-context";
 import { useToast } from "@/hooks/use-toast";
 import { useTranslation } from "@/hooks/use-translation";
-import { lockTill, switchStore } from "@/lib/blink/auth-actions";
+import { switchStore } from "@/lib/blink/auth-actions";
+import { useLockTill } from "@/hooks/use-lock-till";
 import type { SearchResponse } from "@/lib/blink/types/search";
 import { navForRole } from "@/lib/nav-model";
 import { normalizeSearch } from "@/lib/search-normalize";
@@ -51,6 +52,7 @@ export function SearchPaletteDialog({ close }: { close: () => void }) {
   const router = useRouter();
   const { toast } = useToast();
   const { user } = useAuth();
+  const { lock } = useLockTill();
   const inputRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLUListElement>(null);
 
@@ -218,7 +220,7 @@ export function SearchPaletteDialog({ close }: { close: () => void }) {
       }
       if (item.run?.type === "lock") {
         close();
-        void lockTill();
+        lock();
         return;
       }
       if (item.run?.type === "switch_store") {
@@ -237,7 +239,7 @@ export function SearchPaletteDialog({ close }: { close: () => void }) {
       }
       if (item.href) go(item, item.href);
     },
-    [go, close, router, toast, tt]
+    [go, close, lock, router, toast, tt]
   );
 
   /* ------------------------------- keyboard ----------------------------- */

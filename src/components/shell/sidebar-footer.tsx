@@ -1,13 +1,12 @@
 "use client";
 
-import { useTransition } from "react";
 import { Lock } from "lucide-react";
 
 import { UserMenu } from "@/components/shell/user-menu";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { useLanguage } from "@/context/language-context";
 import { useTranslation } from "@/hooks/use-translation";
-import { lockTill } from "@/lib/blink/auth-actions";
+import { useLockTill } from "@/hooks/use-lock-till";
 import type { AuthUser } from "@/lib/blink/types/core";
 
 const initials = (name: string | null | undefined) =>
@@ -22,7 +21,7 @@ const initials = (name: string | null | undefined) =>
 export function SidebarFooter({ user, collapsed }: { user: AuthUser; collapsed: boolean }) {
   const { t } = useTranslation();
   const { dir } = useLanguage();
-  const [pending, startTransition] = useTransition();
+  const { lock, pending } = useLockTill();
 
   const avatar = (
     <Avatar className="h-9 w-9 shrink-0">
@@ -72,7 +71,7 @@ export function SidebarFooter({ user, collapsed }: { user: AuthUser; collapsed: 
         <button
           type="button"
           disabled={pending}
-          onClick={() => startTransition(() => lockTill())}
+          onClick={lock}
           title={t("lock.lockTill")}
           aria-label={t("lock.lockTill")}
           className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-foreground text-background transition hover:opacity-90 disabled:opacity-60"
