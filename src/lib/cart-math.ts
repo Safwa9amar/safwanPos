@@ -16,12 +16,29 @@ interface PricedLine {
 }
 
 /**
+ * One line's total, exactly as the server computes it: `round(round(price, 2) x round(qty, 3), 2)` in exact
+ * decimals, half up. Integer maths (BigInt, so a huge line cannot lose precision) instead of `price * qty`,
+ * which is off by a centime on about 0.2% of weighted lines.
+ */
+export function lineTotal(price: number, quantity: number): number {
+  if (!Number.isFinite(price) || !Number.isFinite(quantity)) return 0;
+  const p = BigInt(Math.round(price * 100));
+  const q = BigInt(Math.round(quantity * 1000));
+  const product = p * q;
+  const zero = BigInt(0);
+  const half = BigInt(500);
+  const thousand = BigInt(1000);
+  const cents = product >= zero ? (product + half) / thousand : -((-product + half) / thousand);
+  return Number(cents) / 100;
+}
+
+/**
  * Totals a basket, rounding each line before summing so weighted-goods lines
  * (0.35 kg at 249.99) cannot leave residue in the sale total.
  */
 export function calculateCartTotals(items: PricedLine[]): CartTotals {
   const subtotal = roundMoney(
-    items.reduce((sum, item) => sum + roundMoney(item.price * item.quantity), 0)
+    items.reduce((sum, item) => sum + lineTotal(item.price, item.quantity), 0)
   );
   const totalItems = items.reduce((sum, item) => sum + item.quantity, 0);
   return { subtotal, totalItems, totalAmount: subtotal };

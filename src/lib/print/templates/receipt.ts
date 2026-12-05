@@ -2,6 +2,7 @@ import { packContentsLabel, type PackContent } from "@/lib/blink/types/sales";
 import { esc, formatDateTime, isolate, ltr } from "../html";
 import { isThermal, type PaperInput } from "../paper";
 import type { ShopHeader, TFn } from "./types";
+import { lineTotal } from "@/lib/cart-math";
 
 /** The slice of a sale a receipt needs (both the POS `Sale` and a history row fit). */
 export interface ReceiptSale {
@@ -90,7 +91,7 @@ function thermalBody(o: ReceiptOptions): string {
           : "";
       const qty = `${item.quantity}${unitSuffix(item.product.unit)} x ${money(item.price)}`;
       return `<div class="pd-item"><div class="pd-item-name">${esc(item.product.name)}</div>${pack}
-<div class="pd-row"><span class="pd-small">${isolate(qty)}</span><span class="pd-bold">${isolate(money(item.quantity * item.price))}</span></div></div>`;
+<div class="pd-row"><span class="pd-small">${isolate(qty)}</span><span class="pd-bold">${isolate(money(lineTotal(item.price, item.quantity)))}</span></div></div>`;
     })
     .join("");
 
@@ -134,7 +135,7 @@ function sheetBody(o: ReceiptOptions): string {
       return `<tr><td>${esc(item.product.name)}${pack}</td>
 <td class="pd-num">${isolate(item.quantity + unitSuffix(item.product.unit))}</td>
 <td class="pd-num">${isolate(money(item.price))}</td>
-<td class="pd-num pd-bold">${isolate(money(item.quantity * item.price))}</td></tr>`;
+<td class="pd-num pd-bold">${isolate(money(lineTotal(item.price, item.quantity)))}</td></tr>`;
     })
     .join("");
 

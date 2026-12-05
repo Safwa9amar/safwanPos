@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { calculateCartTotals, clampDiscount, resolveAmountPaid } from "../cart-math";
+import { calculateCartTotals, clampDiscount, lineTotal, resolveAmountPaid } from "../cart-math";
 
 describe("calculateCartTotals", () => {
   it("totals a simple basket", () => {
@@ -115,5 +115,35 @@ describe("resolveAmountPaid", () => {
       expect(result.change).toBe(0);
       expect(result.debt).toBe(0);
     });
+  });
+});
+
+describe("lineTotal (matches the server to the centime)", () => {
+  it("rounds half up on the exact decimal product", () => {
+    expect(lineTotal(148.7, 0.25)).toBe(37.18);
+    expect(lineTotal(25, 2.529)).toBe(63.23);
+    expect(lineTotal(148.89, 1.5)).toBe(223.34);
+    expect(lineTotal(110, 2)).toBe(220);
+    expect(lineTotal(249.99, 0.35)).toBe(87.5);
+  });
+
+  it("agrees with an exact BigInt reference on thousands of random lines", () => {
+    // Reference: price as a 2-decimal string, qty as a 3-decimal string, exact integer product, half up.
+    const reference = (price: number, qty: number): number => {
+      const p = BigInt(price.toFixed(2).replace(".", ""));
+      const q = BigInt(qty.toFixed(3).replace(".", ""));
+      return Number((p * q + BigInt(500)) / BigInt(1000)) / 100;
+    };
+    let seed = 12345;
+    const rnd = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648;
+    for (let i = 0; i < 5000; i++) {
+      const price = Math.round(rnd() * 100000) / 100;
+      const qty = Math.round(rnd() * 20000) / 1000 + 0.001;
+      expect(lineTotal(price, qty)).toBe(reference(price, qty));
+    }
+  });
+
+  it("totals a basket with the same per-line rule", () => {
+    expect(calculateCartTotals([{ price: 148.7, quantity: 0.25 }, { price: 25, quantity: 2.529 }]).totalAmount).toBe(100.41);
   });
 });
