@@ -1,3 +1,4 @@
+import type { StockBatch, StockMovement } from "@/lib/blink/types/inventory";
 import type { ApiSellablePack, Sale } from "@/lib/blink/types/sales";
 
 /** Offline sync — shapes shared by the local DB, the engine and the `/sync-api` bridge (snake_case = wire). */
@@ -21,6 +22,10 @@ export interface OutboxOp {
   syncedAt: string | null;
   /** Who was unlocked on the till when it happened (null = the owner). */
   staffId: string | null;
+  /** The waiting operations that must be accepted first (they create an id this one uses). Sent with the op. */
+  needs?: string[];
+  /** How to take the local effect back if the server refuses the operation (catalog kinds; see effects.ts). */
+  undo?: UndoPlan | null;
 }
 
 export interface SyncDevice {
@@ -59,6 +64,8 @@ export interface WireOp {
   staff_id: string | null;
   /** How many times the till already sent it; the server refuses an op for good after 10 failures. */
   attempts: number;
+  /** Operations (by id) this one depends on: if one of them is refused, so is this one. */
+  needs?: string[];
 }
 export interface PushBody {
   device_id: string;
@@ -116,6 +123,23 @@ export interface LocalProduct {
   min_stock: number;
   sale_unit: string;
   updated_at: string;
+  // Stage 3: what the inventory screens edit (never a cost). Optional: rows pulled before the update lack
+  // them until the full re-pull.
+  description?: string | null;
+  photos?: string[];
+  brand?: string;
+  pos_price?: number | null;
+  online_price?: number;
+  blink_price?: number | null;
+  production_date?: string | null;
+  expiry_date?: string | null;
+  is_available?: boolean;
+  review_status?: string;
+  review_note?: string | null;
+  suggested_price?: number | null;
+  suggestion_status?: string | null;
+  library_product_id?: string | null;
+  created_at?: string;
 }
 export interface LocalCustomer {
   id: string;
@@ -224,4 +248,40 @@ export interface LocalDebtSupplier {
   phone: string | null;
   balance: number;
   last_payment_date: string | null;
+}
+
+// ─── Stage 3A: categories and the owner / manager-only cost tables ───
+export interface LocalCategory {
+  /** The category name (unique per store). */
+  id: string;
+  name: string;
+  product_count: number;
+}
+/** Owner / manager only. `id` = product id. */
+export interface LocalProductCost {
+  id: string;
+  last_cost: number | null;
+  avg_cost: number | null;
+  value_at_cost: number;
+  unknown_qty: number;
+  next_expiry: string | null;
+  updated_at: string;
+}
+export type LocalBatch = StockBatch & { product_id: string; updated_at: string };
+export type LocalMovement = StockMovement & { product_id: string | null; updated_at: string };
+
+/**
+ * A set of local changes, as data. The same shape describes the effect of an operation and its inverse
+ * ("undo"). Applied in this order: deletes, puts, patches, stock, balances; `resetMeta` keys are forgotten.
+ */
+export interface UndoPlan {
+  puts?: { table: string; row: Record<string, unknown> }[];
+  deletes?: { table: string; id: string }[];
+  patches?: { table: string; id: string; fields: Record<string, unknown> }[];
+  /** Change a product's stock (positive = add). */
+  stock?: { productId: string; delta: number }[];
+  /** Change a supplier balance (3B). */
+  balances?: { table: string; id: string; delta: number }[];
+  /** Meta keys to forget so the next pull refetches (e.g. "costsCursor"). */
+  resetMeta?: string[];
 }

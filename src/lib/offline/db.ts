@@ -1,6 +1,8 @@
 import Dexie, { type Table } from "dexie";
 
 import type {
+  LocalBatch,
+  LocalCategory,
   LocalCustomer,
   LocalCustomerPayment,
   LocalCustomerRepair,
@@ -9,8 +11,10 @@ import type {
   LocalExpense,
   LocalFinanceCategory,
   LocalIncome,
+  LocalMovement,
   LocalPack,
   LocalProduct,
+  LocalProductCost,
   LocalSale,
   LocalSettings,
   LocalStaff,
@@ -45,6 +49,11 @@ export class PosLocalDb extends Dexie {
   income!: Table<LocalIncome, string>;
   incomeCategories!: Table<LocalFinanceCategory, string>;
   debtSuppliers!: Table<LocalDebtSupplier, string>;
+  categories!: Table<LocalCategory, string>;
+  /** Owner / manager only: cleared from this PC when a cashier or repair member acts (see costs.ts). */
+  product_costs!: Table<LocalProductCost, string>;
+  stock_batches!: Table<LocalBatch, string>;
+  stock_movements!: Table<LocalMovement, string>;
 
   constructor(readonly storeId: string) {
     super(`blink-pos:${storeId}`);
@@ -75,10 +84,22 @@ export class PosLocalDb extends Dexie {
         debtSuppliers: "id",
       })
       .upgrade((tx) => tx.table("meta").delete("cursor"));
+
+    // Stage 3A: categories and the owner / manager-only cost tables. The upgrade forgets the pull cursor so
+    // the next pull is a full one (rows pulled before this version lack the new product fields).
+    this.version(4)
+      .stores({
+        products: "id, *barcodes, category",
+        categories: "id",
+        product_costs: "id",
+        stock_batches: "id, product_id",
+        stock_movements: "id, product_id, created_at",
+      })
+      .upgrade((tx) => tx.table("meta").delete("cursor"));
   }
 }
 
-/** Meta keys: deviceId, seq, cursor, lastContactAt, lastSyncAt, limits, device, receiptSeq (this till's receipt counter). */
+/** Meta keys: deviceId, seq, cursor, lastContactAt, lastSyncAt, limits, device, receiptSeq (this till's receipt counter), costsCursor (pull cursor of the owner/manager cost tables). */
 export async function getMeta<T>(db: PosLocalDb, key: string): Promise<T | undefined> {
   return (await db.meta.get(key))?.value as T | undefined;
 }

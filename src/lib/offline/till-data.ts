@@ -21,7 +21,8 @@ const NOT_KEPT = {
 
 /** Local product -> the view model `ProductGrid`, the cart and the barcode index already use. */
 export function localToProduct(p: LocalProduct, storeId: string): ProductWithCategoryAndBarcodes {
-  const api: ApiProduct = { ...NOT_KEPT, ...p, photos: [], online_price: p.price, created_at: p.updated_at };
+  // The till shows none of the inventory fields (and never a cost): they are forced back to the plain defaults.
+  const api: ApiProduct = { ...p, ...NOT_KEPT, photos: [], online_price: p.price, created_at: p.updated_at };
   return toProduct(api, storeId);
 }
 
