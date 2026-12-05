@@ -15,6 +15,7 @@ import { setLocallyLocked } from "@/lib/offline/local-lock";
 import { mustReauthenticate } from "@/lib/offline/reconcile";
 import { httpTransport } from "@/lib/offline/transport";
 import { unseenRefusedCount } from "@/lib/offline/till-sales";
+import { warmShells } from "@/lib/offline/warm-shells";
 
 interface SyncContextValue {
   state: SyncState;
@@ -120,6 +121,15 @@ export function SyncProvider({ children }: { children: React.ReactNode }) {
     // The Next router, not a hard navigation: this can fire in the middle of a sale.
     if (window.location.pathname !== "/lock") router.replace("/lock");
   }, [state.connectivity, sessionStaffId, storeId, router]);
+
+  // Once per app start, after a sync has succeeded, fetch the thin pages so their shells are cached
+  // while there is still internet (an item page is served from the one shell of its kind).
+  const warmed = useRef(false);
+  useEffect(() => {
+    if (warmed.current || state.connectivity !== "online" || !state.lastSyncAt) return;
+    warmed.current = true;
+    void warmShells();
+  }, [state.connectivity, state.lastSyncAt]);
 
   const syncNow = useCallback(() => live.current?.kick(), []);
 

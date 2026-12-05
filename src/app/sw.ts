@@ -1,6 +1,8 @@
 import type { PrecacheEntry, SerwistGlobalConfig } from "serwist";
 import { CacheFirst, ExpirationPlugin, NetworkFirst, NetworkOnly, Serwist, StaleWhileRevalidate } from "serwist";
 
+import { shellCacheable, shellKeyOf } from "../lib/offline/thin-pages";
+
 declare global {
   interface WorkerGlobalScope extends SerwistGlobalConfig {
     __SW_MANIFEST: (PrecacheEntry | string)[] | undefined;
@@ -10,12 +12,6 @@ declare global {
 declare const self: ServiceWorkerGlobalScope;
 
 const DAY = 24 * 60 * 60;
-
-/**
- * Thin pages: their server-rendered HTML holds no shop data (they read the local database), so the
- * shell may be cached and served with no internet. ONLY add a path here once its page is thin.
- */
-const THIN_PAGES = new Set(["/pos", "/lock"]);
 
 /** Document, RSC payload and RSC prefetch are different answers for the same path. */
 const shellKind = (request: Request) =>
@@ -29,7 +25,8 @@ const shellStrategy = new NetworkFirst({
     {
       cacheKeyWillBeUsed: async ({ request }) => {
         const url = new URL(request.url);
-        return url.origin + url.pathname + shellKind(request);
+        // Every customer's page shares one cached shell: key it by the route, not by the id.
+        return url.origin + (shellKeyOf(url.pathname) ?? url.pathname) + shellKind(request);
       },
       // Never keep a redirect (sign-in, lock) or an error as the shell.
       cacheWillUpdate: async ({ response }) => (response.status === 200 && !response.redirected ? response : null),
@@ -47,7 +44,7 @@ const serwist = new Serwist({
   clientsClaim: true,
   navigationPreload: true,
   runtimeCaching: [
-    { matcher: ({ url, sameOrigin, request }) => sameOrigin && request.method === "GET" && THIN_PAGES.has(url.pathname), handler: shellStrategy },
+    { matcher: ({ url, sameOrigin, request }) => sameOrigin && request.method === "GET" && shellCacheable(url.pathname, shellKind(request)), handler: shellStrategy },
     {
       matcher: ({ url, sameOrigin }) => sameOrigin && url.pathname.startsWith("/_next/static/"),
       handler: new CacheFirst({ cacheName: "next-static" }),
