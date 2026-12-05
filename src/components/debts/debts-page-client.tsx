@@ -17,7 +17,7 @@ import { useTranslation } from "@/hooks/use-translation";
 import { useCurrency } from "@/hooks/use-currency";
 import { cn } from "@/lib/utils";
 import { AGING_BUCKETS, type AgingBucket } from "@/lib/debt-aging";
-import type { CustomerDebtRow, DebtsOverview } from "@/app/debts/actions";
+import type { CustomerDebtRow, DebtsOverview } from "@/lib/offline/customer-ledger";
 import { PaymentSheet } from "../customers/payment-sheet";
 import { ReminderMenu } from "./reminder-menu";
 
