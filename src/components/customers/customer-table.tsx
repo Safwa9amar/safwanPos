@@ -21,7 +21,7 @@ import { Button } from "@/components/ui/button";
 import { Eye, MoreHorizontal, Pencil, Trash2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { useToast } from "@/hooks/use-toast";
-import { deleteCustomer } from "@/app/customers/actions";
+import { useMoneyWrites } from "@/hooks/use-money-writes";
 import { DeleteProductAlert } from "../inventory/delete-product-alert";
 import { useCurrency } from "@/hooks/use-currency";
 import { cn } from "@/lib/utils";
@@ -36,6 +36,7 @@ export function CustomerTable({ customers, onEdit, onView }: CustomerTableProps)
   const { t } = useTranslation("translation");
   const { toast } = useToast();
   const { formatCurrency } = useCurrency();
+  const writes = useMoneyWrites();
   const [isAlertOpen, setIsAlertOpen] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
   const [selectedCustomer, setSelectedCustomer] = useState<Customer | null>(null);
@@ -49,7 +50,7 @@ export function CustomerTable({ customers, onEdit, onView }: CustomerTableProps)
     if (!selectedCustomer) return;
 
     setIsDeleting(true);
-    const result = await deleteCustomer(selectedCustomer.id);
+    const result = await writes.deleteCustomer(selectedCustomer.id);
     setIsDeleting(false);
 
     if (result.success) {

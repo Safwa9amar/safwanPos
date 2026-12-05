@@ -2,7 +2,6 @@
 
 import { plainText } from "@/lib/i18n";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { BellRing, FileText, MessageCircle, MessageSquare } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -15,7 +14,9 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { useTranslation } from "@/hooks/use-translation";
 import { useCurrency } from "@/hooks/use-currency";
-import { markCustomerReminded } from "@/app/customers/actions";
+import { NeedsInternetNote } from "@/components/offline/needs-internet-note";
+import { useIsOffline } from "@/hooks/use-is-offline";
+import { useMoneyWrites } from "@/hooks/use-money-writes";
 import { toInternationalPhone } from "@/lib/debt-aging";
 
 interface ReminderMenuProps {
@@ -36,7 +37,9 @@ interface ReminderMenuProps {
 export function ReminderMenu({ customer, shopName, size = "sm", labelAlways }: ReminderMenuProps) {
   const { t } = useTranslation();
   const { formatCurrency } = useCurrency();
-  const router = useRouter();
+  const writes = useMoneyWrites();
+  // WhatsApp / SMS links need the internet; the statement and the "reminded" mark do not.
+  const offline = useIsOffline();
 
   const message = t("debts.reminderMessage", {
     name: customer.name,
@@ -48,7 +51,7 @@ export function ReminderMenu({ customer, shopName, size = "sm", labelAlways }: R
 
   const send = (url: string) => {
     window.open(url, "_blank", "noopener,noreferrer");
-    void markCustomerReminded(customer.id).then(() => router.refresh());
+    void writes.markCustomerReminded(customer.id);
   };
 
   return (
@@ -61,7 +64,7 @@ export function ReminderMenu({ customer, shopName, size = "sm", labelAlways }: R
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
         <DropdownMenuItem
-          disabled={!whatsappNumber}
+          disabled={offline || !whatsappNumber}
           onSelect={() =>
             send(`https://wa.me/${whatsappNumber}?text=${encodeURIComponent(plainText(message))}`)
           }
@@ -70,7 +73,7 @@ export function ReminderMenu({ customer, shopName, size = "sm", labelAlways }: R
           {t("debts.remindWhatsApp")}
         </DropdownMenuItem>
         <DropdownMenuItem
-          disabled={!smsNumber}
+          disabled={offline || !smsNumber}
           onSelect={() => send(`sms:${smsNumber}?body=${encodeURIComponent(plainText(message))}`)}
         >
           <MessageSquare className="me-2 h-4 w-4" />
@@ -79,6 +82,7 @@ export function ReminderMenu({ customer, shopName, size = "sm", labelAlways }: R
         {!customer.phone && (
           <p className="px-2 py-1.5 text-xs text-muted-foreground">{t("debts.noPhone")}</p>
         )}
+        {offline && <NeedsInternetNote messageKey="sync.needsInternet.remind" />}
         <DropdownMenuSeparator />
         <DropdownMenuItem asChild>
           <Link href={`/customers/${customer.id}/statement`} target="_blank">

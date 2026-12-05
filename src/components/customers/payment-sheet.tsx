@@ -19,7 +19,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
-import { addPayment } from "@/app/customers/actions";
+import { useMoneyWrites } from "@/hooks/use-money-writes";
 import { Loader2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
@@ -33,6 +33,7 @@ type PaymentFormValues = z.infer<typeof PaymentSchema>;
 export function PaymentSheet({ isOpen, onOpenChange, customer }: { isOpen: boolean, onOpenChange: (open: boolean) => void, customer: Pick<Customer, 'id' | 'name' | 'balance'> }) {
     const { t } = useTranslation();
     const { toast } = useToast();
+  const writes = useMoneyWrites();
     const [isSaving, setIsSaving] = useState(false);
 
     const form = useForm<PaymentFormValues>({
@@ -52,7 +53,7 @@ export function PaymentSheet({ isOpen, onOpenChange, customer }: { isOpen: boole
         formData.append('amount', data.amount.toString());
         if (data.notes) formData.append('notes', data.notes);
         
-        const result = await addPayment(formData);
+        const result = await writes.addPayment(Object.fromEntries(formData.entries()));
         setIsSaving(false);
         
         if (result.success) {

@@ -18,7 +18,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
 import { useTranslation } from "@/hooks/use-translation";
 import { useCurrency } from "@/hooks/use-currency";
-import { writeOffDebt } from "@/app/customers/actions";
+import { useMoneyWrites } from "@/hooks/use-money-writes";
 import { roundMoney } from "@/lib/money";
 
 interface WriteOffSheetProps {
@@ -31,6 +31,7 @@ interface WriteOffSheetProps {
 export function WriteOffSheet({ isOpen, onOpenChange, customer }: WriteOffSheetProps) {
   const { t } = useTranslation();
   const { toast } = useToast();
+  const writes = useMoneyWrites();
   const { formatCurrency } = useCurrency();
   const balance = roundMoney(customer.balance);
   const [amount, setAmount] = useState<string>(balance > 0 ? String(balance) : "");
@@ -44,7 +45,7 @@ export function WriteOffSheet({ isOpen, onOpenChange, customer }: WriteOffSheetP
     event.preventDefault();
     if (invalid) return;
     setIsSaving(true);
-    const result = await writeOffDebt({ customerId: customer.id, amount: value, reason });
+    const result = await writes.writeOffDebt({ customerId: customer.id, amount: value, reason });
     setIsSaving(false);
     if (result.success) {
       toast({ title: t("debts.writeOffSuccess") });

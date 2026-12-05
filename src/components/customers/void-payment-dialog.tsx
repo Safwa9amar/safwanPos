@@ -17,7 +17,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
 import { useTranslation } from "@/hooks/use-translation";
 import { useCurrency } from "@/hooks/use-currency";
-import { voidPayment } from "@/app/customers/actions";
+import { useMoneyWrites } from "@/hooks/use-money-writes";
 
 interface VoidPaymentDialogProps {
   payment: { id: string; amount: number } | null;
@@ -31,6 +31,7 @@ interface VoidPaymentDialogProps {
 export function VoidPaymentDialog({ payment, onOpenChange }: VoidPaymentDialogProps) {
   const { t } = useTranslation();
   const { toast } = useToast();
+  const writes = useMoneyWrites();
   const { formatCurrency } = useCurrency();
   const [reason, setReason] = useState("");
   const [isSaving, setIsSaving] = useState(false);
@@ -44,7 +45,7 @@ export function VoidPaymentDialog({ payment, onOpenChange }: VoidPaymentDialogPr
     event.preventDefault();
     if (!payment || reason.trim() === "") return;
     setIsSaving(true);
-    const result = await voidPayment({ paymentId: payment.id, reason });
+    const result = await writes.voidPayment({ paymentId: payment.id, reason });
     setIsSaving(false);
     if (result.success) {
       toast({ title: t("debts.voidSuccess") });

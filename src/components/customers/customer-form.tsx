@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
-import { upsertCustomer } from "@/app/customers/actions";
+import { useMoneyWrites } from "@/hooks/use-money-writes";
 import { Loader2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Textarea } from "../ui/textarea";
@@ -32,6 +32,7 @@ type CustomerFormValues = z.infer<typeof CustomerSchema>;
 export function CustomerForm({ customer, onFinished }: { customer: Customer | null, onFinished: () => void }) {
   const { t } = useTranslation("translation");
   const { toast } = useToast();
+  const writes = useMoneyWrites();
 
   const form = useForm<CustomerFormValues>({
     resolver: zodResolver(CustomerSchema),
@@ -66,7 +67,7 @@ export function CustomerForm({ customer, onFinished }: { customer: Customer | nu
       }
     });
 
-    const result = await upsertCustomer(formData);
+    const result = await writes.upsertCustomer(Object.fromEntries(formData.entries()));
 
     if (result.success) {
       toast({
