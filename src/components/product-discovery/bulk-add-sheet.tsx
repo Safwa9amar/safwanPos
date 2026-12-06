@@ -130,15 +130,15 @@ export function BulkAddSheet({ items, categories, open, onOpenChange, onAdded, o
   return (
     <Sheet open={open} onOpenChange={(o) => !running && onOpenChange(o)}>
       <SheetContent className="flex w-full flex-col gap-0 p-0 sm:max-w-xl">
-        <SheetHeader className="p-6 pb-3">
+        <SheetHeader className="p-4 pb-3 sm:p-6 sm:pb-3">
           <SheetTitle>{t("inventory.discovery.bulk.title", { count: items.length })}</SheetTitle>
           <SheetDescription>{t("inventory.discovery.addDescription")}</SheetDescription>
         </SheetHeader>
 
         {items.length > 1 && (
-          <div className="space-y-2 border-y bg-muted/40 px-6 py-3">
+          <div className="space-y-2 border-y bg-muted/40 px-4 py-3 sm:px-6">
             <p className="text-xs font-semibold">{t("inventory.discovery.bulk.applyToAll")}</p>
-            <div className="grid grid-cols-3 gap-2">
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
               <Input
                 type="number" step="0.01" min="0" inputMode="decimal"
                 aria-label={t("inventory.onlinePrice")} placeholder={t("inventory.onlinePrice")}
@@ -161,8 +161,8 @@ export function BulkAddSheet({ items, categories, open, onOpenChange, onAdded, o
           </div>
         )}
 
-        <ScrollArea className="flex-1">
-          <ul className="space-y-3 p-6">
+        <ScrollArea className="min-h-0 flex-1 [&>[data-radix-scroll-area-viewport]>div]:!block">
+          <ul className="space-y-3 p-4 sm:p-6">
             {items.map((p) => {
               const d = drafts[p.id];
               const st = states[p.id] ?? { status: "idle" };
@@ -230,7 +230,7 @@ export function BulkAddSheet({ items, categories, open, onOpenChange, onAdded, o
           </ul>
         </ScrollArea>
 
-        <SheetFooter className="flex-col gap-3 border-t p-6 sm:flex-col sm:space-x-0 rtl:space-x-reverse">
+        <SheetFooter className="flex-col gap-3 border-t p-4 sm:p-6 sm:flex-col sm:space-x-0 rtl:space-x-reverse">
           {(running || doneCount + failed > 0) && (
             <div className="space-y-1">
               <Progress value={progress} aria-label={t("inventory.discovery.bulk.progress")} />
@@ -240,7 +240,7 @@ export function BulkAddSheet({ items, categories, open, onOpenChange, onAdded, o
             </div>
           )}
           <p className="text-xs text-muted-foreground">{t("inventory.onlinePriceHelp")}</p>
-          <div className="flex justify-end gap-2">
+          <div className="flex flex-wrap justify-end gap-2">
             <Button variant="outline" onClick={() => onOpenChange(false)} disabled={running}>{t("inventory.discovery.cancel")}</Button>
             <Button onClick={run} disabled={running || pending.length === 0 || !online}>
               {running && <Loader2 className="me-2 h-4 w-4 animate-spin" />}

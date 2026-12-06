@@ -70,18 +70,18 @@ export function PurchasesList({ purchases }: PurchasesListProps) {
                 <Collapsible key={purchase.id} asChild>
                     <Card>
                         <CollapsibleTrigger asChild>
-                            <div className="flex justify-between items-center p-4 cursor-pointer hover:bg-muted/50">
-                                <div className="flex items-center gap-4">
-                                     <div className="p-3 bg-muted rounded-full">
+                            <div className="flex justify-between items-center gap-3 p-3 sm:p-4 cursor-pointer hover:bg-muted/50">
+                                <div className="flex min-w-0 items-center gap-3 sm:gap-4">
+                                     <div className="shrink-0 p-3 bg-muted rounded-full">
                                         <ShoppingCart className="h-6 w-6 text-muted-foreground" />
                                     </div>
-                                    <div>
-                                        <p className="font-semibold">{t('purchases.purchase_from')} {purchase.storeName || 'Unknown Store'}</p>
+                                    <div className="min-w-0">
+                                        <p className="break-words font-semibold">{t('purchases.purchase_from')} {purchase.storeName || 'Unknown Store'}</p>
                                         <p className="text-sm text-muted-foreground">{format(new Date(purchase.purchaseDate), "PPP")}</p>
                                     </div>
                                 </div>
-                                <div className="flex items-center gap-4">
-                                    <span className="font-bold text-lg">{formatCurrency(purchase.totalCost)}</span>
+                                <div className="flex shrink-0 items-center gap-1 sm:gap-4">
+                                    <span className="whitespace-nowrap font-bold text-base tabular-nums sm:text-lg">{formatCurrency(purchase.totalCost)}</span>
                                     <DropdownMenu>
                                         <DropdownMenuTrigger asChild>
                                             <Button variant="ghost" size="icon" className="h-8 w-8" onClick={(e) => e.stopPropagation()}>
@@ -98,7 +98,7 @@ export function PurchasesList({ purchases }: PurchasesListProps) {
                             </div>
                         </CollapsibleTrigger>
                         <CollapsibleContent>
-                            <div className="px-4 pb-4">
+                            <div className="px-3 pb-4 sm:px-4">
                                 {purchase.notes && <p className="text-sm text-muted-foreground mb-2">Notes: {purchase.notes}</p>}
                                 <Table>
                                     <TableHeader>

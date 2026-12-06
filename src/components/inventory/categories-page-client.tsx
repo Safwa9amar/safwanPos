@@ -122,12 +122,12 @@ export function CategoriesPageClient({ initialCategories }: { initialCategories:
     return (
         <div className="p-4 md:p-6 space-y-6">
             <Card>
-                <CardHeader className="flex flex-row justify-between items-center">
-                    <div>
+                <CardHeader className="flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-center">
+                    <div className="min-w-0">
                         <CardTitle>{t('inventory.manageCategories')}</CardTitle>
                         <CardDescription>{t('inventory.categoriesDescription')}</CardDescription>
                     </div>
-                    <div className="flex gap-2">
+                    <div className="flex flex-wrap gap-2">
                         <OnlineOnly inline>
                             <Button variant="outline" onClick={() => setIsImportOpen(true)} className="justify-center">
                                 <Upload className="me-2 h-4 w-4" />
@@ -162,7 +162,7 @@ export function CategoriesPageClient({ initialCategories }: { initialCategories:
                         <TableBody>
                             {initialCategories.map(cat => (
                                 <TableRow key={cat.id}>
-                                    <TableCell>{cat.name}</TableCell>
+                                    <TableCell className="break-words">{cat.name}</TableCell>
                                     <TableCell className="text-end">
                                          <DropdownMenu>
                                             <DropdownMenuTrigger asChild>

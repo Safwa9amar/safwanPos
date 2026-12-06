@@ -53,9 +53,161 @@ export function ScanLinesTable({
   const edit = (key: string, p: Partial<ReviewLine>) => patch(key, { ...p, confirmed: true });
   const setProduct = (key: string, product: ChosenProduct | null) => patch(key, { product });
 
+  /** The editable cells of one line, shared by the desktop table row and the phone card. */
+  const parts = (l: ReviewLine) => {
+    const flag = firstFlag(l.flags);
+    const flagged = l.flags.length > 0 && !l.confirmed;
+    const issues = lineIssues(l);
+    const cost = reviewLineCost(scan, state, l);
+    const units = reviewLineUnits(l);
+    const previous = l.product?.type === "existing" ? l.product.cost_price : null;
+    const trend = cost == null ? null : costTrend(cost, previous);
+    const qtyFlag = flagged && (l.flags.includes("qty_unsure") || l.flags.includes("total_mismatch") || l.flags.includes("unreadable"));
+    const priceFlag = flagged && (l.flags.includes("price_unsure") || l.flags.includes("total_mismatch") || l.flags.includes("unreadable"));
+    return {
+      invoice: l.lineId ? (
+        <span className="font-mono text-xs text-muted-foreground" dir="auto">
+          {l.rawName || "—"}
+        </span>
+      ) : (
+        <Input
+          value={l.rawName}
+          onChange={(e) => patch(l.key, { rawName: e.target.value })}
+          placeholder={t("invoice_scan.lines.added_name")}
+          className="h-8"
+        />
+      ),
+      product: (
+        <ProductCell
+          line={l}
+          units={units}
+          onProduct={(p) => setProduct(l.key, p)}
+          onPos={(v) => l.product && l.product.type !== "existing" && setProduct(l.key, { ...l.product, pos_price: v })}
+          onTitle={(title) => l.product?.type === "new" && setProduct(l.key, { ...l.product, title })}
+        />
+      ),
+      qty: (
+        <NumInput
+          value={l.quantity}
+          onChange={(v) => edit(l.key, { quantity: v })}
+          flagged={qtyFlag}
+          aria-label={t("invoice_scan.lines.col_qty")}
+        />
+      ),
+      pack: (
+        <NumInput
+          value={l.packSize}
+          onChange={(v) => edit(l.key, { packSize: v != null && v >= 1 ? v : 1 })}
+          aria-label={t("invoice_scan.lines.col_pack")}
+        />
+      ),
+      price: (
+        <NumInput
+          value={l.unitPrice}
+          onChange={(v) => edit(l.key, { unitPrice: v })}
+          flagged={priceFlag || issues.includes("no_cost")}
+          aria-label={t("invoice_scan.lines.col_price")}
+        />
+      ),
+      cost:
+        cost == null ? (
+          "—"
+        ) : (
+          <>
+            <div>{formatCurrency(cost)}</div>
+            {l.packSize > 1 && l.unitPrice != null && (
+              <div className="text-xs text-muted-foreground">
+                {formatNumber(l.unitPrice, language)} / {formatNumber(l.packSize, language)}
+              </div>
+            )}
+            {trend && trend !== "same" && previous != null && (
+              <div className={cn("text-xs font-semibold", trend === "up" ? "text-destructive" : "text-success")}>
+                {trend === "up" ? <ArrowUp className="inline h-3 w-3" /> : <ArrowDown className="inline h-3 w-3" />}{" "}
+                {t("invoice_scan.lines.was", { cost: formatCurrency(previous) })}
+              </div>
+            )}
+          </>
+        ),
+      total: formatCurrency(reviewLineTotal(scan, state, l)),
+      status: (
+        <StatusCell
+          line={l}
+          flag={flagged ? flag : null}
+          noProduct={issues.includes("no_product")}
+          onConfirm={() => patch(l.key, { confirmed: true })}
+        />
+      ),
+      remove: (
+        <Button
+          variant="ghost"
+          size="icon"
+          className="h-8 w-8 text-muted-foreground hover:text-destructive"
+          onClick={() => onLines((lines) => lines.filter((x) => x.key !== l.key))}
+          aria-label={t("invoice_scan.lines.remove")}
+        >
+          <Trash2 className="h-4 w-4" />
+        </Button>
+      ),
+    };
+  };
+
   return (
     <div className="space-y-3">
-      <div className="overflow-x-auto rounded-xl border bg-card">
+      <ul className="space-y-3 md:hidden">
+        {state.lines.map((l) => {
+          const id = `line:${l.key}`;
+          const c = parts(l);
+          return (
+            <li
+              key={l.key}
+              onMouseEnter={() => onHover(id)}
+              onMouseLeave={() => onHover(null)}
+              className={cn("min-w-0 space-y-3 rounded-xl border bg-card p-3", hoverId === id && "bg-primary/10")}
+            >
+              <div className="flex items-start justify-between gap-2">
+                <div className="min-w-0 flex-1">
+                  <div className="mb-1 text-xs text-muted-foreground">{t("invoice_scan.lines.col_invoice")}</div>
+                  {c.invoice}
+                </div>
+                <div className="shrink-0">{c.remove}</div>
+              </div>
+              <div className="min-w-0">
+                <div className="mb-1 text-xs text-muted-foreground">{t("invoice_scan.lines.col_product")}</div>
+                {c.product}
+              </div>
+              <div className="grid grid-cols-3 gap-2">
+                <div className="min-w-0 space-y-1">
+                  <div className="text-xs text-muted-foreground">{t("invoice_scan.lines.col_qty")}</div>
+                  {c.qty}
+                </div>
+                <div className="min-w-0 space-y-1">
+                  <div className="text-xs text-muted-foreground">{t("invoice_scan.lines.col_pack")}</div>
+                  {c.pack}
+                </div>
+                <div className="min-w-0 space-y-1">
+                  <div className="text-xs text-muted-foreground">{t("invoice_scan.lines.col_price")}</div>
+                  {c.price}
+                </div>
+              </div>
+              <div className="flex items-start justify-between gap-3 text-sm tabular-nums">
+                <div className="min-w-0">
+                  <div className="text-xs text-muted-foreground">{t("invoice_scan.lines.col_cost")}</div>
+                  {c.cost}
+                </div>
+                <div className="text-end">
+                  <div className="text-xs text-muted-foreground">{t("invoice_scan.lines.col_total")}</div>
+                  <div className="whitespace-nowrap font-medium">{c.total}</div>
+                </div>
+              </div>
+              <div>{c.status}</div>
+            </li>
+          );
+        })}
+        {state.lines.length === 0 && (
+          <li className="rounded-xl border bg-card py-8 text-center text-sm text-muted-foreground">{t("invoice_scan.lines.empty")}</li>
+        )}
+      </ul>
+      <div className="hidden overflow-x-auto rounded-xl border bg-card md:block">
         <Table>
           <TableHeader>
             <TableRow>
@@ -73,15 +225,7 @@ export function ScanLinesTable({
           <TableBody>
             {state.lines.map((l) => {
               const id = `line:${l.key}`;
-              const flag = firstFlag(l.flags);
-              const flagged = l.flags.length > 0 && !l.confirmed;
-              const issues = lineIssues(l);
-              const cost = reviewLineCost(scan, state, l);
-              const units = reviewLineUnits(l);
-              const previous = l.product?.type === "existing" ? l.product.cost_price : null;
-              const trend = cost == null ? null : costTrend(cost, previous);
-              const qtyFlag = flagged && (l.flags.includes("qty_unsure") || l.flags.includes("total_mismatch") || l.flags.includes("unreadable"));
-              const priceFlag = flagged && (l.flags.includes("price_unsure") || l.flags.includes("total_mismatch") || l.flags.includes("unreadable"));
+              const c = parts(l);
               return (
                 <TableRow
                   key={l.key}
@@ -89,96 +233,15 @@ export function ScanLinesTable({
                   onMouseLeave={() => onHover(null)}
                   className={cn("align-top", hoverId === id && "bg-primary/10 hover:bg-primary/10")}
                 >
-                  <TableCell>
-                    {l.lineId ? (
-                      <span className="font-mono text-xs text-muted-foreground" dir="auto">
-                        {l.rawName || "—"}
-                      </span>
-                    ) : (
-                      <Input
-                        value={l.rawName}
-                        onChange={(e) => patch(l.key, { rawName: e.target.value })}
-                        placeholder={t("invoice_scan.lines.added_name")}
-                        className="h-8"
-                      />
-                    )}
-                  </TableCell>
-                  <TableCell>
-                    <ProductCell
-                      line={l}
-                      units={units}
-                      onProduct={(p) => setProduct(l.key, p)}
-                      onPos={(v) =>
-                        l.product && l.product.type !== "existing" && setProduct(l.key, { ...l.product, pos_price: v })
-                      }
-                      onTitle={(title) => l.product?.type === "new" && setProduct(l.key, { ...l.product, title })}
-                    />
-                  </TableCell>
-                  <TableCell>
-                    <NumInput
-                      value={l.quantity}
-                      onChange={(v) => edit(l.key, { quantity: v })}
-                      flagged={qtyFlag}
-                      aria-label={t("invoice_scan.lines.col_qty")}
-                    />
-                  </TableCell>
-                  <TableCell>
-                    <NumInput
-                      value={l.packSize}
-                      onChange={(v) => edit(l.key, { packSize: v != null && v >= 1 ? v : 1 })}
-                      aria-label={t("invoice_scan.lines.col_pack")}
-                    />
-                  </TableCell>
-                  <TableCell>
-                    <NumInput
-                      value={l.unitPrice}
-                      onChange={(v) => edit(l.key, { unitPrice: v })}
-                      flagged={priceFlag || issues.includes("no_cost")}
-                      aria-label={t("invoice_scan.lines.col_price")}
-                    />
-                  </TableCell>
-                  <TableCell className="text-end tabular-nums">
-                    {cost == null ? (
-                      "—"
-                    ) : (
-                      <>
-                        <div>{formatCurrency(cost)}</div>
-                        {l.packSize > 1 && l.unitPrice != null && (
-                          <div className="text-xs text-muted-foreground">
-                            {formatNumber(l.unitPrice, language)} / {formatNumber(l.packSize, language)}
-                          </div>
-                        )}
-                        {trend && trend !== "same" && previous != null && (
-                          <div className={cn("text-xs font-semibold", trend === "up" ? "text-destructive" : "text-success")}>
-                            {trend === "up" ? <ArrowUp className="inline h-3 w-3" /> : <ArrowDown className="inline h-3 w-3" />}{" "}
-                            {t("invoice_scan.lines.was", { cost: formatCurrency(previous) })}
-                          </div>
-                        )}
-                      </>
-                    )}
-                  </TableCell>
-                  <TableCell className="text-end font-medium tabular-nums">
-                    {formatCurrency(reviewLineTotal(scan, state, l))}
-                  </TableCell>
-                  <TableCell>
-                    <StatusCell
-                      line={l}
-                      flag={flagged ? flag : null}
-                      noProduct={issues.includes("no_product")}
-                      onConfirm={() => patch(l.key, { confirmed: true })}
-                    />
-                  </TableCell>
-                  <TableCell>
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      className="h-8 w-8 text-muted-foreground hover:text-destructive"
-                      onClick={() => onLines((lines) => lines.filter((x) => x.key !== l.key))}
-                      aria-label={t("invoice_scan.lines.remove")}
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </Button>
-                  </TableCell>
+                  <TableCell>{c.invoice}</TableCell>
+                  <TableCell>{c.product}</TableCell>
+                  <TableCell>{c.qty}</TableCell>
+                  <TableCell>{c.pack}</TableCell>
+                  <TableCell>{c.price}</TableCell>
+                  <TableCell className="text-end tabular-nums">{c.cost}</TableCell>
+                  <TableCell className="text-end font-medium tabular-nums">{c.total}</TableCell>
+                  <TableCell>{c.status}</TableCell>
+                  <TableCell>{c.remove}</TableCell>
                 </TableRow>
               );
             })}

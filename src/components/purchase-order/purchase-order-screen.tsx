@@ -351,7 +351,7 @@ export function PurchaseOrderScreen({ initialSuppliers, initialSupplierId }: { i
   );
 
   return (
-    <div className="p-4 md:p-6">
+    <div className="p-4 pb-28 md:p-6 lg:pb-6">
       <PoHeader
         suppliers={suppliers}
         supplier={supplier}
@@ -365,7 +365,7 @@ export function PurchaseOrderScreen({ initialSuppliers, initialSupplierId }: { i
         onReceiveNow={setReceiveNow}
         draftAt={draftAt}
       />
-      <div className="grid items-start gap-4 lg:grid-cols-[1.25fr_1fr]">
+      <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[1.25fr_1fr]">
         <PoFinder
           supplierName={supplier?.name ?? ""}
           hasSupplier={!!supplierId}

@@ -116,7 +116,7 @@ export function OrdersPageClient() {
           <h1 className="text-xl font-semibold">{t("orders.title")}</h1>
           <p className="text-sm text-muted-foreground">{t("orders.subtitle")}</p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <Tabs value={scope} onValueChange={onScope}>
             <TabsList>
               <TabsTrigger value="active">{t("orders.tab_active")}</TabsTrigger>
@@ -168,7 +168,7 @@ export function OrdersPageClient() {
         </div>
       )}
 
-      <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+      <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
         {orders.map((order) => {
           const busy = busyId === order.id;
           return (
@@ -179,8 +179,8 @@ export function OrdersPageClient() {
               <CardContent className="space-y-3 p-4">
                 <button type="button" className="block w-full space-y-2 text-start" onClick={() => setSelected(order)}>
                   <div className="flex items-center justify-between gap-2">
-                    <span className="font-semibold">{order.ref}</span>
-                    <OrderStatusChip stage={order.stage} />
+                    <span className="min-w-0 truncate font-semibold">{order.ref}</span>
+                    <span className="shrink-0"><OrderStatusChip stage={order.stage} /></span>
                   </div>
                   <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
                     <span className="truncate">{order.customerName ?? t("orders.unknown_customer")}</span>
@@ -199,10 +199,10 @@ export function OrdersPageClient() {
                     )}
                   </ul>
                   <div className="flex items-center justify-between text-sm">
-                    <span className="truncate text-xs text-muted-foreground">
+                    <span className="min-w-0 truncate text-xs text-muted-foreground">
                       {riderLine(order) ?? (order.deliveryMode === "own" ? t("orders.delivery_own") : t("orders.delivery_blink"))}
                     </span>
-                    <span className="font-semibold tabular-nums">{formatCurrency(order.total)}</span>
+                    <span className="shrink-0 whitespace-nowrap font-semibold tabular-nums">{formatCurrency(order.total)}</span>
                   </div>
                 </button>
 

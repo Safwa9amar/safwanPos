@@ -111,6 +111,49 @@ export function DirectPurchaseForm({ products, items, setItems }: DirectPurchase
                     <p>{t('po.noProducts')}</p>
                 </div>
             ) : (
+                <>
+                <ul className="space-y-3 md:hidden">
+                    {items.map(item => (
+                        <li key={item.productId} className="min-w-0 space-y-3 rounded-lg border p-3">
+                            <div className="flex items-start justify-between gap-2">
+                                <p className="min-w-0 break-words font-medium">{item.name}</p>
+                                <Button type="button" variant="ghost" size="icon" className="h-9 w-9 shrink-0 text-destructive" onClick={() => handleRemoveItem(item.productId)}>
+                                    <Trash2 className="h-4 w-4" />
+                                </Button>
+                            </div>
+                            <div className="grid grid-cols-2 gap-3">
+                                <label className="space-y-1 text-xs text-muted-foreground">
+                                    <span>{t('po.quantity')}</span>
+                                    <Input type="number" step="any" value={item.quantity} onChange={e => handleUpdateItem(item.productId, 'quantity', e.target.value)} className="h-9 text-sm text-foreground" />
+                                </label>
+                                <label className="space-y-1 text-xs text-muted-foreground">
+                                    <span>{t('po.costPrice')}</span>
+                                    <Input type="number" step="0.01" value={item.costPrice} onChange={e => handleUpdateItem(item.productId, 'costPrice', e.target.value)} className="h-9 text-sm text-foreground" />
+                                </label>
+                                <label className="space-y-1 text-xs text-muted-foreground">
+                                    <span>{t('purchases.newTillPrice')}</span>
+                                    <Input type="number" step="0.01" min="0" value={item.newPosPrice} onChange={e => handleUpdateItem(item.productId, 'newPosPrice', e.target.value)} className="h-9 text-sm text-foreground" />
+                                </label>
+                                <label className="space-y-1 text-xs text-muted-foreground">
+                                    <span>{t('purchases.expiry')}</span>
+                                    <Input type="date" value={item.expiry} onChange={e => handleExpiry(item.productId, e.target.value)} className="h-9 text-sm text-foreground" />
+                                </label>
+                            </div>
+                            {Number(item.newPosPrice) > 0 && (
+                                <PriceMargin price={Number(item.newPosPrice)} cost={Number(item.costPrice) > 0 ? Number(item.costPrice) : null} />
+                            )}
+                            <div className="flex items-center justify-between border-t pt-2 text-sm">
+                                <span className="text-muted-foreground">{t('po.total')}</span>
+                                <span className="whitespace-nowrap font-semibold tabular-nums">{formatCurrency(Number(item.quantity) * Number(item.costPrice))}</span>
+                            </div>
+                        </li>
+                    ))}
+                    <li className="flex items-center justify-between gap-3 px-1 font-bold">
+                        <span>{t('po.totalCost')}</span>
+                        <span className="whitespace-nowrap tabular-nums">{formatCurrency(totalCost)}</span>
+                    </li>
+                </ul>
+                <div className="hidden md:block">
                 <Table>
                     <TableHeader>
                         <TableRow>
@@ -185,6 +228,8 @@ export function DirectPurchaseForm({ products, items, setItems }: DirectPurchase
                         </TableRow>
                     </TableFooter>
                 </Table>
+                </div>
+                </>
             )}
         </div>
     );

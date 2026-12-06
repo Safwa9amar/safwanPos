@@ -47,12 +47,13 @@ export function PoOrderPanel({
   const { formatCurrency } = useCurrency();
 
   return (
+    <>
     <div className="rounded-2xl border bg-card lg:sticky lg:top-2">
       <div className="flex items-center justify-between border-b px-4 py-3">
         <b>{t("po.order")}</b>
         <span className="text-sm text-muted-foreground">{t("po.new.order_count", { products: totals.count, units: totals.units })}</span>
       </div>
-      <div className="max-h-[430px] overflow-auto">
+      <div className="lg:max-h-[430px] lg:overflow-auto">
         {lines.length === 0 ? (
           <p className="p-8 text-center text-sm text-muted-foreground">{t("po.new.order_empty")}</p>
         ) : (
@@ -85,5 +86,19 @@ export function PoOrderPanel({
         </div>
       </div>
     </div>
+    {/* Phones: the order panel sits below the finder, so keep the total and Save one tap away. */}
+    {lines.length > 0 && (
+      <div className="fixed inset-x-0 bottom-0 z-30 flex items-center gap-3 border-t bg-background/95 p-3 shadow-lg backdrop-blur lg:hidden">
+        <div className="min-w-0">
+          <p className="text-xs text-muted-foreground">{t("po.totalCost")}</p>
+          <p className="whitespace-nowrap text-lg font-extrabold tabular-nums">{formatCurrency(totals.total)}</p>
+        </div>
+        <Button type="button" className="h-11 flex-1" onClick={onSave} disabled={!canSave || saving}>
+          {saving && <Loader2 className="me-2 h-4 w-4 animate-spin" />}
+          {receiveNow ? t("po.new.save_receive") : t("po.saveOrder")}
+        </Button>
+      </div>
+    )}
+    </>
   );
 }
