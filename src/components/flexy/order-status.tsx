@@ -5,6 +5,7 @@ import { CheckCircle2, Loader2, Printer, XCircle } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { getFlexyOrder } from "@/app/flexy/actions";
+import { useServicesOnline } from "@/components/services/online-action";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { useCurrency } from "@/hooks/use-currency";
@@ -45,6 +46,7 @@ export function OrderStatus({
     onOrderRef.current = onOrder;
   });
   const open = isOpenStatus(order.status);
+  const online = useServicesOnline();
 
   const poll = useCallback(async () => {
     const r = await getFlexyOrder(initial.id);
@@ -55,7 +57,8 @@ export function OrderStatus({
   }, [initial.id]);
 
   useEffect(() => {
-    if (!open || gaveUp) return;
+    // No polling offline (nothing to ask); it starts again, and looks right away, when the connection returns.
+    if (!open || gaveUp || !online) return;
     const timer = setInterval(() => {
       if (Date.now() - started.current >= POLL_MAX_MS) {
         setGaveUp(true);
@@ -64,7 +67,20 @@ export function OrderStatus({
       void poll();
     }, POLL_MS);
     return () => clearInterval(timer);
-  }, [open, gaveUp, poll]);
+  }, [open, gaveUp, poll, online]);
+
+  // The connection came back: look right away instead of waiting for the next tick.
+  const wasOffline = useRef(false);
+  useEffect(() => {
+    if (!online) {
+      wasOffline.current = true;
+      return;
+    }
+    if (wasOffline.current) {
+      wasOffline.current = false;
+      if (open) void poll();
+    }
+  }, [online, open, poll]);
 
   const sent = order.status === "sent";
   const failed = !open && !sent;

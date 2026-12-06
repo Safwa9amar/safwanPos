@@ -1,29 +1,27 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
+import { useMemo, useState } from "react";
 
-import type { MoneyResult } from "@/app/blink-cash/actions";
+import { NotSavedYet, SavedDataNote } from "@/components/offline/saved-data-note";
+import { AsOfNote } from "@/components/services/as-of-note";
+import { ServicesLoading } from "@/components/services/skeleton";
 import { Card } from "@/components/ui/card";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { useDues } from "@/hooks/use-services-data";
 import { useTranslation } from "@/hooks/use-translation";
-import {
-  TX_PERIODS,
-  filterByPeriod,
-  type DuesOverview,
-  type TxPeriod,
-} from "@/lib/blink/types/money";
+import { TX_PERIODS, filterByPeriod, type DuesTransaction, type TxPeriod } from "@/lib/blink/types/money";
 
 import { DuesTxRow } from "./blink-cash-page-client";
 import { LoadError, PageHeader } from "./shared";
 
-export function TransactionsClient({ result }: { result: MoneyResult<DuesOverview> }) {
+const NO_TXS: DuesTransaction[] = [];
+
+export function TransactionsClient() {
   const { t } = useTranslation();
-  const router = useRouter();
-  const [, startTransition] = useTransition();
+  const dues = useDues();
   const [period, setPeriod] = useState<TxPeriod>("all");
 
-  const txs = useMemo(() => (result.ok ? result.data.transactions : []), [result]);
+  const txs = dues.data?.transactions ?? NO_TXS;
   const counts = useMemo(
     () => Object.fromEntries(TX_PERIODS.map((p) => [p, filterByPeriod(txs, p).length])) as Record<TxPeriod, number>,
     [txs]
@@ -34,14 +32,19 @@ export function TransactionsClient({ result }: { result: MoneyResult<DuesOvervie
     <div className="mx-auto w-full max-w-3xl space-y-6 p-4 md:p-6">
       <PageHeader title={t("money.tx_title")} backHref="/blink-cash" backLabel={t("money.back_to_cash")} />
 
-      {!result.ok ? (
-        <LoadError
-          message={result.error}
-          retryLabel={t("money.retry")}
-          onRetry={() => startTransition(() => router.refresh())}
-        />
+      {dues.loading ? (
+        <ServicesLoading />
+      ) : !dues.data ? (
+        dues.notSaved ? (
+          <NotSavedYet onRetry={() => void dues.refresh()} />
+        ) : (
+          <LoadError message={dues.error ?? t("money.load_error")} retryLabel={t("money.retry")} onRetry={() => void dues.refresh()} />
+        )
       ) : (
         <>
+          <SavedDataNote savedAt={dues.savedAt} fromCache={dues.fromCache} />
+          {/* The statuses and amounts below are as of the saved copy; the today / week / month filter runs on this PC's clock. */}
+          <AsOfNote savedAt={dues.savedAt} fromCache={dues.fromCache} kind="status" />
           <Tabs value={period} onValueChange={(v) => setPeriod(v as TxPeriod)}>
             <TabsList className="h-auto flex-wrap">
               {TX_PERIODS.map((p) => (

@@ -21,7 +21,6 @@ describe("thin pages are registered per area", () => {
     expect(core.items.map((i) => i.key)).toEqual(["/customers/[id]", "/customers/[id]/statement", "/suppliers/[id]"]);
     expect(core.warm).toHaveLength(14);
   });
-  it("the empty areas are ready to fill and contribute nothing yet", () => {
     for (const a of ["repairs"]) expect(THIN_AREAS[a]).toEqual({ list: [], items: [], warm: [] });
   });
   it("the settings area registers the two reference conversions", () => {

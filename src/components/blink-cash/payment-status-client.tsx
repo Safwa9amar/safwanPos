@@ -5,7 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { CheckCircle2, Clock, ExternalLink, Loader2, XCircle } from "lucide-react";
 
-import { cancelPayment, getPayment } from "@/app/blink-cash/actions";
+import { cancelPayment } from "@/app/blink-cash/actions";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -16,9 +16,14 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { NotSavedYet, SavedDataNote } from "@/components/offline/saved-data-note";
+import { AsOfNote } from "@/components/services/as-of-note";
+import { OnlineAction, useServicesOnline } from "@/components/services/online-action";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { useCurrency } from "@/hooks/use-currency";
+import { useRouteId } from "@/hooks/use-route-id";
+import { usePayment } from "@/hooks/use-services-data";
 import { useTranslation } from "@/hooks/use-translation";
 import {
   POLL_MS,
@@ -37,16 +42,21 @@ import { InfoRow, TONE_ICON_BG, useMethodLabel } from "./shared";
  * again whenever the tab regains focus) — the server re-checks the provider on
  * each read, so no webhook is needed. Cancel = `POST /payments/{id}/cancel`.
  */
-export function PaymentStatusClient({ paymentId }: { paymentId: string }) {
+export function PaymentStatusClient() {
+  // The id comes from the URL on the client: one cached shell answers every payment.
+  const paymentId = useRouteId("/blink-cash/payments");
   const { t } = useTranslation();
   const { formatCurrency } = useCurrency();
   const methodLabel = useMethodLabel();
   const router = useRouter();
   const params = useSearchParams();
+  const online = useServicesOnline();
 
-  const [payment, setPayment] = useState<ApiPayment | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState(false);
+  const snap = usePayment(paymentId);
+  const [cancelled, setCancelled] = useState<ApiPayment | null>(null);
+  const payment = cancelled && cancelled.id === paymentId ? cancelled : snap.data;
+  const loading = !paymentId || snap.loading;
+  const loadError = !!snap.error && !snap.data;
   const [timedOut, setTimedOut] = useState(false);
   const [cancelling, setCancelling] = useState(false);
   const [confirmCancel, setConfirmCancel] = useState(false);
@@ -54,36 +64,28 @@ export function PaymentStatusClient({ paymentId }: { paymentId: string }) {
 
   const startedAt = useRef(0);
   const opened = useRef(false);
-  const inflight = useRef(false);
   const statusRef = useRef<ApiPayment["status"] | undefined>(undefined);
+  const refreshRef = useRef(snap.refresh);
+  useEffect(() => {
+    statusRef.current = payment?.status;
+    refreshRef.current = snap.refresh;
+  });
 
   const load = useCallback(async () => {
-    if (inflight.current) return;
-    inflight.current = true;
-    try {
-      const res = await getPayment(paymentId);
-      if (res.ok) {
-        statusRef.current = res.data.status;
-        setPayment(res.data);
-        setLoadError(false);
-      } else {
-        setLoadError(true);
-      }
-    } finally {
-      inflight.current = false;
-      setLoading(false);
-    }
-  }, [paymentId]);
+    await refreshRef.current();
+  }, []);
 
   const openCheckout = useCallback((url: string) => {
     const w = window.open(url, "_blank", "noopener,noreferrer");
     setPopupBlocked(!w);
   }, []);
 
-  // First load + polling window.
+  // Polling window: only while online (offline there is nothing to ask; it starts again, with a fresh look, when the connection returns).
   useEffect(() => {
+    if (!online || !paymentId) return;
     startedAt.current = Date.now();
-    void load();
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setTimedOut(false);
     const timer = setInterval(() => {
       if (!shouldPoll(statusRef.current, startedAt.current)) {
         if (statusRef.current === "pending" || statusRef.current === undefined) setTimedOut(true);
@@ -92,10 +94,11 @@ export function PaymentStatusClient({ paymentId }: { paymentId: string }) {
       void load();
     }, POLL_MS);
     return () => clearInterval(timer);
-  }, [load]);
+  }, [load, online, paymentId]);
 
-  // Back from the bank's page: look again right away.
+  // Back from the bank's page: look again right away (online only).
   useEffect(() => {
+    if (!online) return;
     const onVisible = () => {
       if (document.visibilityState === "visible") void load();
     };
@@ -105,33 +108,33 @@ export function PaymentStatusClient({ paymentId }: { paymentId: string }) {
       document.removeEventListener("visibilitychange", onVisible);
       window.removeEventListener("focus", onVisible);
     };
-  }, [load]);
+  }, [load, online]);
 
   // Right after paying: open the gateway page once.
   useEffect(() => {
-    if (opened.current || params.get("open") !== "1") return;
-    if (payment?.status === "pending" && payment.checkout_url) {
+    if (opened.current || params.get("open") !== "1" || !paymentId || !online) return;
+    if (payment?.status === "pending" && payment.checkout_url && !snap.fromCache) {
       opened.current = true;
       const url = payment.checkout_url;
       // Deferred: not a user gesture, so a blocker may refuse it (the button below is the fallback).
       setTimeout(() => openCheckout(url), 0);
       router.replace(`/blink-cash/payments/${encodeURIComponent(paymentId)}`);
     }
-  }, [payment, params, openCheckout, router, paymentId]);
+  }, [payment, params, openCheckout, router, paymentId, online, snap.fromCache]);
 
   const recheck = () => {
     startedAt.current = Date.now();
     setTimedOut(false);
-    setLoading(true);
     void load();
   };
 
   const doCancel = async () => {
+    if (!paymentId) return;
     setCancelling(true);
     const res = await cancelPayment(paymentId);
     if (res.ok) {
-      statusRef.current = res.data.status;
-      setPayment(res.data);
+      setCancelled(res.data);
+      void load();
     } else {
       // Settled meanwhile (e.g. paid): show what it is now.
       await load();
@@ -139,9 +142,18 @@ export function PaymentStatusClient({ paymentId }: { paymentId: string }) {
     setCancelling(false);
   };
 
+  if (!loading && !payment && snap.notSaved) {
+    return (
+      <div className="mx-auto w-full max-w-xl space-y-6 p-4 md:p-6">
+        <NotSavedYet onRetry={() => void snap.refresh()} />
+      </div>
+    );
+  }
+
   const status = payment?.status ?? "pending";
   const bad = isBadPayment(status);
-  const pendingSpinner = status === "pending" && !loadError && !timedOut;
+  // Offline the saved status is only the last one known: no spinner, the "as of" line says so.
+  const pendingSpinner = status === "pending" && !loadError && !timedOut && online;
 
   const title = loadError && !payment
     ? t("money.pay_status_load_failed_title")
@@ -181,6 +193,10 @@ export function PaymentStatusClient({ paymentId }: { paymentId: string }) {
         </p>
       </div>
 
+      <SavedDataNote savedAt={snap.savedAt} fromCache={snap.fromCache} />
+      {/* A payment saved as pending may have been paid since: never show it as current. */}
+      <AsOfNote savedAt={snap.savedAt} fromCache={snap.fromCache} kind="status" />
+
       {payment && !loadError && (
         <Card className="space-y-1 p-5">
           <InfoRow label={t("money.pay_status_amount_charged")} strong>
@@ -203,9 +219,11 @@ export function PaymentStatusClient({ paymentId }: { paymentId: string }) {
         {payment && status === "pending" && (
           <>
             {timedOut && (
-              <Button className="rounded-full" size="lg" onClick={recheck}>
-                {t("money.pay_status_check_again")}
-              </Button>
+              <OnlineAction messageKey="services.needs.recheck">
+                <Button className="rounded-full" size="lg" onClick={recheck}>
+                  {t("money.pay_status_check_again")}
+                </Button>
+              </OnlineAction>
             )}
             {payment.checkout_url && (
               <>
@@ -214,27 +232,31 @@ export function PaymentStatusClient({ paymentId }: { paymentId: string }) {
                     {t("money.pay_status_popup_blocked")}
                   </p>
                 )}
-                <Button
-                  className="rounded-full"
-                  size="lg"
-                  variant={timedOut ? "outline" : "default"}
-                  onClick={() => openCheckout(payment.checkout_url as string)}
-                >
-                  <ExternalLink className="me-2 h-4 w-4" aria-hidden />
-                  {t("money.pay_status_reopen")}
-                </Button>
+                <OnlineAction messageKey="services.needs.checkout">
+                  <Button
+                    className="rounded-full"
+                    size="lg"
+                    variant={timedOut ? "outline" : "default"}
+                    onClick={() => openCheckout(payment.checkout_url as string)}
+                  >
+                    <ExternalLink className="me-2 h-4 w-4" aria-hidden />
+                    {t("money.pay_status_reopen")}
+                  </Button>
+                </OnlineAction>
               </>
             )}
-            <Button
-              className="rounded-full"
-              size="lg"
-              variant="secondary"
-              disabled={cancelling}
-              onClick={() => setConfirmCancel(true)}
-            >
-              {cancelling && <Loader2 className="me-2 h-4 w-4 animate-spin" aria-hidden />}
-              {t("money.pay_status_cancel")}
-            </Button>
+            <OnlineAction messageKey="services.needs.cancel">
+              <Button
+                className="rounded-full"
+                size="lg"
+                variant="secondary"
+                disabled={cancelling}
+                onClick={() => setConfirmCancel(true)}
+              >
+                {cancelling && <Loader2 className="me-2 h-4 w-4 animate-spin" aria-hidden />}
+                {t("money.pay_status_cancel")}
+              </Button>
+            </OnlineAction>
           </>
         )}
 

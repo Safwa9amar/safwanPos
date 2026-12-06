@@ -1,11 +1,13 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
+import { useMemo, useState } from "react";
 import { Search } from "lucide-react";
 
-import type { EarningsResult } from "@/app/earnings/actions";
 import { LoadError, PageHeader } from "@/components/blink-cash/shared";
+import { SavedDataNote } from "@/components/offline/saved-data-note";
+import { AsOfNote } from "@/components/services/as-of-note";
+import { NotSavedView } from "@/components/services/not-saved-view";
+import { ServicesLoading } from "@/components/services/skeleton";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import {
@@ -17,6 +19,7 @@ import {
 } from "@/components/ui/select";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useCurrency } from "@/hooks/use-currency";
+import { useEarnings, useEarningsQuery, useScopeStores } from "@/hooks/use-services-data";
 import { useTranslation } from "@/hooks/use-translation";
 import {
   OP_STATUS_FILTERS,
@@ -24,7 +27,7 @@ import {
   earningsSearchString,
   filterOperations,
   operationTotals,
-  type EarningsQuery,
+  type ApiOperation,
   type OpStatusFilter,
   type OpTypeFilter,
 } from "@/lib/blink/types/money";
@@ -32,24 +35,19 @@ import {
 import { EarningsFilters } from "./earnings-filters";
 import { OperationRow } from "./shared";
 
-export function OperationsClient({
-  result,
-  query,
-  stores,
-}: {
-  result: EarningsResult;
-  query: EarningsQuery;
-  stores: { id: string; name: string }[];
-}) {
+const NO_OPS: ApiOperation[] = [];
+
+export function OperationsClient() {
   const { t } = useTranslation();
   const { formatCurrency } = useCurrency();
-  const router = useRouter();
-  const [, startTransition] = useTransition();
+  const query = useEarningsQuery();
+  const earnings = useEarnings(query);
+  const stores = useScopeStores().data ?? [];
   const [type, setType] = useState<OpTypeFilter>("all");
   const [status, setStatus] = useState<OpStatusFilter>("all");
   const [text, setText] = useState("");
 
-  const ops = useMemo(() => (result.ok ? result.data.operations : []), [result]);
+  const ops = earnings.data?.operations ?? NO_OPS;
   const base = useMemo(() => filterOperations(ops, { type: "all", status, query: text }), [ops, status, text]);
   const visible = useMemo(() => filterOperations(base, { type, status: "all", query: "" }), [base, type]);
   const totals = useMemo(() => operationTotals(visible), [visible]);
@@ -64,12 +62,15 @@ export function OperationsClient({
       />
       <EarningsFilters query={query} stores={stores} />
 
-      {!result.ok ? (
-        <LoadError
-          message={result.error}
-          retryLabel={t("money.earn_retry")}
-          onRetry={() => startTransition(() => router.refresh())}
-        />
+      <SavedDataNote savedAt={earnings.savedAt} fromCache={earnings.fromCache} />
+      {earnings.loading && !earnings.data ? (
+        <ServicesLoading />
+      ) : !earnings.data ? (
+        earnings.notSaved ? (
+          <NotSavedView titleKey="services.earnings.notSavedTitle" bodyKey="services.earnings.notSavedBody" onRetry={() => void earnings.refresh()} />
+        ) : (
+          <LoadError message={earnings.error ?? t("money.load_error")} retryLabel={t("money.earn_retry")} onRetry={() => void earnings.refresh()} />
+        )
       ) : (
         <>
           <div className="flex flex-wrap gap-3">
@@ -123,6 +124,7 @@ export function OperationsClient({
               {t("money.earn_ops_net")}: <b className="text-foreground tabular-nums">{formatCurrency(totals.net)}</b>
             </span>
           </div>
+          <AsOfNote savedAt={earnings.savedAt} fromCache={earnings.fromCache} kind="earnings" />
 
           <Card className="p-2">
             {visible.length === 0 ? (

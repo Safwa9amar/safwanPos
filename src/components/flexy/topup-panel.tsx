@@ -6,6 +6,7 @@ import { useMemo, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 
 import { sendTopup } from "@/app/flexy/actions";
+import { OnlineAction } from "@/components/services/online-action";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -132,10 +133,13 @@ export function TopupPanel({
           <Button variant="outline" className="h-14 flex-1" onClick={() => setStep("form")} disabled={busy}>
             {t("flexy.confirm.edit")}
           </Button>
-          <Button className="h-14 flex-[2] text-lg" onClick={() => void send()} disabled={busy}>
-            {busy ? <Loader2 className="me-2 h-5 w-5 animate-spin" aria-hidden /> : <Send className="me-2 h-5 w-5 rtl:-scale-x-100" aria-hidden />}
-            {t("flexy.confirm.send")}
-          </Button>
+          {/* Paid live to the telecom provider: never queued, so offline the button is replaced by the reason. */}
+          <OnlineAction messageKey="services.needs.topup">
+            <Button className="h-14 flex-[2] text-lg" onClick={() => void send()} disabled={busy}>
+              {busy ? <Loader2 className="me-2 h-5 w-5 animate-spin" aria-hidden /> : <Send className="me-2 h-5 w-5 rtl:-scale-x-100" aria-hidden />}
+              {t("flexy.confirm.send")}
+            </Button>
+          </OnlineAction>
         </div>
       </Card>
     );

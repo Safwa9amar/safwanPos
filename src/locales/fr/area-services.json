@@ -1,1 +1,27 @@
-{}
+{
+    "services.asOf.amount": "Au {{when}} — connectez-vous à internet pour voir le montant actuel.",
+    "services.asOf.status": "Statut au {{when}} — connectez-vous à internet pour le vérifier à nouveau.",
+    "services.asOf.earnings": "Chiffres au {{when}}. Les ventes faites depuis, sur n'importe quel appareil, ne sont pas incluses — connectez-vous à internet pour les chiffres actuels.",
+    "services.asOf.catalog": "Prix et disponibilité au {{when}} — connectez-vous à internet pour les valeurs actuelles.",
+    "services.asOf.balance": "Solde au {{when}} — connectez-vous à internet pour le montant actuel.",
+    "services.needs.refresh": "Actualiser nécessite internet.",
+    "services.needs.pay": "Payer vos dettes nécessite internet : le paiement passe tout de suite par Blink et votre prestataire de paiement.",
+    "services.needs.checkout": "La page de paiement ne s'ouvre qu'avec internet.",
+    "services.needs.cancel": "Annuler un paiement nécessite internet : il est annulé auprès du prestataire de paiement.",
+    "services.needs.recheck": "Vérifier le paiement nécessite internet.",
+    "services.needs.topup": "Envoyer une recharge nécessite internet : elle est payée en direct à l'opérateur.",
+    "services.needs.cards": "Acheter des cartes nécessite internet : elles sont achetées en direct auprès du fournisseur.",
+    "services.needs.refreshOrder": "Actualiser une commande nécessite internet : Blink interroge le fournisseur.",
+    "services.needs.revealKey": "Afficher la clé d'une carte nécessite internet : Blink enregistre chaque affichage.",
+    "services.needs.walletTopup": "Ajouter de l'argent au portefeuille nécessite internet : vous payez sur la page de votre banque.",
+    "services.needs.walletMore": "Les anciennes écritures du portefeuille nécessitent internet.",
+    "services.pay.offlineTitle": "Payer vos dettes nécessite internet",
+    "services.pay.offlineBody": "Votre paiement est vérifié avec votre code PIN et envoyé tout de suite à Blink et à votre prestataire de paiement, il ne peut donc pas attendre. Votre solde reste visible sur la page Blink Cash. Revenez ici une fois en ligne.",
+    "services.pay.loading": "Récupération de vos dettes actuelles…",
+    "services.earnings.notSavedTitle": "Cette vue n'est pas encore enregistrée sur ce PC",
+    "services.earnings.notSavedBody": "Seules la période et la boutique ouvertes en ligne sont conservées. Connectez-vous à internet pour ouvrir celle-ci, ou revenez à une période déjà consultée.",
+    "services.dues.notInSaved": "Ce paiement n'est pas dans la liste enregistrée sur ce PC. Connectez-vous à internet pour le chercher.",
+    "services.operation.notInSaved": "Cette opération n'est pas dans la liste enregistrée sur ce PC. Connectez-vous à internet pour la chercher.",
+    "services.flexy.historyFiltersNote": "Seules les vues déjà ouvertes sont enregistrées sur ce PC. Les autres filtres nécessitent internet.",
+    "services.flexy.moreNeedsInternet": "Les commandes suivantes nécessitent internet."
+}

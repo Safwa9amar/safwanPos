@@ -1,18 +1,20 @@
 "use client";
 
 import Link from "next/link";
-import { useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
+import { useState } from "react";
 import { ArrowUpRight, ChevronDown, Eye, EyeOff, Info, Store } from "lucide-react";
 
-import type { MoneyResult } from "@/app/blink-cash/actions";
+import { NotSavedYet, SavedDataNote } from "@/components/offline/saved-data-note";
+import { AsOfNote } from "@/components/services/as-of-note";
+import { OnlineAction } from "@/components/services/online-action";
+import { ServicesLoading } from "@/components/services/skeleton";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { useCurrency } from "@/hooks/use-currency";
+import { useDues } from "@/hooks/use-services-data";
 import { useTranslation } from "@/hooks/use-translation";
 import {
   duesStatusTone,
-  type DuesOverview,
   type DuesTransaction,
   type StoreDues,
 } from "@/lib/blink/types/money";
@@ -86,9 +88,11 @@ function StoreDuesCard({ store, payHref }: { store: StoreDues; payHref: string }
           />
           <Line label={t("money.fees")} value={formatCurrency(store.fees)} />
           {store.duesPayable > 0 && (
-            <Button asChild className="mt-3 w-full rounded-full">
-              <Link href={payHref}>{t("money.pay_dues")}</Link>
-            </Button>
+            <OnlineAction messageKey="services.needs.pay">
+              <Button asChild className="mt-3 w-full rounded-full">
+                <Link href={payHref}>{t("money.pay_dues")}</Link>
+              </Button>
+            </OnlineAction>
           )}
         </div>
       )}
@@ -105,29 +109,29 @@ function Line({ label, value, valueClass }: { label: string; value: string; valu
   );
 }
 
-export function BlinkCashPageClient({ result }: { result: MoneyResult<DuesOverview> }) {
+export function BlinkCashPageClient() {
   const { t } = useTranslation();
   const { formatCurrency } = useCurrency();
-  const router = useRouter();
-  const [, startTransition] = useTransition();
+  const dues = useDues();
   const [visible, setVisible] = useState(true);
 
-  const refresh = () => startTransition(() => router.refresh());
+  if (dues.loading) return <div className="mx-auto w-full max-w-4xl p-4 md:p-6"><ServicesLoading /></div>;
 
-  if (!result.ok) {
+  if (!dues.data) {
     return (
       <div className="mx-auto w-full max-w-4xl space-y-6 p-4 md:p-6">
         <PageHeader title={t("money.cash_title")} />
-        <LoadError message={result.error} retryLabel={t("money.retry")} onRetry={refresh} />
+        {dues.notSaved ? <NotSavedYet onRetry={() => void dues.refresh()} /> : <LoadError message={dues.error ?? t("money.load_error")} retryLabel={t("money.retry")} onRetry={() => void dues.refresh()} />}
       </div>
     );
   }
 
-  const { totalDues, commissionPercent, stores, transactions } = result.data;
+  const { totalDues, commissionPercent, stores, transactions } = dues.data;
 
   return (
     <div className="mx-auto w-full max-w-4xl space-y-6 p-4 md:p-6">
       <PageHeader title={t("money.cash_title")} />
+      <SavedDataNote savedAt={dues.savedAt} fromCache={dues.fromCache} />
 
       <Card className="relative overflow-hidden border-0 bg-gradient-to-br from-primary to-primary/80 p-6 text-primary-foreground shadow-lg">
         <div className="flex items-start justify-between gap-3">
@@ -145,13 +149,16 @@ export function BlinkCashPageClient({ result }: { result: MoneyResult<DuesOvervi
           {visible ? formatCurrency(totalDues) : "••••••"}
         </p>
         {totalDues > 0 ? (
-          <Button asChild variant="secondary" className="mt-5 rounded-full text-primary">
-            <Link href="/blink-cash/pay">{t("money.pay_dues")}</Link>
-          </Button>
+          <OnlineAction messageKey="services.needs.pay">
+            <Button asChild variant="secondary" className="mt-5 rounded-full text-primary">
+              <Link href="/blink-cash/pay">{t("money.pay_dues")}</Link>
+            </Button>
+          </OnlineAction>
         ) : (
           <p className="mt-3 text-sm opacity-90">{t("money.no_dues")}</p>
         )}
       </Card>
+      <AsOfNote savedAt={dues.savedAt} fromCache={dues.fromCache} kind="amount" className="-mt-3" />
 
       {commissionPercent > 0 && (
         <div className="flex gap-3 rounded-2xl border bg-muted/40 p-4 text-sm">

@@ -1,6 +1,6 @@
 "use client";
 
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { CheckCircle2, Clock, CreditCard, Loader2, RefreshCw, Wallet, XCircle } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 
@@ -11,14 +11,20 @@ import {
   quoteWalletTopup,
   startWalletTopup,
   type WalletOverview,
-  type WalletResult,
 } from "@/app/flexy/wallet/actions";
 import { LoadError, PageHeader, useDateFormat } from "@/components/blink-cash/shared";
+import { NotSavedYet, SavedDataNote } from "@/components/offline/saved-data-note";
+import { AsOfNote } from "@/components/services/as-of-note";
+import { OnlineAction, useServicesOnline } from "@/components/services/online-action";
+import { ServicesLoading } from "@/components/services/skeleton";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { useCurrency } from "@/hooks/use-currency";
+import { useSnapshot } from "@/hooks/use-snapshot";
 import { useTranslation } from "@/hooks/use-translation";
+import { FLEXY_WALLET_KEY, OWNER_ONLY } from "@/lib/offline/services";
+import { ensureOk } from "@/lib/offline/snapshots";
 import type { FlexyBalance, WalletEntry, WalletMethodId, WalletTopupQuote, WalletTopupStatus } from "@/lib/blink/types/flexy";
 import {
   WALLET_MAX,
@@ -28,6 +34,7 @@ import {
   amountInRange,
   entryLabel,
   parseAmount,
+  returnedPaymentId,
   safeCheckoutUrl,
   walletErrorKey,
 } from "@/lib/flexy-wallet";
@@ -35,51 +42,56 @@ import { cn } from "@/lib/utils";
 
 import { Ltr } from "./shared";
 
-/** /flexy/wallet — the owner's Flexy wallet: balance, online top-up (Chargily Pay), ledger. */
-export function WalletClient({ result, paymentId }: { result: WalletResult<WalletOverview>; paymentId: string | null }) {
+/**
+ * /flexy/wallet — the owner's Flexy wallet: balance, online top-up (Chargily Pay), ledger.
+ * Offline: the saved balance and first page of the ledger can be read (with the "as of" line); adding money, the fee quote, older
+ * ledger pages and the return-from-bank check are online only.
+ */
+export function WalletClient() {
   const { t } = useTranslation();
   const { formatCurrency } = useCurrency();
-  const [balance, setBalance] = useState<FlexyBalance | null>(result.ok ? result.data.balance : null);
-  const [entries, setEntries] = useState<WalletEntry[]>(result.ok ? result.data.entries.items : []);
-  const [total, setTotal] = useState(result.ok ? result.data.entries.total : 0);
-  const [page, setPage] = useState(1);
+  const online = useServicesOnline();
+  const paymentId = returnedPaymentId(useSearchParams()?.get("payment"));
+  const snap = useSnapshot<WalletOverview>(FLEXY_WALLET_KEY, async () => ensureOk(await getWalletOverview()).data, { minRole: OWNER_ONLY });
+  // Pages after the first: fetched on demand (online only), not stored; dropped when the first page is refreshed.
+  const [extra, setExtra] = useState<{ base: string | null; items: WalletEntry[]; page: number; total: number } | null>(null);
   const [loadingMore, setLoadingMore] = useState(false);
+  const data = snap.data;
+  const more = extra && extra.base === snap.savedAt ? extra : null;
+  const balance: FlexyBalance | null = data?.balance ?? null;
+  const entries = [...(data?.entries.items ?? []), ...(more?.items ?? [])];
+  const total = more?.total ?? data?.entries.total ?? 0;
 
   const reload = useCallback(async () => {
-    const r = await getWalletOverview();
-    if (!r.ok) return;
-    setBalance(r.data.balance);
-    setEntries(r.data.entries.items);
-    setTotal(r.data.entries.total);
-    setPage(1);
-  }, []);
+    await snap.refresh();
+  }, [snap]);
 
-  const more = async () => {
+  const loadMore = async () => {
     setLoadingMore(true);
-    const r = await getWalletEntries(page + 1);
-    if (r.ok) {
-      setEntries((prev) => [...prev, ...r.data.items]);
-      setTotal(r.data.total);
-      setPage(page + 1);
-    }
+    const page = (more?.page ?? 1) + 1;
+    const r = await getWalletEntries(page);
+    if (r.ok) setExtra({ base: snap.savedAt, items: [...(more?.items ?? []), ...r.data.items], page, total: r.data.total });
     setLoadingMore(false);
   };
 
-  if (!result.ok || !balance) {
+  if (snap.loading) return <div className="mx-auto w-full max-w-3xl p-4 md:p-6"><ServicesLoading /></div>;
+  if (!data || !balance) {
     return (
       <div className="mx-auto w-full max-w-3xl space-y-6 p-4 md:p-6">
         <PageHeader title={t("flexy.wallet.title")} backHref="/flexy" backLabel={t("flexy.title")} />
-        <LoadError message={!result.ok ? result.error : t("flexy.error.generic")} retryLabel={t("flexy.retry")} onRetry={() => window.location.reload()} />
+        {snap.notSaved ? <NotSavedYet onRetry={() => void snap.refresh()} /> : <LoadError message={snap.error ?? t("flexy.error.generic")} retryLabel={t("flexy.retry")} onRetry={() => void snap.refresh()} />}
       </div>
     );
   }
-  const options = result.data.options;
+  const options = data.options;
 
   return (
     <div className="mx-auto w-full max-w-3xl space-y-5 p-4 md:p-6">
       <PageHeader title={t("flexy.wallet.title")} backHref="/flexy" backLabel={t("flexy.title")} />
 
-      {paymentId && <ReturnBanner paymentId={paymentId} onSettled={reload} />}
+      <SavedDataNote savedAt={snap.savedAt} fromCache={snap.fromCache} />
+      {/* Checking a payment made on the bank's page needs the internet; offline there is nothing to ask. */}
+      {paymentId && online && <ReturnBanner paymentId={paymentId} onSettled={reload} />}
 
       <Card className="flex items-center gap-4 p-6">
         <span className="grid h-14 w-14 place-items-center rounded-full bg-primary/10 text-primary">
@@ -95,17 +107,23 @@ export function WalletClient({ result, paymentId }: { result: WalletResult<Walle
               {t("flexy.wallet.held")} <Ltr>{formatCurrency(balance.held)}</Ltr>
             </p>
           )}
+          {/* The figure above is the saved one: say when it is from, right next to it. */}
+          <AsOfNote savedAt={snap.savedAt} fromCache={snap.fromCache} kind="balance" className="mt-2" />
         </div>
-        <Button variant="ghost" size="icon" onClick={() => void reload()} title={t("flexy.refreshBalance")} aria-label={t("flexy.refreshBalance")}>
+        <Button variant="ghost" size="icon" disabled={!online} onClick={() => void reload()} title={t("flexy.refreshBalance")} aria-label={t("flexy.refreshBalance")}>
           <RefreshCw className="h-4 w-4" aria-hidden />
         </Button>
       </Card>
       {balance.frozen && <p className="rounded-2xl border border-destructive/30 bg-destructive/5 p-4 text-sm text-destructive">{t("flexy.error.wallet_frozen")}</p>}
 
-      {options ? <TopupCard options={options} /> : <p className="rounded-2xl border bg-muted/40 p-4 text-sm text-muted-foreground">{t("flexy.wallet.error.topup_unavailable")}</p>}
+      {options ? (
+        <OnlineAction messageKey="services.needs.walletTopup">
+          <TopupCard options={options} />
+        </OnlineAction>
+      ) : <p className="rounded-2xl border bg-muted/40 p-4 text-sm text-muted-foreground">{t("flexy.wallet.error.topup_unavailable")}</p>}
       <p className="text-sm text-muted-foreground">{t("flexy.wallet.supportNote")}</p>
 
-      <Ledger entries={entries} total={total} loadingMore={loadingMore} onMore={() => void more()} />
+      <Ledger entries={entries} total={total} loadingMore={loadingMore} onMore={() => void loadMore()} />
     </div>
   );
 }
@@ -397,10 +415,12 @@ function Ledger({ entries, total, loadingMore, onMore }: { entries: WalletEntry[
         </ul>
       )}
       {entries.length < total && (
-        <Button variant="outline" className="w-full" onClick={onMore} disabled={loadingMore}>
-          {loadingMore && <Loader2 className="me-2 h-4 w-4 animate-spin" aria-hidden />}
-          {t("flexy.history.more")}
-        </Button>
+        <OnlineAction messageKey="services.needs.walletMore">
+          <Button variant="outline" className="w-full" onClick={onMore} disabled={loadingMore}>
+            {loadingMore && <Loader2 className="me-2 h-4 w-4 animate-spin" aria-hidden />}
+            {t("flexy.history.more")}
+          </Button>
+        </OnlineAction>
       )}
     </section>
   );
