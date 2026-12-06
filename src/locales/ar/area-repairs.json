@@ -50,6 +50,8 @@
     "repairs.offline.err.overpaid": "المبلغ المدفوع أكبر من المجموع.",
     "repairs.offline.err.partUnavailable": "افتح هذه التذكرة مرة واحدة مع الإنترنت لحذف قطعها.",
     "repairs.offline.err.partWait": "تم إرسال هذا للتو. انتظر لحظة حتى يتحدث ثم حاول مجددًا.",
+    "repairs.offline.err.sending": "يجري إرسال هذا التغيير الآن. أعد المحاولة بعد لحظة.",
+    "repairs.offline.err.partLinked": "هناك تغيير آخر في الانتظار يستخدم هذه القطعة. أرسل التغييرات أولاً.",
     "repairs.offline.err.deleteClosed": "لهذا الإصلاح دفعات أو تم تسليمه. ألغِه بدلًا من حذفه.",
     "repairs.offline.err.deleteLinked": "هناك تغييرات أخرى تتعلق بالمال أو بهذه التذكرة بانتظار الإرسال خلفها. أرسلها أولًا.",
     "repairs.offline.err.purchaseLinked": "تغيير آخر بانتظار الإرسال يستعمل هذا الشراء. أرسل التغييرات أولًا.",

@@ -50,6 +50,8 @@
     "repairs.offline.err.overpaid": "The amount paid is more than the total.",
     "repairs.offline.err.partUnavailable": "Open this ticket once with internet to remove its parts.",
     "repairs.offline.err.partWait": "This was just sent. Wait a moment for it to refresh, then try again.",
+    "repairs.offline.err.sending": "This change is being sent right now. Try again in a moment.",
+    "repairs.offline.err.partLinked": "Another waiting change uses this part. Send the changes first.",
     "repairs.offline.err.deleteClosed": "This job has payments or was collected. Cancel it instead.",
     "repairs.offline.err.deleteLinked": "Other changes that move money or link to this ticket are waiting behind it. Send them first.",
     "repairs.offline.err.purchaseLinked": "Another waiting change uses this purchase. Send the changes first.",

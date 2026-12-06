@@ -50,6 +50,8 @@
     "repairs.offline.err.overpaid": "Le montant payé dépasse le total.",
     "repairs.offline.err.partUnavailable": "Ouvrez ce ticket une fois avec internet pour retirer ses pièces.",
     "repairs.offline.err.partWait": "Cela vient d'être envoyé. Patientez un instant le temps de l'actualisation, puis réessayez.",
+    "repairs.offline.err.sending": "Cette modification est en cours d'envoi. Réessayez dans un instant.",
+    "repairs.offline.err.partLinked": "Une autre modification en attente utilise cette pièce. Envoyez d'abord les modifications.",
     "repairs.offline.err.deleteClosed": "Cette réparation a des paiements ou a été récupérée. Annulez-la plutôt.",
     "repairs.offline.err.deleteLinked": "D'autres modifications qui touchent à l'argent ou à ce ticket attendent derrière. Envoyez-les d'abord.",
     "repairs.offline.err.purchaseLinked": "Une autre modification en attente utilise cet achat. Envoyez d'abord les modifications.",

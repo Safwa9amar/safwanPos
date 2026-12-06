@@ -46,7 +46,7 @@ export interface RepairCall {
   optimistic: SnapPatch[];
   invalidates: string[];
   tempIds?: Record<string, string>;
-  /** Snapshot keys this call seeded (a created ticket's own page): fix A's `queueApiCall` deletes them when the call is dismissed or cancelled. */
+  /** Snapshot keys this call seeded (a created ticket's own page): `queueApiCall` deletes them when the call is dismissed or cancelled. */
   seeds?: string[];
 }
 
@@ -70,10 +70,7 @@ export const toQueueInput = (call: RepairCall, direct?: () => Promise<unknown>):
   optimistic: call.optimistic,
   invalidates: call.invalidates,
   ...(call.tempIds ? { tempIds: call.tempIds } : {}),
-  // `seeds` (snapshot keys this call created, deleted when the call is dismissed or cancelled) is a `queueApiCall` option that arrives
-  // with the foundation fix. Spread through a cast so this compiles before it and is simply ignored by a `queueApiCall` that does not
-  // know the field (the area also treats a refused ticket as refused on its own: see `repairs-tickets.ts`).
-  ...(call.seeds?.length ? ({ seeds: call.seeds } as object) : {}),
+  ...(call.seeds?.length ? { seeds: call.seeds } : {}),
   opId: call.opId,
   minRole: REPAIRS_MIN_ROLE,
 });

@@ -74,7 +74,7 @@ import {
   type RepairListData,
 } from "@/lib/offline/repairs-data";
 import { cancelOfflineTicket, cancelPendingCall, ensureRefsSnapshot, pendingNewStores, pendingRepairOpIds } from "@/lib/offline/repairs-queue";
-import { repairRefusalKey } from "@/lib/offline/repairs-refusals";
+import { cancelFailKey, repairRefusalKey } from "@/lib/offline/repairs-refusals";
 import { customerCreateOpOf, earlierOpsOfTicket, queueWithNeeds } from "@/lib/offline/repairs-tickets";
 import { bakePatches, invalidateSnapshots, putSnapshot, readSnapshotView } from "@/lib/offline/snapshots";
 import type { SnapPatch } from "@/lib/offline/snapshot-types";
@@ -223,7 +223,7 @@ export function useRepairWrites() {
       if (how === "cancel") {
         const r = db ? await cancelPendingCall(db, opIdOfTmpi(partId)!) : "not_waiting";
         if (r === "cancelled") return { success: true, queued: false };
-        return fail(t("repairs.offline.err.partWait"));
+        return fail(t(cancelFailKey(r, "repairs.offline.err.partLinked")));
       }
       return send(removePartCall(job, partId, crypto.randomUUID()), () => removeRepairPart(partId));
     },
@@ -301,9 +301,8 @@ export function useRepairWrites() {
       if (isTempId(job.id) && db) {
         const r = await cancelOfflineTicket(db, job.id);
         if (r === "cancelled") return { success: true, queued: false };
-        if (r === "has_dependents") return fail(t("repairs.offline.err.deleteLinked"));
-        // Not waiting any more (sent meanwhile): fall through to a normal delete once the page shows the real ticket.
-        return fail(t("repairs.offline.err.partWait"));
+        // `not_waiting` = sent meanwhile: a normal delete is possible once the page shows the real ticket.
+        return fail(t(cancelFailKey(r, "repairs.offline.err.deleteLinked")));
       }
       return send(deleteCall(job, crypto.randomUUID()), () => deleteRepairJob(job.id));
     },
@@ -353,7 +352,7 @@ export function useRepairWrites() {
       if (isTempId(purchase.id) && db) {
         const r = await cancelPendingCall(db, opIdOfTemp(purchase.id));
         if (r === "cancelled") return { success: true, queued: false };
-        return fail(r === "has_dependents" ? t("repairs.offline.err.purchaseLinked") : t("repairs.offline.err.partWait"));
+        return fail(t(cancelFailKey(r, "repairs.offline.err.purchaseLinked")));
       }
       const rows = await listRows();
       if (purchaseDeleteVerdict(purchase, (id) => rows.get(id)?.status) === "closed") return fail(t("repairs.offline.err.purchaseClosed"));

@@ -10,3 +10,10 @@ const REASONS: Record<string, string> = {
 };
 
 export const repairRefusalKey = (code: string | null | undefined): string | null => (code ? (REASONS[code] ?? null) : null);
+
+/**
+ * The sentence for a waiting call that could not be taken back: "being sent right now" (`sending`), "another waiting change uses it"
+ * (`has_dependents`, the area's own wording passed as `linkedKey`), or "just sent, wait for the refresh" (anything else).
+ */
+export const cancelFailKey = (outcome: "not_waiting" | "has_dependents" | "sending", linkedKey: string): string =>
+  outcome === "sending" ? "repairs.offline.err.sending" : outcome === "has_dependents" ? linkedKey : "repairs.offline.err.partWait";

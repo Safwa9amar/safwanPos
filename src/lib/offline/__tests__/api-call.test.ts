@@ -1,3 +1,9 @@
+import arRepairs from "@/locales/ar/area-repairs.json";
+import arSync from "@/locales/ar/sync.json";
+import enRepairs from "@/locales/en/area-repairs.json";
+import enSync from "@/locales/en/sync.json";
+import frRepairs from "@/locales/fr/area-repairs.json";
+import frSync from "@/locales/fr/sync.json";
 import "fake-indexeddb/auto";
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -61,6 +67,15 @@ describe("opRef", () => {
     expect(apiCallReasonKey("api_call_not_allowed")).toBe("sync.apiCall.reason.not_allowed");
     expect(apiCallReasonKey("dependency_failed")).toBe("sync.apiCall.reason.dependency_failed");
     expect(apiCallReasonKey("http_422")).toBeNull();
+    expect(apiCallReasonKey("something_new")).toBeNull(); // unknown codes keep the server's own text
+    expect(apiCallReasonKey("repair_credit_exceeded")).toBe("sync.apiCall.reason.repair_credit_exceeded");
+  });
+  it("has the sentence of every friendly reason in en, fr and ar", () => {
+    const langs = { en: { ...enSync, ...enRepairs }, fr: { ...frSync, ...frRepairs }, ar: { ...arSync, ...arRepairs } } as Record<string, Record<string, string>>;
+    for (const code of ["api_call_not_allowed", "dependency_failed", "repair_credit_exceeded"]) {
+      const key = apiCallReasonKey(code)!;
+      for (const [lang, strings] of Object.entries(langs)) expect(strings[key], `${lang} ${key}`).toBeTruthy();
+    }
   });
 });
 

@@ -51,30 +51,13 @@ export async function customerCreateOpOf(db: PosLocalDb, customerId: string): Pr
   return ops[0]?.opId ?? null;
 }
 
-/** Add waiting operations to what a just-queued operation needs (so a refused predecessor refuses it too, never replays it alone). */
-export async function addNeeds(db: PosLocalDb, opId: string, ids: string[]): Promise<void> {
-  const wanted = ids.filter((id) => id !== opId);
-  if (!wanted.length) return;
-  await db.transaction("rw", db.outbox, async () => {
-    const op = await db.outbox.get(opId);
-    if (!op || op.status !== "pending") return;
-    await db.outbox.update(opId, { needs: [...new Set([...(op.needs ?? []), ...wanted])] });
-  });
-}
-
 /**
- * `queueApiCall`, then the extra `needs`. The call is queued WITHOUT asking the engine to send (no `syncNow` in the env), the needs
- * are added, and only then is the engine woken: the call is never sent without them.
+ * `queueApiCall` with extra `needs`: the call is queued behind those waiting changes in the same transaction as the enqueue (so one of them
+ * being refused refuses it too, and it is never visible in the outbox or sent without them).
  * Online with nothing waiting it still runs `direct` exactly as before (then `needs` is empty by definition).
  */
-export async function queueWithNeeds(env: ApiCallEnv, input: QueueApiCallInput, needs: string[]): Promise<QueueApiCallResult> {
-  const res = await queueApiCall({ ...env, syncNow: undefined }, input);
-  if (res.status === "queued") {
-    if (env.db) await addNeeds(env.db, res.opId, needs);
-    env.syncNow?.();
-  }
-  return res;
-}
+export const queueWithNeeds = (env: ApiCallEnv, input: QueueApiCallInput, needs: string[]): Promise<QueueApiCallResult> =>
+  queueApiCall(env, { ...input, needs: [...new Set([...(input.needs ?? []), ...needs])] });
 
 /** The refused `api.call` that was to create a ticket made on this till (its id is the one inside the temp id), or null. */
 export async function refusedCreateOf(db: PosLocalDb, ticketId: string): Promise<OutboxOp | null> {

@@ -2,7 +2,12 @@ import "fake-indexeddb/auto";
 
 import { beforeEach, describe, expect, it } from "vitest";
 
-import { queueApiCall, type ApiCallEnv } from "@/lib/offline/api-call";
+import { cancelFailKey } from "@/lib/offline/repairs-refusals";
+import { markSending } from "@/lib/offline/outbox";
+import enRepairs from "@/locales/en/area-repairs.json";
+import frRepairs from "@/locales/fr/area-repairs.json";
+import arRepairs from "@/locales/ar/area-repairs.json";
+import { dismissApiCall, queueApiCall, type ApiCallEnv } from "@/lib/offline/api-call";
 import { PosLocalDb } from "@/lib/offline/db";
 import { SyncEngine } from "@/lib/offline/engine";
 import { fxKey } from "@/lib/offline/effects";
@@ -34,7 +39,7 @@ import {
   type RepairListData,
 } from "@/lib/offline/repairs-data";
 import { cancelOfflineTicket, cancelPendingCall, dependentsOf, ensureRefsSnapshot, pendingCustomerIds, pendingNewStores, pendingRepairOpIds } from "@/lib/offline/repairs-queue";
-import { addNeeds, customerCreateOpOf, earlierOpsOfTicket, queueWithNeeds, refusedCreateOf, refusedOpsOfTicket, ticketsWithWaitingChanges } from "@/lib/offline/repairs-tickets";
+import { customerCreateOpOf, earlierOpsOfTicket, queueWithNeeds, refusedCreateOf, refusedOpsOfTicket, ticketsWithWaitingChanges } from "@/lib/offline/repairs-tickets";
 import { putSnapshot, readSnapshotView, scrubSnapshots } from "@/lib/offline/snapshots";
 import type { SyncTransport } from "@/lib/offline/transport";
 import type { OutboxOp, PullResponse, PushBody, WireResult } from "@/lib/offline/types";
@@ -295,13 +300,46 @@ describe("Stage 5 fix B: the queue", () => {
     expect(t.pushed[0].ops.find((o) => o.op_id === COLLECT)!.needs).toEqual([OP, OP2, OP3]);
   });
 
-  it("I1: the engine is not woken before the needs are in place", async () => {
+  it("I1: the op is never visible in the outbox without its needs (they are written with the enqueue, in one step)", async () => {
     const c = await createOffline(OP);
+    const seen: Array<string[] | undefined> = [];
+    db.outbox.hook("creating", (_pk, obj) => {
+      if (obj.opId === OP2) seen.push(obj.needs);
+    });
+    let updates = 0;
+    db.outbox.hook("updating", () => {
+      updates++;
+    });
     const order: string[] = [];
-    const real = db.outbox.update.bind(db.outbox);
-    db.outbox.update = ((...a: Parameters<typeof real>) => (order.push("needs"), real(...a))) as typeof real;
     await queueWithNeeds({ db, online: false, staffId: null, syncNow: () => order.push("sync") }, toQueueInput(noteCall((await item(c.tempId))!, "hi", OP2, ctx)), [OP]);
-    expect(order).toEqual(["needs", "sync"]);
+    expect(seen).toEqual([[OP]]);
+    expect(updates).toBe(0); // no second step that adds them afterwards
+    expect(order).toEqual(["sync"]);
+  });
+
+  it("seeds: cancelling a waiting create and dismissing a refused one both delete the seeded repairs.item.tmp_* snapshot", async () => {
+    const c = await createOffline(OP);
+    expect(await db.snapshots.get(repairItemKey(c.tempId))).toBeTruthy();
+    expect(await cancelPendingCall(db, OP)).toBe("cancelled"); // the foundation deletes what the call seeded
+    expect(await db.snapshots.get(repairItemKey(c.tempId))).toBeUndefined();
+
+    const d = await createOffline(OP2);
+    await new SyncEngine(db, transport(() => ({ status: "rejected", code: "customer_not_found", error: "Customer not found." }))).syncOnce();
+    expect(await db.snapshots.get(repairItemKey(d.tempId))).toBeTruthy(); // refused, not dismissed: it stays so the page can say "refused"
+    expect(await dismissApiCall(db, OP2)).toBe(true);
+    expect(await db.snapshots.get(repairItemKey(d.tempId))).toBeUndefined();
+  });
+
+  it("cancel outcomes each get their own plain sentence (sending / linked / just sent), present in en, fr and ar", async () => {
+    const c = await createOffline(OP);
+    await send(noteCall((await item(c.tempId))!, "x", OP2, ctx));
+    expect(await cancelPendingCall(db, OP)).toBe("has_dependents");
+    await markSending(db, [await op(OP2)]);
+    expect(await cancelPendingCall(db, OP2)).toBe("sending");
+    expect(await cancelPendingCall(db, "gone")).toBe("not_waiting");
+    const keys = new Set(["sending", "has_dependents", "not_waiting"].map((o) => cancelFailKey(o as "sending", "repairs.offline.err.partLinked")));
+    expect(keys.size).toBe(3);
+    for (const area of [enRepairs, frRepairs, arRepairs] as Record<string, string>[]) for (const k of keys) expect(area[k], k).toBeTruthy();
   });
 
   it("I4: a ticket whose creation was refused is known as refused, with its reason and the changes that depended on it", async () => {
@@ -344,8 +382,9 @@ describe("Stage 5 fix B: the queue", () => {
     expect(await customerCreateOpOf(db, "cus-new")).toBe("cust-op");
     expect(await customerCreateOpOf(db, "cus-other")).toBeNull();
     const c = await createOffline(OP, { customerName: "N", customerPhone: "0555123456" });
-    await addNeeds(db, OP, ["cust-op"]);
-    expect((await op(OP)).needs).toEqual(["cust-op"]);
     expect(c.tempId).toBe(`tmp_${OP}`);
+    const res = await queueWithNeeds({ db, online: false, staffId: null }, toQueueInput(noteCall((await item(c.tempId))!, "hi", OP2, ctx)), ["cust-op", "not-waiting"]);
+    expect(res.status).toBe("queued");
+    expect((await op(OP2)).needs).toEqual([OP, "cust-op"]); // the one the payload names + the extra waiting one (any kind); "not-waiting" is ignored
   });
 });

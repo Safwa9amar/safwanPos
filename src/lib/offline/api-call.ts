@@ -103,6 +103,13 @@ export interface QueueApiCallInput {
    * A key that mentions a temp id is renamed when the create is applied (the seed becomes the real record).
    */
   seeds?: string[];
+  /**
+   * Waiting operations (by id) this call must come after, besides the ones named by its `{{op:…}}` tokens (e.g. earlier changes on the same
+   * ticket, or the `customer.create` of a customer made on this till). Written in the SAME transaction as the enqueue, so the call is never
+   * visible in the outbox (or sent) without them: if one of them is refused, this one is refused too instead of being replayed alone.
+   * Ids that are not waiting any more are ignored.
+   */
+  needs?: string[];
 }
 
 export type QueueApiCallResult =
@@ -169,7 +176,9 @@ export async function queueApiCall(env: ApiCallEnv, input: QueueApiCallInput): P
   if (!db) return { status: "failed", error: "This browser cannot keep changes while offline.", code: "no_storage" };
   const opId = input.opId ?? crypto.randomUUID();
   const payload: ApiCallPayload = { method: input.method, path: input.path, ...(input.body !== undefined ? { body: input.body } : {}) };
-  const pending = new Set((await db.outbox.where("kind").equals(API_CALL_KIND).filter((o) => o.status === "pending").primaryKeys()) as string[]);
+  // Waiting operations of ANY kind can be needed (a `customer.create`), so the wanted ids are checked against every waiting one.
+  const pending = new Set((await db.outbox.where("status").equals("pending").primaryKeys()) as string[]);
+  const needs = [...new Set([...opIdsIn(payload), ...(input.needs ?? [])])].filter((id) => id !== opId && pending.has(id));
   const snap: SnapFx = { patches, invalidates: [...new Set([...invalidates, ...(input.invalidatesWhenQueued ?? [])])], minRole: input.minRole ?? "owner", ...(input.tempIds ? { tempIds: input.tempIds } : {}), ...(input.seeds?.length ? { seeds: input.seeds } : {}) };
   try {
     await enqueue(
@@ -181,7 +190,7 @@ export async function queueApiCall(env: ApiCallEnv, input: QueueApiCallInput): P
       staffId: env.staffId,
       label: input.label,
       minRole: snap.minRole,
-      needs: opIdsIn(payload).filter((id) => pending.has(id)),
+      needs,
       apply: async () => {
         await saveFx(db, opId, { snap } satisfies Fx);
       },
@@ -397,6 +406,7 @@ export function canSeeApiCall(op: Pick<OutboxOp, "kind" | "minRole" | "staffId">
 export function apiCallReasonKey(code: string | null | undefined): string | null {
   if (code === "api_call_not_allowed") return "sync.apiCall.reason.not_allowed";
   if (code === "dependency_failed") return "sync.apiCall.reason.dependency_failed";
+  if (code === "repair_credit_exceeded") return "sync.apiCall.reason.repair_credit_exceeded";
   return null;
 }
 
