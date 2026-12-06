@@ -1,22 +1,42 @@
-
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
+import { PlusCircle, Search } from "lucide-react";
+
 import type { Customer } from "@/lib/blink/types/customers";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { PlusCircle, DollarSign } from "lucide-react";
+import { Input } from "@/components/ui/input";
+import { useCurrency } from "@/hooks/use-currency";
+import { useDeepLink } from "@/hooks/use-deep-link";
 import { useTranslation } from "@/hooks/use-translation";
+import { cn } from "@/lib/utils";
 import { CustomerSheet } from "./customer-sheet";
 import { CustomerTable } from "./customer-table";
-import { useRouter } from "next/navigation";
-import { useDeepLink } from "@/hooks/use-deep-link";
-import { useCurrency } from "@/hooks/use-currency";
+import { PaymentSheet } from "./payment-sheet";
 
 interface CustomersPageClientProps {
   initialCustomers: Customer[];
   totalDebt: number;
 }
+
+type Filter = "all" | "owes" | "settled" | "limit";
+
+/** Owes money and has used up the credit allowed (a limit of 0 means no credit at all). */
+export const atLimit = (c: Pick<Customer, "balance" | "creditLimit">) => c.creditLimit !== null && c.balance > 0 && c.balance >= c.creditLimit;
+
+const Stat = ({ label, value, extra, dot, hot }: { label: string; value: string; extra?: string; dot?: string; hot?: boolean }) => (
+  <div className={cn("min-w-0 rounded-2xl border bg-card p-4", hot && "border-transparent bg-gradient-to-br from-primary to-[hsl(var(--primary-hover))] text-primary-foreground")}>
+    <div className={cn("flex items-center gap-2 text-sm text-muted-foreground", hot && "text-primary-foreground/85")}>
+      {dot && <span className={cn("h-2 w-2 shrink-0 rounded-full", dot)} />}
+      <span className="truncate">{label}</span>
+    </div>
+    <div className="mt-1 truncate text-2xl font-extrabold tabular-nums">
+      {value}
+      {extra && <span className="ms-1.5 text-sm font-semibold text-muted-foreground">{extra}</span>}
+    </div>
+  </div>
+);
 
 export function CustomersPageClient({ initialCustomers, totalDebt }: CustomersPageClientProps) {
   const { t } = useTranslation();
@@ -24,6 +44,9 @@ export function CustomersPageClient({ initialCustomers, totalDebt }: CustomersPa
   const router = useRouter();
   const [isSheetOpen, setIsSheetOpen] = useState(false);
   const [editingCustomer, setEditingCustomer] = useState<Customer | null>(null);
+  const [collecting, setCollecting] = useState<Customer | null>(null);
+  const [searchTerm, setSearchTerm] = useState("");
+  const [filter, setFilter] = useState<Filter>("all");
 
   const handleAddCustomer = () => {
     setEditingCustomer(null);
@@ -34,62 +57,88 @@ export function CustomersPageClient({ initialCustomers, totalDebt }: CustomersPa
     setEditingCustomer(customer);
     setIsSheetOpen(true);
   };
-  
+
   // Search palette "New customer" (/customers?new=1)
   useDeepLink("new", () => handleAddCustomer());
 
   const onSheetClose = () => {
     setEditingCustomer(null);
     setIsSheetOpen(false);
-  }
-
-  const handleViewCustomer = (customerId: string) => {
-    router.push(`/customers/${customerId}`);
   };
 
+  const summary = useMemo(() => {
+    const owing = initialCustomers.filter((c) => c.balance > 0);
+    const top = owing.reduce<Customer | null>((m, c) => (!m || c.balance > m.balance ? c : m), null);
+    return {
+      counts: { all: initialCustomers.length, owes: owing.length, settled: initialCustomers.length - owing.length, limit: initialCustomers.filter(atLimit).length },
+      top,
+    };
+  }, [initialCustomers]);
+
+  const q = searchTerm.trim().toLowerCase();
+  const shown = initialCustomers.filter((c) => {
+    if (filter === "owes" && !(c.balance > 0)) return false;
+    if (filter === "settled" && c.balance > 0) return false;
+    if (filter === "limit" && !atLimit(c)) return false;
+    if (!q) return true;
+    return [c.name, c.phone, c.email, c.address].some((v) => v?.toLowerCase().includes(q));
+  });
+  // "Owes" and "limit reached" read best with the largest debt first.
+  const customers = filter === "owes" || filter === "limit" ? [...shown].sort((a, b) => b.balance - a.balance) : shown;
+
+  const filters: Filter[] = ["all", "owes", "settled", "limit"];
 
   return (
-    <div className="p-4 md:p-6 space-y-6">
-       <div className="grid gap-4 md:grid-cols-3">
-        <Card className="shadow-lg md:col-span-3">
-            <CardHeader>
-                <CardTitle className="flex items-center gap-2 text-sm font-medium">
-                    <DollarSign className="h-4 w-4 text-muted-foreground" />
-                    Total Outstanding Debt
-                </CardTitle>
-            </CardHeader>
-            <CardContent>
-                <div className="text-3xl font-bold text-destructive">{formatCurrency(totalDebt)}</div>
-                <p className="text-xs text-muted-foreground">Across all customers with a positive balance</p>
-            </CardContent>
-        </Card>
+    <div className="space-y-5 p-4 md:p-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="font-headline text-2xl font-extrabold">{t("customers.r.title")}</h1>
+          <p className="text-muted-foreground">{t("customers.r.subtitle")}</p>
+        </div>
+        <Button onClick={handleAddCustomer}>
+          <PlusCircle className="me-2 h-4 w-4" />
+          {t("customers.add")}
+        </Button>
       </div>
 
-      <Card className="shadow-lg">
-        <CardHeader className="flex flex-row items-center justify-between">
-          <div>
-            <CardTitle>{t("customers.title")}</CardTitle>
-            <CardDescription>{t("customers.description")}</CardDescription>
-          </div>
-          <Button onClick={handleAddCustomer}>
-            <PlusCircle className="me-2 h-4 w-4" />
-            {t("customers.add")}
-          </Button>
-        </CardHeader>
-        <CardContent>
-          <CustomerTable 
-            customers={initialCustomers}
-            onEdit={handleEditCustomer}
-            onView={handleViewCustomer}
-          />
-        </CardContent>
-      </Card>
-      
-      <CustomerSheet 
-        isOpen={isSheetOpen}
-        onOpenChange={onSheetClose}
-        customer={editingCustomer}
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <Stat hot label={t("customers.r.totalOwed")} value={formatCurrency(totalDebt)} />
+        <Stat dot="bg-primary" label={t("customers.r.owing")} value={String(summary.counts.owes)} extra={t("customers.r.ofCount", { count: summary.counts.all })} />
+        <Stat dot="bg-amber-500" label={t("customers.r.limitReached")} value={String(summary.counts.limit)} />
+        <Stat dot="bg-blue-600" label={t("customers.r.largest")} value={summary.top ? formatCurrency(summary.top.balance) : "—"} extra={summary.top?.name} />
+      </div>
+
+      <div className="flex flex-wrap items-center gap-2 rounded-2xl border bg-card p-3">
+        <div className="relative min-w-[220px] flex-1">
+          <Search className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+          <Input placeholder={t("customers.r.search")} className="border-transparent bg-muted/60 ps-9" value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} />
+        </div>
+        {filters.map((f) => (
+          <button
+            key={f}
+            type="button"
+            aria-pressed={filter === f}
+            onClick={() => setFilter(f)}
+            className={cn(
+              "rounded-full border px-3.5 py-1.5 text-sm font-semibold text-muted-foreground transition-colors hover:bg-muted",
+              filter === f && "border-foreground bg-foreground text-background hover:bg-foreground"
+            )}
+          >
+            {t(`customers.r.filter.${f}`)} <span className="ms-1 tabular-nums opacity-70">{summary.counts[f]}</span>
+          </button>
+        ))}
+      </div>
+
+      <CustomerTable
+        customers={customers}
+        hasAny={initialCustomers.length > 0}
+        onEdit={handleEditCustomer}
+        onView={(id) => router.push(`/customers/${id}`)}
+        onCollect={setCollecting}
       />
+
+      <CustomerSheet isOpen={isSheetOpen} onOpenChange={onSheetClose} customer={editingCustomer} />
+      {collecting && <PaymentSheet isOpen onOpenChange={(open) => !open && setCollecting(null)} customer={collecting} />}
     </div>
   );
 }

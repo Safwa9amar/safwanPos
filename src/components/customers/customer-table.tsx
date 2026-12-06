@@ -4,14 +4,6 @@
 import { useState } from "react";
 import type { Customer } from "@/lib/blink/types/customers";
 import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
-import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
@@ -25,14 +17,22 @@ import { useMoneyWrites } from "@/hooks/use-money-writes";
 import { DeleteProductAlert } from "../inventory/delete-product-alert";
 import { useCurrency } from "@/hooks/use-currency";
 import { cn } from "@/lib/utils";
+import { SupplierAvatar } from "@/components/suppliers/supplier-ui";
 
 interface CustomerTableProps {
-    customers: Customer[], 
-    onEdit: (customer: Customer) => void;
-    onView: (customerId: string) => void;
+  customers: Customer[];
+  /** False when the store has no customer at all (the empty text differs from "nothing matches"). */
+  hasAny: boolean;
+  onEdit: (customer: Customer) => void;
+  onView: (customerId: string) => void;
+  onCollect: (customer: Customer) => void;
 }
 
-export function CustomerTable({ customers, onEdit, onView }: CustomerTableProps) {
+const Tag = ({ children, className }: { children: React.ReactNode; className?: string }) => (
+  <span className={cn("inline-block rounded-full bg-muted px-2.5 py-0.5 text-xs font-semibold text-muted-foreground", className)}>{children}</span>
+);
+
+export function CustomerTable({ customers, hasAny, onEdit, onView, onCollect }: CustomerTableProps) {
   const { t } = useTranslation("translation");
   const { toast } = useToast();
   const { formatCurrency } = useCurrency();
@@ -71,56 +71,79 @@ export function CustomerTable({ customers, onEdit, onView }: CustomerTableProps)
   };
 
   if (customers.length === 0) {
-    return (
-      <div className="text-center text-muted-foreground py-12">
-        {t("customers.noCustomers")}
-      </div>
-    );
+    return <div className="rounded-2xl border bg-card py-12 text-center text-muted-foreground">{t(hasAny ? "customers.r.noMatch" : "customers.noCustomers")}</div>;
   }
+
+  const stop = (e: React.SyntheticEvent) => e.stopPropagation();
 
   return (
     <>
-      <Table>
-        <TableHeader>
-          <TableRow>
-            <TableHead>{t("customers.name")}</TableHead>
-            <TableHead>{t("customers.phone")}</TableHead>
-            <TableHead>{t("customers.email")}</TableHead>
-            <TableHead className="text-end">{t("customers.creditLimit")}</TableHead>
-            <TableHead className="text-end">{t("customers.balance")}</TableHead>
-            <TableHead className="w-[80px] text-end">{t("inventory.actions")}</TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {customers.map((customer) => (
-            <TableRow key={customer.id}>
-              <TableCell className="font-medium">{customer.name}</TableCell>
-              <TableCell>{customer.phone || 'N/A'}</TableCell>
-              <TableCell>{customer.email || 'N/A'}</TableCell>
+      <ul className="overflow-hidden rounded-2xl border bg-card">
+        {customers.map((customer) => {
+          const owes = customer.balance > 0;
+          const limit = customer.creditLimit;
+          const full = limit !== null && owes && customer.balance >= limit;
+          return (
+            <li
+              key={customer.id}
+              role="link"
+              tabIndex={0}
+              onClick={() => onView(customer.id)}
+              onKeyDown={(e) => e.key === "Enter" && e.target === e.currentTarget && onView(customer.id)}
+              className="grid cursor-pointer grid-cols-[minmax(0,1fr)_auto] items-center gap-4 border-t px-4 py-3.5 first:border-t-0 hover:bg-muted/40 focus-visible:bg-muted/40 focus-visible:outline-none md:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)_minmax(0,1fr)_auto] lg:grid-cols-[minmax(0,1.6fr)_minmax(0,0.9fr)_minmax(0,1.1fr)_minmax(0,1fr)_auto]"
+            >
+              <div className="flex min-w-0 items-center gap-3">
+                <SupplierAvatar id={customer.id} name={customer.name} className="rounded-full" />
+                <div className="min-w-0">
+                  <div className="truncate text-[15px] font-bold">{customer.name}</div>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {full && <Tag className="bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300">{t("customers.r.limitReached")}</Tag>}
+                    {customer.blinkUserId && <Tag>{t("customers.r.onBlink")}</Tag>}
+                    {!full && !customer.blinkUserId && customer.address && <span className="truncate text-xs text-muted-foreground">{customer.address}</span>}
+                  </div>
+                </div>
+              </div>
+
+              <div className="hidden min-w-0 lg:block">
+                <div className="text-xs text-muted-foreground">{t("customers.phone")}</div>
+                <div className="truncate tabular-nums" dir="ltr">{customer.phone || "—"}</div>
+              </div>
+
               {/* Null means no ceiling; 0 is a real limit meaning no credit. */}
-              <TableCell className="text-end text-muted-foreground">
-                {customer.creditLimit === null
-                  ? t("customers.noCreditLimit")
-                  : formatCurrency(customer.creditLimit)}
-              </TableCell>
-              <TableCell className={cn(
-                  "text-end font-semibold",
-                  customer.balance > 0 ? "text-destructive" : "text-green-600"
-              )}>
-                {formatCurrency(customer.balance)}
-              </TableCell>
-              <TableCell className="text-end">
+              <div className="hidden min-w-0 md:block">
+                <div className="text-xs text-muted-foreground">{t("customers.creditLimit")}</div>
+                <div className="truncate tabular-nums">{limit === null ? <span className="text-muted-foreground">{t("customers.noCreditLimit")}</span> : formatCurrency(limit)}</div>
+              </div>
+
+              <div className="hidden min-w-0 md:block">
+                <div className="text-xs text-muted-foreground">{t("customers.r.owesYou")}</div>
+                {owes ? (
+                  <div className="truncate text-base font-extrabold tabular-nums text-primary">{formatCurrency(customer.balance)}</div>
+                ) : customer.balance < 0 ? (
+                  <div className="truncate text-base font-extrabold tabular-nums text-emerald-600">{t("customers.r.inCredit", { amount: formatCurrency(-customer.balance) })}</div>
+                ) : (
+                  <div className="text-base font-extrabold text-emerald-600">{t("customers.r.settled")} ✓</div>
+                )}
+              </div>
+
+              <div className="flex items-center gap-2" onClick={stop} onKeyDown={stop}>
+                {owes && (
+                  <Button size="sm" onClick={() => onCollect(customer)}>
+                    <span className="tabular-nums md:hidden">{formatCurrency(customer.balance)} · </span>
+                    {t("customers.r.collect")}
+                  </Button>
+                )}
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
-                    <Button variant="ghost" className="h-8 w-8 p-0">
-                      <span className="sr-only">Open menu</span>
+                    <Button variant="outline" size="icon" className="h-9 w-9">
+                      <span className="sr-only">{t("inventory.actions")}</span>
                       <MoreHorizontal className="h-4 w-4" />
                     </Button>
                   </DropdownMenuTrigger>
                   <DropdownMenuContent align="end">
                     <DropdownMenuItem onClick={() => onView(customer.id)}>
                       <Eye className="me-2 h-4 w-4" />
-                      {t('actions.view')}
+                      {t("actions.view")}
                     </DropdownMenuItem>
                     <DropdownMenuItem onClick={() => onEdit(customer)}>
                       <Pencil className="me-2 h-4 w-4" />
@@ -132,11 +155,11 @@ export function CustomerTable({ customers, onEdit, onView }: CustomerTableProps)
                     </DropdownMenuItem>
                   </DropdownMenuContent>
                 </DropdownMenu>
-              </TableCell>
-            </TableRow>
-          ))}
-        </TableBody>
-      </Table>
+              </div>
+            </li>
+          );
+        })}
+      </ul>
       <DeleteProductAlert
         isOpen={isAlertOpen}
         onOpenChange={setIsAlertOpen}
