@@ -82,5 +82,15 @@
     "shell.quick_create.groups.more": "المزيد",
     "sidebar.sync": "المزامنة",
     "sidebar.sync_review": "للمراجعة",
-    "sidebar.offline": "بدون إنترنت"
+    "sidebar.offline": "بدون إنترنت",
+    "sidebar.area.daily": "كل يوم",
+    "sidebar.caption.manage": "الإدارة",
+    "sidebar.area.overview": "نظرة عامة",
+    "sidebar.area.prices": "الأسعار والمخزون",
+    "sidebar.area.delivery": "التوصيل",
+    "sidebar.area.settings": "الإعدادات",
+    "sidebar.customers_debts": "الزبائن والديون",
+    "sidebar.group.store": "المتجر",
+    "sidebar.group.device": "هذا الجهاز",
+    "sidebar.general_settings": "الإعدادات العامة"
 }

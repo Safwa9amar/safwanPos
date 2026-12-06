@@ -82,5 +82,15 @@
     "shell.quick_create.groups.more": "More",
     "sidebar.sync": "Sync",
     "sidebar.sync_review": "To review",
-    "sidebar.offline": "Offline"
+    "sidebar.offline": "Offline",
+    "sidebar.area.daily": "Every day",
+    "sidebar.caption.manage": "Management",
+    "sidebar.area.overview": "Overview",
+    "sidebar.area.prices": "Prices & stock",
+    "sidebar.area.delivery": "Delivery",
+    "sidebar.area.settings": "Settings",
+    "sidebar.customers_debts": "Customers & debts",
+    "sidebar.group.store": "The store",
+    "sidebar.group.device": "This PC",
+    "sidebar.general_settings": "General settings"
 }

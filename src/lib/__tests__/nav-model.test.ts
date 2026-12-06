@@ -8,52 +8,68 @@ const hrefs = (role: Parameters<typeof navForRole>[0], area: string) =>
   navForRole(role, WITH_REPAIRS).find((a) => a.id === area)?.pages.map((p) => p.href) ?? [];
 
 describe("navForRole", () => {
-  it("gives the owner all six areas", () => {
-    expect(ids("owner")).toEqual(["sell", "online", "catalog", "customers", "repairs", "money", "store"]);
+  it("gives the owner the everyday list, the management areas and settings last", () => {
+    expect(ids("owner")).toEqual(["daily", "repairs", "overview", "money", "catalog", "delivery", "settings"]);
+  });
+  it("keeps the everyday pages one click away for every role", () => {
+    expect(hrefs("owner", "daily")).toEqual(["/pos", "/orders", "/inventory", "/customers", "/suppliers", "/reports/history"]);
+    expect(hrefs("cashier", "daily")).toEqual(["/pos", "/orders", "/inventory", "/customers", "/suppliers"]);
+    expect(navForRole("owner").find((a) => a.id === "daily")?.flat).toBe(true);
   });
   it("hides owner-only pages and empty areas from a cashier", () => {
-    // Every role gets the Store area because Sync (/settings/sync) is open to all.
-    expect(ids("cashier")).toEqual(["sell", "online", "catalog", "customers", "store"]);
-    expect(hrefs("cashier", "store")).toEqual(["/settings/sync"]);
-    expect(hrefs("cashier", "catalog")).not.toContain("/packs");
-    expect(hrefs("cashier", "sell")).not.toContain("/reports/history");
+    expect(ids("cashier")).toEqual(["daily", "overview", "money", "catalog", "settings"]);
+    // One page each: the sidebar shows these as direct links.
+    expect(hrefs("cashier", "overview")).toEqual(["/home"]);
+    expect(hrefs("cashier", "money")).toEqual(["/debts"]);
+    expect(hrefs("cashier", "catalog")).toEqual(["/product-discovery"]);
+    expect(hrefs("cashier", "settings")).toEqual(["/settings/sync"]);
   });
   it("gives repair staff repairs, money and the settings pages but not store settings", () => {
     expect(ids("repair")).toContain("repairs");
-    expect(hrefs("repair", "store")).toEqual(["/settings/invoice", "/settings/sync", "/settings"]);
+    expect(hrefs("repair", "settings")).toEqual(["/settings/invoice", "/settings/sync", "/settings"]);
+    expect(hrefs("repair", "money")).toEqual(["/income", "/expenses", "/debts"]);
   });
   it("offers the offline hours page to the owner and managers only", () => {
-    expect(hrefs("owner", "store")).toContain("/settings/offline");
-    expect(hrefs("manager", "store")).toContain("/settings/offline");
-    expect(hrefs("cashier", "store")).not.toContain("/settings/offline");
-    expect(hrefs("repair", "store")).not.toContain("/settings/offline");
+    expect(hrefs("owner", "settings")).toContain("/settings/offline");
+    expect(hrefs("manager", "settings")).toContain("/settings/offline");
+    expect(hrefs("cashier", "settings")).not.toContain("/settings/offline");
+    expect(hrefs("repair", "settings")).not.toContain("/settings/offline");
   });
   it("keeps account pages (stores, Blink Cash, earnings) for the owner only", () => {
-    expect(hrefs("manager", "store")).not.toContain("/stores");
+    expect(hrefs("manager", "settings")).not.toContain("/stores");
     expect(hrefs("manager", "money")).not.toContain("/blink-cash");
-    expect(hrefs("owner", "store")).toContain("/stores");
+    expect(hrefs("owner", "settings")).toContain("/stores");
     expect(hrefs("owner", "money")).toEqual(expect.arrayContaining(["/blink-cash", "/earnings"]));
   });
   it("hides switched-off features (repairs) by default", () => {
     expect(navForRole("owner").map((a) => a.id)).not.toContain("repairs");
     expect(navForRole("repair").map((a) => a.id)).not.toContain("repairs");
   });
-  it("groups everything about online orders in one area", () => {
-    expect(hrefs("owner", "online")).toEqual(["/orders", "/store/riders", "/store?tab=delivery", "/store/customers"]);
-    expect(hrefs("cashier", "online")).toEqual(["/orders"]);
-    expect(hrefs("owner", "sell")).not.toContain("/orders");
+  it("puts who delivers online orders in one area, for the owner and managers", () => {
+    expect(hrefs("owner", "delivery")).toEqual(["/store/riders", "/store?tab=delivery", "/store/customers"]);
+    expect(ids("cashier")).not.toContain("delivery");
+  });
+  it("splits settings into the store and this PC, at the bottom", () => {
+    const settings = navForRole("owner").find((a) => a.id === "settings");
+    expect(settings?.bottom).toBe(true);
+    expect(settings?.pages.map((p) => p.group)).toEqual(["store", "store", "store", "store", "device", "device", "device", "device", "device"]);
   });
   it("offers Backup & restore to the owner only", () => {
-    expect(hrefs("owner", "store")).toContain("/settings/backup");
+    expect(hrefs("owner", "settings")).toContain("/settings/backup");
     for (const r of ["manager", "cashier", "repair"] as const) {
       expect(navForRole(r).flatMap((a) => a.pages.map((p) => p.href))).not.toContain("/settings/backup");
     }
   });
-  it("shows the Flexy area only when the server has it on, to owner / manager / cashier, next to Sell", () => {
+  it("lists every page exactly once", () => {
+    const all = navForRole("owner", WITH_REPAIRS, { flexy: true }).flatMap((a) => a.pages.map((p) => p.href));
+    expect(new Set(all).size).toBe(all.length);
+    expect(all).toHaveLength(38);
+  });
+  it("shows the Flexy area only when the server has it on, to owner / manager / cashier, right after the everyday list", () => {
     const on = { flexy: true };
     const areaIds = (role: Parameters<typeof navForRole>[0], caps: { flexy?: boolean } = on) => navForRole(role, WITH_REPAIRS, caps).map((a) => a.id);
     expect(areaIds("owner", {})).not.toContain("flexy");
-    expect(areaIds("owner").slice(0, 2)).toEqual(["sell", "flexy"]);
+    expect(areaIds("owner").slice(0, 2)).toEqual(["daily", "flexy"]);
     expect(areaIds("cashier")).toContain("flexy");
     expect(areaIds("manager")).toContain("flexy");
     expect(areaIds("repair")).not.toContain("flexy");
@@ -71,22 +87,25 @@ describe("navForRole", () => {
 describe("activeLocation", () => {
   const areas = navForRole("owner", WITH_REPAIRS);
   it.each([
-    ["/pos", "sell", "/pos"],
-    ["/orders/123", "online", "/orders"],
-    ["/purchases", "catalog", "/suppliers"],
-    ["/suppliers/new-purchase-order", "catalog", "/suppliers"],
+    ["/pos", "daily", "/pos"],
+    ["/orders/123", "daily", "/orders"],
+    ["/purchases", "daily", "/suppliers"],
+    ["/suppliers/new-purchase-order", "daily", "/suppliers"],
+    ["/customers/7", "daily", "/customers"],
+    ["/debts", "money", "/debts"],
     ["/repairs/stats", "repairs", "/repairs/stats"],
     ["/repairs/42", "repairs", "/repairs"],
-    ["/reports/ai-history", "money", "/reports"],
-    ["/reports/history", "sell", "/reports/history"],
-    ["/settings/users", "store", "/settings/users"],
-    ["/settings/profile", "store", "/settings"],
-    ["/settings", "store", "/settings"],
-    ["/stores", "store", "/stores"],
-    ["/stores/new", "store", "/stores"],
-    ["/store", "store", "/store"],
-    ["/store/riders/abc", "online", "/store/riders"],
-    ["/store/customers", "online", "/store/customers"],
+    ["/reports/ai-history", "overview", "/reports"],
+    ["/reports/history", "daily", "/reports/history"],
+    ["/home", "overview", "/home"],
+    ["/settings/users", "settings", "/settings/users"],
+    ["/settings/profile", "settings", "/settings"],
+    ["/settings", "settings", "/settings"],
+    ["/stores", "settings", "/stores"],
+    ["/stores/new", "settings", "/stores"],
+    ["/store", "settings", "/store"],
+    ["/store/riders/abc", "delivery", "/store/riders"],
+    ["/store/customers", "delivery", "/store/customers"],
     ["/blink-cash/pay", "money", "/blink-cash"],
     ["/pricing/p1", "catalog", "/pricing"],
   ])("%s -> %s %s", (path, area, href) => {

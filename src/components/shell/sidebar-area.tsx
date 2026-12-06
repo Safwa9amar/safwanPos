@@ -1,14 +1,43 @@
 "use client";
 
 import Link from "next/link";
+import { Fragment } from "react";
 import { ChevronDown } from "lucide-react";
 
 import { CounterPill } from "@/components/shell/counter-pill";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { useTranslation } from "@/hooks/use-translation";
 import type { NavStatus } from "@/lib/blink/types/nav";
-import type { NavArea } from "@/lib/nav-model";
+import type { NavArea, NavPage } from "@/lib/nav-model";
 import { cn } from "@/lib/utils";
+
+/** A page as a direct row of the expanded sidebar (the everyday list, or an area left with one page). */
+export function SidebarLink({ page, active, counts, onNavigate }: { page: NavPage; active: boolean; counts: NavStatus["counts"] | undefined; onNavigate?: () => void }) {
+  const { t } = useTranslation();
+  const Icon = page.icon;
+  return (
+    <Link
+      href={page.href}
+      onClick={onNavigate}
+      aria-current={active ? "page" : undefined}
+      className={cn(
+        "flex w-full items-center gap-2.5 rounded-xl px-2 py-1.5 text-sm font-semibold transition-colors hover:bg-muted/70",
+        active ? "text-primary" : "text-foreground/80"
+      )}
+    >
+      <span
+        className={cn(
+          "flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] transition-colors",
+          active ? "bg-primary text-primary-foreground shadow-[0_6px_14px_hsl(var(--primary)/0.35)]" : "bg-muted text-muted-foreground"
+        )}
+      >
+        <Icon className="h-[18px] w-[18px]" />
+      </span>
+      <span className="flex-1 truncate text-start">{t(page.labelKey as never)}</span>
+      {page.counter && <CounterPill value={counts?.[page.counter.key]} tone={page.counter.tone} />}
+    </Link>
+  );
+}
 
 /** One expandable area of the expanded sidebar: icon tile, label, counter, its pages. */
 export function SidebarArea({
@@ -30,6 +59,8 @@ export function SidebarArea({
 }) {
   const { t } = useTranslation();
   const Icon = area.icon;
+  // Sub-headings only when this role's pages span more than one group.
+  const grouped = new Set(area.pages.map((p) => p.group)).size > 1;
 
   return (
     <Collapsible open={open} onOpenChange={onOpenChange}>
@@ -60,12 +91,14 @@ export function SidebarArea({
       </CollapsibleTrigger>
       <CollapsibleContent>
         <div className="mb-1 ms-[26px] mt-0.5 flex flex-col gap-0.5 border-s-2 border-primary/15 py-0.5">
-          {area.pages.map((page) => {
+          {area.pages.map((page, i) => {
             const PageIcon = page.icon;
             const on = page.href === activeHref;
+            const heading = grouped && page.group && page.group !== area.pages[i - 1]?.group ? page.group : null;
             return (
+              <Fragment key={page.href}>
+              {heading && <div className="ms-4 px-1 pb-0.5 pt-2 text-[10.5px] font-bold text-muted-foreground/70 first:pt-0.5">{t(`sidebar.group.${heading}` as never)}</div>}
               <Link
-                key={page.href}
                 href={page.href}
                 onClick={onNavigate}
                 aria-current={on ? "page" : undefined}
@@ -80,6 +113,7 @@ export function SidebarArea({
                 <span className="flex-1 truncate">{t(page.labelKey as never)}</span>
                 {page.counter && <CounterPill value={counts?.[page.counter.key]} tone={page.counter.tone} />}
               </Link>
+              </Fragment>
             );
           })}
         </div>

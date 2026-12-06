@@ -2,14 +2,14 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { Fragment, useEffect, useMemo, useState } from "react";
 import { PanelLeftClose, PanelLeftOpen } from "lucide-react";
 
 import { BlinkWordmark, Icons } from "@/components/icons";
 import { NavSearch } from "@/components/shell/nav-search";
-import { SidebarArea } from "@/components/shell/sidebar-area";
+import { SidebarArea, SidebarLink } from "@/components/shell/sidebar-area";
 import { SidebarFooter } from "@/components/shell/sidebar-footer";
-import { SidebarRailArea } from "@/components/shell/sidebar-rail-area";
+import { SidebarRailArea, SidebarRailLink } from "@/components/shell/sidebar-rail-area";
 import { SidebarStoreCard } from "@/components/shell/sidebar-store-card";
 import { useNavStatus } from "@/components/shell/use-nav-status";
 import { Sidebar, SidebarContent, SidebarFooter as UiSidebarFooter, SidebarHeader, useSidebar } from "@/components/ui/sidebar";
@@ -17,11 +17,12 @@ import { useAuth } from "@/context/auth-context";
 import { useTranslation } from "@/hooks/use-translation";
 import type { NavStatus } from "@/lib/blink/types/nav";
 import { FEATURES } from "@/lib/features";
-import { activeLocation, navForRole, type NavAreaId } from "@/lib/nav-model";
+import { activeLocation, navForRole, type NavArea, type NavAreaId } from "@/lib/nav-model";
 
 /**
  * The Blink POS sidebar (spec: docs/superpowers/specs/2026-11-29-pos-sidebar-design.md):
- * store card, ⌘K page finder, 6 areas with live counters, user + lock footer.
+ * store card, ⌘K page finder, the everyday pages (one click), the management areas with live
+ * counters, Settings at the bottom, user + lock footer.
  * Collapses to an 84px rail whose areas open a flyout; a sheet on phones.
  */
 export function AppSidebar({ status: statusOverride }: { /** Fixed data instead of polling (previews). */ status?: NavStatus | null } = {}) {
@@ -46,6 +47,43 @@ export function AppSidebar({ status: statusOverride }: { /** Fixed data instead 
   if (!user) return null;
   const closeMobile = () => isMobile && setOpenMobile(false);
   const toggleLabel = t(collapsed ? "sidebar.expand" : "sidebar.collapse");
+  const counts = status?.counts;
+  const top = areas.filter((a) => !a.bottom);
+  const bottom = areas.filter((a) => a.bottom);
+
+  /** The everyday pages and an area left with one page are direct links; the rest are accordions (flyouts on the rail). */
+  const renderArea = (area: NavArea) => {
+    if (area.flat || area.pages.length === 1) {
+      return area.pages.map((page) =>
+        collapsed ? (
+          <SidebarRailLink key={page.href} page={page} active={page.href === href} counts={counts} />
+        ) : (
+          <SidebarLink key={page.href} page={page} active={page.href === href} counts={counts} onNavigate={closeMobile} />
+        )
+      );
+    }
+    return collapsed ? (
+      <SidebarRailArea key={area.id} area={area} active={area.id === areaId} activeHref={href} counts={counts} />
+    ) : (
+      <SidebarArea
+        key={area.id}
+        area={area}
+        active={area.id === areaId}
+        activeHref={href}
+        open={openAreas.has(area.id)}
+        onOpenChange={(o) =>
+          setOpenAreas((prev) => {
+            const next = new Set(prev);
+            if (o) next.add(area.id);
+            else next.delete(area.id);
+            return next;
+          })
+        }
+        counts={counts}
+        onNavigate={closeMobile}
+      />
+    );
+  };
 
   return (
     <Sidebar collapsible="icon" className="border-e bg-card">
@@ -75,34 +113,16 @@ export function AppSidebar({ status: statusOverride }: { /** Fixed data instead 
       </SidebarHeader>
 
       <SidebarContent className={collapsed ? "items-center gap-1 px-2 py-2" : "gap-0.5 px-2.5 py-2"}>
-        {areas.map((area) =>
-          collapsed ? (
-            <SidebarRailArea
-              key={area.id}
-              area={area}
-              active={area.id === areaId}
-              activeHref={href}
-              counts={status?.counts}
-            />
-          ) : (
-            <SidebarArea
-              key={area.id}
-              area={area}
-              active={area.id === areaId}
-              activeHref={href}
-              open={openAreas.has(area.id)}
-              onOpenChange={(o) =>
-                setOpenAreas((prev) => {
-                  const next = new Set(prev);
-                  if (o) next.add(area.id);
-                  else next.delete(area.id);
-                  return next;
-                })
-              }
-              counts={status?.counts}
-              onNavigate={closeMobile}
-            />
-          )
+        {top.map((area, i) => (
+          <Fragment key={area.id}>
+            {!collapsed && area.flat && <p className="px-2 pb-0.5 pt-1 text-[11px] font-bold text-muted-foreground">{t(area.labelKey as never)}</p>}
+            {!area.flat && top[i - 1]?.flat &&
+              (collapsed ? <div className="my-1 h-px w-10 bg-border" /> : <p className="mt-2 border-t px-2 pb-0.5 pt-3 text-[11px] font-bold text-muted-foreground">{t("sidebar.caption.manage" as never)}</p>)}
+            {renderArea(area)}
+          </Fragment>
+        ))}
+        {bottom.length > 0 && (
+          <div className={collapsed ? "mt-auto flex flex-col items-center gap-1 pt-2" : "mt-auto flex flex-col gap-0.5 border-t pt-2"}>{bottom.map(renderArea)}</div>
         )}
       </SidebarContent>
 

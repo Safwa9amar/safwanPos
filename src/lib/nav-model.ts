@@ -1,6 +1,7 @@
-// The POS sidebar's information architecture: 6 areas, their pages, the till
-// roles that may open each page (mirrors the gates in src/middleware.ts) and the
-// live counter each one shows. Pure, so it is unit-tested.
+// The POS sidebar's information architecture: the everyday pages (always visible, one click),
+// the management areas (accordions) and Settings at the bottom; the till roles that may open
+// each page (mirrors the gates in src/middleware.ts) and the live counter each one shows.
+// An area left with a single page for a role is shown as a direct link. Pure, so it is unit-tested.
 import {
   Banknote,
   BarChart3,
@@ -23,7 +24,6 @@ import {
   Library,
   Lightbulb,
   Package,
-  PackageCheck,
   ReceiptText,
   RefreshCw,
   ScanLine,
@@ -64,11 +64,17 @@ export interface NavPage {
   /** Other path prefixes that belong to this page. */
   also?: string[];
   counter?: NavCounter;
+  /** Sub-heading inside a long area (shown when the role's pages span more than one group). */
+  group?: "store" | "device";
 }
 
-export type NavAreaId = "sell" | "flexy" | "online" | "catalog" | "customers" | "repairs" | "money" | "store";
+export type NavAreaId = "daily" | "flexy" | "overview" | "money" | "catalog" | "delivery" | "repairs" | "settings";
 export interface NavArea {
   id: NavAreaId;
+  /** Its pages are always visible, one click each (no accordion): the everyday list at the top. */
+  flat?: boolean;
+  /** Sits at the bottom of the sidebar, above the user. */
+  bottom?: boolean;
   /** Server-side capability that must be on (GET /pos/nav) for the area to show. */
   requires?: "flexy";
   labelKey: string;
@@ -85,12 +91,17 @@ const TILL: PosRole[] = ["owner", "manager", "cashier"];
 
 export const NAV_AREAS: NavArea[] = [
   {
-    id: "sell",
-    labelKey: "sidebar.area.sell",
+    // What a shop opens all day: never behind an accordion.
+    id: "daily",
+    flat: true,
+    labelKey: "sidebar.area.daily",
     icon: ShoppingBag,
     pages: [
       { href: "/pos", labelKey: "sidebar.pos_screen", icon: ShoppingCart, roles: ALL, exact: true },
-      { href: "/home", labelKey: "sidebar.dashboard", icon: LayoutGrid, roles: ALL, exact: true },
+      { href: "/orders", labelKey: "sidebar.area.online", icon: Globe, roles: ALL, counter: { key: "orders_pending", tone: "red" } },
+      { href: "/inventory", labelKey: "sidebar.products", icon: Package, roles: ALL, counter: { key: "low_stock", tone: "amber" } },
+      { href: "/customers", labelKey: "sidebar.customers_debts", icon: Users, roles: ALL, counter: { key: "customers_owing", tone: "grey" } },
+      { href: "/suppliers", labelKey: "sidebar.suppliers_purchases", icon: Truck, roles: ALL, also: ["/purchases"] },
       { href: "/reports/history", labelKey: "sidebar.sales_history", icon: History, roles: ADMIN_REPAIR },
     ],
   },
@@ -107,43 +118,6 @@ export const NAV_AREAS: NavArea[] = [
     ],
   },
   {
-    // Everything about Blink online orders: the orders, who delivers them, the
-    // delivery terms, and who may order from a private store.
-    id: "online",
-    labelKey: "sidebar.area.online",
-    icon: Globe,
-    counter: { key: "orders_pending", tone: "red" },
-    pages: [
-      { href: "/orders", labelKey: "sidebar.orders", icon: PackageCheck, roles: ALL, counter: { key: "orders_pending", tone: "red" } },
-      { href: "/store/riders", labelKey: "sidebar.riders", icon: Bike, roles: ADMIN },
-      { href: "/store?tab=delivery", labelKey: "sidebar.delivery_settings", icon: Timer, roles: ADMIN },
-      { href: "/store/customers", labelKey: "sidebar.private_customers", icon: UserCheck, roles: ADMIN },
-    ],
-  },
-  {
-    id: "catalog",
-    labelKey: "sidebar.area.catalog",
-    icon: Package,
-    counter: { key: "low_stock", tone: "amber" },
-    pages: [
-      { href: "/inventory", labelKey: "sidebar.products", icon: Package, roles: ALL, counter: { key: "low_stock", tone: "amber" } },
-      { href: "/pricing", labelKey: "sidebar.pricing", icon: Tags, roles: ADMIN },
-      { href: "/packs", labelKey: "sidebar.packs", icon: Boxes, roles: ADMIN, counter: { key: "packs_in_review", tone: "grey" } },
-      { href: "/product-discovery", labelKey: "sidebar.library", icon: Library, roles: ALL },
-      { href: "/suppliers", labelKey: "sidebar.suppliers_purchases", icon: Truck, roles: ALL, also: ["/purchases"] },
-    ],
-  },
-  {
-    id: "customers",
-    labelKey: "sidebar.area.customers",
-    icon: Users,
-    counter: { key: "customers_owing", tone: "grey" },
-    pages: [
-      { href: "/customers", labelKey: "sidebar.customers_management", icon: Users, roles: ALL },
-      { href: "/debts", labelKey: "sidebar.debts", icon: HandCoins, roles: ALL, counter: { key: "customers_owing", tone: "grey" } },
-    ],
-  },
-  {
     id: "repairs",
     labelKey: "sidebar.area.repairs",
     icon: Wrench,
@@ -155,35 +129,69 @@ export const NAV_AREAS: NavArea[] = [
     ],
   },
   {
+    // The figures: how the shop is doing.
+    id: "overview",
+    labelKey: "sidebar.area.overview",
+    icon: BarChart3,
+    pages: [
+      { href: "/home", labelKey: "sidebar.dashboard", icon: LayoutGrid, roles: ALL, exact: true },
+      { href: "/dashboard", labelKey: "sidebar.store_dashboard", icon: LineChart, roles: ADMIN },
+      { href: "/stats", labelKey: "sidebar.stats", icon: BarChart3, roles: ADMIN_REPAIR },
+      { href: "/reports", labelKey: "sidebar.ai_reports", icon: Bot, roles: ADMIN_REPAIR, exact: true, also: ["/reports/ai-history"] },
+      { href: "/strategy", labelKey: "sidebar.strategy", icon: Lightbulb, roles: ADMIN },
+    ],
+  },
+  {
     id: "money",
     labelKey: "sidebar.area.money",
     icon: Wallet,
     pages: [
-      { href: "/stats", labelKey: "sidebar.stats", icon: BarChart3, roles: ADMIN_REPAIR },
       { href: "/income", labelKey: "sidebar.income", icon: Banknote, roles: ADMIN_REPAIR },
       { href: "/expenses", labelKey: "sidebar.expenses", icon: Landmark, roles: ADMIN_REPAIR },
+      { href: "/debts", labelKey: "sidebar.debts", icon: HandCoins, roles: ALL, counter: { key: "customers_owing", tone: "grey" } },
       { href: "/zakat", labelKey: "sidebar.zakat", icon: HandHeart, roles: ADMIN },
       { href: "/blink-cash", labelKey: "sidebar.blink_cash", icon: CreditCard, roles: OWNER },
       { href: "/earnings", labelKey: "sidebar.earnings", icon: Coins, roles: OWNER },
-      { href: "/reports", labelKey: "sidebar.ai_reports", icon: Bot, roles: ADMIN_REPAIR, exact: true, also: ["/reports/ai-history"] },
     ],
   },
   {
-    id: "store",
-    labelKey: "sidebar.area.store",
-    icon: Store,
+    id: "catalog",
+    labelKey: "sidebar.area.prices",
+    icon: Tags,
+    counter: { key: "packs_in_review", tone: "grey" },
     pages: [
-      { href: "/stores", labelKey: "sidebar.my_stores", icon: Building2, roles: OWNER },
-      { href: "/dashboard", labelKey: "sidebar.store_dashboard", icon: LineChart, roles: ADMIN },
-      { href: "/store", labelKey: "sidebar.store_settings", icon: Store, roles: ADMIN },
-      { href: "/strategy", labelKey: "sidebar.strategy", icon: Lightbulb, roles: ADMIN },
-      { href: "/settings/users", labelKey: "sidebar.staff", icon: UserCog, roles: ADMIN },
-      { href: "/settings/invoice", labelKey: "sidebar.invoice", icon: ReceiptText, roles: ADMIN_REPAIR },
-      { href: "/settings/offline", labelKey: "sidebar.offline", icon: WifiOff, roles: ADMIN },
-      { href: "/settings/sync", labelKey: "sidebar.sync", icon: RefreshCw, roles: ALL },
-      { href: "/settings/sync/review", labelKey: "sidebar.sync_review", icon: ClipboardCheck, roles: ADMIN, counter: { key: "sync_review", tone: "amber" } },
-      { href: "/settings/backup", labelKey: "sidebar.backup", icon: DatabaseBackup, roles: OWNER },
-      { href: "/settings", labelKey: "sidebar.settings", icon: Settings, roles: ADMIN_REPAIR, exact: true, also: ["/settings/profile"] },
+      { href: "/pricing", labelKey: "sidebar.pricing", icon: Tags, roles: ADMIN },
+      { href: "/packs", labelKey: "sidebar.packs", icon: Boxes, roles: ADMIN, counter: { key: "packs_in_review", tone: "grey" } },
+      { href: "/product-discovery", labelKey: "sidebar.library", icon: Library, roles: ALL },
+    ],
+  },
+  {
+    // Who delivers Blink online orders, the delivery terms, and who may order from a private store.
+    id: "delivery",
+    labelKey: "sidebar.area.delivery",
+    icon: Bike,
+    pages: [
+      { href: "/store/riders", labelKey: "sidebar.riders", icon: Bike, roles: ADMIN },
+      { href: "/store?tab=delivery", labelKey: "sidebar.delivery_settings", icon: Timer, roles: ADMIN },
+      { href: "/store/customers", labelKey: "sidebar.private_customers", icon: UserCheck, roles: ADMIN },
+    ],
+  },
+  {
+    id: "settings",
+    bottom: true,
+    labelKey: "sidebar.area.settings",
+    icon: Settings,
+    counter: { key: "sync_review", tone: "amber" },
+    pages: [
+      { href: "/stores", labelKey: "sidebar.my_stores", icon: Building2, roles: OWNER, group: "store" },
+      { href: "/store", labelKey: "sidebar.store_settings", icon: Store, roles: ADMIN, group: "store" },
+      { href: "/settings/users", labelKey: "sidebar.staff", icon: UserCog, roles: ADMIN, group: "store" },
+      { href: "/settings/invoice", labelKey: "sidebar.invoice", icon: ReceiptText, roles: ADMIN_REPAIR, group: "store" },
+      { href: "/settings/sync", labelKey: "sidebar.sync", icon: RefreshCw, roles: ALL, group: "device" },
+      { href: "/settings/sync/review", labelKey: "sidebar.sync_review", icon: ClipboardCheck, roles: ADMIN, counter: { key: "sync_review", tone: "amber" }, group: "device" },
+      { href: "/settings/offline", labelKey: "sidebar.offline", icon: WifiOff, roles: ADMIN, group: "device" },
+      { href: "/settings/backup", labelKey: "sidebar.backup", icon: DatabaseBackup, roles: OWNER, group: "device" },
+      { href: "/settings", labelKey: "sidebar.general_settings", icon: Settings, roles: ADMIN_REPAIR, exact: true, also: ["/settings/profile"], group: "device" },
     ],
   },
 ];

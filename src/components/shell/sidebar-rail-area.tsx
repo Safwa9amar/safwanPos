@@ -8,8 +8,35 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { useLanguage } from "@/context/language-context";
 import { useTranslation } from "@/hooks/use-translation";
 import type { NavStatus } from "@/lib/blink/types/nav";
-import { formatCount, type NavArea } from "@/lib/nav-model";
+import { formatCount, type NavArea, type NavPage } from "@/lib/nav-model";
 import { cn } from "@/lib/utils";
+
+/** A page as a direct tile of the collapsed rail (the everyday list, or an area left with one page). */
+export function SidebarRailLink({ page, active, counts }: { page: NavPage; active: boolean; counts: NavStatus["counts"] | undefined }) {
+  const { t } = useTranslation();
+  const Icon = page.icon;
+  const label = t(page.labelKey as never);
+  const dot = page.counter ? formatCount(counts?.[page.counter.key]) : null;
+  return (
+    <Link
+      href={page.href}
+      title={label}
+      aria-current={active ? "page" : undefined}
+      className={cn(
+        "relative flex w-16 flex-col items-center gap-1 rounded-2xl py-2 text-[10.5px] font-semibold transition-colors",
+        active ? "bg-accent text-primary" : "text-muted-foreground hover:bg-muted/70"
+      )}
+    >
+      <span className={cn("flex h-9 w-9 items-center justify-center rounded-xl transition-colors", active && "bg-primary text-primary-foreground shadow-[0_6px_14px_hsl(var(--primary)/0.35)]")}>
+        <Icon className="h-5 w-5" />
+      </span>
+      <span className="w-full truncate px-1 text-center">{label}</span>
+      {dot && page.counter && (
+        <span className={cn("absolute end-1.5 top-0.5 rounded-full border-2 border-card px-1 text-[10px] font-bold leading-4", COUNTER_TONES[page.counter.tone])}>{dot}</span>
+      )}
+    </Link>
+  );
+}
 
 /** One area of the collapsed rail: icon tile + short label; tap opens a flyout with its pages. */
 export function SidebarRailArea({

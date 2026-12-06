@@ -82,5 +82,15 @@
     "shell.quick_create.groups.more": "Plus",
     "sidebar.sync": "Synchronisation",
     "sidebar.sync_review": "À vérifier",
-    "sidebar.offline": "Hors ligne"
+    "sidebar.offline": "Hors ligne",
+    "sidebar.area.daily": "Au quotidien",
+    "sidebar.caption.manage": "Gestion",
+    "sidebar.area.overview": "Vue d'ensemble",
+    "sidebar.area.prices": "Prix et stock",
+    "sidebar.area.delivery": "Livraison",
+    "sidebar.area.settings": "Paramètres",
+    "sidebar.customers_debts": "Clients et dettes",
+    "sidebar.group.store": "Le magasin",
+    "sidebar.group.device": "Ce PC",
+    "sidebar.general_settings": "Paramètres généraux"
 }
