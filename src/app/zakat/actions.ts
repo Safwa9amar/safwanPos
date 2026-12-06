@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 
-import { blinkFetch } from "@/lib/blink/client";
+import { BlinkApiError, blinkFetch } from "@/lib/blink/client";
 import { apiMessage } from "@/lib/blink/finance";
 import { getSession } from "@/lib/blink/session";
 import type {
@@ -22,13 +22,16 @@ async function guard(): Promise<string | null> {
   return null;
 }
 
-export async function getZakat(): Promise<{ data?: ZakatOverview; error?: string }> {
+/** The API's own error code (`network` = Blink was unreachable): lets the offline layer tell an outage from a refusal. */
+const codeOf = (error: unknown): string | undefined => (error instanceof BlinkApiError ? error.code : undefined);
+
+export async function getZakat(): Promise<{ data?: ZakatOverview; error?: string; code?: string }> {
   const denied = await guard();
   if (denied) return { error: denied };
   try {
     return { data: await blinkFetch<ZakatOverview>("/pos/zakat") };
   } catch (error) {
-    return { error: apiMessage(error, "Failed to load zakat.") };
+    return { error: apiMessage(error, "Failed to load zakat."), code: codeOf(error) };
   }
 }
 
@@ -40,7 +43,7 @@ async function mutate(path: string, method: "PUT" | "POST" | "DELETE", body: unk
     revalidatePath("/zakat");
     return { success: true as const };
   } catch (error) {
-    return { error: apiMessage(error, fallback) };
+    return { error: apiMessage(error, fallback), code: codeOf(error) };
   }
 }
 

@@ -22,7 +22,7 @@ describe("thin pages are registered per area", () => {
     expect(core.warm).toHaveLength(14);
   });
   it("the empty areas are ready to fill and contribute nothing yet", () => {
-    for (const a of ["reports", "stores", "services", "repairs"]) expect(THIN_AREAS[a]).toEqual({ list: [], items: [], warm: [] });
+    for (const a of ["stores", "services", "repairs"]) expect(THIN_AREAS[a]).toEqual({ list: [], items: [], warm: [] });
   });
   it("the settings area registers the two reference conversions", () => {
     expect(shellKeyOf("/settings/invoice")).toBe("/settings/invoice");

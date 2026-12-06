@@ -8,6 +8,8 @@ type DateRange = { from: Date; to: Date };
 /** The shape every path out of {@link getStatsData} returns. */
 type StatsResult = {
   error?: string;
+  /** The API's own error code (`network` = Blink was unreachable). */
+  code?: string;
   totalRevenue: number;
   totalSales: number;
   totalItemsSold: number;
@@ -89,7 +91,7 @@ export async function getStatsData(dateRange?: DateRange): Promise<StatsResult> 
       return { ...EMPTY_STATS, error: "You are not authorized to perform this action." };
     }
     console.error("Failed to fetch stats data:", error);
-    return { ...EMPTY_STATS, error: "Failed to load statistics." };
+    return { ...EMPTY_STATS, error: "Failed to load statistics.", code: error instanceof BlinkApiError ? error.code : undefined };
   }
 }
 
@@ -121,5 +123,23 @@ export async function getTodayStats(): Promise<{
   } catch (error) {
     console.error("Failed to fetch today's stats:", error);
     return null;
+  }
+}
+
+/**
+ * Same figures as `getTodayStats`, but a failure is reported (with the API's error code) instead of `null`, so the offline
+ * layer can keep showing the saved copy when Blink is unreachable. Used by the home page's `useSnapshot`.
+ */
+export async function fetchTodayStats(): Promise<
+  | { totalRevenue: number; totalSales: number; totalItemsSold: number; totalProfit: number | null }
+  | { error: string; code?: string }
+> {
+  const session = await getSession();
+  if (!session) return { error: "You are not signed in.", code: "unauthenticated" };
+  try {
+    const s = await blinkFetch<{ total_revenue: number; total_sales: number; total_items_sold: number; total_profit: number | null }>("/pos/reports/today");
+    return { totalRevenue: s.total_revenue, totalSales: s.total_sales, totalItemsSold: s.total_items_sold, totalProfit: s.total_profit };
+  } catch (error) {
+    return { error: "Failed to load today's figures.", code: error instanceof BlinkApiError ? error.code : undefined };
   }
 }

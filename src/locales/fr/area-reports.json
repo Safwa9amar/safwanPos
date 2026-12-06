@@ -1,1 +1,17 @@
-{}
+{
+  "reports.savedOffline": "Enregistré sur ce PC",
+  "reports.savedOfflineDescription": "Il sera envoyé dès le retour d'Internet.",
+  "reports.sync.delete_report": "Supprimer un rapport IA enregistré",
+  "reports.sync.zakat_settings": "Réglages de la zakat",
+  "reports.sync.zakat_assessment": "Calcul de la zakat du {{date}}",
+  "reports.sync.zakat_delete_year": "Supprimer une année de zakat",
+  "reports.sync.zakat_payment": "Paiement de zakat de {{amount}}",
+  "reports.sync.zakat_delete_payment": "Supprimer un paiement de zakat",
+  "reports.sync.suggestion_applied": "Marquer une suggestion comme appliquée",
+  "reports.sync.suggestion_dismissed": "Ignorer une suggestion",
+  "reports.sync.suggestion_reset": "Rouvrir une suggestion",
+  "reports.sync.weekly_goal": "Objectif de la semaine : {{goal}}",
+  "reports.history.notSent": "Pas encore envoyée",
+  "reports.stats.error": "Impossible de charger les statistiques.",
+  "reports.zakat.error": "Erreur de chargement des données : {{error}}"
+}
