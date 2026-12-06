@@ -1,5 +1,6 @@
 "use client";
 
+import { useShortcut } from "@/hooks/use-shortcuts";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
@@ -308,17 +309,17 @@ export function PurchaseOrderScreen({ initialSuppliers, initialSupplierId }: { i
     saveRef.current = save;
   });
 
-  // ── Global keys: F2, Ctrl/Cmd+S, and a scanner burst that lost focus goes back to the search box. ──
+  // ── Keys: search box (F2) and save (Ctrl/Cmd+S) by default, changeable in Settings > Keyboard shortcuts. ──
+  useShortcut("po_focus_search", () => {
+    inputRef.current?.focus();
+    inputRef.current?.select();
+  });
+  useShortcut("po_save", () => void saveRef.current());
+
+  // A scanner burst that lost focus goes back to the search box.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "F2") {
-        e.preventDefault();
-        inputRef.current?.focus();
-        inputRef.current?.select();
-      } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") {
-        e.preventDefault();
-        void saveRef.current();
-      } else if (!e.ctrlKey && !e.metaKey && !e.altKey && isScannerChar(e.key) && !isTypingTarget(e.target) && !document.querySelector('[role="dialog"]')) {
+      if (!e.ctrlKey && !e.metaKey && !e.altKey && isScannerChar(e.key) && !isTypingTarget(e.target) && !document.querySelector('[role="dialog"]')) {
         inputRef.current?.focus();
       }
     };

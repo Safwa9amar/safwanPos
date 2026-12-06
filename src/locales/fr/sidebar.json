@@ -92,5 +92,6 @@
     "sidebar.customers_debts": "Clients et dettes",
     "sidebar.group.store": "Le magasin",
     "sidebar.group.device": "Ce PC",
-    "sidebar.general_settings": "Paramètres généraux"
+    "sidebar.general_settings": "Paramètres généraux",
+    "sidebar.shortcuts": "Raccourcis clavier"
 }

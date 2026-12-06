@@ -22,11 +22,11 @@ describe("navForRole", () => {
     expect(hrefs("cashier", "overview")).toEqual(["/home"]);
     expect(hrefs("cashier", "money")).toEqual(["/debts"]);
     expect(hrefs("cashier", "catalog")).toEqual(["/product-discovery"]);
-    expect(hrefs("cashier", "settings")).toEqual(["/settings/sync"]);
+    expect(hrefs("cashier", "settings")).toEqual(["/settings/sync", "/settings/shortcuts"]);
   });
   it("gives repair staff repairs, money and the settings pages but not store settings", () => {
     expect(ids("repair")).toContain("repairs");
-    expect(hrefs("repair", "settings")).toEqual(["/settings/invoice", "/settings/sync", "/settings"]);
+    expect(hrefs("repair", "settings")).toEqual(["/settings/invoice", "/settings/sync", "/settings/shortcuts", "/settings"]);
     expect(hrefs("repair", "money")).toEqual(["/income", "/expenses", "/debts"]);
   });
   it("offers the offline hours page to the owner and managers only", () => {
@@ -52,7 +52,7 @@ describe("navForRole", () => {
   it("splits settings into the store and this PC, at the bottom", () => {
     const settings = navForRole("owner").find((a) => a.id === "settings");
     expect(settings?.bottom).toBe(true);
-    expect(settings?.pages.map((p) => p.group)).toEqual(["store", "store", "store", "store", "device", "device", "device", "device", "device"]);
+    expect(settings?.pages.map((p) => p.group)).toEqual(["store", "store", "store", "store", "device", "device", "device", "device", "device", "device"]);
   });
   it("offers Backup & restore to the owner only", () => {
     expect(hrefs("owner", "settings")).toContain("/settings/backup");
@@ -63,7 +63,7 @@ describe("navForRole", () => {
   it("lists every page exactly once", () => {
     const all = navForRole("owner", WITH_REPAIRS, { flexy: true }).flatMap((a) => a.pages.map((p) => p.href));
     expect(new Set(all).size).toBe(all.length);
-    expect(all).toHaveLength(38);
+    expect(all).toHaveLength(39);
   });
   it("shows the Flexy area only when the server has it on, to owner / manager / cashier, right after the everyday list", () => {
     const on = { flexy: true };

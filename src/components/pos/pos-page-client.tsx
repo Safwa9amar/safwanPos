@@ -1,6 +1,7 @@
 
 "use client";
 
+import { useShortcut } from "@/hooks/use-shortcuts";
 import { isWeightedUnit } from "@/lib/blink/types/catalog";
 import { useState, useRef, useCallback, useEffect, useMemo } from 'react';
 import { useMultiCart } from '@/hooks/use-multi-cart';
@@ -306,6 +307,15 @@ export function PosPageClient() {
       setView('packs');
       handleAddPack(pack);
     }
+  });
+
+  // Settings > Keyboard shortcuts: back to the barcode box, a new cart.
+  useShortcut("till_focus_scan", () => {
+    barcodeInputRef.current?.focus();
+    barcodeInputRef.current?.select();
+  });
+  useShortcut("till_new_cart", () => {
+    if (cart.carts.length < 9) cart.addCart();
   });
 
   useEffect(() => {

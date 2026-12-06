@@ -92,5 +92,6 @@
     "sidebar.customers_debts": "Customers & debts",
     "sidebar.group.store": "The store",
     "sidebar.group.device": "This PC",
-    "sidebar.general_settings": "General settings"
+    "sidebar.general_settings": "General settings",
+    "sidebar.shortcuts": "Keyboard shortcuts"
 }

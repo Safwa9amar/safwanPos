@@ -1,5 +1,6 @@
 "use client";
 
+import { useShortcut } from "@/hooks/use-shortcuts";
 import { Plus } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
@@ -23,16 +24,8 @@ export function QuickCreateMenu() {
   const [open, setOpen] = useState(false);
   const sections = useMemo(() => quickCreateSections(user?.posRole), [user?.posRole]);
 
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.altKey && !e.ctrlKey && !e.metaKey && e.code === "KeyN") {
-        e.preventDefault();
-        setOpen((v) => !v);
-      }
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, []);
+  // Alt + N by default (Settings > Keyboard shortcuts).
+  useShortcut("quick_create", () => setOpen((v) => !v));
 
   if (sections.length === 0) return null;
 

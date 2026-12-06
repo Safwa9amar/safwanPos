@@ -20,6 +20,7 @@ import { CreditCard, Loader2, Banknote, User, Percent, AlertTriangle, ChevronsUp
 import { useTranslation } from '@/hooks/use-translation';
 import { useCurrency } from '@/hooks/use-currency';
 import { usePrintSettings } from '@/lib/print';
+import { useShortcut } from '@/hooks/use-shortcuts';
 import type { Customer } from "@/lib/blink/types/customers";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Label } from '../ui/label';
@@ -120,6 +121,17 @@ export function CompleteSaleDialog({ onConfirm, cart, isCompleting, customers }:
     newBalance > roundMoney(creditLimit);
 
   const blocked = isCompleting || (paymentType === 'CREDIT' && !selectedCustomer) || exceedsCreditLimit;
+
+  // Settings > Keyboard shortcuts: open the payment from the till, then finish it either way without the mouse.
+  useShortcut("till_pay", () => {
+    if (activeCart.items.length > 0 && !isCompleting) setOpen(true);
+  }, !open);
+  useShortcut("pay_confirm", () => {
+    if (!blocked) void confirm(false);
+  }, open);
+  useShortcut("pay_confirm_print", () => {
+    if (!blocked) void confirm(true);
+  }, open);
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>

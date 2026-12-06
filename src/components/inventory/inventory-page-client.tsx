@@ -14,6 +14,7 @@ import { useTranslation } from "@/hooks/use-translation";
 import { useRouter } from "next/navigation";
 import { useDeepLink } from "@/hooks/use-deep-link";
 import { useScannerWedge } from "@/hooks/use-scanner-wedge";
+import { useShortcut } from "@/hooks/use-shortcuts";
 import { ProductWithCategoryAndBarcodes } from "@/types";
 import { Pagination, PaginationContent, PaginationItem, PaginationLink, PaginationNext, PaginationPrevious, PaginationEllipsis } from "@/components/ui/pagination";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "../ui/dropdown-menu";
@@ -74,16 +75,23 @@ export function InventoryPageClient({ initialProducts, categories }: { initialPr
   }, [itemsPerPage]);
 
 
+  // A barcode scanned on this page for a new product (`n` makes a repeat scan count).
+  const [scan, setScan] = useState<{ code: string; n: number } | null>(null);
+  const scanCount = useRef(0);
+
   const handleAddProduct = () => {
     setEditingProduct(null);
     setScan(null);
     setIsSheetOpen(true);
   };
 
+  // Settings > Keyboard shortcuts: add a product without the mouse.
+  useShortcut("products_new", () => {
+    if (!isSheetOpen) handleAddProduct();
+  });
+
   // Like the till: scan a barcode at any time on this page. A product of the store opens for editing;
   // an unknown barcode opens "add product" with the barcode in place (it is then looked up in the Blink Library).
-  const [scan, setScan] = useState<{ code: string; n: number } | null>(null);
-  const scanCount = useRef(0);
   useScannerWedge((code) => {
     const mine = initialProducts.find((p) => p.barcodes?.some((b) => b.code === code));
     if (mine) {

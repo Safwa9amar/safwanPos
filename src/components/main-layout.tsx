@@ -10,6 +10,7 @@ import { OfflineBannersBar } from "@/components/sync/offline-banners-bar";
 import { QuickCreateMenu } from "@/components/shell/quick-create-menu";
 import { OrdersHeaderLink } from "@/components/orders/orders-header-link";
 import { AppSidebar } from "@/components/shell/app-sidebar";
+import { GlobalShortcuts } from "@/components/shell/global-shortcuts";
 import { LockButton } from "@/components/shell/user-menu";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { SidebarInset, SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
@@ -43,6 +44,7 @@ export function MainLayout({ children }: { children: React.ReactNode }) {
             {user && <LockButton />}
           </div>
         </header>
+        {user && <GlobalShortcuts />}
         {user && <OfflineBannersBar />}
         {children}
       </SidebarInset>
