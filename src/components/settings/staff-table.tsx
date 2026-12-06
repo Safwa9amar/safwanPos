@@ -69,8 +69,44 @@ export function StaffTable({ staff, onEdit, readOnly = false, onChanged }: Staff
     }
   };
 
+  const renderMenu = (member: StaffMember) => (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button variant="ghost" className="h-9 w-9 p-0">
+          <span className="sr-only">{t("staff.openMenu")}</span>
+          <MoreHorizontal className="h-4 w-4" />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end">
+        <DropdownMenuItem onClick={() => onEdit(member)}>
+          <Pencil className="me-2 h-4 w-4" />
+          {t("inventory.edit")}
+        </DropdownMenuItem>
+        <DropdownMenuItem onClick={() => onEdit(member)}>
+          <KeyRound className="me-2 h-4 w-4" />
+          {t("staff.resetPin")}
+        </DropdownMenuItem>
+        <DropdownMenuItem onClick={() => toggleActive(member)}>
+          <Power className="me-2 h-4 w-4" />
+          {member.isActive ? t("staff.deactivate") : t("staff.activate")}
+        </DropdownMenuItem>
+        <DropdownMenuItem
+          onClick={() => {
+            setSelected(member);
+            setIsAlertOpen(true);
+          }}
+          className="text-destructive focus:text-destructive"
+        >
+          <Trash2 className="me-2 h-4 w-4" />
+          {t("inventory.delete")}
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+
   return (
     <>
+      <div className="hidden md:block">
       <Table>
         <TableHeader>
           <TableRow>
@@ -98,44 +134,34 @@ export function StaffTable({ staff, onEdit, readOnly = false, onChanged }: Staff
               <TableCell>{format(member.createdAt, "PP")}</TableCell>
               {!readOnly && (
               <TableCell className="text-end">
-                <DropdownMenu>
-                  <DropdownMenuTrigger asChild>
-                    <Button variant="ghost" className="h-8 w-8 p-0">
-                      <span className="sr-only">{t("staff.openMenu")}</span>
-                      <MoreHorizontal className="h-4 w-4" />
-                    </Button>
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent align="end">
-                    <DropdownMenuItem onClick={() => onEdit(member)}>
-                      <Pencil className="me-2 h-4 w-4" />
-                      {t("inventory.edit")}
-                    </DropdownMenuItem>
-                    <DropdownMenuItem onClick={() => onEdit(member)}>
-                      <KeyRound className="me-2 h-4 w-4" />
-                      {t("staff.resetPin")}
-                    </DropdownMenuItem>
-                    <DropdownMenuItem onClick={() => toggleActive(member)}>
-                      <Power className="me-2 h-4 w-4" />
-                      {member.isActive ? t("staff.deactivate") : t("staff.activate")}
-                    </DropdownMenuItem>
-                    <DropdownMenuItem
-                      onClick={() => {
-                        setSelected(member);
-                        setIsAlertOpen(true);
-                      }}
-                      className="text-destructive focus:text-destructive"
-                    >
-                      <Trash2 className="me-2 h-4 w-4" />
-                      {t("inventory.delete")}
-                    </DropdownMenuItem>
-                  </DropdownMenuContent>
-                </DropdownMenu>
+                {renderMenu(member)}
               </TableCell>
               )}
             </TableRow>
           ))}
         </TableBody>
       </Table>
+      </div>
+      {/* Phone: one card per staff member (the table needs ~600px). */}
+      <ul className="space-y-2 md:hidden">
+        {staff.map((member) => (
+          <li key={member.id} className="flex items-start gap-2 rounded-lg border p-3">
+            <div className="min-w-0 flex-1 space-y-1.5">
+              <p className="truncate font-medium">{member.name}</p>
+              <div className="flex flex-wrap items-center gap-1.5">
+                <Badge variant={member.role === "manager" ? "default" : "secondary"}>
+                  {t(`staff.roles.${member.role}` as any)}
+                </Badge>
+                <Badge variant={member.isActive ? "outline" : "destructive"}>
+                  {member.isActive ? t("staff.active") : t("staff.inactive")}
+                </Badge>
+              </div>
+              <p className="text-xs text-muted-foreground">{t("staff.added")}: {format(member.createdAt, "PP")}</p>
+            </div>
+            {!readOnly && <div className="shrink-0">{renderMenu(member)}</div>}
+          </li>
+        ))}
+      </ul>
       {staff.length === 0 && (
         <div className="text-center text-muted-foreground py-12">
           <p>{t("staff.empty")}</p>

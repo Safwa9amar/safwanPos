@@ -30,15 +30,16 @@ export function MainLayout({ children }: { children: React.ReactNode }) {
       <SidebarInset className="min-w-0">
         <header className="sticky top-0 z-30 flex h-14 items-center gap-2 border-b bg-card/90 px-3 backdrop-blur sm:gap-4 sm:px-6">
           <SidebarTrigger className="md:hidden" />
-          <Breadcrumbs />
-          <div className="flex flex-1 items-center justify-end gap-1 sm:gap-2">
+          <div className="flex min-w-0 flex-1 items-center overflow-hidden"><Breadcrumbs /></div>
+          <div className="ms-auto flex shrink-0 items-center justify-end gap-1 sm:gap-2">
             {user && <SyncPill />}
             {user && <QuickCreateMenu />}
             {user && <SearchTrigger />}
             {user && <OrdersHeaderLink />}
             {user && <HeaderInbox />}
-            <LanguageSwitcher />
-            <ThemeToggle />
+            {/* Below sm these two hide to keep the header inside a 360px screen; both live in /settings. */}
+            <div className="hidden sm:block"><LanguageSwitcher /></div>
+            <div className="hidden sm:block"><ThemeToggle /></div>
             {user && <LockButton />}
           </div>
         </header>

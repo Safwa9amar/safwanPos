@@ -138,7 +138,7 @@ export function SettingsPageClient() {
                         </div>
                     </div>
 
-                    <div className="flex items-center justify-between rounded-lg border p-4">
+                    <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border p-4">
                         <div className="space-y-0.5">
                             <Label htmlFor="language" className="text-base flex items-center">
                                 <Languages className="me-2 h-5 w-5" />
@@ -149,7 +149,7 @@ export function SettingsPageClient() {
                             </p>
                         </div>
                         <Select onValueChange={(value) => setLanguage(value as 'en' | 'fr' | 'ar')} defaultValue={language}>
-                          <SelectTrigger className="w-[180px]">
+                          <SelectTrigger className="w-full sm:w-[180px]">
                             <SelectValue placeholder={t('settings.selectLanguage')} />
                           </SelectTrigger>
                           <SelectContent>
@@ -159,7 +159,7 @@ export function SettingsPageClient() {
                           </SelectContent>
                         </Select>
                     </div>
-                    <div className="flex items-center justify-between rounded-lg border p-4">
+                    <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border p-4">
                         <div className="space-y-0.5">
                             <Label htmlFor="currency" className="text-base flex items-center">
                                 <Milestone className="me-2 h-5 w-5" />
@@ -170,7 +170,7 @@ export function SettingsPageClient() {
                             </p>
                         </div>
                         <Select onValueChange={(value) => setCurrency(value as 'USD' | 'DZD')} defaultValue={currency}>
-                          <SelectTrigger className="w-[180px]">
+                          <SelectTrigger className="w-full sm:w-[180px]">
                             <SelectValue placeholder={t('settings.selectCurrency')} />
                           </SelectTrigger>
                           <SelectContent>
