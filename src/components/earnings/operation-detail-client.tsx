@@ -74,7 +74,7 @@ export function OperationDetailClient() {
         <span className="flex h-16 w-16 items-center justify-center rounded-full bg-primary/10 text-primary">
           <OperationIcon type={op.type} className="h-8 w-8" />
         </span>
-        <p className={cn("text-4xl font-extrabold tabular-nums", debit ? "text-destructive" : "text-success")}>
+        <p className={cn("max-w-full break-words text-3xl font-extrabold tabular-nums sm:text-4xl", debit ? "text-destructive" : "text-success")}>
           {debit ? "−" : "+"}
           {formatCurrency(gross)}
         </p>
@@ -111,7 +111,7 @@ export function OperationDetailClient() {
 
       <Card className="space-y-1 p-5">
         <p className="text-xs font-bold text-muted-foreground">{t("money.earn_op_reference")}</p>
-        <p className="font-mono text-sm">{op.reference ?? `#${op.id.slice(0, 8).toUpperCase()}`}</p>
+        <p className="break-all font-mono text-sm">{op.reference ?? `#${op.id.slice(0, 8).toUpperCase()}`}</p>
       </Card>
 
       <Button asChild variant="outline" className="w-full rounded-full">
@@ -124,10 +124,10 @@ export function OperationDetailClient() {
 function Row({ icon, label, children }: { icon: React.ReactNode; label: string; children: React.ReactNode }) {
   return (
     <div className="flex items-center gap-3">
-      <span className="text-primary">{icon}</span>
-      <div>
+      <span className="shrink-0 text-primary">{icon}</span>
+      <div className="min-w-0">
         <p className="text-xs font-bold text-muted-foreground">{label}</p>
-        <p className="text-sm font-medium">{children}</p>
+        <p className="break-words text-sm font-medium">{children}</p>
       </div>
     </div>
   );

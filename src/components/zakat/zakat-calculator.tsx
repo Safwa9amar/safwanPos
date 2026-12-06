@@ -139,7 +139,7 @@ export function ZakatCalculator({ data, current, onSaved }: Props) {
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">
           <div className="space-y-4">
             <h3 className="text-sm font-semibold">{t("zakat.assets")}</h3>
-            <div className="grid gap-4 md:grid-cols-2">
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
               <div className="space-y-2">
                 {field("inventory", t("zakat.tradeStock"), {
                   hint: `${fromStore} · ${t(settings.valuation === "cost" ? "zakat.atCost" : "zakat.atRetail")}`,
@@ -171,7 +171,7 @@ export function ZakatCalculator({ data, current, onSaved }: Props) {
 
           <div className="space-y-4">
             <h3 className="text-sm font-semibold">{t("zakat.minus")}</h3>
-            <div className="grid gap-4 md:grid-cols-2">
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
               {field("supplierDebts", t("zakat.supplierDebts"), {
                 hint: settings.deduct_supplier_debts
                   ? `${fromStore} · ${t("zakat.suppliersOwed", { count: figures.suppliers_owed })}`
@@ -185,7 +185,7 @@ export function ZakatCalculator({ data, current, onSaved }: Props) {
 
           <div className="space-y-3">
             <h3 className="text-sm font-semibold">{t("zakat.nisab")}</h3>
-            <div className="grid items-end gap-4 md:grid-cols-2">
+            <div className="grid grid-cols-1 items-end gap-4 md:grid-cols-2">
               {field("goldPrice", t("zakat.goldPrice"))}
               <p className="pb-2 text-sm">
                 {formatCurrency(n(v.goldPrice))} × {defaults.nisab_grams} g ={" "}
@@ -196,7 +196,7 @@ export function ZakatCalculator({ data, current, onSaved }: Props) {
           </div>
 
           <div className="space-y-4 rounded-lg border bg-muted/40 p-4">
-            <div className="grid gap-3 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <Row label={t("zakat.totalZakatable")} value={formatCurrency(calc.zakatable)} />
               <Row label={t("zakat.netWealth")} value={formatCurrency(calc.net)} />
               <Row

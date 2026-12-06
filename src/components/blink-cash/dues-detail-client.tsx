@@ -61,7 +61,7 @@ export function DuesDetailClient() {
         <span className="flex h-16 w-16 items-center justify-center rounded-full bg-primary/10 text-primary">
           <ArrowUpRight className="h-8 w-8" aria-hidden />
         </span>
-        <p className="text-4xl font-extrabold tabular-nums">-{formatCurrency(tx.amount)}</p>
+        <p className="max-w-full break-words text-3xl font-extrabold tabular-nums sm:text-4xl">-{formatCurrency(tx.amount)}</p>
         <ToneChip tone={duesStatusTone(tx.status)}>{t(`money.status_${tx.status}` as never)}</ToneChip>
         {/* A pending payment may have been confirmed or rejected since this copy was saved. */}
         <AsOfNote savedAt={dues.savedAt} fromCache={dues.fromCache} kind="status" className="max-w-md text-start" />
@@ -78,7 +78,7 @@ export function DuesDetailClient() {
       <Card className="space-y-1 p-5">
         <div className="flex items-center gap-3 py-1.5">
           <Calendar className="h-4 w-4 text-primary" aria-hidden />
-          <div>
+          <div className="min-w-0">
             <p className="text-xs font-bold text-muted-foreground">{t("money.detail_date")}</p>
             <p className="text-sm font-medium">{date(tx.createdAt)}</p>
           </div>
@@ -86,7 +86,7 @@ export function DuesDetailClient() {
         {tx.storeName && (
           <div className="flex items-center gap-3 py-1.5">
             <Store className="h-4 w-4 text-primary" aria-hidden />
-            <div>
+            <div className="min-w-0">
               <p className="text-xs font-bold text-muted-foreground">{t("money.detail_store")}</p>
               <p className="text-sm font-medium">{tx.storeName}</p>
             </div>

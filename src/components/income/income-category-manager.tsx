@@ -95,7 +95,7 @@ export function IncomeCategoryManager({ initialCategories }: { initialCategories
     return (
         <div>
             <Card className="border-none shadow-none">
-                <CardHeader className="flex flex-row justify-between items-center px-1">
+                <CardHeader className="flex flex-row flex-wrap justify-between items-center gap-3 px-1">
                     <div>
                         <CardTitle className="text-lg">{t('income.manageCategories')}</CardTitle>
                         <CardDescription>{t('income.categoriesDescription')}</CardDescription>

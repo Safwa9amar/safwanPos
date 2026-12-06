@@ -290,7 +290,7 @@ function PayForm({
             maxLength={10}
             placeholder="0"
             dir="ltr"
-            className="h-14 text-3xl font-bold tabular-nums"
+            className="h-14 min-w-0 text-2xl font-bold tabular-nums sm:text-3xl"
           />
           <span className="text-xl font-semibold text-muted-foreground">{currencyLabel(language)}</span>
         </div>

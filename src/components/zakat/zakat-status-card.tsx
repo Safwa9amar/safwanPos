@@ -81,7 +81,7 @@ export function ZakatStatusCard({ data, current, onGive, onOpenSettings, onSaved
 
   return (
     <Card>
-      <CardHeader className="flex flex-row items-start justify-between gap-2 space-y-0">
+      <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-2 space-y-0">
         <div className="space-y-1.5">
           <CardTitle className="flex flex-wrap items-center gap-2">
             <CalendarClock className="h-5 w-5" />
@@ -126,9 +126,9 @@ export function ZakatStatusCard({ data, current, onGive, onOpenSettings, onSaved
 
 function Stat({ label, value, strong }: { label: string; value: string; strong?: boolean }) {
   return (
-    <div>
+    <div className="min-w-0">
       <div className="text-xs text-muted-foreground">{label}</div>
-      <div className={strong ? "text-lg font-bold" : "text-lg font-semibold"}>{value}</div>
+      <div className={strong ? "break-words text-base font-bold sm:text-lg" : "break-words text-base font-semibold sm:text-lg"}>{value}</div>
     </div>
   );
 }

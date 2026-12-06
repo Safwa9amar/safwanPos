@@ -61,6 +61,28 @@ export function IncomeTable({ entries, onEdit }: IncomeTableProps) {
     }
   };
 
+  /** The row's actions menu, shared by the table row and the phone card. */
+  const renderActions = (entry: IncomeEntryWithCategory) => (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button variant="ghost" className="h-9 w-9 p-0">
+          <span className="sr-only">Open menu</span>
+          <MoreHorizontal className="h-4 w-4" />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end">
+        <DropdownMenuItem onClick={() => onEdit(entry)}>
+          <Pencil className="me-2 h-4 w-4" />
+          {t("inventory.edit")}
+        </DropdownMenuItem>
+        <DropdownMenuItem onClick={() => handleDeleteClick(entry)} className="text-destructive focus:bg-destructive/10 focus:text-destructive">
+          <Trash2 className="me-2 h-4 w-4" />
+          {t("inventory.delete")}
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+
   if (entries.length === 0) {
     return (
       <div className="text-center text-muted-foreground py-12">
@@ -71,6 +93,25 @@ export function IncomeTable({ entries, onEdit }: IncomeTableProps) {
 
   return (
     <>
+      <ul className="space-y-2 md:hidden">
+        {entries.map((entry) => (
+          <li key={entry.id} className="rounded-lg border p-3">
+            <div className="flex items-start justify-between gap-2">
+              <div className="min-w-0">
+                <p className="text-xs text-muted-foreground">{format(new Date(entry.entryDate), "PP")}</p>
+                <p className="font-medium">{entry.personName ?? <span className="text-muted-foreground">—</span>}</p>
+              </div>
+              <div className="flex shrink-0 items-center gap-1">
+                <span className="whitespace-nowrap font-mono font-semibold tabular-nums">{formatCurrency(entry.amount)}</span>
+                {renderActions(entry)}
+              </div>
+            </div>
+            {entry.details && <p className="mt-1 break-words text-sm">{entry.details}</p>}
+            <div className="mt-2">{entry.category ? <Badge variant="secondary">{entry.category.name}</Badge> : null}</div>
+          </li>
+        ))}
+      </ul>
+      <div className="hidden md:block">
       <Table>
         <TableHeader>
           <TableRow>
@@ -97,29 +138,13 @@ export function IncomeTable({ entries, onEdit }: IncomeTableProps) {
               </TableCell>
               <TableCell className="text-end font-mono">{formatCurrency(entry.amount)}</TableCell>
               <TableCell className="text-end">
-                 <DropdownMenu>
-                  <DropdownMenuTrigger asChild>
-                    <Button variant="ghost" className="h-8 w-8 p-0">
-                      <span className="sr-only">Open menu</span>
-                      <MoreHorizontal className="h-4 w-4" />
-                    </Button>
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent align="end">
-                    <DropdownMenuItem onClick={() => onEdit(entry)}>
-                      <Pencil className="me-2 h-4 w-4" />
-                      {t("inventory.edit")}
-                    </DropdownMenuItem>
-                    <DropdownMenuItem onClick={() => handleDeleteClick(entry)} className="text-destructive focus:bg-destructive/10 focus:text-destructive">
-                      <Trash2 className="me-2 h-4 w-4" />
-                      {t("inventory.delete")}
-                    </DropdownMenuItem>
-                  </DropdownMenuContent>
-                </DropdownMenu>
+                 {renderActions(entry)}
               </TableCell>
             </TableRow>
           ))}
         </TableBody>
       </Table>
+      </div>
       <AlertDialog open={isAlertOpen} onOpenChange={setIsAlertOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>

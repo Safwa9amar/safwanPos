@@ -105,7 +105,7 @@ function Line({ label, value, valueClass }: { label: string; value: string; valu
   return (
     <div className="flex items-center justify-between gap-4 py-1">
       <span className="text-muted-foreground">{label}</span>
-      <span className={cn("font-medium tabular-nums", valueClass)}>{value}</span>
+      <span className={cn("whitespace-nowrap font-medium tabular-nums", valueClass)}>{value}</span>
     </div>
   );
 }
@@ -134,7 +134,7 @@ export function BlinkCashPageClient() {
       <PageHeader title={t("money.cash_title")} />
       <SavedDataNote savedAt={dues.savedAt} fromCache={dues.fromCache} />
 
-      <Card className="relative overflow-hidden border-0 bg-gradient-to-br from-primary to-primary/80 p-6 text-primary-foreground shadow-lg">
+      <Card className="relative overflow-hidden border-0 bg-gradient-to-br from-primary to-primary/80 p-4 text-primary-foreground sm:p-6 shadow-lg">
         <div className="flex items-start justify-between gap-3">
           <p className="text-sm font-medium opacity-90">{t("money.total_dues")}</p>
           <button
@@ -146,7 +146,7 @@ export function BlinkCashPageClient() {
             {visible ? <Eye className="h-5 w-5" aria-hidden /> : <EyeOff className="h-5 w-5" aria-hidden />}
           </button>
         </div>
-        <p className="mt-2 text-4xl font-extrabold tabular-nums">
+        <p className="mt-2 break-words text-3xl font-extrabold tabular-nums sm:text-4xl">
           {visible ? formatCurrency(totalDues) : "••••••"}
         </p>
         {totalDues > 0 ? (
@@ -185,7 +185,7 @@ export function BlinkCashPageClient() {
         {stores.length === 0 ? (
           <p className="py-6 text-center text-sm text-muted-foreground">{t("money.no_stores")}</p>
         ) : (
-          <div className="grid gap-3 md:grid-cols-2">
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
             {stores.map((s) => (
               <StoreDuesCard
                 key={s.storeId}

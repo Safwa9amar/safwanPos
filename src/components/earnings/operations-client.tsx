@@ -74,7 +74,7 @@ export function OperationsClient() {
       ) : (
         <>
           <div className="flex flex-wrap gap-3">
-            <div className="relative min-w-[14rem] flex-1">
+            <div className="relative w-full min-w-0 flex-1 sm:min-w-[14rem]">
               <Search className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
               <Input
                 value={text}

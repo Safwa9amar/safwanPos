@@ -140,7 +140,7 @@ export function BlinkAiChat({
     setExtra((m) => m.map((x) => (x.suggestion?.id === s.id ? { ...x, suggestion: s } : x)));
 
   return (
-    <Card className="flex h-[calc(100vh-15rem)] min-h-[420px] flex-col">
+    <Card className="flex min-w-0 h-[calc(100dvh-15rem)] min-h-[420px] flex-col">
       <div className="flex items-center gap-3 border-b p-4">
         <div className="flex h-10 w-10 items-center justify-center rounded-full bg-primary/10 text-primary">
           <Bot className="h-5 w-5" />

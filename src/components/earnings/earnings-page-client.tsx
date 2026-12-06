@@ -155,7 +155,7 @@ export function EarningsPageClient() {
         )
       ) : (
         <>
-          <Card className="border-0 bg-gradient-to-br from-primary to-primary/80 p-6 text-primary-foreground shadow-lg">
+          <Card className="border-0 bg-gradient-to-br from-primary to-primary/80 p-4 text-primary-foreground shadow-lg sm:p-6">
             <div className="flex items-start justify-between gap-3">
               <p className="text-sm font-medium opacity-90">{t("money.earn_net_income")}</p>
               <button
@@ -167,7 +167,7 @@ export function EarningsPageClient() {
                 {visible ? <Eye className="h-5 w-5" aria-hidden /> : <EyeOff className="h-5 w-5" aria-hidden />}
               </button>
             </div>
-            <p className="mt-2 text-4xl font-extrabold tabular-nums">
+            <p className="mt-2 break-words text-3xl font-extrabold tabular-nums sm:text-4xl">
               {visible ? formatCurrency(data.net_income) : "••••••"}
             </p>
             <p className="mt-1 text-xs opacity-80">{t("money.earn_items_note")}</p>
@@ -179,7 +179,7 @@ export function EarningsPageClient() {
           </Card>
           <AsOfNote savedAt={earnings.savedAt} fromCache={earnings.fromCache} kind="earnings" className="-mt-3" />
 
-          <div className="grid gap-4 md:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
             <BreakdownCard
               title={t("money.earn_gross_income")}
               totalLabel={t("money.earn_total_gross")}
