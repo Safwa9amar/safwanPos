@@ -1,14 +1,20 @@
+import { redirect } from "next/navigation";
 
-"use client";
 import { AuthGuard } from "@/components/auth-guard";
 import { MainLayout } from "@/components/main-layout";
+import { OfflineRoleGate } from "@/components/offline/offline-role-gate";
 import { ReportHistoryClient } from "@/components/reports/report-history-client";
+import { getSession } from "@/lib/blink/session";
 
-export default function AiHistoryPage() {
+/** The saved AI reports (owner / manager / repair). Thin page: the list is the `reports.ai.history` saved copy. */
+export default async function AiHistoryPage() {
+  if (!(await getSession())) redirect("/login");
   return (
     <AuthGuard>
       <MainLayout>
-        <ReportHistoryClient />
+        <OfflineRoleGate>
+          <ReportHistoryClient />
+        </OfflineRoleGate>
       </MainLayout>
     </AuthGuard>
   );
