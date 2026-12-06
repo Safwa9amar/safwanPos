@@ -1,1 +1,27 @@
-{}
+{
+    "services.asOf.amount": "As of {{when}} — connect to the internet for the current amount.",
+    "services.asOf.status": "Status as of {{when}} — connect to the internet to check it again.",
+    "services.asOf.earnings": "Figures as of {{when}}. Sales since then, on any device, are not included — connect to the internet for the current figures.",
+    "services.asOf.catalog": "Prices and availability as of {{when}} — connect to the internet for the current ones.",
+    "services.asOf.balance": "Balance as of {{when}} — connect to the internet for the current amount.",
+    "services.needs.refresh": "Refreshing needs the internet.",
+    "services.needs.pay": "Paying dues needs the internet: the payment goes through Blink and your payment provider right away.",
+    "services.needs.checkout": "The payment page opens only with the internet.",
+    "services.needs.cancel": "Cancelling a payment needs the internet: it is cancelled with the payment provider.",
+    "services.needs.recheck": "Checking the payment needs the internet.",
+    "services.needs.topup": "Sending a top-up needs the internet: it is paid live to the telecom provider.",
+    "services.needs.cards": "Buying cards needs the internet: they are bought live from the provider.",
+    "services.needs.refreshOrder": "Refreshing an order needs the internet: Blink asks the provider.",
+    "services.needs.revealKey": "Showing a card key needs the internet: Blink records every time a key is shown.",
+    "services.needs.walletTopup": "Adding money to the wallet needs the internet: you pay on your bank's page.",
+    "services.needs.walletMore": "Older wallet entries need the internet.",
+    "services.pay.offlineTitle": "Paying dues needs the internet",
+    "services.pay.offlineBody": "Your payment is checked with your PIN and sent to Blink and your payment provider right away, so it cannot wait until later. Your balance is still on the Blink Cash page. Come back here when you are online.",
+    "services.pay.loading": "Getting your current dues…",
+    "services.earnings.notSavedTitle": "This view is not saved on this PC yet",
+    "services.earnings.notSavedBody": "Only the period and store you opened while online are kept. Connect to the internet to open this one, or go back to a period you have already seen.",
+    "services.dues.notInSaved": "This payment is not in the list saved on this PC. Connect to the internet to look for it.",
+    "services.operation.notInSaved": "This operation is not in the list saved on this PC. Connect to the internet to look for it.",
+    "services.flexy.historyFiltersNote": "Only the views you have already opened are saved on this PC. Other filters need the internet.",
+    "services.flexy.moreNeedsInternet": "More orders need the internet."
+}
