@@ -120,5 +120,7 @@
     "pos.pay.changeTitle": "Change to give back",
     "pos.pay.days": "{{count}} days",
     "pos.pay.owes": "Owes {{amount}}",
-    "pos.pay.pickCustomer": "Choose the customer who will pay later"
+    "pos.pay.pickCustomer": "Choose the customer who will pay later",
+    "pos.pay.confirm": "Confirm",
+    "pos.pay.confirmPrint": "Confirm & print"
 }

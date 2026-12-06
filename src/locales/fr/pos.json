@@ -120,5 +120,7 @@
     "pos.pay.changeTitle": "Monnaie à rendre",
     "pos.pay.days": "{{count}} jours",
     "pos.pay.owes": "Doit {{amount}}",
-    "pos.pay.pickCustomer": "Choisir le client qui paiera plus tard"
+    "pos.pay.pickCustomer": "Choisir le client qui paiera plus tard",
+    "pos.pay.confirm": "Confirmer",
+    "pos.pay.confirmPrint": "Confirmer et imprimer"
 }

@@ -120,5 +120,7 @@
     "pos.pay.changeTitle": "الباقي للزبون",
     "pos.pay.days": "{{count}} يوم",
     "pos.pay.owes": "عليه {{amount}}",
-    "pos.pay.pickCustomer": "اختر الزبون الذي سيدفع لاحقا"
+    "pos.pay.pickCustomer": "اختر الزبون الذي سيدفع لاحقا",
+    "pos.pay.confirm": "تأكيد",
+    "pos.pay.confirmPrint": "تأكيد وطباعة"
 }

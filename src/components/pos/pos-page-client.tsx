@@ -14,7 +14,6 @@ import { CompleteSaleDialog } from './complete-sale-dialog';
 import { Receipt } from './receipt';
 import { DatabaseZap, Loader2, Scan, PackageSearch, Search, X, PlusCircle } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { usePrintSettings } from '@/lib/print';
 import { Sale, ProductWithCategory } from '@/types';
 import { ProductGrid } from './product-grid';
 import { PackGrid } from './pack-grid';
@@ -49,7 +48,6 @@ export function PosPageClient() {
   const { toast } = useToast();
   const { formatCurrency } = useCurrency();
   const { t } = useTranslation("translation");
-  const { settings: printSettings } = usePrintSettings();
   const [barcode, setBarcode] = useState('');
   const [isSearching, setIsSearching] = useState(false);
   const [isCompleting, setIsCompleting] = useState(false);
@@ -166,7 +164,8 @@ export function PosPageClient() {
   }
 
 
-  const handleCompleteSale = async (paymentType: "CASH" | "CARD" | "CREDIT", customerId?: string, amountPaid?: number, discount?: number, dueDate?: string) => {
+  /** Records the sale. `print`: show the receipt and print it; otherwise go straight back to selling. Resolves `true` once the sale is saved. */
+  const handleCompleteSale = async (paymentType: "CASH" | "CARD" | "CREDIT", customerId?: string, amountPaid?: number, discount?: number, dueDate?: string, print = true): Promise<boolean | unknown> => {
     if (!user) return toast({ variant: "destructive", title: "Authentication Error" });
 
     if (cart.activeCart.items.length === 0) {
@@ -231,8 +230,10 @@ export function PosPageClient() {
       });
       syncNow();
 
-      setLastSale(result.sale);
-      setShowReceipt(true);
+      if (print) {
+        setLastSale(result.sale);
+        setShowReceipt(true);
+      }
       cart.clearCartAt(soldIndex);
       toast({
         sound: 'cash',
@@ -243,6 +244,9 @@ export function PosPageClient() {
       for (const w of result.soldPastZero.slice(0, 3)) {
         toast({ variant: "destructive", sound: 'warning', title: t('pos.soldPastZero', { title: w.title, stock: w.stockAfter }) });
       }
+      // No receipt screen: the scanner is ready for the next customer.
+      if (!print) focusBarcode();
+      return true;
     } catch (error) {
       if (isOfflineBlocked(error)) {
         toast({ variant: "destructive", title: t('pos.saleFailedTitle'), description: t('offline.blocked.error') });
@@ -363,7 +367,7 @@ export function PosPageClient() {
   }
 
   if (showReceipt && lastSale) {
-    return <Receipt sale={lastSale} autoPrint={printSettings.autoPrint} onDone={() => {
+    return <Receipt sale={lastSale} autoPrint onDone={() => {
         setShowReceipt(false);
         setLastSale(null);
         focusBarcode();

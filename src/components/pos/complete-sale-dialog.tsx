@@ -16,9 +16,10 @@ import {
   DialogTitle,
   DialogTrigger,
 } from '@/components/ui/dialog';
-import { CreditCard, Loader2, Banknote, User, Percent, AlertTriangle, ChevronsUpDown } from 'lucide-react';
+import { CreditCard, Loader2, Banknote, User, Percent, AlertTriangle, ChevronsUpDown, Printer, Check } from 'lucide-react';
 import { useTranslation } from '@/hooks/use-translation';
 import { useCurrency } from '@/hooks/use-currency';
+import { usePrintSettings } from '@/lib/print';
 import type { Customer } from "@/lib/blink/types/customers";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Label } from '../ui/label';
@@ -29,7 +30,8 @@ import { Popover, PopoverContent, PopoverTrigger } from '../ui/popover';
 type PaymentType = "CASH" | "CARD" | "CREDIT";
 
 interface CompleteSaleDialogProps {
-    onConfirm: (paymentType: PaymentType, customerId?: string, amountPaid?: number, discount?: number, dueDate?: string) => void;
+    /** `print`: print the receipt after saving. Resolves `true` when the sale was saved. */
+    onConfirm: (paymentType: PaymentType, customerId?: string, amountPaid?: number, discount?: number, dueDate?: string, print?: boolean) => Promise<boolean | unknown> | void;
     cart: ReturnType<typeof useMultiCart>;
     isCompleting: boolean;
     customers: Customer[];
@@ -63,15 +65,27 @@ export function CompleteSaleDialog({ onConfirm, cart, isCompleting, customers }:
   const tendered = Number(amountPaid);
   const short = paymentType === 'CASH' && amountPaid !== '' && Number.isFinite(tendered) && tendered < roundMoney(totalAfterDiscount) ? roundMoney(totalAfterDiscount - tendered) : 0;
 
-  const handleConfirm = (event?: React.FormEvent) => {
-    event?.preventDefault();
-    onConfirm(
+  // Enter does what this till usually does: print when the device is set to print receipts by itself.
+  const { settings: printSettings } = usePrintSettings();
+  const printByDefault = printSettings.autoPrint;
+
+  const confirm = async (print: boolean) => {
+    const saved = await onConfirm(
       paymentType,
       selectedCustomer?.id,
       payment.amountPaid,
       discountValue,
-      paymentType === 'CREDIT' && dueDate ? dueDate : undefined
+      paymentType === 'CREDIT' && dueDate ? dueDate : undefined,
+      print
     );
+    // Without a receipt the till stays on screen, so the dialog must close itself.
+    if (saved === true) handleOpenChange(false);
+  };
+
+  const handleConfirm = (event?: React.FormEvent) => {
+    event?.preventDefault();
+    if (blocked) return;
+    void confirm(printByDefault);
   };
 
   const handleOpenChange = (isOpen: boolean) => {
@@ -104,6 +118,8 @@ export function CompleteSaleDialog({ onConfirm, cart, isCompleting, customers }:
     creditLimit !== null &&
     debt > 0 &&
     newBalance > roundMoney(creditLimit);
+
+  const blocked = isCompleting || (paymentType === 'CREDIT' && !selectedCustomer) || exceedsCreditLimit;
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
@@ -308,16 +324,30 @@ export function CompleteSaleDialog({ onConfirm, cart, isCompleting, customers }:
           </Tabs>
         </div>
 
-        {/* Always on screen: the one button the cashier is looking for. */}
-        <div className="flex items-center gap-2 border-t bg-card px-5 py-4 sm:px-6">
-          <Button type="button" variant="outline" size="lg" onClick={() => handleOpenChange(false)} disabled={isCompleting}>{t('pos.cancelButton')}</Button>
-          <Button type="submit" size="lg" className="min-w-0 flex-1 justify-between gap-3" disabled={isCompleting || (paymentType === 'CREDIT' && !selectedCustomer) || exceedsCreditLimit}>
-            <span className="flex min-w-0 items-center">
-              {isCompleting && <Loader2 className="me-2 h-4 w-4 shrink-0 animate-spin" />}
-              <span className="truncate">{t('pos.confirmAndPrintButton')}</span>
-            </span>
-            <span className="shrink-0 whitespace-nowrap tabular-nums opacity-90">{formatCurrency(paymentType === 'CREDIT' ? payment.amountPaid : totalAfterDiscount)}</span>
-          </Button>
+        {/* Always on screen. Two ways to finish: just record the sale, or record it and print the receipt. */}
+        <div className="flex flex-wrap items-center gap-2 border-t bg-card px-5 py-4 sm:px-6">
+          <Button type="button" variant="ghost" size="lg" className="px-3" onClick={() => handleOpenChange(false)} disabled={isCompleting}>{t('pos.cancelButton')}</Button>
+          {(printByDefault ? [false, true] : [true, false]).map((print, i) => {
+            const primary = i === 1;
+            const Icon = print ? Printer : Check;
+            return (
+              <Button
+                key={String(print)}
+                type={primary ? 'submit' : 'button'}
+                size="lg"
+                variant={primary ? 'default' : 'outline'}
+                className={cn("min-w-0 gap-2", primary && "flex-1 justify-between")}
+                disabled={blocked}
+                onClick={primary ? undefined : () => void confirm(print)}
+              >
+                <span className="flex min-w-0 items-center gap-2">
+                  {isCompleting && primary ? <Loader2 className="h-4 w-4 shrink-0 animate-spin" /> : <Icon className="h-4 w-4 shrink-0" />}
+                  <span className="truncate">{t(print ? 'pos.pay.confirmPrint' : 'pos.pay.confirm')}</span>
+                </span>
+                {primary && <span className="shrink-0 whitespace-nowrap tabular-nums opacity-90">{formatCurrency(paymentType === 'CREDIT' ? payment.amountPaid : totalAfterDiscount)}</span>}
+              </Button>
+            );
+          })}
         </div>
         </form>
       </DialogContent>
