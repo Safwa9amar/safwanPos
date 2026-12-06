@@ -66,5 +66,17 @@
     "customers.r.owesYou": "Vous doit",
     "customers.r.inCredit": "Avoir : {{amount}}",
     "customers.r.settled": "Soldé",
-    "customers.r.collect": "Encaisser"
+    "customers.r.collect": "Encaisser",
+    "customers.r.call": "Appeler",
+    "customers.r.owesYouLong": "Solde (ce que ce client vous doit)",
+    "customers.r.salesCount": "Ventes",
+    "customers.r.paid": "Payé à ce jour",
+    "customers.r.tab.all": "Toute l'activité",
+    "customers.r.tab.sales": "Ventes",
+    "customers.r.tab.payments": "Paiements",
+    "customers.r.pay.CREDIT": "À crédit",
+    "customers.r.pay.CASH": "Espèces",
+    "customers.r.pay.CARD": "Carte",
+    "customers.r.since": "Client depuis",
+    "customers.r.editInfo": "Modifier les informations"
 }

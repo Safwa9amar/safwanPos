@@ -66,5 +66,17 @@
     "customers.r.owesYou": "عليه لك",
     "customers.r.inCredit": "له رصيد: {{amount}}",
     "customers.r.settled": "مسدَّد",
-    "customers.r.collect": "تحصيل"
+    "customers.r.collect": "تحصيل",
+    "customers.r.call": "اتصال",
+    "customers.r.owesYouLong": "الرصيد (ما لك عند هذا الزبون)",
+    "customers.r.salesCount": "عدد المبيعات",
+    "customers.r.paid": "دفع حتى الآن",
+    "customers.r.tab.all": "كل الحركات",
+    "customers.r.tab.sales": "المبيعات",
+    "customers.r.tab.payments": "المدفوعات",
+    "customers.r.pay.CREDIT": "بالدين",
+    "customers.r.pay.CASH": "نقدًا",
+    "customers.r.pay.CARD": "بطاقة",
+    "customers.r.since": "زبون منذ",
+    "customers.r.editInfo": "تعديل المعلومات"
 }

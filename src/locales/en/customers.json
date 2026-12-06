@@ -66,5 +66,17 @@
     "customers.r.owesYou": "Owes you",
     "customers.r.inCredit": "In credit: {{amount}}",
     "customers.r.settled": "Settled",
-    "customers.r.collect": "Collect"
+    "customers.r.collect": "Collect",
+    "customers.r.call": "Call",
+    "customers.r.owesYouLong": "Balance (what this customer owes you)",
+    "customers.r.salesCount": "Sales",
+    "customers.r.paid": "Paid so far",
+    "customers.r.tab.all": "All activity",
+    "customers.r.tab.sales": "Sales",
+    "customers.r.tab.payments": "Payments",
+    "customers.r.pay.CREDIT": "On credit",
+    "customers.r.pay.CASH": "Cash",
+    "customers.r.pay.CARD": "Card",
+    "customers.r.since": "Customer since",
+    "customers.r.editInfo": "Edit details"
 }
