@@ -2,23 +2,26 @@
 
 import Link from "next/link";
 import { History, Plus, RefreshCw, Smartphone, Ticket, Wallet } from "lucide-react";
-import { useCallback, useState } from "react";
+import { useRouter } from "next/navigation";
+import { useCallback, useEffect, useState } from "react";
 
 import { getFlexyBalance, getFlexyOverview } from "@/app/flexy/actions";
 import { LoadError, PageHeader } from "@/components/blink-cash/shared";
-import { NotSavedYet, SavedDataNote } from "@/components/offline/saved-data-note";
+import { NotSavedYet } from "@/components/offline/saved-data-note";
+import { SavedNote as SavedDataNote } from "@/components/services/saved-note";
 import { AsOfNote } from "@/components/services/as-of-note";
 import { OnlineAction, useServicesOnline } from "@/components/services/online-action";
 import { ServicesLoading } from "@/components/services/skeleton";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/context/auth-context";
+import { useSync } from "@/context/sync-context";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { useCurrency } from "@/hooks/use-currency";
 import { useSnapshot } from "@/hooks/use-snapshot";
 import { useTranslation } from "@/hooks/use-translation";
 import type { FlexyBalance, FlexyCategory, FlexyOrder } from "@/lib/blink/types/flexy";
 import { FLEXY_OVERVIEW_KEY, FLEXY_TILL_ROLES } from "@/lib/offline/services";
-import { ensureOk } from "@/lib/offline/snapshots";
+import { ensureOk, SnapshotFetchError } from "@/lib/offline/snapshots";
 
 import { CardsPanel } from "./cards-panel";
 import { CardsSuccess } from "./cards-success";
@@ -39,7 +42,29 @@ export function FlexyPageClient() {
   const { t } = useTranslation();
   const { formatCurrency } = useCurrency();
   const { user } = useAuth();
-  const snap = useSnapshot(FLEXY_OVERVIEW_KEY, async () => ensureOk(await getFlexyOverview()).data, { minRole: FLEXY_TILL_ROLES });
+  const router = useRouter();
+  const { db } = useSync();
+  // Blink switched Flexy off (`flexy_unavailable`): the saved overview must not keep offering top-ups and cards, so it is dropped and the
+  // till opens instead (what the page did before it became a saved page).
+  const [unavailable, setUnavailable] = useState(false);
+  const snap = useSnapshot(
+    FLEXY_OVERVIEW_KEY,
+    async () => {
+      try {
+        return ensureOk(await getFlexyOverview()).data;
+      } catch (e) {
+        if (e instanceof SnapshotFetchError && e.code === "flexy_unavailable") {
+          if (db) await db.snapshots.delete(FLEXY_OVERVIEW_KEY).catch(() => undefined);
+          setUnavailable(true);
+        }
+        throw e;
+      }
+    },
+    { minRole: FLEXY_TILL_ROLES }
+  );
+  useEffect(() => {
+    if (unavailable) router.replace("/pos");
+  }, [unavailable, router]);
   // A balance returned by a sale / refresh on this screen is newer than the stored copy it was made on top of.
   const [fresh, setFresh] = useState<{ balance: FlexyBalance; base: string | null } | null>(null);
   const balance = fresh && fresh.base === snap.savedAt ? fresh.balance : (snap.data?.balance ?? null);
@@ -52,7 +77,7 @@ export function FlexyPageClient() {
     if (r.ok) setBalance(r.data);
   }, [setBalance]);
 
-  if (snap.loading) return <div className="mx-auto w-full max-w-4xl p-4 md:p-6"><ServicesLoading /></div>;
+  if (snap.loading || unavailable) return <div className="mx-auto w-full max-w-4xl p-4 md:p-6"><ServicesLoading /></div>;
   if (!snap.data || !balance) {
     return (
       <div className="mx-auto w-full max-w-4xl space-y-6 p-4 md:p-6">

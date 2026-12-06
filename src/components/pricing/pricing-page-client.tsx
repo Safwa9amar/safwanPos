@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { useLanguage } from "@/context/language-context";
-import { SavedDataNote } from "@/components/offline/saved-data-note";
+import { SavedNote as SavedDataNote } from "@/components/services/saved-note";
 import { OfflineNote } from "@/components/stores/offline-note";
 import { useCanActOnline } from "@/hooks/use-can-act-online";
 import { usePricingProducts } from "@/hooks/use-pricing-products";

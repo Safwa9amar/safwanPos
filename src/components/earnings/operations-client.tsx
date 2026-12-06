@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import { Search } from "lucide-react";
 
 import { LoadError, PageHeader } from "@/components/blink-cash/shared";
-import { SavedDataNote } from "@/components/offline/saved-data-note";
+import { SavedNote as SavedDataNote } from "@/components/services/saved-note";
 import { AsOfNote } from "@/components/services/as-of-note";
 import { NotSavedView } from "@/components/services/not-saved-view";
 import { ServicesLoading } from "@/components/services/skeleton";

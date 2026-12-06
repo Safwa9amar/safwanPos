@@ -4,7 +4,7 @@ import Link from "next/link";
 import { Calendar, LayoutGrid, Store } from "lucide-react";
 
 import { PageHeader, ToneChip } from "@/components/blink-cash/shared";
-import { SavedDataNote } from "@/components/offline/saved-data-note";
+import { SavedNote as SavedDataNote } from "@/components/services/saved-note";
 import { AsOfNote } from "@/components/services/as-of-note";
 import { ServicesLoading } from "@/components/services/skeleton";
 import { Button } from "@/components/ui/button";

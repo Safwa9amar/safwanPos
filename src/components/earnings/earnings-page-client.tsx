@@ -5,7 +5,7 @@ import { useState } from "react";
 import { ChevronDown, Eye, EyeOff, Monitor, RefreshCw, TrendingUp } from "lucide-react";
 
 import { LoadError, PageHeader } from "@/components/blink-cash/shared";
-import { SavedDataNote } from "@/components/offline/saved-data-note";
+import { SavedNote as SavedDataNote } from "@/components/services/saved-note";
 import { NotSavedView } from "@/components/services/not-saved-view";
 import { AsOfNote } from "@/components/services/as-of-note";
 import { OnlineAction } from "@/components/services/online-action";
