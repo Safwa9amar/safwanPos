@@ -49,5 +49,11 @@
     "offline.pill.last_warning": "بدون اتصال {{hours}} س · سيتوقف البيع قريبا",
     "offline.pill.warning": "بدون اتصال {{hours}} س",
     "offline.notif.open_sync": "فتح المزامنة",
-    "offline.notif.open_review": "مراجعة السجلات"
+    "offline.notif.open_review": "مراجعة السجلات",
+    "offline.saved.note": "عرض ما تم حفظه على هذا الجهاز — {{when}}",
+    "offline.saved.none_title": "لم يُحفظ بعد على هذا الجهاز",
+    "offline.saved.none_body": "لم تُفتح هذه الصفحة بوجود الانترنيت على هذا الجهاز بعد، لذلك لا يوجد ما يُعرض. اتصل بالانترنيت وافتحها مرة واحدة.",
+    "offline.saved.retry": "إعادة المحاولة",
+    "offline.needsInternet.title": "هذا يحتاج إلى الانترنيت",
+    "offline.needsInternet.body": "هذا الجزء من Blink يعمل فقط مع وجود الانترنيت. كل ما عداه يواصل العمل؛ عد إلى هنا عند الاتصال."
 }

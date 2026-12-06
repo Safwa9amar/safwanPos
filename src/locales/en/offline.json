@@ -49,5 +49,11 @@
     "offline.pill.last_warning": "Offline {{hours}} h · selling stops soon",
     "offline.pill.warning": "Offline {{hours}} h",
     "offline.notif.open_sync": "Open Sync",
-    "offline.notif.open_review": "Review records"
+    "offline.notif.open_review": "Review records",
+    "offline.saved.note": "Showing what was saved on this PC — {{when}}",
+    "offline.saved.none_title": "Not saved on this PC yet",
+    "offline.saved.none_body": "This page has not been opened with internet on this PC yet, so there is nothing saved to show. Connect to the internet and open it once.",
+    "offline.saved.retry": "Try again",
+    "offline.needsInternet.title": "This needs the internet",
+    "offline.needsInternet.body": "This part of Blink works only when the internet is on. Everything else keeps working; come back here when you are online."
 }

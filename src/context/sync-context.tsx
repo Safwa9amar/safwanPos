@@ -16,6 +16,7 @@ import { setLocallyLocked } from "@/lib/offline/local-lock";
 import { mustReauthenticate } from "@/lib/offline/reconcile";
 import { httpTransport } from "@/lib/offline/transport";
 import { unseenRefusedCount } from "@/lib/offline/till-sales";
+import { scrubSnapshots } from "@/lib/offline/snapshots";
 import { warmShells } from "@/lib/offline/warm-shells";
 import { OFFLINE_IDLE, type OfflineView } from "@/lib/offline/offline-state";
 import { loadOfflineView } from "@/lib/offline/offline-view-db";
@@ -84,6 +85,13 @@ export function SyncProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (db && user && !canHoldCosts(user.posRole)) void clearCosts(db);
   }, [db, user, user?.posRole]);
+
+  // Page snapshots above the acting role (owner-only figures) go the same way, at the same moment. Only for a known role:
+  // while the session is still being restored (no user yet) nothing is deleted.
+  const posRole = user?.posRole ?? null;
+  useEffect(() => {
+    if (db && posRole) void scrubSnapshots(db, posRole).catch(() => undefined);
+  }, [db, posRole]);
 
   useEffect(() => {
     if (!storeId) return;
@@ -161,7 +169,7 @@ export function SyncProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (warmed.current || state.connectivity !== "online" || !state.lastSyncAt) return;
     warmed.current = true;
-    void warmShells();
+    void warmShells(undefined, undefined, { idle: true });
   }, [state.connectivity, state.lastSyncAt]);
 
   const trySync = useCallback(async () => {

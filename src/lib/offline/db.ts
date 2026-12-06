@@ -20,6 +20,7 @@ import type {
   LocalStaff,
   OutboxOp,
 } from "@/lib/offline/types";
+import type { SnapshotRow } from "@/lib/offline/snapshot-types";
 import type { LocalDirectPurchase, LocalPurchaseOrder, LocalSupplier, LocalSupplierCredit, LocalSupplierPayment } from "@/lib/offline/supplier-types";
 
 /** Meta flag: the next successful sync round downloads everything again, then swaps it in (like a server `resync`). */
@@ -64,6 +65,8 @@ export class PosLocalDb extends Dexie {
   supplier_credits!: Table<LocalSupplierCredit, string>;
   purchase_orders!: Table<LocalPurchaseOrder, string>;
   direct_purchases!: Table<LocalDirectPurchase, string>;
+  /** Every read page's last answer (see snapshots.ts): `useSnapshot` stores it online and serves it offline. Role-scrubbed. */
+  snapshots!: Table<SnapshotRow, string>;
 
   constructor(readonly storeId: string) {
     super(`blink-pos:${storeId}`);
@@ -125,6 +128,10 @@ export class PosLocalDb extends Dexie {
 
     // An index on the kind, so `enqueue` can find the waiting operations that create ids without reading the whole queue.
     this.version(7).stores({ outbox: "opId, seq, status, [status+seq], kind" });
+
+    // Snapshots: the last server answer of each read page, so it opens with no internet. New table; nothing else is touched
+    // (no resync needed: snapshots are filled by the pages themselves, online).
+    this.version(8).stores({ snapshots: "key, savedAt, bytes" });
 
     // A newer copy of the app (another tab, after an update) needs to upgrade the database: this old tab must let go
     // and reload into the new code instead of sitting broken. If OUR open is held up by an old tab, say so (it reloads itself).
