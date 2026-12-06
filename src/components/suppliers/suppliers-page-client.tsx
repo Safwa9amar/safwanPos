@@ -31,9 +31,9 @@ const Stat = ({ label, value, extra, dot, hot }: { label: string; value: string;
       {dot && <span className={cn("h-2 w-2 rounded-full", dot)} />}
       {label}
     </div>
-    <div className="mt-1 text-2xl font-extrabold tabular-nums">
-      {value}
-      {extra && <span className="ms-1.5 text-sm font-semibold text-muted-foreground">{extra}</span>}
+    <div className="mt-1 flex flex-wrap items-baseline gap-x-1.5 text-2xl font-extrabold tabular-nums">
+      <span className="whitespace-nowrap">{value}</span>
+      {extra && <span className="min-w-0 break-words text-sm font-semibold text-muted-foreground">{extra}</span>}
     </div>
   </div>
 );

@@ -141,7 +141,7 @@ export function ReportHistoryClient() {
       </Card>
 
       <Dialog open={isDetailOpen} onOpenChange={setIsDetailOpen}>
-          <DialogContent className="max-w-4xl h-[90vh]">
+          <DialogContent className="max-w-4xl h-[90dvh] w-[calc(100vw-1.5rem)] sm:w-full">
               <DialogHeader>
                   <DialogTitle>{selectedReport?.title}</DialogTitle>
                   <DialogDescription>{selectedReport ? format(new Date(selectedReport.createdAt), "PPPP p") : null}</DialogDescription>

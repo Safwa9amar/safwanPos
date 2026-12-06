@@ -113,7 +113,7 @@ export function InfoRow({
       <span className={cn("text-muted-foreground", strong && "font-semibold text-foreground")}>
         {label}
       </span>
-      <span className={cn("text-end font-medium tabular-nums", strong && "text-base font-bold")}>
+      <span className={cn("min-w-0 break-words text-end font-medium tabular-nums", strong && "text-base font-bold")}>
         {children}
       </span>
     </div>

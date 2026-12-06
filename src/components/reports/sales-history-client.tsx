@@ -24,6 +24,7 @@ import { useAuth } from "@/context/auth-context";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, DropdownMenuSeparator } from "../ui/dropdown-menu";
 import { useToast } from "@/hooks/use-toast";
 import { roundMoney } from "@/lib/money";
+import { useIsMobile } from "@/hooks/use-mobile";
 import { useDeepLink } from "@/hooks/use-deep-link";
 import { NotSavedYet, SavedDataNote } from "@/components/offline/saved-data-note";
 import { useSync } from "@/context/sync-context";
@@ -37,6 +38,7 @@ export function SalesHistoryClient() {
   const { t, language } = useTranslation();
   const { user } = useAuth();
   const { toast } = useToast();
+  const isMobile = useIsMobile();
   const { db } = useSync();
   const [searchTerm, setSearchTerm] = useState("");
   const [date, setDate] = useState<DateRange | undefined>({
@@ -198,6 +200,35 @@ export function SalesHistoryClient() {
 
   const { formatCurrency } = useCurrency();
 
+  /** The row's actions menu — shared by the table row and the phone card. */
+  const renderActions = (sale: SaleHistoryRow) => (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button variant="ghost" size="icon" className="h-9 w-9 p-0">
+          <MoreHorizontal className="h-4 w-4"/>
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end">
+        <DropdownMenuItem onClick={() => handleViewDetails(sale)}>
+          <Eye className="me-2 h-4 w-4" />
+          {t('history.viewDetails')}
+        </DropdownMenuItem>
+        {user?.role === 'ADMIN' && !sale.cancellation && (
+          <>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem
+              onClick={() => setSaleToCancel(sale)}
+              className="text-destructive focus:text-destructive focus:bg-destructive/10"
+            >
+              <Ban className="me-2 h-4 w-4" />
+              {t('history.cancelSale')}
+            </DropdownMenuItem>
+          </>
+        )}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+
   return (
     <div className="p-4 md:p-6 space-y-6">
       <Card className="shadow-lg">
@@ -206,7 +237,7 @@ export function SalesHistoryClient() {
           <CardDescription>{t('history.description')}</CardDescription>
         </CardHeader>
         <CardContent>
-          <div className="flex flex-col md:flex-row justify-between items-center gap-4 mb-4">
+          <div className="flex flex-col md:flex-row justify-between md:items-center gap-4 mb-4">
             <div className="relative w-full md:w-1/3">
               <Search className="absolute start-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
               <Input
@@ -218,7 +249,7 @@ export function SalesHistoryClient() {
               />
             </div>
             <div className="flex flex-wrap gap-2">
-                <div className="flex rounded-md border p-0.5" role="group" aria-label={t('history.status')}>
+                <div className="flex rounded-md border p-0.5 max-w-full" role="group" aria-label={t('history.status')}>
                   {(["all", "completed", "cancelled"] as const).map((f) => (
                     <Button
                       key={f}
@@ -239,7 +270,7 @@ export function SalesHistoryClient() {
                         id="date"
                         variant={"outline"}
                         className={cn(
-                        "w-[300px] justify-start text-start font-normal",
+                        "w-full sm:w-[300px] justify-start text-start font-normal",
                         !date && "text-muted-foreground"
                         )}
                     >
@@ -255,14 +286,14 @@ export function SalesHistoryClient() {
                         )}
                     </Button>
                     </PopoverTrigger>
-                    <PopoverContent className="w-auto p-0" align="end">
+                    <PopoverContent className="w-auto max-w-[calc(100vw-1rem)] p-0" align="end">
                     <Calendar
                         initialFocus
                         mode="range"
                         defaultMonth={date?.from}
                         selected={date}
                         onSelect={setDate}
-                        numberOfMonths={2}
+                        numberOfMonths={isMobile ? 1 : 2}
                     />
                     </PopoverContent>
                 </Popover>
@@ -277,6 +308,38 @@ export function SalesHistoryClient() {
               {t("reports.history.truncated", { date: new Date(saved.from).toLocaleDateString(language) })}
             </p>
           )}
+          <ul className="space-y-2 md:hidden">
+            {filteredSales.map((sale) => (
+              <li key={sale.id} className={cn("rounded-lg border p-3", sale.cancellation && "text-muted-foreground bg-muted/30")}>
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="font-mono text-xs"><bdi>#{sale.receiptNo}</bdi></span>
+                      {pending.has(sale.id) && (
+                        <Badge variant="outline">{t('reports.history.notSent')}</Badge>
+                      )}
+                      {sale.cancellation && (
+                        <Badge variant="outline" className="border-destructive text-destructive">{t('history.cancelled')}</Badge>
+                      )}
+                    </div>
+                    <p className="mt-1 text-xs text-muted-foreground">{format(new Date(sale.saleDate), "PPp")}</p>
+                  </div>
+                  <div className="shrink-0">{renderActions(sale)}</div>
+                </div>
+                <div className="mt-2 flex items-center justify-between gap-2">
+                  <div className="min-w-0 text-sm">
+                    <p className="truncate">{sale.customer?.name || t('history.walkInCustomer')}</p>
+                    {sale.cashier?.name && <p className="truncate text-xs text-muted-foreground">{sale.cashier.name}</p>}
+                  </div>
+                  <div className="flex shrink-0 flex-col items-end gap-1">
+                    <span className={cn("whitespace-nowrap font-medium tabular-nums", sale.cancellation && "line-through")}>{formatCurrency(roundMoney(sale.totalAmount - sale.discount))}</span>
+                    <Badge variant={getStatusVariant(sale.paymentType)}>{sale.paymentType}</Badge>
+                  </div>
+                </div>
+              </li>
+            ))}
+          </ul>
+          <div className="hidden md:block">
           <Table>
             <TableHeader>
               <TableRow>
@@ -313,36 +376,13 @@ export function SalesHistoryClient() {
                       actually took is net of the sale-level discount. */}
                   <TableCell className={cn("text-end font-medium", sale.cancellation && "line-through")}>{formatCurrency(roundMoney(sale.totalAmount - sale.discount))}</TableCell>
                   <TableCell className="text-end">
-                    <DropdownMenu>
-                      <DropdownMenuTrigger asChild>
-                        <Button variant="ghost" size="icon" className="h-8 w-8 p-0">
-                          <MoreHorizontal className="h-4 w-4"/>
-                        </Button>
-                      </DropdownMenuTrigger>
-                      <DropdownMenuContent align="end">
-                        <DropdownMenuItem onClick={() => handleViewDetails(sale)}>
-                          <Eye className="me-2 h-4 w-4" />
-                          {t('history.viewDetails')}
-                        </DropdownMenuItem>
-                        {user?.role === 'ADMIN' && !sale.cancellation && (
-                          <>
-                            <DropdownMenuSeparator />
-                            <DropdownMenuItem
-                              onClick={() => setSaleToCancel(sale)}
-                              className="text-destructive focus:text-destructive focus:bg-destructive/10"
-                            >
-                              <Ban className="me-2 h-4 w-4" />
-                              {t('history.cancelSale')}
-                            </DropdownMenuItem>
-                          </>
-                        )}
-                      </DropdownMenuContent>
-                    </DropdownMenu>
+                    {renderActions(sale)}
                   </TableCell>
                 </TableRow>
               ))}
             </TableBody>
           </Table>
+          </div>
           {snap.notSaved && !saved && <NotSavedYet onRetry={() => void snap.refresh()} />}
           {filteredSales.length === 0 && !isLoading && !(snap.notSaved && !saved) && (
             <p className="text-center text-muted-foreground py-12">{t('history.noSales')}</p>

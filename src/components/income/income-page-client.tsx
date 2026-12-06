@@ -66,8 +66,8 @@ export function IncomePageClient({ initialEntries, initialCategories, people }: 
       <PeopleSummary people={people} selected={person} onSelect={setPerson} />
 
       <Card className="shadow-lg">
-        <CardHeader className="flex flex-row items-center justify-between">
-          <div>
+        <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3">
+          <div className="min-w-0">
             <CardTitle className="flex items-center gap-2"><Banknote /> {t('income.title')}</CardTitle>
             <CardDescription>{t('income.addDescription')}</CardDescription>
           </div>

@@ -85,7 +85,7 @@ export function OperationRow({ op, query }: { op: ApiOperation; query: EarningsQ
           {op.store_name ? ` · ${op.store_name}` : ""}
         </span>
       </span>
-      <span className="flex flex-col items-end gap-1">
+      <span className="flex shrink-0 flex-col items-end gap-1 whitespace-nowrap">
         <span className={cn("text-sm font-bold tabular-nums", debit ? "text-destructive" : "text-success")}>
           {debit ? "−" : "+"}
           {formatCurrency(Math.abs(op.amount))}

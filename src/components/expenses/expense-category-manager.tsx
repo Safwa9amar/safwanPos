@@ -95,7 +95,7 @@ export function ExpenseCategoryManager({ initialCategories }: { initialCategorie
     return (
         <div>
             <Card className="border-none shadow-none">
-                <CardHeader className="flex flex-row justify-between items-center px-1">
+                <CardHeader className="flex flex-row flex-wrap justify-between items-center gap-3 px-1">
                     <div>
                         <CardTitle className="text-lg">{t('expenses.manageCategories')}</CardTitle>
                         <CardDescription>{t('expenses.categoriesDescription')}</CardDescription>

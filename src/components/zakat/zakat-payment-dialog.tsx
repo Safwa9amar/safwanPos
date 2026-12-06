@@ -80,7 +80,7 @@ export function ZakatPaymentDialog({ open, onOpenChange, today, assessment, onSa
         </DialogHeader>
 
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div className="space-y-1.5">
               <Label htmlFor="zp-amount">{t("zakat.amount")}</Label>
               <Input id="zp-amount" type="number" min="0" step="0.01" inputMode="decimal" {...register("amount")} />

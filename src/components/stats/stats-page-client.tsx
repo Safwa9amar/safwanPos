@@ -57,9 +57,9 @@ export function StatsPageClient() {
           <CardTitle className="text-3xl font-bold tracking-tight">{t('stats.title')}</CardTitle>
           <CardDescription>{t('stats.description')}</CardDescription>
         </CardHeader>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 max-w-full">
             <Select value={selectedRange} onValueChange={(value) => setSelectedRange(value as RangeKey)} disabled={isLoading}>
-                <SelectTrigger className="w-[180px]">
+                <SelectTrigger className="w-full sm:w-[180px]">
                     <SelectValue placeholder={t('stats.selectRange')} />
                 </SelectTrigger>
                 <SelectContent>
@@ -143,8 +143,8 @@ export function StatsPageClient() {
 
       <SavedDataNote savedAt={snap.savedAt} fromCache={snap.fromCache} />
 
-      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-        <Card className="shadow-lg">
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-4">
+        <Card className="shadow-lg min-w-0">
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
             <CardTitle className="text-sm font-medium">{t('stats.totalRevenue')}</CardTitle>
             <DollarSign className="h-4 w-4 text-muted-foreground" />
@@ -153,7 +153,7 @@ export function StatsPageClient() {
             <div className="text-2xl font-bold">{formatCurrency(totalRevenue)}</div>
           </CardContent>
         </Card>
-        <Card className="shadow-lg">
+        <Card className="shadow-lg min-w-0">
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
             <CardTitle className="text-sm font-medium">{t('stats.totalProfit')}</CardTitle>
             <TrendingUp className="h-4 w-4 text-muted-foreground" />
@@ -170,7 +170,7 @@ export function StatsPageClient() {
             )}
           </CardContent>
         </Card>
-        <Card className="shadow-lg">
+        <Card className="shadow-lg min-w-0">
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
             <CardTitle className="text-sm font-medium">{t('stats.totalSales')}</CardTitle>
             <ShoppingCart className="h-4 w-4 text-muted-foreground" />
@@ -179,7 +179,7 @@ export function StatsPageClient() {
             <div className="text-2xl font-bold">+{totalSales}</div>
           </CardContent>
         </Card>
-        <Card className="shadow-lg">
+        <Card className="shadow-lg min-w-0">
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
             <CardTitle className="text-sm font-medium">{t('stats.totalItemsSold')}</CardTitle>
             <BarChartIcon className="h-4 w-4 text-muted-foreground" />
@@ -190,8 +190,8 @@ export function StatsPageClient() {
         </Card>
       </div>
 
-      <div className="grid gap-6 md:grid-cols-2">
-        <Card className="shadow-lg">
+      <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
+        <Card className="shadow-lg min-w-0">
           <CardHeader>
             <CardTitle>{t('stats.salesPerformance')}</CardTitle>
           </CardHeader>
@@ -222,7 +222,7 @@ export function StatsPageClient() {
             </ChartContainer>
           </CardContent>
         </Card>
-        <Card className="shadow-lg">
+        <Card className="shadow-lg min-w-0">
           <CardHeader>
             <CardTitle>{t('stats.topSellingProducts')}</CardTitle>
           </CardHeader>
@@ -247,8 +247,8 @@ export function StatsPageClient() {
         <h3 className="text-2xl font-bold tracking-tight mb-4">{t('stats.purchasingStats')}</h3>
       </div>
       
-      <div className="grid gap-4 md:grid-cols-3">
-         <Card className="shadow-lg">
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+         <Card className="shadow-lg min-w-0">
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
             <CardTitle className="text-sm font-medium">{t('stats.totalSuppliers')}</CardTitle>
             <Truck className="h-4 w-4 text-muted-foreground" />
@@ -257,7 +257,7 @@ export function StatsPageClient() {
             <div className="text-2xl font-bold">{totalSuppliers}</div>
           </CardContent>
         </Card>
-        <Card className="shadow-lg">
+        <Card className="shadow-lg min-w-0">
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
             <CardTitle className="text-sm font-medium">{t('stats.purchaseOrders')}</CardTitle>
             <FileText className="h-4 w-4 text-muted-foreground" />
@@ -267,7 +267,7 @@ export function StatsPageClient() {
             <p className="text-xs text-muted-foreground">{t('stats.inSelectedPeriod')}</p>
           </CardContent>
         </Card>
-        <Card className="shadow-lg">
+        <Card className="shadow-lg min-w-0">
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
             <CardTitle className="text-sm font-medium">{t('stats.totalPOCost')}</CardTitle>
             <DollarSign className="h-4 w-4 text-muted-foreground" />
@@ -279,8 +279,8 @@ export function StatsPageClient() {
         </Card>
       </div>
       
-      <div className="grid gap-6">
-        <Card className="shadow-lg">
+      <div className="grid grid-cols-1 gap-6">
+        <Card className="shadow-lg min-w-0">
           <CardHeader>
             <CardTitle>{t('stats.topSuppliers')}</CardTitle>
           </CardHeader>

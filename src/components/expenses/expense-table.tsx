@@ -64,6 +64,33 @@ export function ExpenseTable({ expenses, onEdit }: ExpenseTableProps) {
     }
   };
 
+  /** The row's actions menu, shared by the table row and the phone card. */
+  const renderActions = (expense: ExpenseWithCategory) => (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button variant="ghost" className="h-9 w-9 p-0">
+          <span className="sr-only">Open menu</span>
+          <MoreHorizontal className="h-4 w-4" />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end">
+        <DropdownMenuItem onClick={() => onEdit(expense)}>
+          <Pencil className="me-2 h-4 w-4" />
+          {t("inventory.edit")}
+        </DropdownMenuItem>
+        {user?.role === 'ADMIN' && (
+            <>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem onClick={() => handleDeleteClick(expense)} className="text-destructive focus:bg-destructive/10 focus:text-destructive">
+                    <Trash2 className="me-2 h-4 w-4" />
+                    {t("inventory.delete")}
+                </DropdownMenuItem>
+            </>
+        )}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+
   if (expenses.length === 0) {
     return (
       <div className="text-center text-muted-foreground py-12">
@@ -74,6 +101,25 @@ export function ExpenseTable({ expenses, onEdit }: ExpenseTableProps) {
 
   return (
     <>
+      <ul className="space-y-2 md:hidden">
+        {expenses.map((expense) => (
+          <li key={expense.id} className="rounded-lg border p-3">
+            <div className="flex items-start justify-between gap-2">
+              <div className="min-w-0">
+                <p className="text-xs text-muted-foreground">{format(new Date(expense.expenseDate), "PP")}</p>
+                <p className="font-medium">{expense.personName ?? <span className="text-muted-foreground">—</span>}</p>
+              </div>
+              <div className="flex shrink-0 items-center gap-1">
+                <span className="whitespace-nowrap font-mono font-semibold tabular-nums">{formatCurrency(expense.amount)}</span>
+                {renderActions(expense)}
+              </div>
+            </div>
+            {expense.description && <p className="mt-1 break-words text-sm">{expense.description}</p>}
+            <div className="mt-2"><Badge variant="secondary">{expense.category.name}</Badge></div>
+          </li>
+        ))}
+      </ul>
+      <div className="hidden md:block">
       <Table>
         <TableHeader>
           <TableRow>
@@ -96,34 +142,13 @@ export function ExpenseTable({ expenses, onEdit }: ExpenseTableProps) {
               </TableCell>
               <TableCell className="text-end font-mono">{formatCurrency(expense.amount)}</TableCell>
               <TableCell className="text-end">
-                <DropdownMenu>
-                  <DropdownMenuTrigger asChild>
-                    <Button variant="ghost" className="h-8 w-8 p-0">
-                      <span className="sr-only">Open menu</span>
-                      <MoreHorizontal className="h-4 w-4" />
-                    </Button>
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent align="end">
-                    <DropdownMenuItem onClick={() => onEdit(expense)}>
-                      <Pencil className="me-2 h-4 w-4" />
-                      {t("inventory.edit")}
-                    </DropdownMenuItem>
-                    {user?.role === 'ADMIN' && (
-                        <>
-                            <DropdownMenuSeparator />
-                            <DropdownMenuItem onClick={() => handleDeleteClick(expense)} className="text-destructive focus:bg-destructive/10 focus:text-destructive">
-                                <Trash2 className="me-2 h-4 w-4" />
-                                {t("inventory.delete")}
-                            </DropdownMenuItem>
-                        </>
-                    )}
-                  </DropdownMenuContent>
-                </DropdownMenu>
+                {renderActions(expense)}
               </TableCell>
             </TableRow>
           ))}
         </TableBody>
       </Table>
+      </div>
       <AlertDialog open={isAlertOpen} onOpenChange={setIsAlertOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>

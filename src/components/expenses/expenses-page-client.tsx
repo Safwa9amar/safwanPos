@@ -59,7 +59,7 @@ export function ExpensesPageClient({ initialExpenses, initialCategories, people 
       <PeopleSummary people={people} selected={person} onSelect={setPerson} />
 
       <Card className="shadow-lg">
-        <CardHeader className="flex flex-row items-center justify-between">
+        <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3">
           <div>
             <CardTitle>{t("expenses.title")}</CardTitle>
             <CardDescription>{t("expenses.description")}</CardDescription>

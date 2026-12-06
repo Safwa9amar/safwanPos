@@ -78,7 +78,7 @@ export function StrategyOverview({ data, onAskAi }: { data: StrategyData; onAskA
   return (
     <div className="space-y-4">
       {/* Summary */}
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <Stat label={t("strategy.action_plan")} value={formatNumber(data.summary.open_actions, language)} sub={t("strategy.open_actions", { count: data.summary.open_actions })} />
         <Stat label={t("strategy.potential_uplift")} value={money(data.summary.potential_gain)} sub={t("strategy.potential_gain", { amount: money(data.summary.potential_gain) })} />
         <Stat
@@ -93,25 +93,25 @@ export function StrategyOverview({ data, onAskAi }: { data: StrategyData; onAskA
         />
       </div>
 
-      <div className="grid gap-4 xl:grid-cols-3">
+      <div className="grid grid-cols-1 gap-4 xl:grid-cols-3">
         <ActionPlan actions={data.action_plan} onGoal={() => setGoalOpen(true)} className="xl:col-span-2" />
         <WeeklyGoalCard wg={wg} onEdit={() => setGoalOpen(true)} money={money} />
       </div>
 
       <Pricing rows={data.pricing} money={money} />
 
-      <div className="grid gap-4 xl:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
         <Promotions items={data.promotions} />
         <Benchmark data={data} money={money} />
       </div>
 
-      <div className="grid gap-4 xl:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
         <MissedDemand items={data.missed_demand} />
         <Reputation data={data} />
       </div>
 
       <Card>
-        <CardHeader className="flex-row items-center justify-between space-y-0">
+        <CardHeader className="flex-row flex-wrap items-center justify-between gap-2 space-y-0">
           <div>
             <CardTitle>{t("strategy.tab_chats")}</CardTitle>
             <CardDescription>{t("strategy.chats_subtitle", { count: saved.length })}</CardDescription>
@@ -128,7 +128,7 @@ export function StrategyOverview({ data, onAskAi }: { data: StrategyData; onAskA
               <p className="mt-1 text-sm text-muted-foreground">{t("strategy.chats_empty_sub")}</p>
             </div>
           ) : (
-            <div className="grid gap-3 lg:grid-cols-2">
+            <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
               {saved.map((s) => (
                 <div key={s.id} className="rounded-lg border p-3">
                   <SuggestionCard suggestion={s} />
@@ -216,7 +216,7 @@ function WeeklyGoalCard({ wg, onEdit, money }: { wg: StrategyData["weekly_goal"]
   const hit = wg.goal > 0 && wg.current >= wg.goal;
   return (
     <Card id="strategy-goal" className="scroll-mt-4">
-      <CardHeader className="flex-row items-start justify-between space-y-0">
+      <CardHeader className="flex-row flex-wrap items-start justify-between gap-2 space-y-0">
         <div>
           <CardTitle>{t("strategy.weekly_goal_title")}</CardTitle>
           <CardDescription>{t("strategy.this_week")}</CardDescription>
@@ -282,6 +282,48 @@ function Pricing({ rows, money }: { rows: StrategyData["pricing"]; money: (n: nu
         {rows.length === 0 ? (
           <Empty title={t("strategy.pricing_empty_title")} sub={t("strategy.pricing_empty")} />
         ) : (
+          <>
+          <ul className="space-y-3 md:hidden">
+            {rows.map((r) => {
+              const up = r.suggested_price > r.current_price;
+              return (
+                <li key={r.product_id} className="rounded-lg border p-3">
+                  <div className="flex items-center gap-3">
+                    {r.image && <img src={r.image} alt="" className="h-9 w-9 shrink-0 rounded-md object-cover" />}
+                    <div className="min-w-0">
+                      <p className="break-words font-medium"><bdi>{r.title}</bdi></p>
+                      <p className="break-words text-xs text-muted-foreground"><bdi>{r.reason}</bdi></p>
+                    </div>
+                  </div>
+                  <dl className="mt-3 grid grid-cols-2 gap-x-3 gap-y-2 text-sm">
+                    <div>
+                      <dt className="text-xs text-muted-foreground">{t("strategy.current")}</dt>
+                      <dd className="tabular-nums">{money(r.current_price)}</dd>
+                    </div>
+                    <div>
+                      <dt className="text-xs text-muted-foreground">{t("strategy.market_avg")}</dt>
+                      <dd className="tabular-nums">{money(r.market_price)}</dd>
+                    </div>
+                    <div>
+                      <dt className="text-xs text-muted-foreground">{t("strategy.suggested")}</dt>
+                      <dd className="inline-flex items-center gap-1 font-semibold tabular-nums">
+                        {up ? <TrendingUp className="h-4 w-4 text-success" /> : <TrendingDown className="h-4 w-4 text-warning" />}
+                        {money(r.suggested_price)}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt className="text-xs text-muted-foreground">{t("strategy.potential_uplift")}</dt>
+                      <dd className="text-success"><bdi>{r.impact}</bdi></dd>
+                    </div>
+                  </dl>
+                  <Button size="sm" variant="outline" asChild className="mt-3 w-full">
+                    <Link href="/inventory">{t("strategy.review_pricing")}</Link>
+                  </Button>
+                </li>
+              );
+            })}
+          </ul>
+          <div className="hidden md:block">
           <Table>
             <TableHeader>
               <TableRow>
@@ -326,6 +368,8 @@ function Pricing({ rows, money }: { rows: StrategyData["pricing"]; money: (n: nu
               })}
             </TableBody>
           </Table>
+          </div>
+          </>
         )}
       </CardContent>
     </Card>
@@ -344,8 +388,8 @@ function Promotions({ items }: { items: StrategyData["promotions"] }) {
         {items.length === 0 && <Empty title={t("strategy.promo_empty_title")} sub={t("strategy.promo_empty")} />}
         {items.map((p) => (
           <div key={p.id} className="rounded-lg border p-3">
-            <div className="flex items-start justify-between gap-2">
-              <div>
+            <div className="flex flex-wrap items-start justify-between gap-2">
+              <div className="min-w-0">
                 <Badge variant="secondary" className="mb-1">{t(`strategy.${PROMO_KEY[p.kind] ?? "promo_other"}` as never)}</Badge>
                 <p className="font-medium"><bdi>{p.title}</bdi></p>
                 <p className="text-sm text-muted-foreground"><bdi>{p.detail}</bdi></p>
