@@ -9,7 +9,7 @@ export function SuppliersContainer() {
   const data = useSuppliersData();
   return (
     <DataGate loading={data.loading} ready={data.ready}>
-      <SuppliersPageClient initialSuppliers={data.suppliers} />
+      <SuppliersPageClient initialSuppliers={data.suppliers} overview={data.overview} />
     </DataGate>
   );
 }

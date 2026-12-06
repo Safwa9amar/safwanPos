@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { directPurchasesView, productOptions, supplierDetail, supplierLedger, suppliersView } from "@/lib/offline/supplier-data";
+import { balancesAfter, orderCharged, suppliersOverview, directPurchasesView, productOptions, supplierDetail, supplierLedger, suppliersView } from "@/lib/offline/supplier-data";
 import type { ApiDirectPurchase, ApiPurchaseOrder, ApiSupplier } from "@/lib/blink/types/suppliers";
 import type { LocalProduct } from "@/lib/offline/types";
 import type { LocalProductCost } from "@/lib/offline/stock-types";
@@ -53,5 +53,41 @@ describe("supplier data", () => {
   });
   it("shows the till price when there is one", () => {
     expect(productOptions([{ ...milk, pos_price: 120 } as LocalProduct], [], [], false)[0].price).toBe(120);
+  });
+});
+
+describe("suppliers overview", () => {
+  const now = new Date(2026, 11, 6, 10);
+  const at = (d: number, m = 11) => new Date(2026, m, d, 9).toISOString();
+  it("totals what is owed, this month's orders and payments, and each supplier's last order", () => {
+    const o = suppliersOverview(
+      [{ balance: 250 }, { balance: 0 }, { balance: -40 }, { balance: 100.5 }],
+      [
+        { ...po, id: "a", supplier_id: "s1", order_date: at(2), total_cost: 800 },
+        { ...po, id: "b", supplier_id: "s1", order_date: at(5), total_cost: 250 },
+        { ...po, id: "c", supplier_id: "s2", order_date: at(20, 10), total_cost: 999 },
+        { ...po, id: "d", supplier_id: "s2", order_date: at(4), total_cost: 70, status: "cancelled" },
+      ],
+      [
+        { id: "p1", supplier_id: "s1", amount: 100, payment_date: at(3), notes: null },
+        { id: "p2", supplier_id: "s1", amount: 60, payment_date: at(28, 10), notes: null },
+      ],
+      now
+    );
+    expect(o.totalOwed).toBe(350.5);
+    expect(o.owedCount).toBe(2);
+    expect(o.monthPurchases).toBe(1050);
+    expect(o.monthPaid).toBe(100);
+    expect(o.last.get("s1")).toEqual({ at: new Date(at(5)), total: 250 });
+    expect(o.last.get("s2")?.total).toBe(999);
+  });
+  it("an order charges what was received; a cancelled one charges nothing", () => {
+    const items = [{ costPrice: 80, receivedQuantity: 4 }, { costPrice: 10, receivedQuantity: 0 }] as never;
+    expect(orderCharged({ status: "PARTIALLY_RECEIVED", items })).toBe(320);
+    expect(orderCharged({ status: "CANCELLED", items })).toBe(0);
+  });
+  it("walks the balance back through a newest-first history", () => {
+    expect(balancesAfter(150, [-100, 250])).toEqual([150, 250]);
+    expect(balancesAfter(0, [])).toEqual([]);
   });
 });

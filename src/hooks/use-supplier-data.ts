@@ -7,7 +7,7 @@ import { useAuth } from "@/context/auth-context";
 import { useSync } from "@/context/sync-context";
 import { canHoldCosts } from "@/lib/offline/costs";
 import { NEEDS_RESYNC, getMeta, type PosLocalDb } from "@/lib/offline/db";
-import { directPurchasesView, productOptions, supplierDetail, suppliersView } from "@/lib/offline/supplier-data";
+import { directPurchasesView, productOptions, supplierDetail, suppliersOverview, suppliersView } from "@/lib/offline/supplier-data";
 
 /*
  * What the supplier and purchase screens read: this PC's copy, live (a screen updates the moment a write is
@@ -22,13 +22,17 @@ import { directPurchasesView, productOptions, supplierDetail, suppliersView } fr
  */
 export const syncedOf = async (db: PosLocalDb) => !!(await getMeta<string>(db, "cursor")) && (!(await getMeta<boolean>(db, NEEDS_RESYNC)) || (await db.suppliers.count()) > 0);
 
-/** The suppliers list. */
+/** The suppliers list, with what is owed in all, this month's orders and payments, and each supplier's last order. */
 export function useSuppliersData() {
   const { db } = useSync();
-  const local = useLiveQuery(async () => (db ? { rows: await db.suppliers.toArray(), synced: await syncedOf(db) } : undefined), [db]);
+  const local = useLiveQuery(
+    async () => (db ? { rows: await db.suppliers.toArray(), orders: await db.purchase_orders.toArray(), payments: await db.supplier_payments.toArray(), synced: await syncedOf(db) } : undefined),
+    [db]
+  );
   return useMemo(() => {
-    if (!local) return { loading: true, ready: false, suppliers: [] };
-    return { loading: false, ready: local.synced, suppliers: suppliersView(local.rows) };
+    if (!local) return { loading: true, ready: false, suppliers: [], overview: suppliersOverview([], [], [], new Date()) };
+    const suppliers = suppliersView(local.rows);
+    return { loading: false, ready: local.synced, suppliers, overview: suppliersOverview(suppliers, local.orders, local.payments, new Date()) };
   }, [local]);
 }
 

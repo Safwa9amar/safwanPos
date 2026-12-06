@@ -1,7 +1,7 @@
 import {
   toCredit, toDirectPurchase, toPayment, toPurchaseOrder, toSupplier,
   type ApiCredit, type ApiDirectPurchase, type ApiPayment, type ApiPurchaseOrder, type ApiSupplier,
-  type DirectPurchase, type ProductOption, type Supplier, type SupplierWithDetails,
+  type DirectPurchase, type ProductOption, type PurchaseOrder, type Supplier, type SupplierWithDetails,
 } from "@/lib/blink/types/suppliers";
 import { roundMoney } from "@/lib/money";
 import type { LocalProductCost } from "@/lib/offline/stock-types";
@@ -66,4 +66,54 @@ export function productOptions(products: (LocalProduct & { pos_price?: number | 
       price: p.pos_price ?? p.price, unit: p.sale_unit, image: p.image,
     }))
     .sort((a, b) => a.name.localeCompare(b.name));
+}
+
+/** What the suppliers list shows above and on its rows. */
+export interface SuppliersOverview {
+  /** The sum of what is owed (suppliers the shop owes; a supplier in credit does not lower it). */
+  totalOwed: number;
+  owedCount: number;
+  /** Orders placed this calendar month (not cancelled), by their total. */
+  monthPurchases: number;
+  monthPaid: number;
+  /** The newest order of each supplier that is not cancelled. */
+  last: Map<string, { at: Date; total: number }>;
+}
+
+export function suppliersOverview(suppliers: Pick<Supplier, "balance">[], orders: ApiPurchaseOrder[], payments: ApiPayment[], now: Date): SuppliersOverview {
+  const monthStart = new Date(now.getFullYear(), now.getMonth(), 1).getTime();
+  const last = new Map<string, { at: Date; total: number }>();
+  let monthPurchases = 0;
+  for (const o of orders) {
+    if (o.status === "cancelled") continue;
+    const at = new Date(o.order_date);
+    if (at.getTime() >= monthStart) monthPurchases += Number(o.total_cost);
+    const seen = last.get(o.supplier_id);
+    if (!seen || at > seen.at) last.set(o.supplier_id, { at, total: roundMoney(Number(o.total_cost)) });
+  }
+  const owed = suppliers.filter((s) => s.balance > 0);
+  return {
+    totalOwed: roundMoney(owed.reduce((t, s) => t + s.balance, 0)),
+    owedCount: owed.length,
+    monthPurchases: roundMoney(monthPurchases),
+    monthPaid: roundMoney(payments.filter((p) => new Date(p.payment_date).getTime() >= monthStart).reduce((t, p) => t + Number(p.amount), 0)),
+    last,
+  };
+}
+
+/** What an order has charged to the balance so far: cost × received (nothing when cancelled). */
+export const orderCharged = (o: Pick<PurchaseOrder, "status" | "items">): number =>
+  o.status === "CANCELLED" ? 0 : roundMoney(o.items.reduce((t, i) => t + roundMoney(i.costPrice * i.receivedQuantity), 0));
+
+/**
+ * The balance right after each entry, for a history listed newest first: the newest entry ends on today's
+ * balance, and each older one is that minus what the newer entries did.
+ */
+export function balancesAfter(balance: number, effectsNewestFirst: number[]): number[] {
+  let b = balance;
+  return effectsNewestFirst.map((e) => {
+    const after = roundMoney(b);
+    b -= e;
+    return after;
+  });
 }

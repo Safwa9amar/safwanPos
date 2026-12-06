@@ -4,12 +4,13 @@
 import { useState } from 'react';
 import type { PurchaseOrder, PurchaseOrderItem, SupplierCredit, SupplierPayment } from "@/lib/blink/types/suppliers";
 import { useTranslation } from "react-i18next";
-import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "../ui/card";
-import { Badge } from "../ui/badge";
 import { useToast } from "@/hooks/use-toast";
 import { Button } from '../ui/button';
 import { useCurrency } from '@/hooks/use-currency';
-import { Truck, HandCoins, DollarSign, Printer, MoreVertical, Pencil, Trash2 } from 'lucide-react';
+import { Truck, HandCoins, Banknote, ReceiptText, Printer, MoreVertical, Pencil, Trash2 } from 'lucide-react';
+import { cn } from '@/lib/utils';
+import { balancesAfter, orderCharged } from '@/lib/offline/supplier-data';
+import { useDates } from './supplier-ui';
 import { ReceiveStockDialog } from './receive-stock-dialog';
 import { format } from 'date-fns';
 import { loadPrintSettings, printDocument, sheetPaperFor } from '@/lib/print';
@@ -36,9 +37,15 @@ interface PurchaseOrderListProps {
     purchaseOrders: HistoryEntry[];
     onEditPayment: (payment: SupplierPayment) => void;
     onEditCredit: (credit: SupplierCredit) => void;
+    /** Today's balance: with it each row shows the balance right after it. Omit when the list is filtered. */
+    balance?: number;
 }
 
-export function PurchaseOrderList({ purchaseOrders, onEditPayment, onEditCredit }: PurchaseOrderListProps) {
+/** What an entry did to the balance: an order charges what it received, a payment lowers it, a credit adds to it. */
+const effectOf = (e: HistoryEntry) => (e.type === 'purchase' ? orderCharged(e.data) : e.type === 'payment' ? -e.data.amount : e.data.amount);
+
+export function PurchaseOrderList({ purchaseOrders, onEditPayment, onEditCredit, balance }: PurchaseOrderListProps) {
+    const dates = useDates();
     const { t, i18n } = useTranslation();
     const router = useRouter();
     const { toast } = useToast();
@@ -110,26 +117,18 @@ export function PurchaseOrderList({ purchaseOrders, onEditPayment, onEditCredit 
         return <p className="text-muted-foreground">{t('suppliers.noPurchaseOrders')}</p>;
     }
 
-    const getStatusVariant = (status: string) => {
-        switch (status) {
-            case 'COMPLETED': return 'default';
-            case 'CANCELLED': return 'destructive';
-            case 'PARTIALLY_RECEIVED': return 'secondary';
-            case 'PENDING':
-            default:
-                return 'outline';
-        }
+    const statusTone: Record<string, string> = {
+        COMPLETED: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300',
+        CANCELLED: 'bg-muted text-muted-foreground line-through',
+        PARTIALLY_RECEIVED: 'bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300',
+        PENDING: 'bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300',
     };
-    
-    const getTypeIcon = (type: string) => {
-        switch (type) {
-            case 'purchase': return <Truck className="h-5 w-5" />;
-            case 'payment': return <DollarSign className="h-5 w-5 text-green-600" />;
-            case 'credit': return <HandCoins className="h-5 w-5 text-red-600" />;
-            default: return null;
-        }
-    }
-    
+
+    const icon = (type: HistoryEntry['type']) =>
+        type === 'purchase' ? { el: <ReceiptText className="h-5 w-5" />, tone: 'bg-primary/10 text-primary' }
+        : type === 'payment' ? { el: <Banknote className="h-5 w-5" />, tone: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300' }
+        : { el: <HandCoins className="h-5 w-5" />, tone: 'bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300' };
+
     const getTypeTitle = (entry: HistoryEntry) => {
         switch (entry.type) {
             case 'purchase': return `${t('po.order')} #${shortId(entry.data.id)}`;
@@ -139,82 +138,85 @@ export function PurchaseOrderList({ purchaseOrders, onEditPayment, onEditCredit 
         }
     }
 
+    const after = balance === undefined ? null : balancesAfter(balance, purchaseOrders.map(effectOf));
+    const dayKey = (d: Date) => new Date(d).toDateString();
+
     return (
-        <div className="space-y-4">
-            {purchaseOrders.map((entry, index) => (
-                <Card key={index} id={entry.type === 'purchase' ? `po-${entry.data.id}` : undefined} className={entry.type === 'purchase' && entry.data.id === flashPo ? 'ring-2 ring-primary' : undefined}>
-                    <CardHeader>
-                        <div className="flex justify-between items-start">
-                            <div className="flex items-center gap-3">
-                                {getTypeIcon(entry.type)}
-                                <div>
-                                    <CardTitle className="text-lg">{getTypeTitle(entry)}</CardTitle>
-                                    <CardDescription>
-                                        {format(new Date(entry.date), "PPP p")}
-                                    </CardDescription>
-                                </div>
+        <div>
+            {purchaseOrders.map((entry, index) => {
+                const date = new Date(entry.date);
+                const firstOfDay = index === 0 || dayKey(purchaseOrders[index - 1].date) !== dayKey(entry.date);
+                const { el, tone } = icon(entry.type);
+                const note = entry.type === 'payment' ? entry.data.notes : entry.type === 'credit' ? entry.data.reason : null;
+                const canReceive = entry.type === 'purchase' && (entry.data.status === 'PENDING' || entry.data.status === 'PARTIALLY_RECEIVED');
+                return (
+                <div key={`${entry.type}-${entry.data.id}`}>
+                    {firstOfDay && <div className={cn('mb-1 text-xs font-bold text-muted-foreground', index > 0 && 'mt-5')}>{dates.long(date)}</div>}
+                    <div
+                        id={entry.type === 'purchase' ? `po-${entry.data.id}` : undefined}
+                        className={cn('flex flex-wrap items-center gap-3 rounded-xl py-3', !firstOfDay && 'border-t', entry.type === 'purchase' && entry.data.id === flashPo && 'px-2 ring-2 ring-primary')}
+                    >
+                        <div className={cn('grid h-10 w-10 shrink-0 place-items-center rounded-xl', tone)}>{el}</div>
+                        <div className="min-w-0 flex-1">
+                            <div className="truncate font-bold">{getTypeTitle(entry)}</div>
+                            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
+                                <span>{dates.time(date)}</span>
+                                {entry.type === 'purchase' && <span>· {t('suppliers.r.items', { count: entry.data.items.length })}</span>}
+                                {entry.type === 'purchase' && <span className={cn('rounded-full px-2 py-0.5 font-semibold', statusTone[entry.data.status])}>{t(`po.statuses.${entry.data.status}`)}</span>}
+                                {note && <span className="truncate">· {note}</span>}
                             </div>
-                           <div className="flex items-center gap-2">
-                               {entry.type === 'purchase' && <Badge variant={getStatusVariant(entry.data.status)}>{t(`po.statuses.${entry.data.status}`)}</Badge>}
-                               {entry.type === 'payment' && <span className="font-bold text-lg text-green-600">-{formatCurrency(entry.data.amount)}</span>}
-                               {entry.type === 'credit' && <span className="font-bold text-lg text-red-600">+{formatCurrency(entry.data.amount)}</span>}
-                                <DropdownMenu>
-                                    <DropdownMenuTrigger asChild>
-                                        <Button variant="ghost" size="icon" className="h-8 w-8 no-print">
-                                            <MoreVertical className="h-4 w-4" />
-                                        </Button>
-                                    </DropdownMenuTrigger>
-                                    <DropdownMenuContent>
-                                        {entry.type === 'purchase' && (
-                                            <>
-                                                <DropdownMenuItem onSelect={() => handlePrint(entry.data)}>
-                                                    <Printer className="me-2 h-4 w-4" /> {t('actions.print')}
-                                                </DropdownMenuItem>
-                                                <DropdownMenuItem 
-                                                    onSelect={() => handleDeleteClick(entry.data)} 
-                                                    disabled={entry.data.status !== 'PENDING'}
-                                                    className="text-destructive"
-                                                >
-                                                    <Trash2 className="me-2 h-4 w-4" /> {t('actions.delete')}
-                                                </DropdownMenuItem>
-                                            </>
-                                        )}
-                                        {entry.type === 'payment' && (
-                                            <DropdownMenuItem onSelect={() => onEditPayment(entry.data)}>
-                                                <Pencil className="me-2 h-4 w-4"/> {t('actions.edit')}
-                                            </DropdownMenuItem>
-                                        )}
-                                         {entry.type === 'credit' && (
-                                            <DropdownMenuItem onSelect={() => onEditCredit(entry.data)}>
-                                                <Pencil className="me-2 h-4 w-4"/> {t('actions.edit')}
-                                            </DropdownMenuItem>
-                                        )}
-                                    </DropdownMenuContent>
-                                </DropdownMenu>
-                           </div>
                         </div>
-                    </CardHeader>
-                    {entry.type === 'purchase' && entry.data.status !== 'CANCELLED' && (
-                         <CardContent>
-                            <p className="font-semibold text-end">{t('po.totalCost')}: {formatCurrency(entry.data.totalCost)}</p>
-                        </CardContent>
-                    )}
-                    {entry.type === 'purchase' && (entry.data.status === 'PENDING' || entry.data.status === 'PARTIALLY_RECEIVED') && (
-                        <CardFooter className="no-print">
-                            <Button className="w-full" onClick={() => setReceivingOrder(entry.data)}>
+                        <div className="text-end">
+                            {entry.type === 'purchase' && <div className={cn('text-base font-extrabold tabular-nums', entry.data.status === 'CANCELLED' && 'text-muted-foreground line-through')}>{formatCurrency(entry.data.totalCost)}</div>}
+                            {entry.type === 'payment' && <div className="text-base font-extrabold tabular-nums text-emerald-600">−{formatCurrency(entry.data.amount)}</div>}
+                            {entry.type === 'credit' && <div className="text-base font-extrabold tabular-nums text-amber-600">{entry.data.amount < 0 ? '−' : '+'}{formatCurrency(Math.abs(entry.data.amount))}</div>}
+                            {after && <div className="text-xs text-muted-foreground tabular-nums">{t('suppliers.r.balanceAfter', { amount: formatCurrency(after[index]) })}</div>}
+                        </div>
+                        {canReceive && entry.type === 'purchase' && (
+                            <Button size="sm" className="no-print" onClick={() => setReceivingOrder(entry.data)}>
                                 <Truck className="me-2 h-4 w-4" />
                                 {t('po.receiveStock')}
                             </Button>
-                        </CardFooter>
-                    )}
-                    {(entry.type === 'payment' || entry.type === 'credit') && ((entry.data as SupplierPayment).notes || (entry.data as SupplierCredit).reason) && (
-                         <CardContent>
-                             <p className="text-sm text-muted-foreground pt-2">{t('suppliers.paymentNotes')}: {(entry.data as SupplierPayment).notes || (entry.data as SupplierCredit).reason}</p>
-                        </CardContent>
-                    )}
-                </Card>
-            ))}
-            
+                        )}
+                        <DropdownMenu>
+                            <DropdownMenuTrigger asChild>
+                                <Button variant="outline" size="icon" className="h-9 w-9 no-print">
+                                    <span className="sr-only">{t('actions.actions')}</span>
+                                    <MoreVertical className="h-4 w-4" />
+                                </Button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="end">
+                                {entry.type === 'purchase' && (
+                                    <>
+                                        <DropdownMenuItem onSelect={() => handlePrint(entry.data)}>
+                                            <Printer className="me-2 h-4 w-4" /> {t('actions.print')}
+                                        </DropdownMenuItem>
+                                        <DropdownMenuItem
+                                            onSelect={() => handleDeleteClick(entry.data)}
+                                            disabled={entry.data.status !== 'PENDING'}
+                                            className="text-destructive"
+                                        >
+                                            <Trash2 className="me-2 h-4 w-4" /> {t('actions.delete')}
+                                        </DropdownMenuItem>
+                                    </>
+                                )}
+                                {entry.type === 'payment' && (
+                                    <DropdownMenuItem onSelect={() => onEditPayment(entry.data)}>
+                                        <Pencil className="me-2 h-4 w-4"/> {t('actions.edit')}
+                                    </DropdownMenuItem>
+                                )}
+                                {entry.type === 'credit' && (
+                                    <DropdownMenuItem onSelect={() => onEditCredit(entry.data)}>
+                                        <Pencil className="me-2 h-4 w-4"/> {t('actions.edit')}
+                                    </DropdownMenuItem>
+                                )}
+                            </DropdownMenuContent>
+                        </DropdownMenu>
+                    </div>
+                </div>
+                );
+            })}
+
             <ReceiveStockDialog
                 isOpen={!!receivingOrder}
                 onOpenChange={(isOpen) => !isOpen && setReceivingOrder(null)}
