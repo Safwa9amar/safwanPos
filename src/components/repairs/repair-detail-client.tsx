@@ -22,16 +22,18 @@ import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter,
   AlertDialogHeader, AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { OnlineOnly } from "@/components/offline/online-only";
 import { useToast } from "@/hooks/use-toast";
 import { useTranslation } from "@/hooks/use-translation";
 import { useCurrency } from "@/hooks/use-currency";
+import { useRepairWrites, usePendingRepairOpIds, type WriteResult } from "@/hooks/use-repair-writes";
 import { cn } from "@/lib/utils";
 import { roundMoney } from "@/lib/money";
 import { toInternationalPhone } from "@/lib/debt-aging";
-import { SETTABLE_STATUSES, formatTicket, isOpenStatus, nextStatus } from "@/lib/repairs";
-import {
-  addRepairNote, deleteRepairJob, markRepairNotified, removeRepairPart, setRepairStatus, type RepairJobDetail,
-} from "@/app/repairs/actions";
+import { partRemoval } from "@/lib/offline/repairs-calls";
+import { isProvisional, ticketLabel, type RepairDetailWire } from "@/lib/offline/repairs-data";
+import { SETTABLE_STATUSES, isOpenStatus, nextStatus } from "@/lib/repairs";
+import type { RepairJobDetail } from "@/app/repairs/actions";
 import { RepairStatusBadge } from "./status-badge";
 import {
   AddPartDialog, CollectDialog, DepositDialog, EditRepairSheet, WarrantyDialog, type StockProduct,
@@ -41,13 +43,18 @@ type Open = null | "part" | "deposit" | "collect" | "warranty" | "edit" | "delet
 
 export function RepairDetailClient({
   job,
+  wire,
   products,
   shopName,
 }: {
   job: RepairJobDetail;
+  /** The same ticket as stored (what the writes patch). */
+  wire: RepairDetailWire;
   products: StockProduct[];
   shopName: string | null;
 }) {
+  const writes = useRepairWrites();
+  const waiting = usePendingRepairOpIds();
   const { t } = useTranslation();
   const { formatCurrency } = useCurrency();
   const { toast } = useToast();
@@ -57,18 +64,18 @@ export function RepairDetailClient({
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
 
-  const ticket = formatTicket(job.ticketNumber);
+  const ticket = ticketLabel(job);
+  const provisional = isProvisional(job);
   const isOpen = isOpenStatus(job.status);
   const next = nextStatus(job.status);
   const { totals } = job;
 
-  const run = async (action: () => Promise<{ success?: boolean; error?: string }>, successTitle: string) => {
+  const run = async (action: () => Promise<WriteResult<object>>, successTitle: string) => {
     setBusy(true);
     const result = await action();
     setBusy(false);
     if (result.success) {
-      toast({ title: successTitle });
-      router.refresh();
+      toast(result.queued ? { title: t("repairs.offline.savedTitle"), description: t("repairs.offline.savedBody") } : { title: successTitle });
     } else {
       toast({ variant: "destructive", title: t("repairs.saveFailed"), description: result.error });
     }
@@ -86,15 +93,15 @@ export function RepairDetailClient({
   const smsNumber = job.customerPhone.replace(/[^\d+]/g, "");
   const notify = (url: string) => {
     window.open(url, "_blank", "noopener,noreferrer");
-    void markRepairNotified(job.id).then(() => router.refresh());
+    void writes.markNotified(wire);
   };
 
   const handleDelete = async () => {
     setBusy(true);
-    const result = await deleteRepairJob(job.id);
+    const result = await writes.deleteTicket(wire);
     setBusy(false);
     if (result.success) {
-      toast({ title: t("repairs.deleteSuccess") });
+      toast(result.queued ? { title: t("repairs.offline.savedTitle"), description: t("repairs.offline.savedBody") } : { title: t("repairs.deleteSuccess") });
       router.push("/repairs");
     } else {
       toast({ variant: "destructive", title: t("repairs.deleteFailed"), description: result.error });
@@ -114,17 +121,20 @@ export function RepairDetailClient({
           </Link>
           <div className="flex flex-wrap items-center gap-2">
             <h1 className="font-mono text-3xl font-bold">{ticket}</h1>
+            {provisional && <Badge variant="outline" className="border-amber-400 text-amber-700">{t("repairs.offline.provisional")}</Badge>}
             <RepairStatusBadge status={job.status} className="text-sm" />
             {job.boxNumber !== null && <Badge variant="outline">{t("repairs.boxNumber")} {job.boxNumber}</Badge>}
             {job.warrantyOf && (
               <Link href={`/repairs/${job.warrantyOf.id}`}>
                 <Badge variant="secondary" className="gap-1">
                   <ShieldCheck className="h-3 w-3" />
-                  {t("repairs.warrantyOf", { ticket: formatTicket(job.warrantyOf.ticketNumber) })}
+                  {t("repairs.warrantyOf", { ticket: ticketLabel(job.warrantyOf) })}
                 </Badge>
               </Link>
             )}
           </div>
+          {provisional && <p className="text-sm text-amber-700">{t("repairs.offline.provisionalNote")}</p>}
+          {wire.partial && <p className="text-sm text-muted-foreground">{t("repairs.offline.partialNote")}</p>}
           <p className="text-muted-foreground">
             {job.deviceModel} · {job.reportedProblem}
           </p>
@@ -135,7 +145,7 @@ export function RepairDetailClient({
 
         <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap 2xl:justify-end [&>*:first-child]:col-span-2">
           {isOpen && next && (
-            <Button onClick={() => run(() => setRepairStatus(job.id, next), t("repairs.statusChanged"))} disabled={busy}>
+            <Button onClick={() => run(() => writes.setStatus(wire, next), t("repairs.statusChanged"))} disabled={busy}>
               {t("repairs.nextStep", { status: t(`repairs.statuses.${next}`) })}
             </Button>
           )}
@@ -162,7 +172,7 @@ export function RepairDetailClient({
                   <DropdownMenuItem
                     key={status}
                     className={status === "CANCELLED" ? "text-destructive" : undefined}
-                    onSelect={() => run(() => setRepairStatus(job.id, status), t("repairs.statusChanged"))}
+                    onSelect={() => run(() => writes.setStatus(wire, status), t("repairs.statusChanged"))}
                   >
                     {status === "CANCELLED" ? t("repairs.cancelJob") : t(`repairs.statuses.${status}`)}
                   </DropdownMenuItem>
@@ -178,19 +188,27 @@ export function RepairDetailClient({
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
-              <DropdownMenuItem disabled={!whatsapp} onSelect={() => notify(`https://wa.me/${whatsapp}?text=${encodeURIComponent(plainText(readyMessage))}`)}>
-                <MessageCircle className="me-2 h-4 w-4" />
-                {t("repairs.notifyWhatsApp")}
-              </DropdownMenuItem>
-              <DropdownMenuItem disabled={!smsNumber} onSelect={() => notify(`sms:${smsNumber}?body=${encodeURIComponent(plainText(readyMessage))}`)}>
-                <MessageSquare className="me-2 h-4 w-4" />
-                {t("repairs.notifySms")}
-              </DropdownMenuItem>
+              <OnlineOnly>
+                <DropdownMenuItem disabled={!whatsapp} onSelect={() => notify(`https://wa.me/${whatsapp}?text=${encodeURIComponent(plainText(readyMessage))}`)}>
+                  <MessageCircle className="me-2 h-4 w-4" />
+                  {t("repairs.notifyWhatsApp")}
+                </DropdownMenuItem>
+              </OnlineOnly>
+              <OnlineOnly>
+                <DropdownMenuItem disabled={!smsNumber} onSelect={() => notify(`sms:${smsNumber}?body=${encodeURIComponent(plainText(readyMessage))}`)}>
+                  <MessageSquare className="me-2 h-4 w-4" />
+                  {t("repairs.notifySms")}
+                </DropdownMenuItem>
+              </OnlineOnly>
               <DropdownMenuItem asChild disabled={!smsNumber}>
                 <a href={`tel:${smsNumber}`}>
                   <Phone className="me-2 h-4 w-4" />
                   {t("repairs.notifyCall")}
                 </a>
+              </DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => run(() => writes.markNotified(wire), t("repairs.offline.notified"))} title={t("repairs.offline.markNotifiedHint")}>
+                <BellRing className="me-2 h-4 w-4" />
+                {t("repairs.offline.markNotified")}
               </DropdownMenuItem>
               {job.notifiedAt && (
                 <>
@@ -314,7 +332,7 @@ export function RepairDetailClient({
                   <p className="text-xs text-muted-foreground">{t("repairs.warrantyReturns")}</p>
                   {job.warrantyReturns.map((r) => (
                     <Link key={r.id} href={`/repairs/${r.id}`} className="flex items-center gap-2 hover:underline">
-                      <span className="font-mono">{formatTicket(r.ticketNumber)}</span>
+                      <span className="font-mono">{ticketLabel(r)}</span>
                       <RepairStatusBadge status={r.status} />
                     </Link>
                   ))}
@@ -352,7 +370,7 @@ export function RepairDetailClient({
               )}
             </CardHeader>
             <CardContent className="space-y-3">
-              {job.parts.length === 0 ? (
+              {wire.partial ? null : job.parts.length === 0 ? (
                 <p className="py-4 text-center text-sm text-muted-foreground">{t("repairs.noParts")}</p>
               ) : (
                 <div className="divide-y rounded-md border">
@@ -379,8 +397,9 @@ export function RepairDetailClient({
                             size="icon"
                             className="h-8 w-8"
                             aria-label={t("repairs.removePart")}
-                            disabled={busy}
-                            onClick={() => run(() => removeRepairPart(part.id), t("repairs.partRemoved"))}
+                            title={partRemoval(part.id, waiting, wire.partial) === "cancel" ? t("repairs.offline.removeWaiting") : undefined}
+                            disabled={busy || partRemoval(part.id, waiting, wire.partial) === "wait" || partRemoval(part.id, waiting, wire.partial) === "unavailable"}
+                            onClick={() => run(() => writes.removePart(wire, part.id, waiting), t("repairs.partRemoved"))}
                           >
                             <X className="h-4 w-4" />
                           </Button>
@@ -468,7 +487,7 @@ export function RepairDetailClient({
                 className="flex flex-col gap-2 sm:flex-row"
                 onSubmit={async (e) => {
                   e.preventDefault();
-                  if (await run(() => addRepairNote(job.id, note), t("repairs.noteAdded"))) setNote("");
+                  if (await run(() => writes.addNote(wire, note), t("repairs.noteAdded"))) setNote("");
                 }}
               >
                 <Textarea
@@ -501,11 +520,11 @@ export function RepairDetailClient({
         </div>
       </div>
 
-      <AddPartDialog open={open === "part"} onOpenChange={(o) => setOpen(o ? "part" : null)} jobId={job.id} products={products} />
-      <DepositDialog open={open === "deposit"} onOpenChange={(o) => setOpen(o ? "deposit" : null)} jobId={job.id} />
-      {open === "collect" && <CollectDialog open onOpenChange={(o) => setOpen(o ? "collect" : null)} job={job} />}
-      <WarrantyDialog open={open === "warranty"} onOpenChange={(o) => setOpen(o ? "warranty" : null)} job={job} />
-      <EditRepairSheet open={open === "edit"} onOpenChange={(o) => setOpen(o ? "edit" : null)} job={job} />
+      <AddPartDialog open={open === "part"} onOpenChange={(o) => setOpen(o ? "part" : null)} job={wire} products={products} />
+      <DepositDialog open={open === "deposit"} onOpenChange={(o) => setOpen(o ? "deposit" : null)} job={wire} />
+      {open === "collect" && <CollectDialog open onOpenChange={(o) => setOpen(o ? "collect" : null)} job={job} wire={wire} />}
+      <WarrantyDialog open={open === "warranty"} onOpenChange={(o) => setOpen(o ? "warranty" : null)} job={job} wire={wire} />
+      <EditRepairSheet open={open === "edit"} onOpenChange={(o) => setOpen(o ? "edit" : null)} job={job} wire={wire} />
       <AlertDialog open={open === "delete"} onOpenChange={(o) => setOpen(o ? "delete" : null)}>
         <AlertDialogContent>
           <AlertDialogHeader>

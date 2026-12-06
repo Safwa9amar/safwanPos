@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
 import { AlertTriangle, Camera, Loader2, Plus, ScanLine, Trash2 } from "lucide-react";
 
 import {
@@ -29,14 +28,13 @@ import { useTranslation } from "@/hooks/use-translation";
 import { useCurrency } from "@/hooks/use-currency";
 import { compressImage } from "@/lib/compress-image";
 import { roundMoney, sumMoney } from "@/lib/money";
-import { formatTicket } from "@/lib/repairs";
+import { ticketLabel } from "@/lib/offline/repairs-data";
 import { toDateInputValue } from "@/lib/debt-aging";
 import { scanPartReceipt } from "@/app/repairs/purchases/scan-action";
 import type { ReceiptScan } from "@/lib/blink/types/repairs";
-import {
-  createPartPurchase,
-  type PartPurchaseList,
-} from "@/app/repairs/purchases/actions";
+import { OnlineOnly } from "@/components/offline/online-only";
+import { useRepairWrites } from "@/hooks/use-repair-writes";
+import type { PurchasesWire as PartPurchaseList } from "@/lib/offline/repairs-data";
 
 const NEW_STORE = "__new__";
 const NO_JOB = "__none__";
@@ -87,7 +85,7 @@ export function PurchaseSheet({
   const { t } = useTranslation();
   const { toast } = useToast();
   const { formatCurrency } = useCurrency();
-  const router = useRouter();
+  const writes = useRepairWrites();
   const fileRef = useRef<HTMLInputElement>(null);
 
   const [supplierId, setSupplierId] = useState<string>(stores.length ? "" : NEW_STORE);
@@ -198,33 +196,35 @@ export function PurchaseSheet({
       return;
     }
     setIsSaving(true);
-    const result = await createPartPurchase({
-      supplierId: supplierId === NEW_STORE ? undefined : supplierId,
-      newStoreName: supplierId === NEW_STORE ? newStoreName : undefined,
-      newStorePhone: supplierId === NEW_STORE ? newStorePhone : undefined,
-      receiptNumber,
-      purchaseDate,
-      amountPaid: paid,
-      notes,
-      items: items.map((i) => ({
-        description: i.description,
-        quantity: num(i.quantity),
-        unitCost: num(i.unitCost),
-        repairJobId: i.repairJobId || undefined,
-        unitPrice: i.repairJobId && i.unitPrice !== "" ? num(i.unitPrice) : undefined,
-      })),
-      image: image ?? undefined,
-      scanData: scan ?? undefined,
-    });
+    const result = await writes.createPurchase(
+      {
+        supplierId: supplierId === NEW_STORE ? undefined : supplierId,
+        newStoreName: supplierId === NEW_STORE ? newStoreName : undefined,
+        newStorePhone: supplierId === NEW_STORE ? newStorePhone : undefined,
+        receiptNumber,
+        purchaseDate,
+        amountPaid: paid,
+        notes,
+        items: items.map((i) => ({
+          description: i.description,
+          quantity: num(i.quantity),
+          unitCost: num(i.unitCost),
+          repairJobId: i.repairJobId || undefined,
+          unitPrice: i.repairJobId && i.unitPrice !== "" ? num(i.unitPrice) : undefined,
+        })),
+        image: image ?? undefined,
+        scanData: scan ?? undefined,
+      },
+      stores
+    );
     setIsSaving(false);
-    if ("error" in result) {
+    if (!result.success) {
       toast({ variant: "destructive", title: t("repairPurchases.saveFailed"), description: result.error });
       return;
     }
-    toast({ title: t("repairPurchases.saved") });
+    toast(result.queued ? { title: t("repairs.offline.savedTitle"), description: t("repairs.offline.savedBody") } : { title: t("repairPurchases.saved") });
     reset();
     onOpenChange(false);
-    router.refresh();
   };
 
   return (
@@ -236,7 +236,8 @@ export function PurchaseSheet({
             <SheetDescription>{t("repairPurchases.sheetDescription")}</SheetDescription>
           </SheetHeader>
 
-          {/* Receipt photo and scan */}
+          {/* Receipt photo and scan: a photo and the AI read need internet. */}
+          <OnlineOnly>
           <div className="rounded-md border border-dashed p-3 space-y-3">
             <input
               ref={fileRef}
@@ -274,6 +275,7 @@ export function PurchaseSheet({
               </div>
             )}
           </div>
+          </OnlineOnly>
 
           {/* Store */}
           <div className="space-y-2">
@@ -399,7 +401,7 @@ export function PurchaseSheet({
                         <SelectItem value={NO_JOB}>{t("repairPurchases.noJob")}</SelectItem>
                         {openJobs.map((job) => (
                           <SelectItem key={job.id} value={job.id}>
-                            {formatTicket(job.ticketNumber)} · {job.deviceModel} · {job.customerName}
+                            {ticketLabel(job)} · {job.deviceModel} · {job.customerName}
                           </SelectItem>
                         ))}
                       </SelectContent>

@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useDeepLink } from "@/hooks/use-deep-link";
 import Link from "next/link";
 import { format, isSameMonth } from "date-fns";
-import { BellRing, ChartColumn, CheckCircle2, PackageSearch, PlusCircle, Search, ShieldCheck, Wallet, Wrench } from "lucide-react";
+import { BellRing, ChartColumn, CheckCircle2, Loader2, PackageSearch, PlusCircle, Search, ShieldCheck, Wallet, Wrench } from "lucide-react";
 
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -13,24 +13,46 @@ import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { getRepairJob, getRepairJobs } from "@/app/repairs/actions";
+import { NotSavedYet, SavedDataNote } from "@/components/offline/saved-data-note";
+import { useRepairForms, useRepairRefs } from "@/hooks/use-repair-local";
+import { useSnapshot } from "@/hooks/use-snapshot";
 import { useTranslation } from "@/hooks/use-translation";
 import { useCurrency } from "@/hooks/use-currency";
+import {
+  REPAIRS_LIST_KEY,
+  REPAIRS_MIN_ROLE,
+  hydrateListRow,
+  isProvisional,
+  matchesTicketQuery,
+  repairItemKey,
+  ticketLabel,
+  ticketQuery,
+  toDetailWire,
+  toListData,
+  type RepairListData,
+} from "@/lib/offline/repairs-data";
+import { ensureOk } from "@/lib/offline/snapshots";
 import { sumMoney } from "@/lib/money";
 import { cn } from "@/lib/utils";
-import { REPAIR_STATUSES, formatTicket, isOpenStatus, parseTicketQuery } from "@/lib/repairs";
+import { REPAIR_STATUSES, isOpenStatus, parseTicketQuery } from "@/lib/repairs";
 import type { RepairJobListItem } from "@/app/repairs/actions";
 import { RepairStatusBadge } from "./status-badge";
-import { IntakeSheet, type IntakeCustomer } from "./intake-sheet";
+import { IntakeSheet } from "./intake-sheet";
 
 type Filter = "OPEN" | "ALL" | (typeof REPAIR_STATUSES)[number];
 
-export function RepairsPageClient({
-  jobs,
-  customers,
-}: {
-  jobs: RepairJobListItem[];
-  customers: IntakeCustomer[];
-}) {
+/** Open tickets first (staff work on these), newest first: the order their detail is saved in for offline use. */
+const prefetchOrder = (data: RepairListData) =>
+  [...data.rows]
+    .sort((a, b) => Number(isOpenStatus(b.status)) - Number(isOpenStatus(a.status)) || (a.createdAt < b.createdAt ? 1 : -1))
+    .map((r) => ({ key: repairItemKey(r.id), load: async () => toDetailWire(ensureOk(await getRepairJob(r.id)).job) }));
+
+export function RepairsPageClient() {
+  const list = useSnapshot<RepairListData>(REPAIRS_LIST_KEY, async () => toListData(ensureOk(await getRepairJobs()).jobs), { minRole: REPAIRS_MIN_ROLE, prefetch: prefetchOrder });
+  const { customers, pendingCustomers } = useRepairForms();
+  const refs = useRepairRefs();
+  const jobs = useMemo(() => (list.data?.rows ?? []).map(hydrateListRow), [list.data]);
   const { t } = useTranslation();
   const { formatCurrency } = useCurrency();
   const router = useRouter();
@@ -72,14 +94,14 @@ export function RepairsPageClient({
 
   const visible = useMemo(() => {
     const q = query.trim().toLowerCase();
-    const ticket = parseTicketQuery(q);
+    const tq = ticketQuery(q, refs, parseTicketQuery);
     const digits = q.replace(/\D/g, "");
     return jobs.filter((job) => {
       if (q) {
         // A search looks through every job, whatever tab is selected, so an
         // old ticket or a warranty lookup is always found.
         return (
-          (ticket !== null && job.ticketNumber === ticket) ||
+          matchesTicketQuery(job, tq) ||
           job.customerName.toLowerCase().includes(q) ||
           job.deviceModel.toLowerCase().includes(q) ||
           (job.imei ?? "").toLowerCase().includes(q) ||
@@ -90,20 +112,32 @@ export function RepairsPageClient({
       if (filter === "OPEN") return isOpenStatus(job.status);
       return job.status === filter;
     });
-  }, [jobs, filter, query]);
+  }, [jobs, filter, query, refs]);
 
   // A barcode scanner types the ticket and presses Enter: jump straight to it.
   const handleSearchKey = (event: React.KeyboardEvent<HTMLInputElement>) => {
     if (event.key !== "Enter") return;
-    const ticket = parseTicketQuery(query);
-    const match = ticket !== null ? jobs.find((j) => j.ticketNumber === ticket) : undefined;
+    const tq = ticketQuery(query.trim(), refs, parseTicketQuery);
+    const match = jobs.find((j) => matchesTicketQuery(j, tq));
     if (match) router.push(`/repairs/${match.id}`);
   };
 
   const tabs: Filter[] = ["OPEN", ...REPAIR_STATUSES, "ALL"];
 
+  if (list.loading) {
+    return (
+      <div className="flex justify-center p-10">
+        <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" aria-hidden />
+      </div>
+    );
+  }
+  if (!list.data) {
+    return <div className="p-4 md:p-6">{list.error ? <p className="text-destructive">{list.error}</p> : <NotSavedYet onRetry={() => void list.refresh()} />}</div>;
+  }
+
   return (
     <div className="p-4 md:p-6 space-y-6">
+      <SavedDataNote savedAt={list.savedAt} fromCache={list.fromCache} />
       <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
         <StatCard icon={<Wrench className="h-4 w-4" />} title={t("repairs.stats.open")} value={String(stats.open)} />
         <StatCard
@@ -177,6 +211,10 @@ export function RepairsPageClient({
             </div>
           )}
 
+          {list.data.trimmed && (
+            <p className="text-xs text-muted-foreground">{t("repairs.offline.listTrimmed", { count: jobs.filter((j) => !isOpenStatus(j.status)).length })}</p>
+          )}
+
           {visible.length === 0 ? (
             <p className="py-12 text-center text-muted-foreground">
               {jobs.length === 0 ? t("repairs.noJobs") : t("repairs.noMatches")}
@@ -191,7 +229,7 @@ export function RepairsPageClient({
                       <div className="flex items-start justify-between gap-3">
                         <div className="min-w-0">
                           <p className="font-mono text-sm font-semibold">
-                            {formatTicket(job.ticketNumber)}
+                            {ticketLabel(job)}
                             {job.boxNumber !== null && (
                               <span className="ms-2 font-sans text-xs font-normal text-muted-foreground">
                                 {t("repairs.boxNumber")} {job.boxNumber}
@@ -236,7 +274,7 @@ export function RepairsPageClient({
                     >
                       <TableCell className="whitespace-nowrap">
                         <Link href={`/repairs/${job.id}`} className="font-mono font-semibold hover:underline" onClick={(e) => e.stopPropagation()}>
-                          {formatTicket(job.ticketNumber)}
+                          {ticketLabel(job)}
                         </Link>
                         {job.boxNumber !== null && (
                           <p className="text-xs text-muted-foreground">
@@ -271,7 +309,7 @@ export function RepairsPageClient({
         </CardContent>
       </Card>
 
-      <IntakeSheet isOpen={isIntakeOpen} onOpenChange={setIsIntakeOpen} customers={customers} />
+      <IntakeSheet isOpen={isIntakeOpen} onOpenChange={setIsIntakeOpen} customers={customers} pendingCustomers={pendingCustomers} />
     </div>
   );
 }
@@ -280,8 +318,9 @@ export function RepairsPageClient({
 function JobBadges({ job }: { job: RepairJobListItem }) {
   const { t } = useTranslation();
   return (
-                        <div className="flex flex-wrap items-center gap-1">
+    <div className="flex flex-wrap items-center gap-1">
       <RepairStatusBadge status={job.status} />
+      {isProvisional(job) && <Badge variant="outline" className="border-amber-400 text-amber-700">{t("repairs.offline.provisional")}</Badge>}
       {job.warrantyOfId && (
         <Badge variant="outline" className="gap-1"><ShieldCheck className="h-3 w-3" />{t("repairs.warrantyReturn")}</Badge>
       )}
