@@ -34,7 +34,7 @@ export function PurchasesPageClient({ initialPurchases, allProducts }: Purchases
 
   return (
     <div className="p-4 md:p-6 space-y-6">
-      <div className="grid gap-4 md:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
         <Card>
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
                 <CardTitle className="text-sm font-medium">Total Purchases</CardTitle>
@@ -55,8 +55,8 @@ export function PurchasesPageClient({ initialPurchases, allProducts }: Purchases
         </Card>
       </div>
       <Card className="shadow-lg">
-        <CardHeader className="flex flex-row items-center justify-between">
-          <div>
+        <CardHeader className="flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-center">
+          <div className="min-w-0">
             <CardTitle className="flex items-center gap-2"><PackagePlus /> {t('purchases.title')}</CardTitle>
             <CardDescription>{t('purchases.description')}</CardDescription>
           </div>

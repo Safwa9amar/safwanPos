@@ -103,11 +103,11 @@ export function OrderDetailDialog({
 
   return (
     <Dialog open={!!order} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
+      <DialogContent className="max-h-[90dvh] w-[calc(100vw-1.5rem)] overflow-y-auto sm:max-w-lg">
         {view && (
           <>
             <DialogHeader>
-              <DialogTitle className="flex items-center gap-2">
+              <DialogTitle className="flex flex-wrap items-center gap-2">
                 {t("orders.order_ref", { ref: view.ref })}
                 <OrderStatusChip stage={view.stage} />
               </DialogTitle>
@@ -161,7 +161,7 @@ export function OrderDetailDialog({
                 </div>
               )}
 
-              <div className="grid grid-cols-2 gap-3 rounded-lg bg-muted/50 p-3">
+              <div className="grid grid-cols-1 gap-3 rounded-lg bg-muted/50 p-3 min-[420px]:grid-cols-2">
                 <Field label={t("orders.customer")} value={view.customerName ?? t("orders.unknown_customer")} />
                 <Field
                   label={t("orders.delivery")}
@@ -184,7 +184,7 @@ export function OrderDetailDialog({
                 {view.items.map((line, i) => (
                   <li key={i} className="p-3">
                     <div className="flex items-start justify-between gap-3">
-                      <span className="font-medium">
+                      <span className="min-w-0 break-words font-medium">
                         {line.quantity} × {line.name}
                       </span>
                       <span className="shrink-0 tabular-nums">{formatCurrency(line.lineTotal)}</span>
@@ -243,7 +243,7 @@ function Field({ label, value }: { label: string; value: React.ReactNode }) {
   return (
     <div className="min-w-0">
       <p className="text-xs text-muted-foreground">{label}</p>
-      <p className="truncate font-medium">{value}</p>
+      <p className="break-words font-medium">{value}</p>
     </div>
   );
 }

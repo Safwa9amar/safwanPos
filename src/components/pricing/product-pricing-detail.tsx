@@ -31,8 +31,8 @@ const SUGGESTION_LOOK: Record<SuggestionStatus, { key: string; className: string
 function Row({ label, value }: { label: string; value: string }) {
   return (
     <div className="flex items-start justify-between gap-4 py-1.5 text-sm">
-      <span className="text-muted-foreground">{label}</span>
-      <span className="text-end font-medium">{value}</span>
+      <span className="shrink-0 text-muted-foreground">{label}</span>
+      <span className="min-w-0 break-words text-end font-medium">{value}</span>
     </div>
   );
 }
@@ -40,11 +40,11 @@ function Row({ label, value }: { label: string; value: string }) {
 function Tier({ label, value, tone, badge }: { label: string; value: string; tone?: string; badge?: React.ReactNode }) {
   return (
     <div className="flex items-center justify-between gap-3 rounded-xl bg-muted/60 px-4 py-3">
-      <div>
+      <div className="min-w-0">
         <p className="text-xs text-muted-foreground">{label}</p>
-        <p className={cn("text-lg font-bold", tone)}>{value}</p>
+        <p className={cn("text-lg font-bold tabular-nums", tone)}>{value}</p>
       </div>
-      {badge}
+      {badge && <div className="shrink-0">{badge}</div>}
     </div>
   );
 }

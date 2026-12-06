@@ -309,7 +309,7 @@ export function ProductForm({ product, categories, onFinished, initialData, stoc
           </div>
         )}
 
-        <div className="grid grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div className="space-y-2">
             <Label htmlFor="price">{t("inventory.form.tillPrice")}</Label>
             <Input id="price" type="number" step="0.01" min="0" required {...register("price")} />
@@ -348,7 +348,7 @@ export function ProductForm({ product, categories, onFinished, initialData, stoc
             </div>
           </div>
         ) : (
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div className="space-y-2">
               <Label htmlFor="stock">{t("inventory.form.openingStock")}</Label>
               <Input id="stock" type="number" step={isWeightedUnit(watch('unit')) ? '0.001' : '1'} {...register("stock")} />
@@ -366,7 +366,7 @@ export function ProductForm({ product, categories, onFinished, initialData, stoc
         )}
       </section>
 
-      <div className="grid grid-cols-2 gap-4">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div className="space-y-2">
               <Label htmlFor="minStock">{t("inventory.minStock")}</Label>
               <Input
@@ -422,7 +422,7 @@ export function ProductForm({ product, categories, onFinished, initialData, stoc
             {formState.errors.image && <p className="text-sm text-destructive">{formState.errors.image.message}</p>}
         </div>
 
-      <div className="grid grid-cols-2 gap-4">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <div className="space-y-2">
           <Label htmlFor="productionDate">{t("inventory.productionDate")}</Label>
            <Input 

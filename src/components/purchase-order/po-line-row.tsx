@@ -36,7 +36,7 @@ export function PoLineRow({
         {line.origin === "library" && <span className="rounded-full bg-secondary px-2 py-0.5 text-xs font-semibold text-secondary-foreground">{t("po.new.line.from_library")}</span>}
         {line.origin === "new" && <span className="rounded-full bg-warning/10 px-2 py-0.5 text-xs font-semibold text-warning">{t("po.new.line.new_product")}</span>}
       </div>
-      <button type="button" onClick={onRemove} aria-label={t("po.new.line.remove")} className="text-muted-foreground hover:text-destructive">
+      <button type="button" onClick={onRemove} aria-label={t("po.new.line.remove")} className="flex h-8 w-8 items-center justify-center text-muted-foreground hover:text-destructive">
         <X className="h-4 w-4" />
       </button>
 

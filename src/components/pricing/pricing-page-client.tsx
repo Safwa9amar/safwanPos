@@ -173,9 +173,9 @@ export function PricingPageClient({ initialStatus }: { initialStatus: PriceStatu
               <p className="text-sm text-muted-foreground">{tx("pricing.empty_desc")}</p>
             </div>
           ) : (
-            <ul className="grid gap-3 md:grid-cols-2" dir={dir}>
+            <ul className="grid grid-cols-1 gap-3 md:grid-cols-2" dir={dir}>
               {visible.map((p) => (
-                <li key={p.id}>
+                <li key={p.id} className="min-w-0">
                   <Link href={`/pricing/${p.id}`} className="block rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
                     <Card className="flex items-center gap-3 rounded-2xl p-3 transition-colors hover:bg-accent/50">
                       <div className="relative h-16 w-16 shrink-0 overflow-hidden rounded-xl bg-muted">
@@ -187,7 +187,7 @@ export function PricingPageClient({ initialStatus }: { initialStatus: PriceStatu
                       </div>
                       <div className="min-w-0 flex-1 space-y-0.5">
                         <p className="truncate font-semibold">{p.name}</p>
-                        <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                        <div className="flex min-w-0 items-center gap-2 text-xs text-muted-foreground">
                           {p.category && <span className="truncate">{p.category}</span>}
                           <ReviewBadge product={p} />
                         </div>
@@ -200,7 +200,7 @@ export function PricingPageClient({ initialStatus }: { initialStatus: PriceStatu
                           )}
                         </div>
                       </div>
-                      <PriceStatusBadge status={p.suggestionStatus} />
+                      <div className="shrink-0"><PriceStatusBadge status={p.suggestionStatus} /></div>
                     </Card>
                   </Link>
                 </li>

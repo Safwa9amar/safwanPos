@@ -34,11 +34,12 @@ import { BarcodeLabelDialog } from "./barcode-label-dialog";
 import { format, differenceInDays } from "date-fns";
 import { Checkbox } from "../ui/checkbox";
 import { cn } from "@/lib/utils";
+import { useIsMobile } from "@/hooks/use-mobile";
 
 interface ProductTableProps {
   products: ProductWithCategoryAndBarcodes[];
   onEdit: (product: ProductWithCategoryAndBarcodes) => void;
-  lastElementRef?: (node: HTMLTableRowElement) => void;
+  lastElementRef?: (node: HTMLElement | null) => void;
   selectedProductIds: string[];
   onSelectChange: (productId: string, checked: boolean) => void;
   onSelectAll: (checked: boolean) => void;
@@ -50,6 +51,7 @@ export function ProductTable({ products, onEdit, lastElementRef, selectedProduct
   const { toast } = useToast();
   const ops = useCatalogOps();
   const { formatCurrency } = useCurrency();
+  const isMobile = useIsMobile();
   const [isAlertOpen, setIsAlertOpen] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
@@ -134,10 +136,37 @@ export function ProductTable({ products, onEdit, lastElementRef, selectedProduct
     return null;
   };
 
+  const rowMenu = (product: ProductWithCategoryAndBarcodes) => (
+    <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button variant="ghost" className="h-9 w-9 p-0 md:h-8 md:w-8">
+                      <span className="sr-only">Open menu</span>
+                      <MoreHorizontal className="h-4 w-4" />
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end">
+                    <DropdownMenuItem onClick={() => onEdit(product)}>
+                      <Pencil className="me-2 h-4 w-4" />
+                      {t("inventory.edit")}
+                    </DropdownMenuItem>
+                     <DropdownMenuItem onClick={() => handlePrintClick(product)}>
+                      <Printer className="me-2 h-4 w-4" />
+                      {t("inventory.printBarcode")}
+                    </DropdownMenuItem>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem onClick={() => handleDeleteClick(product)} className="text-destructive focus:bg-destructive/10 focus:text-destructive">
+                      <Trash2 className="me-2 h-4 w-4" />
+                      {t("inventory.delete")}
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+  );
+
   const areAllOnPageSelected = products.length > 0 && selectedProductIds.length === products.length;
 
   return (
     <>
+      <div className="hidden md:block">
       <Table>
         <TableHeader>
           <TableRow>
@@ -164,7 +193,7 @@ export function ProductTable({ products, onEdit, lastElementRef, selectedProduct
           {products.map((product, index) => (
             <TableRow 
               key={product.id} 
-              ref={index === products.length - 1 ? lastElementRef : null}
+              ref={!isMobile && index === products.length - 1 ? lastElementRef : null}
               data-state={selectedProductIds.includes(product.id) && "selected"}
             >
               <TableCell className="px-4">
@@ -239,34 +268,114 @@ export function ProductTable({ products, onEdit, lastElementRef, selectedProduct
                 </div>
               </TableCell>
               <TableCell className="text-end">
-                <DropdownMenu>
-                  <DropdownMenuTrigger asChild>
-                    <Button variant="ghost" className="h-8 w-8 p-0">
-                      <span className="sr-only">Open menu</span>
-                      <MoreHorizontal className="h-4 w-4" />
-                    </Button>
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent align="end">
-                    <DropdownMenuItem onClick={() => onEdit(product)}>
-                      <Pencil className="me-2 h-4 w-4" />
-                      {t("inventory.edit")}
-                    </DropdownMenuItem>
-                     <DropdownMenuItem onClick={() => handlePrintClick(product)}>
-                      <Printer className="me-2 h-4 w-4" />
-                      {t("inventory.printBarcode")}
-                    </DropdownMenuItem>
-                    <DropdownMenuSeparator />
-                    <DropdownMenuItem onClick={() => handleDeleteClick(product)} className="text-destructive focus:bg-destructive/10 focus:text-destructive">
-                      <Trash2 className="me-2 h-4 w-4" />
-                      {t("inventory.delete")}
-                    </DropdownMenuItem>
-                  </DropdownMenuContent>
-                </DropdownMenu>
+                {rowMenu(product)}
               </TableCell>
             </TableRow>
           ))}
         </TableBody>
       </Table>
+      </div>
+      <ul className="space-y-3 md:hidden">
+        <li className="flex items-center gap-3 px-1">
+          <Checkbox
+            checked={areAllOnPageSelected}
+            onCheckedChange={(checked) => onSelectAll(!!checked)}
+            aria-label="Select all"
+          />
+          <span className="text-sm text-muted-foreground">{t("inventory.productName")}</span>
+        </li>
+        {products.map((product, index) => {
+          const cost = product.avgCost ?? product.lastCost ?? null;
+          const selected = selectedProductIds.includes(product.id);
+          return (
+            <li
+              key={product.id}
+              ref={isMobile && index === products.length - 1 ? lastElementRef : null}
+              data-state={selected ? "selected" : undefined}
+              className="min-w-0 space-y-3 rounded-2xl border bg-card p-3 data-[state=selected]:bg-muted/60"
+            >
+              <div className="flex items-start gap-3">
+                <Checkbox
+                  className="mt-1 shrink-0"
+                  checked={selected}
+                  onCheckedChange={(checked) => onSelectChange(product.id, !!checked)}
+                  aria-label={`Select ${product.name}`}
+                />
+                {product.image ? (
+                  <Image src={product.image} alt={product.name} width={48} height={48} className="h-12 w-12 shrink-0 rounded-md object-cover" />
+                ) : (
+                  <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-md bg-muted text-xs text-muted-foreground">No Img</div>
+                )}
+                <div className="min-w-0 flex-1 space-y-1">
+                  <div className="break-words font-medium">{product.name}</div>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {product.category && <Badge variant="secondary">{product.category.name}</Badge>}
+                    <Badge
+                      variant={product.reviewStatus === "approved" ? "default" : "secondary"}
+                      className="text-[10px]"
+                      title={product.reviewNote ?? undefined}
+                    >
+                      {t("inventory.online.title")} · {t(`inventory.online.${product.reviewStatus}` as any)}
+                    </Badge>
+                  </div>
+                </div>
+                <div className="shrink-0">{rowMenu(product)}</div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
+                <div className="min-w-0">
+                  <div className="text-xs text-muted-foreground">{t("inventory.price")}</div>
+                  <div className="whitespace-nowrap font-semibold tabular-nums">{formatCurrency(product.price)}</div>
+                  {Math.round(product.onlinePrice * 100) !== Math.round(product.price * 100) && (
+                    <div className="text-xs text-muted-foreground tabular-nums">
+                      {t("inventory.online.title")}: {formatCurrency(product.onlinePrice)}
+                    </div>
+                  )}
+                </div>
+                <div className="min-w-0">
+                  <div className="text-xs text-muted-foreground">{t("inventory.columns.buyPrice")}</div>
+                  {cost != null ? (
+                    <div className="whitespace-nowrap tabular-nums">{formatCurrency(cost)}</div>
+                  ) : (
+                    <Badge variant="outline" className="border-amber-500 text-[10px] text-amber-700 dark:text-amber-400">
+                      {t("inventory.form.noBuyPrice")}
+                    </Badge>
+                  )}
+                </div>
+                <div className="min-w-0">
+                  <div className="text-xs text-muted-foreground">{t("inventory.stock")}</div>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {product.owed > 0 ? <Badge variant="destructive" dir="ltr">−{product.owed}</Badge> : getStockBadge(product)}
+                    <span className="whitespace-nowrap tabular-nums">{product.stock} {t(`units.${product.unit}`)}</span>
+                  </div>
+                </div>
+                <div className="min-w-0">
+                  <div className="text-xs text-muted-foreground">{t("inventory.columns.margin")}</div>
+                  <div className={cn("tabular-nums", product.marginPct != null && product.marginPct < 0 && "font-medium text-destructive")}>
+                    {product.marginPct != null ? <span dir="ltr">{product.marginPct}%</span> : "—"}
+                  </div>
+                </div>
+                {product.expiryDate && (
+                  <div className="min-w-0">
+                    <div className="text-xs text-muted-foreground">{t("inventory.expiryDate")}</div>
+                    <div>{getExpiryBadge(product.expiryDate)}</div>
+                  </div>
+                )}
+                {product.barcodes.length > 0 && (
+                  <div className="min-w-0">
+                    <div className="text-xs text-muted-foreground">{t("inventory.barcode")}</div>
+                    <div className="flex flex-wrap gap-1">
+                      {product.barcodes.map((b) => (
+                        <Badge key={b.id} variant="outline" className="max-w-full break-all">{b.code}</Badge>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+            </li>
+          );
+        })}
+      </ul>
       <DeleteProductAlert
         isOpen={isAlertOpen}
         onOpenChange={setIsAlertOpen}

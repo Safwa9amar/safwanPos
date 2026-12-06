@@ -135,7 +135,7 @@ function PackFormBody({ onOpenChange, pack, initial, products, prices, deliveryF
   };
 
   return (
-    <DialogContent className="flex max-h-[90vh] flex-col sm:max-w-2xl">
+    <DialogContent className="flex max-h-[90dvh] w-[calc(100vw-1.5rem)] flex-col sm:max-w-2xl">
       <DialogHeader>
         <DialogTitle>{pack ? t("packs.edit_bundle") : t("packs.new_bundle")}</DialogTitle>
         <DialogDescription>{t("packs.description")}</DialogDescription>
@@ -221,9 +221,9 @@ function PackFormBody({ onOpenChange, pack, initial, products, prices, deliveryF
                     const product = productMap.get(it.productId);
                     return (
                       <div key={it.productId} className="space-y-2 rounded-lg border p-3">
-                        <div className="flex items-center gap-3">
+                        <div className="flex flex-wrap items-center gap-3">
                           <PackImage src={product?.image} alt={product?.name ?? ""} className="h-10 w-10" />
-                          <div className="min-w-0 flex-1">
+                          <div className="min-w-[8rem] flex-1">
                             <p className="truncate text-sm font-medium">{product?.name ?? it.productId}</p>
                             <p className="text-xs text-muted-foreground">
                               {t("packs.price_each", { price: formatCurrency(prices[it.productId] ?? 0) })}

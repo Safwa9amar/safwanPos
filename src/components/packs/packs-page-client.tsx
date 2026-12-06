@@ -186,7 +186,7 @@ export function PacksPageClient({ data }: { data: PacksPageData }) {
             <CardTitle>{t("packs.title")}</CardTitle>
             <CardDescription>{t("packs.description")}</CardDescription>
           </div>
-          <Button onClick={() => openCreate()} disabled={data.products.length === 0}>
+          <Button className="w-full sm:w-auto" onClick={() => openCreate()} disabled={data.products.length === 0}>
             <Plus className="me-2 h-4 w-4" aria-hidden />
             {t("packs.create_bundle")}
           </Button>
@@ -238,7 +238,7 @@ export function PacksPageClient({ data }: { data: PacksPageData }) {
                       />
                     </div>
                     {tab === "history" && (
-                      <div className="flex gap-1.5">
+                      <div className="flex flex-wrap gap-1.5">
                         {historyFilters.map((f) => (
                           <button
                             key={f.key}
@@ -268,7 +268,7 @@ export function PacksPageClient({ data }: { data: PacksPageData }) {
                       <p className="max-w-sm text-sm text-muted-foreground">{t("packs.empty_desc")}</p>
                     </div>
                   ) : (
-                    <div className="grid gap-3 lg:grid-cols-2">
+                    <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
                       {visible.map((p) => (
                         <PackCard key={p.id} pack={p} prices={prices} busy={busyId === p.id} onAction={onAction} />
                       ))}

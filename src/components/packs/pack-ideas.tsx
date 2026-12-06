@@ -40,7 +40,7 @@ export function PackIdeas({ ideas, failed, onUse }: Props) {
   return (
     <div className="space-y-3">
       <p className="text-sm text-muted-foreground">{t("packs.suggest_banner")}</p>
-      <div className="grid gap-3 md:grid-cols-2">
+      <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
         {ideas.map((idea) => {
           const c = copy(idea);
           return (
@@ -76,7 +76,7 @@ export function PackIdeas({ ideas, failed, onUse }: Props) {
                   </Badge>
                 )}
               </div>
-              <div className="mt-auto flex items-center justify-between gap-2">
+              <div className="mt-auto flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-baseline gap-2">
                   <span className="font-bold text-primary">{formatCurrency(idea.price)}</span>
                   {idea.price < idea.originalPrice && (

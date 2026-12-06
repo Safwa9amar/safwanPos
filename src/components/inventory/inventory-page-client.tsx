@@ -61,7 +61,7 @@ export function InventoryPageClient({ initialProducts, categories }: { initialPr
   const [isImportOpen, setIsImportOpen] = useState(false);
   const observer = useRef<IntersectionObserver>();
   
-  const lastElementRef = useCallback((node: HTMLTableRowElement) => {
+  const lastElementRef = useCallback((node: HTMLElement | null) => {
     if (itemsPerPage !== 'all') return;
     if (observer.current) observer.current.disconnect();
     observer.current = new IntersectionObserver(entries => {
@@ -345,9 +345,9 @@ export function InventoryPageClient({ initialProducts, categories }: { initialPr
                         onChange={(e) => setSearchTerm(e.target.value)}
                     />
                 </div>
-                <div className="flex flex-wrap gap-4">
+                <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:gap-4">
                     <Select value={filterCategory} onValueChange={setFilterCategory}>
-                        <SelectTrigger className="w-full md:w-[180px]">
+                        <SelectTrigger className="w-full sm:w-[180px]">
                             <SelectValue placeholder={t('inventory.filterByCategory')} />
                         </SelectTrigger>
                         <SelectContent>
@@ -359,7 +359,7 @@ export function InventoryPageClient({ initialProducts, categories }: { initialPr
                         </SelectContent>
                     </Select>
                     <Select value={stockFilter} onValueChange={(value) => setStockFilter(value as StockFilter)}>
-                        <SelectTrigger className="w-full md:w-[190px]" aria-label={t('inventory.stockStatus')}>
+                        <SelectTrigger className="w-full sm:w-[190px]" aria-label={t('inventory.stockStatus')}>
                             <SelectValue placeholder={t('inventory.stockStatus')} />
                         </SelectTrigger>
                         <SelectContent>
@@ -371,7 +371,7 @@ export function InventoryPageClient({ initialProducts, categories }: { initialPr
                         </SelectContent>
                     </Select>
                     <Select value={sortBy} onValueChange={(value) => setSortBy(value as SortOption)}>
-                        <SelectTrigger className="w-full md:w-[200px]">
+                        <SelectTrigger className="w-full sm:w-[200px]">
                             <SelectValue placeholder={t('inventory.sortBy')} />
                         </SelectTrigger>
                         <SelectContent>

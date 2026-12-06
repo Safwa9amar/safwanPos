@@ -218,7 +218,7 @@ export function InvoiceScanReview({
         </Button>
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-[minmax(280px,0.8fr)_1.7fr]">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(280px,0.8fr)_1.7fr]">
         <div className="lg:sticky lg:top-20 lg:h-[calc(100vh-7rem)]">
           <ScanPhotoViewer pages={scan.pages} regions={regions} activeId={hoverId} onHover={setHoverId} />
         </div>
@@ -262,7 +262,7 @@ export function InvoiceScanReview({
                 : t("invoice_scan.save_as.hint_direct")}
             </p>
 
-            <div className="grid gap-3 md:grid-cols-3">
+            <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
               <div className={cn("space-y-1.5 md:col-span-1", hoverRing("supplier"))} {...hover("supplier")}>
                 {state.kind === "supplier" ? (
                   <>
@@ -337,7 +337,7 @@ export function InvoiceScanReview({
             </div>
 
             {state.kind === "supplier" && state.supplier.mode === "new" && (
-              <div className="grid gap-3 rounded-lg border border-dashed p-3 md:grid-cols-3">
+              <div className="grid grid-cols-1 gap-3 rounded-lg border border-dashed p-3 md:grid-cols-3">
                 <div className="space-y-1.5">
                   <Label>{t("invoice_scan.fields.new_supplier_name")}</Label>
                   <Input
@@ -467,12 +467,12 @@ export function InvoiceScanReview({
               </p>
               <p className="text-xl font-extrabold tabular-nums">{formatCurrency(total)}</p>
             </div>
-            <div className="flex flex-col items-end gap-1">
+            <div className="flex w-full flex-col items-stretch gap-1 sm:w-auto sm:items-end">
               <Button size="lg" disabled={blockers.length > 0 || saving || !online} onClick={() => submit(false)}>
                 {saving && <Loader2 className="me-2 h-4 w-4 animate-spin" />}
                 {saving ? t("invoice_scan.footer.saving") : t("invoice_scan.footer.save")}
               </Button>
-              <p className="max-w-xs text-end text-xs text-muted-foreground">
+              <p className="max-w-xs text-xs sm:text-end text-muted-foreground">
                 {blockerText ?? t("invoice_scan.footer.photo_kept")}
               </p>
             </div>

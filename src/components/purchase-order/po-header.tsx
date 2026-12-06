@@ -79,7 +79,7 @@ export function PoHeader({
       </div>
       <InvoiceScanDialog open={scanOpen} onOpenChange={setScanOpen} supplierId={supplier?.id} />
 
-      <div className="mb-4 grid gap-3 rounded-2xl border bg-card p-3 md:grid-cols-[1.6fr_1fr_1.2fr]">
+      <div className="mb-4 grid grid-cols-1 gap-3 rounded-2xl border bg-card p-3 md:grid-cols-[1.6fr_1fr_1.2fr]">
         <div className="space-y-1">
           <Label className="text-xs font-semibold text-muted-foreground">{t("po.new.supplier.label")}</Label>
           <Popover open={open} onOpenChange={setOpen}>

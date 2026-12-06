@@ -74,13 +74,13 @@ export function DirectPurchaseSheet({ isOpen, onOpenChange, products }: DirectPu
 
     return (
         <Sheet open={isOpen} onOpenChange={handleClose}>
-            <SheetContent className="sm:max-w-2xl">
+            <SheetContent className="flex w-full flex-col sm:max-w-2xl">
                 <SheetHeader>
                     <SheetTitle>{t('purchases.log_purchase')}</SheetTitle>
                     <SheetDescription>{t('purchases.log_purchase_desc')}</SheetDescription>
                 </SheetHeader>
-                <div className="py-4 space-y-4">
-                    <div className="grid grid-cols-2 gap-4">
+                <div className="min-h-0 flex-1 space-y-4 overflow-y-auto py-4">
+                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                         <div className="space-y-2">
                             <Label htmlFor="storeName">{t('purchases.store_name')}</Label>
                             <Input id="storeName" value={storeName} onChange={(e) => setStoreName(e.target.value)} placeholder="e.g., Local Market" />
@@ -96,7 +96,7 @@ export function DirectPurchaseSheet({ isOpen, onOpenChange, products }: DirectPu
                         setItems={setItems}
                     />
                 </div>
-                <SheetFooter>
+                <SheetFooter className="gap-2 sm:gap-0">
                     <Button variant="outline" onClick={handleClose} disabled={isSaving}>{t('pos.cancelButton')}</Button>
                     <Button onClick={handleSave} disabled={isSaving}>
                         {isSaving && <Loader2 className="me-2 h-4 w-4 animate-spin" />}

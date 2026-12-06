@@ -47,12 +47,12 @@ export function ProductSheet({ isOpen, onOpenChange, product, categories, initia
   
   return (
     <Sheet open={isOpen} onOpenChange={onOpenChange}>
-      <SheetContent className="sm:max-w-lg">
+      <SheetContent className="w-full sm:max-w-lg">
         <SheetHeader>
           <SheetTitle>{title}</SheetTitle>
           <SheetDescription>{description}</SheetDescription>
         </SheetHeader>
-        <ScrollArea className="h-[calc(100vh-80px)] [&>[data-radix-scroll-area-viewport]>div]:!block">
+        <ScrollArea className="h-[calc(100dvh-80px)] [&>[data-radix-scroll-area-viewport]>div]:!block">
             <div className="py-4 pe-6">
                 {product ? (
                   <Tabs value={tab} onValueChange={setTab}>

@@ -109,9 +109,9 @@ export function ProductDiscoveryClient({ categories }: { categories: Category[] 
     });
 
   return (
-    <div className="space-y-4 p-4 pb-28 md:p-6 md:pb-28">
-      <Card className="shadow-lg">
-        <CardHeader className="space-y-4">
+    <div className="w-full min-w-0 max-w-full space-y-4 p-4 pb-28 md:p-6 md:pb-28">
+      <Card className="min-w-0 shadow-lg">
+        <CardHeader className="min-w-0 space-y-4 p-4 sm:p-6">
           <div>
             <CardTitle>{t('inventory.discovery.title')}</CardTitle>
             <CardDescription>{t('inventory.discovery.description')}</CardDescription>
@@ -133,7 +133,7 @@ export function ProductDiscoveryClient({ categories }: { categories: Category[] 
             )}
           </div>
           {chips.length > 0 && (
-            <div className="flex gap-2 overflow-x-auto pb-1" role="tablist" aria-label={t('inventory.discovery.categories')}>
+            <div className="flex w-full min-w-0 max-w-full gap-2 overflow-x-auto pb-1" role="tablist" aria-label={t('inventory.discovery.categories')}>
               <CategoryChip active={activeCategory === ''} onClick={() => setActiveCategory('')} icon="square.grid.2x2.fill" label={t('inventory.allCategories')} />
               {chips.map((c) => (
                 <CategoryChip key={c.key} active={activeCategory === c.key} onClick={() => setActiveCategory(c.key)} icon={c.icon} label={c.label} />
@@ -147,7 +147,7 @@ export function ProductDiscoveryClient({ categories }: { categories: Category[] 
       {products.length > 0 && <SavedDataNote savedAt={snap.savedAt} fromCache={snap.fromCache} />}
 
       {!isLoading && selectable.length > 0 && (
-        <div className="flex items-center justify-between text-sm text-muted-foreground">
+        <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-muted-foreground">
           <span>{t('inventory.discovery.resultCount', { count: products.length })}</span>
           <Button variant="ghost" size="sm" disabled={!online} onClick={toggleAllVisible}>
             {allVisibleSelected ? t('inventory.discovery.bulk.deselectAll') : t('inventory.discovery.bulk.selectAll', { count: selectable.length })}
@@ -192,7 +192,7 @@ export function ProductDiscoveryClient({ categories }: { categories: Category[] 
                   )}
                 </button>
                 <div className="flex flex-1 flex-col gap-2 p-3">
-                  <div className="space-y-0.5">
+                  <div className="min-w-0 space-y-0.5">
                     <p className="line-clamp-2 text-sm font-semibold leading-tight">{name}</p>
                     <p className="truncate text-xs text-muted-foreground">{[p.brand, p.category].filter(Boolean).join(' · ')}</p>
                   </div>
@@ -223,8 +223,8 @@ export function ProductDiscoveryClient({ categories }: { categories: Category[] 
       {selectedItems.length > 0 && (
         <div className="fixed inset-x-0 bottom-0 z-30 border-t bg-background/95 p-3 shadow-lg backdrop-blur">
           <div className="mx-auto flex max-w-3xl items-center justify-between gap-3">
-            <span className="text-sm font-semibold">{t('inventory.discovery.bulk.selected', { count: selectedItems.length })}</span>
-            <div className="flex gap-2">
+            <span className="min-w-0 truncate text-sm font-semibold">{t('inventory.discovery.bulk.selected', { count: selectedItems.length })}</span>
+            <div className="flex shrink-0 gap-2">
               <Button variant="ghost" size="sm" onClick={() => setSelected({})}>{t('inventory.discovery.bulk.clear')}</Button>
               <Button size="sm" onClick={() => setSheetOpen(true)}>
                 <PackagePlus className="me-2 h-4 w-4" />
