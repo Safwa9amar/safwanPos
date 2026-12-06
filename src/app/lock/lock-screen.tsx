@@ -232,8 +232,8 @@ export function LockScreen() {
         : t("lock.description");
 
   return (
-    <div className="relative flex min-h-screen items-center justify-center bg-background px-4 py-12">
-      <div className="absolute end-4 top-4 flex items-center gap-1">
+    <div className="relative flex min-h-dvh items-center justify-center bg-background px-4 pb-4 pt-12 sm:py-12">
+      <div className="absolute end-2 top-1 flex items-center gap-1 sm:end-4 sm:top-4">
         <LanguageSwitcher />
         <ThemeToggle />
         <Button variant="ghost" size="sm" onClick={() => {
@@ -245,8 +245,8 @@ export function LockScreen() {
       </div>
 
       <div className="w-full max-w-md">
-        <div className="mb-6 flex flex-col items-center gap-3">
-          <BlinkWordmark className="h-10 w-auto" />
+        <div className="mb-3 flex flex-col items-center gap-2 sm:mb-6 sm:gap-3">
+          <BlinkWordmark className="h-8 w-auto sm:h-10" />
           <div className="flex items-center gap-2 text-sm text-muted-foreground">
             <StoreAvatar logo={options.storeLogo} name={options.storeName} className="h-6 w-6 rounded-md" />
             <span className="font-medium text-foreground">{options.storeName}</span>
@@ -254,11 +254,11 @@ export function LockScreen() {
         </div>
 
         <Card className="rounded-xl shadow-md">
-          <CardHeader>
-            <CardTitle className="text-2xl">{title}</CardTitle>
+          <CardHeader className="p-4 pb-2 sm:p-6">
+            <CardTitle className="text-xl sm:text-2xl">{title}</CardTitle>
             <CardDescription>{description}</CardDescription>
           </CardHeader>
-          <CardContent className="space-y-4">
+          <CardContent className="space-y-3 p-4 pt-2 sm:space-y-4 sm:p-6 sm:pt-0">
             {!target && (
               <div className="space-y-2">
                 {!online && !checking && <p className="px-1 pb-1 text-sm text-muted-foreground">{t("lock.offline_hint")}</p>}
@@ -305,7 +305,7 @@ export function LockScreen() {
             )}
 
             {target && (
-              <div className="space-y-4">
+              <div className="space-y-3 sm:space-y-4">
                 {/* PIN dots */}
                 <div className="flex justify-center gap-3 py-2" dir="ltr" aria-label={t("lock.pinLabel")}>
                   {Array.from({ length: MAX_PIN }).map((_, i) => (
@@ -332,7 +332,7 @@ export function LockScreen() {
                       key={d}
                       type="button"
                       variant="outline"
-                      className="h-14 text-xl"
+                      className="h-12 text-xl sm:h-14"
                       disabled={pending}
                       onClick={() => press(d)}
                     >
@@ -342,7 +342,7 @@ export function LockScreen() {
                   <Button
                     type="button"
                     variant="ghost"
-                    className="h-14"
+                    className="h-12 sm:h-14"
                     disabled={pending}
                     onClick={() => choose(null)}
                     aria-label={t("lock.back")}
@@ -352,7 +352,7 @@ export function LockScreen() {
                   <Button
                     type="button"
                     variant="outline"
-                    className="h-14 text-xl"
+                    className="h-12 text-xl sm:h-14"
                     disabled={pending}
                     onClick={() => press("0")}
                   >
@@ -361,7 +361,7 @@ export function LockScreen() {
                   <Button
                     type="button"
                     variant="ghost"
-                    className="h-14"
+                    className="h-12 sm:h-14"
                     disabled={pending}
                     onClick={() => setPin((p) => p.slice(0, -1))}
                     aria-label="Backspace"

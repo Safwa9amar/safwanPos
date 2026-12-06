@@ -179,6 +179,7 @@ export function SyncCentre() {
         </CardHeader>
         {ops.length > 0 && (
           <CardContent className="p-0">
+            <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead className="text-xs text-muted-foreground">
                 <tr className="border-b">
@@ -218,6 +219,7 @@ export function SyncCentre() {
                 ))}
               </tbody>
             </table>
+            </div>
           </CardContent>
         )}
       </Card>

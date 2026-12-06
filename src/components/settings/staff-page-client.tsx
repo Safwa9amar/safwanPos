@@ -51,7 +51,7 @@ export function StaffPageClient() {
     <div className="p-4 md:p-6 space-y-6">
       <SavedDataNote savedAt={stored.savedAt} fromCache={stored.fromCache} />
       <Card className="shadow-lg">
-        <CardHeader className="flex flex-row items-center justify-between">
+        <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3">
           <div>
             <CardTitle>{t("staff.title")}</CardTitle>
             <CardDescription>{t("staff.description")}</CardDescription>

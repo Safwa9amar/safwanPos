@@ -100,8 +100,8 @@ const TIP: Partial<Record<NotificationVariant, string>> = {
 function Info_({ label, value, tone }: { label: string; value: string; tone?: string }) {
   return (
     <div className="flex items-center justify-between gap-4 py-2 text-sm">
-      <span className="text-muted-foreground">{label}</span>
-      <span className={cn("text-end font-semibold", tone)}>{value}</span>
+      <span className="shrink-0 text-muted-foreground">{label}</span>
+      <span className={cn("min-w-0 break-words text-end font-semibold", tone)}>{value}</span>
     </div>
   );
 }
