@@ -1,20 +1,26 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, useTransition } from "react";
-import { Bike, Check, Loader2, PackageCheck, RefreshCw, X } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { Bike, Check, Loader2, PackageCheck, RefreshCw, WifiOff, X } from "lucide-react";
 
 import { actOnOrder, getOrders } from "@/app/orders/actions";
+import { NotSavedYet } from "@/components/offline/saved-data-note";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { useCanActOnline } from "@/hooks/use-can-act-online";
 import { useCurrency } from "@/hooks/use-currency";
+import { useSnapshot } from "@/hooks/use-snapshot";
 import { useToast } from "@/hooks/use-toast";
 import { useTranslation } from "@/hooks/use-translation";
 import type { OrderAction, OrdersScope, RejectReason } from "@/lib/blink/types/orders";
 import { deliveryPhase } from "@/lib/order-delivery";
 import { REJECT_REASONS, type OrderView } from "@/lib/orders";
 import { toLocaleTag } from "@/lib/money";
+import { ensureOk } from "@/lib/offline/snapshots";
+import { ordersKey, shouldPollOrders } from "@/lib/offline/stores-snapshots";
+import { relativeTime } from "@/lib/offline/relative-time";
 import { playSound } from "@/lib/sounds";
 import { cn } from "@/lib/utils";
 import { OrderDetailDialog } from "./order-detail-dialog";
@@ -22,64 +28,56 @@ import { useDeepLink } from "@/hooks/use-deep-link";
 import { OrderStatusChip } from "./order-status-chip";
 import { ORDERS_POLL_MS } from "./use-orders-count";
 
-export function OrdersPageClient({
-  initialOrders,
-  initialError,
-}: {
-  initialOrders: OrderView[];
-  initialError: string | null;
-}) {
+/**
+ * Online (Blink app) orders. Offline-aware: the list of each tab is a snapshot (`stores.orders.scope=<tab>`), refreshed every ~10 s while
+ * online and visible. With no internet the last saved list stays readable under a plain warning (it may be out of date and new orders
+ * cannot arrive), the polling stops, and accept / reject / ready / assign a rider are disabled: a customer is waiting for the answer.
+ */
+export function OrdersPageClient() {
   const { t, language } = useTranslation();
   const { formatCurrency } = useCurrency();
   const { toast } = useToast();
+  const tx = t as unknown as (k: string, p?: Record<string, unknown>) => string;
+  const online = useCanActOnline();
   const [scope, setScope] = useState<OrdersScope>("active");
-  const [orders, setOrders] = useState(initialOrders);
-  const [error, setError] = useState(initialError);
-  const [loading, startLoad] = useTransition();
+  const snap = useSnapshot<OrderView[]>(ordersKey(scope), async () => ensureOk(await getOrders(scope)).orders, { minRole: "all" });
+  const orders = snap.data ?? [];
+  const error = snap.data ? null : snap.error;
+  const [refreshing, setRefreshing] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [selected, setSelected] = useState<OrderView | null>(null);
   const [rejecting, setRejecting] = useState<OrderView | null>(null);
   // /orders?order=<id>: open that order's detail dialog
-  useDeepLink("order", (id) => {
-    const o = orders.find((x) => x.id === id);
-    if (o) setSelected(o);
+  useDeepLink(
+    "order",
+    (id) => {
+      const o = orders.find((x) => x.id === id);
+      if (o) setSelected(o);
+    },
+    snap.data !== null
+  );
+  const refreshRef = useRef(snap.refresh);
+  useEffect(() => {
+    refreshRef.current = snap.refresh;
   });
-  const scopeRef = useRef(scope);
-  useEffect(() => {
-    scopeRef.current = scope;
-  }, [scope]);
 
-  const load = useCallback((s: OrdersScope) => {
-    startLoad(async () => {
-      const res = await getOrders(s);
-      if (s !== scopeRef.current) return; // the tab changed while this was in flight
-      if ("orders" in res) {
-        setOrders(res.orders);
-        setError(null);
-      } else {
-        setError(res.error);
-      }
-    });
-  }, []);
+  const load = async () => {
+    setRefreshing(true);
+    await snap.refresh();
+    setRefreshing(false);
+  };
 
-  // Active orders refresh every ~10 s while the tab is visible; history loads on demand.
+  // Active orders refresh every ~10 s while the tab is visible AND there is internet; the saved copy is refetched when the
+  // connection returns (useSnapshot does that). History is fetched once when its tab opens.
   useEffect(() => {
-    if (scope === "history") {
-      load("history");
-      return;
-    }
+    if (scope !== "active") return;
     const id = setInterval(() => {
-      if (!document.hidden) load("active");
+      if (shouldPollOrders({ online, hidden: document.hidden })) void refreshRef.current();
     }, ORDERS_POLL_MS);
     return () => clearInterval(id);
-  }, [scope, load]);
+  }, [scope, online]);
 
-  const onScope = (value: string) => {
-    const next = value as OrdersScope;
-    setScope(next);
-    setOrders([]);
-    if (next === "active") load("active");
-  };
+  const onScope = (value: string) => setScope(value as OrdersScope);
 
   const act = async (order: OrderView, action: OrderAction, reason?: RejectReason) => {
     setBusyId(order.id);
@@ -92,7 +90,7 @@ export function OrdersPageClient({
       playSound("success");
       toast({ title: t(`orders.action_done.${action}` as never, { ref: order.ref }) });
     }
-    load(scopeRef.current);
+    void load();
   };
 
   // The card's rider line, as the app words it: who holds it, or who was asked and how it stands.
@@ -123,24 +121,42 @@ export function OrdersPageClient({
               <TabsTrigger value="history">{t("orders.tab_history")}</TabsTrigger>
             </TabsList>
           </Tabs>
-          <Button variant="outline" size="icon" onClick={() => load(scope)} aria-label={t("orders.refresh")}>
-            <RefreshCw className={cn("h-4 w-4", loading && "animate-spin")} />
+          <Button variant="outline" size="icon" onClick={() => void load()} aria-label={t("orders.refresh")}>
+            <RefreshCw className={cn("h-4 w-4", refreshing && "animate-spin")} />
           </Button>
         </div>
       </div>
+
+      {!online && (
+        <div className="flex items-start gap-2 rounded-md border border-warning/40 bg-warning/10 px-3 py-2 text-sm" role="status">
+          <WifiOff className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
+          <div>
+            <p className="font-semibold">{tx("storesArea.orders.offline_title")}</p>
+            <p>{snap.savedAt ? tx("storesArea.orders.offline_body", { when: relativeTime(snap.savedAt, language) }) : tx("storesArea.orders.offline_body_none")}</p>
+          </div>
+        </div>
+      )}
+
+      {snap.loading && (
+        <div className="flex justify-center py-10">
+          <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" aria-hidden />
+        </div>
+      )}
+
+      {!snap.data && snap.notSaved && !snap.error && <NotSavedYet onRetry={() => void load()} />}
 
       {error && (
         <Card className="border-destructive/40">
           <CardContent className="flex items-center justify-between gap-3 p-4 text-sm text-destructive">
             <span>{t("orders.load_failed")}</span>
-            <Button size="sm" variant="outline" onClick={() => load(scope)}>
+            <Button size="sm" variant="outline" onClick={() => void load()}>
               {t("orders.retry")}
             </Button>
           </CardContent>
         </Card>
       )}
 
-      {!error && orders.length === 0 && !loading && (
+      {!error && orders.length === 0 && !snap.loading && !snap.notSaved && (
         <div className="flex flex-col items-center gap-2 py-16 text-center text-muted-foreground">
           <PackageCheck className="h-10 w-10" />
           <p className="font-medium text-foreground">
@@ -190,24 +206,24 @@ export function OrdersPageClient({
 
                 {order.stage === "pending" && (
                   <div className="flex gap-2">
-                    <Button className="flex-1" disabled={busy} onClick={() => act(order, "accept")}>
+                    <Button className="flex-1" disabled={busy || !online} onClick={() => act(order, "accept")}>
                       {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}
                       {t("orders.accept")}
                     </Button>
-                    <Button variant="outline" className="flex-1" disabled={busy} onClick={() => setRejecting(order)}>
+                    <Button variant="outline" className="flex-1" disabled={busy || !online} onClick={() => setRejecting(order)}>
                       <X className="h-4 w-4" />
                       {t("orders.reject")}
                     </Button>
                   </div>
                 )}
                 {deliveryPhase(order) === "assign" && (
-                  <Button className="w-full" variant="outline" onClick={() => setSelected(order)}>
+                  <Button className="w-full" variant="outline" disabled={!online} onClick={() => setSelected(order)}>
                     <Bike className="h-4 w-4" />
                     {t("orders.card.assign" as never)}
                   </Button>
                 )}
                 {order.stage === "accepted" && (
-                  <Button className="w-full" disabled={busy} onClick={() => act(order, "ready")}>
+                  <Button className="w-full" disabled={busy || !online} onClick={() => act(order, "ready")}>
                     {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <PackageCheck className="h-4 w-4" />}
                     {t("orders.mark_ready")}
                   </Button>
@@ -218,7 +234,7 @@ export function OrdersPageClient({
         })}
       </div>
 
-      <OrderDetailDialog order={selected} onClose={() => setSelected(null)} onChanged={() => load(scopeRef.current)} />
+      <OrderDetailDialog order={selected} onClose={() => setSelected(null)} onChanged={() => void load()} offline={!online} />
 
       <Dialog open={!!rejecting} onOpenChange={(open) => !open && setRejecting(null)}>
         <DialogContent className="sm:max-w-sm">

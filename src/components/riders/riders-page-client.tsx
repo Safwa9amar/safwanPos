@@ -6,6 +6,8 @@ import { Bike, Loader2, Plus, RefreshCw, Search, UserPlus, X } from "lucide-reac
 import { getDrivers } from "@/app/store/riders/actions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { OfflineNote } from "@/components/stores/offline-note";
+import { useCanActOnline } from "@/hooks/use-can-act-online";
 import { useTranslation } from "@/hooks/use-translation";
 import type { ApiStoreDriver } from "@/lib/blink/types/riders";
 import { driverMatches, groupDrivers } from "@/lib/riders";
@@ -47,13 +49,28 @@ function Section({
 export function RidersPageClient({
   initialDrivers,
   initialError,
+  onChanged,
 }: {
   initialDrivers: ApiStoreDriver[];
   initialError: string | null;
+  /** The riders changed here (invited, edited, removed): the offline layer refreshes its saved copy. */
+  onChanged?: () => void;
 }) {
   const { t } = useTranslation();
   const tx = t as unknown as Tx;
-  const [drivers, setDrivers] = useState(initialDrivers);
+  // Inviting, editing and removing a rider involve a third party and the server's state: online only.
+  const online = useCanActOnline();
+  const [drivers, setDriversState] = useState(initialDrivers);
+  const setDrivers: typeof setDriversState = (next) => {
+    setDriversState(next);
+    onChanged?.();
+  };
+  // The saved copy was refreshed in the background: follow it when its content differs.
+  const [seen, setSeen] = useState(initialDrivers);
+  if (seen !== initialDrivers) {
+    setSeen(initialDrivers);
+    if (JSON.stringify(seen) !== JSON.stringify(initialDrivers)) setDriversState(initialDrivers);
+  }
   const [error, setError] = useState(initialError);
   const [loading, setLoading] = useState(false);
   const [query, setQuery] = useState("");
@@ -65,7 +82,7 @@ export function RidersPageClient({
     const res = await getDrivers();
     setLoading(false);
     if ("drivers" in res) {
-      setDrivers(res.drivers);
+      setDriversState(res.drivers);
       setError(null);
     } else {
       setError(res.error);
@@ -92,7 +109,7 @@ export function RidersPageClient({
             <span className="h-1.5 w-1.5 rounded-full bg-success" />
             {tx("riders.active_count", { count: groups.activeCount })}
           </span>
-          <Button variant="outline" size="icon" onClick={() => void reload()} aria-label={tx("riders.refresh")}>
+          <Button variant="outline" size="icon" disabled={!online} onClick={() => void reload()} aria-label={tx("riders.refresh")}>
             <RefreshCw className={loading ? "h-4 w-4 animate-spin" : "h-4 w-4"} />
           </Button>
         </div>
@@ -118,7 +135,9 @@ export function RidersPageClient({
         )}
       </div>
 
-      <Button variant="outline" className="w-full border-dashed border-primary/60 bg-accent/40 text-primary" onClick={() => setAdding(true)}>
+      {!online && <OfflineNote />}
+
+      <Button variant="outline" className="w-full border-dashed border-primary/60 bg-accent/40 text-primary" disabled={!online} onClick={() => setAdding(true)}>
         <Plus className="h-4 w-4" />
         {tx("riders.add_new")}
       </Button>
@@ -126,7 +145,7 @@ export function RidersPageClient({
       {error ? (
         <div className="space-y-2 rounded-2xl border border-destructive/40 p-6 text-center text-sm">
           <p className="text-muted-foreground">{error}</p>
-          <Button size="sm" variant="outline" onClick={() => void reload()}>
+          <Button size="sm" variant="outline" disabled={!online} onClick={() => void reload()}>
             {tx("riders.retry")}
           </Button>
         </div>
@@ -185,7 +204,7 @@ export function RidersPageClient({
             <div className="flex flex-col items-center gap-2 py-8 text-center text-muted-foreground">
               <Bike className="h-9 w-9" />
               <p className="max-w-sm text-sm">{tx("riders.empty_hint")}</p>
-              <Button size="sm" onClick={() => setAdding(true)}>
+              <Button size="sm" disabled={!online} onClick={() => setAdding(true)}>
                 <UserPlus className="h-4 w-4" />
                 {tx("riders.add_new")}
               </Button>

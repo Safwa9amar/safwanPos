@@ -15,13 +15,17 @@ import { sortStores, toStoreCard } from "@/lib/blink/types/stores";
 import { GlobalDashboard } from "./global-dashboard";
 import { StoreCard } from "./store-card";
 import { clearLocalSession } from "@/lib/offline/session";
+import { NeedsInternet } from "@/components/offline/needs-internet";
+import { OfflineNote } from "@/components/stores/offline-note";
+import { useCanActOnline } from "@/hooks/use-can-act-online";
 
 type Tx = (k: string, o?: Record<string, unknown>) => string;
 export type StoresView = "stores" | "dashboard";
 
 /** My stores: every store of the owner as a card, plus the all-stores dashboard. */
-export function StoresPageClient({ data, initialView }: { data: StoresPageData; initialView: StoresView }) {
+export function StoresPageClient({ data, initialView, onRetry }: { data: StoresPageData; initialView: StoresView; /** Offline-aware retry (refetch the saved list); default: re-render the server page. */ onRetry?: () => void }) {
   const { t } = useTranslation();
+  const online = useCanActOnline();
   const tx = t as unknown as Tx;
   const { toast } = useToast();
   const router = useRouter();
@@ -37,6 +41,8 @@ export function StoresPageClient({ data, initialView }: { data: StoresPageData; 
   };
 
   const onSwitch = async (id: string) => {
+    // The local database is per store and the new session comes from the server: never offline.
+    if (!online) return;
     setBusyId(id);
     const res = await switchStore(id);
     setBusyId(null);
@@ -66,6 +72,8 @@ export function StoresPageClient({ data, initialView }: { data: StoresPageData; 
         </Button>
       </div>
 
+      {!online && <OfflineNote messageKey="storesArea.switch_offline" />}
+
       <Tabs value={view} onValueChange={onView}>
         <TabsList>
           <TabsTrigger value="stores">{tx("stores.tab_stores")}</TabsTrigger>
@@ -77,7 +85,7 @@ export function StoresPageClient({ data, initialView }: { data: StoresPageData; 
             <div className="flex flex-col items-center gap-3 rounded-2xl border bg-card p-10 text-center" role="alert">
               <p className="font-semibold">{tx("stores.load_failed")}</p>
               <p className="text-sm text-muted-foreground">{data.error}</p>
-              <Button variant="outline" onClick={() => router.refresh()}>
+              <Button variant="outline" onClick={() => (onRetry ? onRetry() : router.refresh())}>
                 <RefreshCw className="me-2 h-4 w-4" />
                 {tx("stores.retry")}
               </Button>
@@ -98,7 +106,7 @@ export function StoresPageClient({ data, initialView }: { data: StoresPageData; 
                   store={s}
                   isCurrent={s.id === data.currentId}
                   switching={busyId === s.id}
-                  disabled={busyId !== null}
+                  disabled={busyId !== null || !online}
                   onSwitch={(id) => void onSwitch(id)}
                 />
               ))}
@@ -108,7 +116,11 @@ export function StoresPageClient({ data, initialView }: { data: StoresPageData; 
 
         <TabsContent value="dashboard" className="mt-4">
           {/* Mounted only once opened: it loads on first view. */}
-          {view === "dashboard" && <GlobalDashboard />}
+          {view === "dashboard" && (
+            <NeedsInternet title={tx("storesArea.dashboard.offline_title")} body={tx("storesArea.dashboard.offline_body")}>
+              <GlobalDashboard />
+            </NeedsInternet>
+          )}
         </TabsContent>
       </Tabs>
     </div>

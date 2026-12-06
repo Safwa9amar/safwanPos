@@ -1,1 +1,18 @@
-{}
+{
+    "storesArea.read_only": "Pas d'internet pour le moment. Vous pouvez lire ce qui a été enregistré sur ce PC, mais les modifications demandent internet.",
+    "storesArea.switch_offline": "Changer de magasin demande internet. Les données de ce PC appartiennent au magasin actuel : la caisse ne peut pas passer à un autre magasin hors ligne.",
+    "storesArea.dashboard.offline_title": "Les chiffres de tous les magasins demandent internet",
+    "storesArea.dashboard.offline_body": "Ces chiffres sont calculés par Blink pour chaque magasin de votre compte. Connectez-vous à internet pour les voir.",
+    "storesArea.new.title": "Créer un magasin demande internet",
+    "storesArea.new.body": "Un nouveau magasin est envoyé à Blink pour être examiné, et ses photos et documents sont d'abord envoyés. Connectez-vous à internet pour en créer un. Rien de ce que vous saisissez n'est perdu en attendant.",
+    "storesArea.orders.offline_title": "Vous êtes hors ligne : ces commandes peuvent être périmées",
+    "storesArea.orders.offline_body": "Cette liste a été enregistrée sur ce PC {{when}}. Les commandes ont pu changer depuis, et les nouvelles commandes ne peuvent pas vous parvenir tant qu'internet n'est pas revenu. Accepter, refuser et envoyer un livreur demandent internet : ne promettez rien à un client à partir de cette liste.",
+    "storesArea.orders.offline_body_none": "Les nouvelles commandes ne peuvent pas vous parvenir tant qu'internet n'est pas revenu. Accepter, refuser et envoyer un livreur demandent internet.",
+    "storesArea.orders.detail_offline": "Accepter, refuser et envoyer un livreur demandent internet. Voici la commande telle qu'elle a été enregistrée en dernier sur ce PC.",
+    "storesArea.pricing.offline_note": "Pas d'internet pour le moment. Les prix viennent de ce PC et l'avis de Blink sur ces prix est le dernier enregistré. Envoyer un nouveau prix demande internet.",
+    "storesArea.pricing.not_ready": "Vos produits sont encore en cours de copie sur ce PC. Réessayez dans un instant.",
+    "storesArea.pricing.offline_submit": "Envoyer un nouveau prix demande internet : Blink décide s'il est appliqué tout de suite ou examiné d'abord.",
+    "storesArea.pricing.history_none": "L'historique des prix de ce produit n'est pas encore enregistré sur ce PC. Ouvrez-le une fois avec internet pour le garder.",
+    "storesArea.library.offline_note": "Pas d'internet pour le moment. Vous pouvez voir la dernière recherche de la bibliothèque enregistrée sur ce PC, mais ajouter des produits demande internet.",
+    "storesArea.scan.offline_note": "Pas d'internet pour le moment. Vous pouvez lire cette facture, mais l'enregistrer (stock, coûts et solde du fournisseur) ou l'abandonner demande internet."
+}

@@ -1,1 +1,18 @@
-{}
+{
+    "storesArea.read_only": "No internet right now. You can read what was saved on this PC, but changes need the internet.",
+    "storesArea.switch_offline": "Switching store needs the internet. The data on this PC belongs to the current store, so the till cannot be moved to another store while offline.",
+    "storesArea.dashboard.offline_title": "The all-stores figures need the internet",
+    "storesArea.dashboard.offline_body": "These figures are worked out by Blink for every store of your account. Connect to the internet to see them.",
+    "storesArea.new.title": "Creating a store needs the internet",
+    "storesArea.new.body": "A new store is sent to Blink to be reviewed, and its photos and documents are uploaded first. Connect to the internet to create one. Nothing you type is lost while you wait.",
+    "storesArea.orders.offline_title": "You are offline: these orders may be out of date",
+    "storesArea.orders.offline_body": "This list was saved on this PC {{when}}. Orders may have changed since, and new orders cannot reach you until the internet is back. Accepting, rejecting and sending a rider need the internet, so do not promise a customer anything from this list.",
+    "storesArea.orders.offline_body_none": "New orders cannot reach you until the internet is back. Accepting, rejecting and sending a rider need the internet.",
+    "storesArea.orders.detail_offline": "Accepting, rejecting and sending a rider need the internet. This is the order as it was last saved on this PC.",
+    "storesArea.pricing.offline_note": "No internet right now. Prices come from this PC and Blink's review of them is the last one saved. Sending a new price needs the internet.",
+    "storesArea.pricing.not_ready": "Your products are still being copied to this PC. Try again in a moment.",
+    "storesArea.pricing.offline_submit": "Sending a new price needs the internet: Blink decides whether it goes live now or is reviewed first.",
+    "storesArea.pricing.history_none": "The price history of this product was not saved on this PC yet. Open it once with internet to keep it.",
+    "storesArea.library.offline_note": "No internet right now. You can look at the last library search saved on this PC, but adding products needs the internet.",
+    "storesArea.scan.offline_note": "No internet right now. You can read this invoice, but saving it (stock, costs and supplier balance) or discarding it needs the internet."
+}

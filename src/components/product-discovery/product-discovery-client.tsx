@@ -1,12 +1,16 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Check, Loader2, PackageCheck, PackagePlus, Search, Telescope, X } from 'lucide-react';
 
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
+import { NotSavedYet, SavedDataNote } from '@/components/offline/saved-data-note';
+import { OfflineNote } from '@/components/stores/offline-note';
+import { useCanActOnline } from '@/hooks/use-can-act-online';
+import { useSnapshot } from '@/hooks/use-snapshot';
 import { useToast } from '@/hooks/use-toast';
 import { useTranslation } from '@/hooks/use-translation';
 import { searchLibrary } from '@/app/product-discovery/actions';
@@ -17,6 +21,8 @@ import {
   type ApiLibraryProduct,
   type LibraryCategory,
 } from '@/lib/blink/types/library';
+import { ensureOk } from '@/lib/offline/snapshots';
+import { libraryKey } from '@/lib/offline/stores-snapshots';
 import { cn } from '@/lib/utils';
 import type { Category } from '@/types';
 
@@ -29,42 +35,37 @@ import { CategoryIcon } from './category-icon';
  * sheet where each item gets its own price, stock and (optional) till price.
  */
 export function ProductDiscoveryClient({ categories }: { categories: Category[] }) {
-  const { toast } = useToast();
   const { t, language } = useTranslation();
+  // The library is Blink's own catalog (remote only): the last search is kept on this PC to browse offline; adding is online only.
+  const online = useCanActOnline();
+  const { toast } = useToast();
   const [query, setQuery] = useState('');
   const [activeCategory, setActiveCategory] = useState<string>('');
-  const [isLoading, setIsLoading] = useState(true);
-  const [failed, setFailed] = useState(false);
-  const [products, setProducts] = useState<ApiLibraryProduct[]>([]);
-  const [libraryCategories, setLibraryCategories] = useState<Pick<ApiLibraryList, 'categories' | 'category_details'>>({ categories: [] });
+  // The search is debounced: the snapshot key follows the settled query.
+  const [settled, setSettled] = useState({ q: '', category: '' });
+  const [added, setAdded] = useState<Set<string>>(new Set());
   const [selected, setSelected] = useState<Record<string, ApiLibraryProduct>>({});
   const [sheetOpen, setSheetOpen] = useState(false);
-  const requestId = useRef(0);
 
-  const load = useCallback(async (q: string, category: string) => {
-    const id = ++requestId.current;
-    setIsLoading(true);
-    const res = await searchLibrary(q, category || undefined);
-    if (id !== requestId.current) return; // a newer search superseded this one
-    setIsLoading(false);
-    if (res.error) {
-      setFailed(true);
-      setProducts([]);
-      toast({ variant: 'destructive', title: t('inventory.discovery.errorTitle'), description: res.error });
-      return;
-    }
-    setFailed(false);
-    setProducts(res.products ?? []);
-    // The category list is the same for every query: keep the first full one.
-    setLibraryCategories((prev) => (prev.categories.length ? prev : { categories: res.categories ?? [], category_details: res.category_details }));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  // Live search (debounced) + category change.
   useEffect(() => {
-    const handle = setTimeout(() => void load(query, activeCategory), query ? 350 : 0);
+    const handle = setTimeout(() => setSettled({ q: query, category: activeCategory }), query ? 350 : 0);
     return () => clearTimeout(handle);
-  }, [query, activeCategory, load]);
+  }, [query, activeCategory]);
+
+  const snap = useSnapshot<Partial<ApiLibraryList>>(libraryKey(settled.q, settled.category), async () => ensureOk(await searchLibrary(settled.q, settled.category || undefined)), { minRole: 'all' });
+  const isLoading = snap.loading || settled.q !== query || settled.category !== activeCategory;
+  const failed = !snap.data && !!snap.error;
+  const notSaved = !snap.data && snap.notSaved && !snap.error;
+  useEffect(() => {
+    if (snap.error && !snap.data) toast({ variant: 'destructive', title: t('inventory.discovery.errorTitle'), description: snap.error });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [snap.error]);
+  const products = useMemo<ApiLibraryProduct[]>(() => (snap.data?.products ?? []).map((p) => (added.has(p.id) ? { ...p, in_store: true } : p)), [snap.data, added]);
+  // The category list is the same for every query: keep the first full one.
+  const [libraryCategories, setLibraryCategories] = useState<Pick<ApiLibraryList, 'categories' | 'category_details'>>({ categories: [] });
+  if (snap.data?.categories?.length && !libraryCategories.categories.length) {
+    setLibraryCategories({ categories: snap.data.categories, category_details: snap.data.category_details });
+  }
 
   const chips: LibraryCategory[] = useMemo(() => toLibraryCategories(libraryCategories, language), [libraryCategories, language]);
 
@@ -97,7 +98,7 @@ export function ProductDiscoveryClient({ categories }: { categories: Category[] 
 
   const onAdded = (ids: string[]) => {
     const done = new Set(ids);
-    setProducts((ps) => ps.map((p) => (done.has(p.id) ? { ...p, in_store: true } : p)));
+    setAdded((cur) => new Set([...cur, ...ids]));
     setSelected((s) => Object.fromEntries(Object.entries(s).filter(([id]) => !done.has(id))));
   };
 
@@ -144,10 +145,13 @@ export function ProductDiscoveryClient({ categories }: { categories: Category[] 
         </CardHeader>
       </Card>
 
+      {!online && <OfflineNote messageKey="storesArea.library.offline_note" />}
+      {products.length > 0 && <SavedDataNote savedAt={snap.savedAt} fromCache={snap.fromCache} />}
+
       {!isLoading && selectable.length > 0 && (
         <div className="flex items-center justify-between text-sm text-muted-foreground">
           <span>{t('inventory.discovery.resultCount', { count: products.length })}</span>
-          <Button variant="ghost" size="sm" onClick={toggleAllVisible}>
+          <Button variant="ghost" size="sm" disabled={!online} onClick={toggleAllVisible}>
             {allVisibleSelected ? t('inventory.discovery.bulk.deselectAll') : t('inventory.discovery.bulk.selectAll', { count: selectable.length })}
           </Button>
         </div>
@@ -166,7 +170,7 @@ export function ProductDiscoveryClient({ categories }: { categories: Category[] 
               <Card key={p.id} className={cn('relative flex flex-col overflow-hidden', isSel && 'ring-2 ring-primary')}>
                 <button
                   type="button"
-                  disabled={p.in_store}
+                  disabled={p.in_store || !online}
                   onClick={() => toggle(p)}
                   aria-pressed={isSel}
                   aria-label={name}
@@ -195,7 +199,7 @@ export function ProductDiscoveryClient({ categories }: { categories: Category[] 
                     <p className="truncate text-xs text-muted-foreground">{[p.brand, p.category].filter(Boolean).join(' · ')}</p>
                   </div>
                   {!p.in_store && (
-                    <Button size="sm" variant="outline" className="mt-auto w-full" onClick={() => addOne(p)}>
+                    <Button size="sm" variant="outline" className="mt-auto w-full" disabled={!online} onClick={() => addOne(p)}>
                       <PackagePlus className="me-2 h-4 w-4" />
                       {t('inventory.discovery.add')}
                     </Button>
@@ -205,13 +209,15 @@ export function ProductDiscoveryClient({ categories }: { categories: Category[] 
             );
           })}
         </div>
+      ) : notSaved ? (
+        <NotSavedYet onRetry={() => void snap.refresh()} />
       ) : (
         <div className="flex flex-col items-center py-20 text-center text-muted-foreground">
           <Telescope className="mb-4 h-16 w-16" />
           <p className="font-semibold">{failed ? t('inventory.discovery.loadError') : t('inventory.discovery.noResults')}</p>
           <p className="text-sm">{failed ? '' : t('inventory.discovery.noResultsHint')}</p>
           {failed && (
-            <Button variant="outline" className="mt-4" onClick={() => void load(query, activeCategory)}>{t('inventory.discovery.retry')}</Button>
+            <Button variant="outline" className="mt-4" onClick={() => void snap.refresh()}>{t('inventory.discovery.retry')}</Button>
           )}
         </div>
       )}

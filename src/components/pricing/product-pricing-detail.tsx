@@ -5,9 +5,11 @@ import Link from "next/link";
 import { useState } from "react";
 import { ChevronDown, ChevronLeft, ImageIcon, Loader2, RefreshCw, Tag } from "lucide-react";
 
-import { listPricingProducts, suggestPrice } from "@/app/pricing/actions";
+import { suggestPrice } from "@/app/pricing/actions";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { OfflineNote } from "@/components/stores/offline-note";
+import { useCanActOnline } from "@/hooks/use-can-act-online";
 import { useToast } from "@/hooks/use-toast";
 import { useTranslation } from "@/hooks/use-translation";
 import { suggestionNote, type PricingProduct, type SuggestionStatus } from "@/lib/blink/types/pricing";
@@ -50,19 +52,30 @@ function Tier({ label, value, tone, badge }: { label: string; value: string; ton
  * library products, the price editor for manual ones, an expandable overview and the price history.
  */
 export function ProductPricingDetail({
-  productId,
   initialProduct,
   initialError,
+  onReload,
 }: {
-  productId: string;
+  /** This PC's copy of the product (with Blink's review laid on it); null = not there. */
   initialProduct: PricingProduct | null;
   initialError: string | null;
+  /** Ask the server for Blink's review of the prices again. */
+  onReload: () => Promise<void>;
 }) {
   const { t, language } = useTranslation();
   const tx = t as unknown as Tx;
   const { toast } = useToast();
-  const [product, setProduct] = useState(initialProduct);
-  const [error, setError] = useState(initialError);
+  // Sending a price is decided by Blink (applied now, or reviewed): never queued, online only.
+  const online = useCanActOnline();
+  // The product returned by the last price sent from this screen; dropped as soon as the saved copy changes.
+  const [override, setOverride] = useState<PricingProduct | null>(null);
+  const [seenProduct, setSeenProduct] = useState(initialProduct);
+  if (seenProduct !== initialProduct) {
+    setSeenProduct(initialProduct);
+    if (JSON.stringify(seenProduct) !== JSON.stringify(initialProduct)) setOverride(null);
+  }
+  const product = override ?? initialProduct;
+  const error = initialError;
   const [loading, setLoading] = useState(false);
   const [expanded, setExpanded] = useState(false);
   const [suggesting, setSuggesting] = useState(false);
@@ -73,14 +86,8 @@ export function ProductPricingDetail({
 
   const reload = async () => {
     setLoading(true);
-    const res = await listPricingProducts();
+    await onReload();
     setLoading(false);
-    if ("error" in res) {
-      setError(res.error);
-      return;
-    }
-    setError(null);
-    setProduct(res.products.find((p) => p.id === productId) ?? null);
   };
 
   const back = (
@@ -101,7 +108,7 @@ export function ProductPricingDetail({
           <Tag className="h-10 w-10 text-muted-foreground" aria-hidden />
           <p className="text-sm text-muted-foreground">{error ?? tx("pricing.not_found")}</p>
           {error && (
-            <Button variant="outline" onClick={() => void reload()} disabled={loading}>
+            <Button variant="outline" onClick={() => void reload()} disabled={loading || !online}>
               {loading ? <Loader2 className="animate-spin" /> : <RefreshCw />}
               {tx("pricing.retry")}
             </Button>
@@ -138,7 +145,8 @@ export function ProductPricingDetail({
       if (res.code === "stale") void reload();
       return;
     }
-    setProduct(res.product);
+    setOverride(res.product);
+    void onReload();
     setSuggesting(false);
     setHistoryKey(String(Date.now()));
     if (res.outcome === "applied") {
@@ -220,9 +228,12 @@ export function ProductPricingDetail({
         )}
       </div>
 
+      {!online && <OfflineNote messageKey="storesArea.pricing.offline_submit" />}
+
       {isManual ? (
         <div className="space-y-3">
           {banner}
+          <fieldset disabled={!online} className="m-0 min-w-0 border-0 p-0">
           <PriceEditor
             key={`${product.finalPrice}-${product.suggestedPrice}-${product.suggestionStatus}`}
             blinkPrice={product.blinkPrice}
@@ -232,6 +243,7 @@ export function ProductPricingDetail({
             loading={submitting}
             title={tx("pricing.set_your_price")}
           />
+          </fieldset>
         </div>
       ) : (
         <div className="space-y-3 rounded-2xl border bg-card p-4">
@@ -259,15 +271,17 @@ export function ProductPricingDetail({
           <Tier label={tx("pricing.final_pricing")} value={money(product.finalPrice)} tone="text-primary" />
 
           {suggesting ? (
-            <PriceEditor
-              blinkPrice={product.blinkPrice}
-              livePrice={product.finalPrice}
-              initialPrice={product.suggestedPrice ?? product.finalPrice}
-              onSubmit={onSubmit}
-              loading={submitting}
-            />
+            <fieldset disabled={!online} className="m-0 min-w-0 border-0 p-0">
+              <PriceEditor
+                blinkPrice={product.blinkPrice}
+                livePrice={product.finalPrice}
+                initialPrice={product.suggestedPrice ?? product.finalPrice}
+                onSubmit={onSubmit}
+                loading={submitting}
+              />
+            </fieldset>
           ) : (
-            <Button className="w-full" onClick={() => setSuggesting(true)}>
+            <Button className="w-full" disabled={!online} onClick={() => setSuggesting(true)}>
               <Tag />
               {tx("pricing.suggest_new_price")}
             </Button>

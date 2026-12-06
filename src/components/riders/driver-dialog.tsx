@@ -23,6 +23,7 @@ import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
+import { useCanActOnline } from "@/hooks/use-can-act-online";
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
 import { useTranslation } from "@/hooks/use-translation";
@@ -68,6 +69,7 @@ export function DriverDialog({
     resolver: zodResolver(Schema),
     defaultValues: { full_name: "", phone: "", vehicle_type: NONE, plate_number: "", notes: "" },
   });
+  const online = useCanActOnline();
   const id = driver?.id;
   useEffect(() => {
     if (!driver) return;
@@ -152,7 +154,7 @@ export function DriverDialog({
               <p className="text-xs text-muted-foreground">{invited ? tx("riders.awaiting_accept") : tx("riders.available_sub")}</p>
             </div>
             <Switch
-              disabled={invited || saving}
+              disabled={invited || saving || !online}
               checked={driver.status === "active"}
               onCheckedChange={(on) => void save({ status: on ? "active" : "inactive" })}
               aria-label={tx("riders.available")}
@@ -247,7 +249,7 @@ export function DriverDialog({
                     </FormItem>
                   )}
                 />
-                <Button type="submit" className="w-full" disabled={saving}>
+                <Button type="submit" className="w-full" disabled={saving || !online}>
                   {saving && <Loader2 className="h-4 w-4 animate-spin" />}
                   {tx("riders.save_changes")}
                 </Button>
@@ -255,7 +257,7 @@ export function DriverDialog({
             </Form>
           )}
 
-          <Button variant="outline" className="w-full text-destructive hover:text-destructive" onClick={() => setConfirmRemove(true)}>
+          <Button variant="outline" className="w-full text-destructive hover:text-destructive" disabled={!online} onClick={() => setConfirmRemove(true)}>
             <Trash2 className="h-4 w-4" />
             {invited ? tx("riders.cancel_invite") : tx("riders.remove")}
           </Button>

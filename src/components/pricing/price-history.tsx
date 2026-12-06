@@ -1,34 +1,50 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useRef } from "react";
 import { Loader2 } from "lucide-react";
 
 import { loadPriceHistory } from "@/app/pricing/actions";
 import { Button } from "@/components/ui/button";
 import { useTranslation } from "@/hooks/use-translation";
 import type { PriceChange } from "@/lib/blink/pricing";
+import { useSnapshot } from "@/hooks/use-snapshot";
 import { formatMoney, toLocaleTag } from "@/lib/money";
+import { SnapshotFetchError } from "@/lib/offline/snapshots";
+import { priceHistoryKey } from "@/lib/offline/stores-snapshots";
 
 type Tx = (k: string, o?: Record<string, unknown>) => string;
+type StoredChange = Omit<PriceChange, "changedAt"> & { changedAt: string };
 
 /** The product's price history (`GET /merchant/products/{id}/price-history`), newest first. */
 export function PriceHistory({ productId, refreshKey }: { productId: string; refreshKey: string }) {
   const { t, language } = useTranslation();
   const tx = t as unknown as Tx;
-  const [state, setState] = useState<{ status: "loading" } | { status: "error" } | { status: "ready"; changes: PriceChange[] }>({
-    status: "loading",
-  });
-
-  const load = useCallback(async () => {
-    setState({ status: "loading" });
-    const res = await loadPriceHistory(productId);
-    setState(res.changes ? { status: "ready", changes: res.changes } : { status: "error" });
-  }, [productId]);
-
+  // The last answer is kept on this PC (`stores.pricing.history.<id>`, dates as ISO text) so the timeline opens offline once it was seen.
+  const snap = useSnapshot<StoredChange[]>(
+    priceHistoryKey(productId),
+    async () => {
+      const res = await loadPriceHistory(productId);
+      if (!res.changes) throw new SnapshotFetchError(res.error ?? "", res.error ? undefined : "network");
+      return res.changes.map((c) => ({ ...c, changedAt: new Date(c.changedAt).toISOString() }));
+    },
+    { minRole: "admin" }
+  );
+  const { refresh } = snap;
   // A new price (refreshKey) reloads the timeline.
+  const firstKey = useRef(refreshKey);
   useEffect(() => {
-    void load();
-  }, [load, refreshKey]);
+    if (firstKey.current === refreshKey) return;
+    firstKey.current = refreshKey;
+    void refresh();
+  }, [refreshKey, refresh]);
+  const state: { status: "loading" } | { status: "error" } | { status: "none" } | { status: "ready"; changes: PriceChange[] } = snap.loading
+    ? { status: "loading" }
+    : snap.data
+      ? { status: "ready", changes: snap.data.map((c) => ({ ...c, changedAt: new Date(c.changedAt) })) }
+      : snap.notSaved && !snap.error
+        ? { status: "none" }
+        : { status: "error" };
+  const load = () => void refresh();
 
   const money = (n: number | null) => (n == null ? "—" : formatMoney(n, language));
   const when = (d: Date) =>
@@ -42,6 +58,7 @@ export function PriceHistory({ productId, refreshKey }: { productId: string; ref
           <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" aria-label={tx("inventory.pricing.history.loading")} />
         </div>
       )}
+      {state.status === "none" && <p className="text-sm text-muted-foreground">{tx("storesArea.pricing.history_none")}</p>}
       {state.status === "error" && (
         <Button type="button" variant="ghost" size="sm" className="text-destructive" onClick={() => void load()}>
           {tx("inventory.pricing.history.error")}

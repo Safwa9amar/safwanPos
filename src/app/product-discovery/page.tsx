@@ -1,32 +1,24 @@
+import { redirect } from "next/navigation";
+
 import { AuthGuard } from "@/components/auth-guard";
 import { MainLayout } from "@/components/main-layout";
-import { ProductDiscoveryClient } from "@/components/product-discovery/product-discovery-client";
-import { getCategories } from "@/app/inventory/actions";
-import { redirect } from "next/navigation";
+import { OfflineRoleGate } from "@/components/offline/offline-role-gate";
+import { ProductDiscoveryPage } from "@/components/product-discovery/product-discovery-page";
 import { getSession } from "@/lib/auth";
 
-export default async function ProductDiscoveryPage() {
+// Blink Library browser. Thin page: the categories are a snapshot read on the client, so it opens offline (browse only).
+export default async function ProductDiscoveryRoute() {
   const session = await getSession();
   if (!session) {
-    redirect('/login');
-  }
-
-  const { categories, error } = await getCategories();
-
-  if (error) {
-    return (
-      <AuthGuard>
-        <MainLayout>
-          <div className="p-4">Error loading categories: {error}</div>
-        </MainLayout>
-      </AuthGuard>
-    );
+    redirect("/login");
   }
 
   return (
     <AuthGuard>
       <MainLayout>
-        <ProductDiscoveryClient categories={categories || []} />
+        <OfflineRoleGate>
+          <ProductDiscoveryPage />
+        </OfflineRoleGate>
       </MainLayout>
     </AuthGuard>
   );

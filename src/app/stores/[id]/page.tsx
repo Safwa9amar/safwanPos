@@ -2,33 +2,23 @@ import { redirect } from "next/navigation";
 
 import { AuthGuard } from "@/components/auth-guard";
 import { MainLayout } from "@/components/main-layout";
-import { StoreDetailClient } from "@/components/stores/store-detail-client";
-import { StoreDetailError } from "@/components/stores/store-detail-error";
+import { OfflineRoleGate } from "@/components/offline/offline-role-gate";
+import { StoreDetailPage } from "@/components/stores/store-detail-page";
 import { getPosSession } from "@/lib/blink/session";
-import { getOwnedStore } from "../actions";
 
-// Read-only overview of one store of the owner.
-export default async function StoreDetailPage({ params }: { params: Promise<{ id: string }> }) {
+// Read-only overview of one store of the owner. Thin item page: never reads `params` (one cached shell answers every id);
+// the client reads the id from the URL (`useRouteId`) and the store from its snapshot.
+export default async function StoreDetailRoute() {
   const session = await getPosSession();
   if (!session) redirect("/login");
   if (session.posRole !== "owner") redirect("/");
 
-  const { id } = await params;
-  const res = await getOwnedStore(id);
-  if ("error" in res) {
-    return (
-      <AuthGuard>
-        <MainLayout>
-          <StoreDetailError message={res.error} />
-        </MainLayout>
-      </AuthGuard>
-    );
-  }
-
   return (
     <AuthGuard>
       <MainLayout>
-        <StoreDetailClient store={res.store} currentId={session.tenantId} />
+        <OfflineRoleGate allow="owner">
+          <StoreDetailPage />
+        </OfflineRoleGate>
       </MainLayout>
     </AuthGuard>
   );

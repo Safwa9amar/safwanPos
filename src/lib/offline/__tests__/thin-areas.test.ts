@@ -22,7 +22,7 @@ describe("thin pages are registered per area", () => {
     expect(core.warm).toHaveLength(14);
   });
   it("the empty areas are ready to fill and contribute nothing yet", () => {
-    for (const a of ["stores", "services", "repairs"]) expect(THIN_AREAS[a]).toEqual({ list: [], items: [], warm: [] });
+    for (const a of ["repairs"]) expect(THIN_AREAS[a]).toEqual({ list: [], items: [], warm: [] });
   });
   it("the settings area registers the two reference conversions", () => {
     expect(shellKeyOf("/settings/invoice")).toBe("/settings/invoice");
@@ -33,7 +33,7 @@ describe("thin pages are registered per area", () => {
     expect(settings.warm).toContain("/notifications/shell");
   });
   it("a page of an area that has not been converted is still network-only", () => {
-    for (const p of ["/reports/sales", "/repairs", "/stores", "/flexy", "/settings/unknown", "/login"]) expect(shellKeyOf(p)).toBeNull();
+    for (const p of ["/reports/sales", "/repairs", "/flexy", "/settings/unknown", "/login"]) expect(shellKeyOf(p)).toBeNull();
   });
   it("no path is registered by two areas, and no item key is used twice", () => {
     const lists = Object.values(THIN_AREAS).flatMap((a) => a.list);
