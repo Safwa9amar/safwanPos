@@ -2,8 +2,8 @@ import { opRef, isTempId, type QueueApiCallInput } from "@/lib/offline/api-call"
 import {
   REPAIRS_LIST_KEY,
   REPAIRS_MIN_ROLE,
-  REPAIRS_PREFIX,
   REPAIRS_PURCHASES_KEY,
+  REF_TAG_RESERVE,
   listRowFromDetail,
   opIdOfTemp,
   provisionalRef,
@@ -11,11 +11,14 @@ import {
   repairItemKey,
   tempIdForOp,
   ticketLabel,
+  refTag,
+  withRefTag,
   type RepairDetailWire,
   type RepairListRowWire,
 } from "@/lib/offline/repairs-data";
 import type { ApiLabel, ApiMethod, SnapPatch } from "@/lib/offline/snapshot-types";
 import { computeRepairTotals, isOpenStatus } from "@/lib/repairs";
+import { IntakeSchema, PartSchema, DepositSchema, PurchaseSchema, UpdateSchema } from "@/lib/repairs-schemas";
 import { roundMoney } from "@/lib/money";
 
 /**
@@ -43,9 +46,19 @@ export interface RepairCall {
   optimistic: SnapPatch[];
   invalidates: string[];
   tempIds?: Record<string, string>;
+  /** Snapshot keys this call seeded (a created ticket's own page): fix A's `queueApiCall` deletes them when the call is dismissed or cancelled. */
+  seeds?: string[];
 }
 
-const INVALIDATE = [REPAIRS_PREFIX];
+/**
+ * What a write marks stale (refetched the next time a page shows it). Only the keys the write really touches: the ticket, the list,
+ * the stats where money moves, the purchases where a receipt or an open-ticket pick changes. The patches already show the change,
+ * so nothing else needs to reload (the old catch-all "repairs." made the next list view refetch the list and up to 40 tickets).
+ */
+const STATS = "repairs.stats";
+const LIST = REPAIRS_LIST_KEY;
+const PURCHASES = REPAIRS_PURCHASES_KEY;
+const touch = (jobId: string, ...more: string[]): string[] => [repairItemKey(jobId), ...more];
 
 /** The `queueApiCall` input for a built call (the page adds what it does today online as `direct`). */
 export const toQueueInput = (call: RepairCall, direct?: () => Promise<unknown>): QueueApiCallInput => ({
@@ -57,6 +70,10 @@ export const toQueueInput = (call: RepairCall, direct?: () => Promise<unknown>):
   optimistic: call.optimistic,
   invalidates: call.invalidates,
   ...(call.tempIds ? { tempIds: call.tempIds } : {}),
+  // `seeds` (snapshot keys this call created, deleted when the call is dismissed or cancelled) is a `queueApiCall` option that arrives
+  // with the foundation fix. Spread through a cast so this compiles before it and is simply ignored by a `queueApiCall` that does not
+  // know the field (the area also treats a refused ticket as refused on its own: see `repairs-tickets.ts`).
+  ...(call.seeds?.length ? ({ seeds: call.seeds } as object) : {}),
   opId: call.opId,
   minRole: REPAIRS_MIN_ROLE,
 });
@@ -70,6 +87,12 @@ export const tempSupplierOf = (opId: string): string => `tmp_s-${opId}`;
 export const isTmpi = (id: unknown): boolean => typeof id === "string" && id.startsWith("tmpi_");
 /** The operation that adds a line made offline (`tmpi_<uuid>…`), or null. */
 export const opIdOfTmpi = (id: string): string | null => /^tmpi_([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})/i.exec(id)?.[1] ?? null;
+/**
+ * The operation that made a line ALL BY ITSELF: `tmpi_<uuid>` with nothing after it (an add-part or a fit-to-ticket call). A line with a
+ * suffix (`_p0`, `_i1`, `_e`, `_d`) is only one piece of a bigger operation (a purchase, a create, a collect): cancelling that
+ * operation would undo much more than the line.
+ */
+export const opIdOfOwnTmpi = (id: string): string | null => /^tmpi_([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i.exec(id)?.[1] ?? null;
 
 /** In a path: a ticket made offline is named by the result of the operation that creates it (the server fills it in). */
 export const ticketRef = (id: string): string => (isTempId(id) ? opRef(opIdOfTemp(id), "job_id") : id);
@@ -118,6 +141,8 @@ export interface IntakeValues {
   warrantyDays: number;
   deposit: number;
   depositMethod: "CASH" | "CARD";
+  /** The picked customer was made on this till and has not reached Blink yet (the ticket then carries their name + phone). */
+  pendingCustomerId?: string;
 }
 
 /** The customer the intake picked, when it picked one the server knows. */
@@ -129,21 +154,71 @@ export interface IntakeCustomer {
   creditLimit?: number | null;
 }
 
-/** First thing wrong with an intake, as a translation key (the server action checks the same rules online). */
+/** Room left for the user's own text in the device-condition field once the provisional reference is added to it. */
+export const CONDITION_ROOM = 2000 - REF_TAG_RESERVE;
+
+/** Does this phone have enough digits for Blink to recognise a customer by it (it matches on the last nine, from six digits up)? */
+export const phoneIsMatchable = (phone: string | undefined): boolean => (phone ?? "").replace(/\D/g, "").length >= 6;
+
+/**
+ * First thing wrong with an intake, as a translation key or the server's own words (the SAME zod rules the server action runs, so a
+ * value Blink would refuse is refused now, not hours later at sync with the customer gone).
+ */
 export function intakeProblem(v: IntakeValues): string | null {
   if (!v.deviceModel.trim()) return "repairs.offline.err.device";
   if (!v.reportedProblem.trim()) return "repairs.offline.err.problem";
   if (!v.customerId && !(v.customerName?.trim() && v.customerPhone?.trim())) return "repairs.offline.err.customer";
-  return null;
+  // A customer made on this till and not yet sent is found by their phone when the ticket arrives: without a usable phone the ticket
+  // would create a second customer (or be refused), so it is stopped here.
+  if (v.pendingCustomerId && !v.customerId && !phoneIsMatchable(v.customerPhone)) return "repairs.offline.err.pendingPhone";
+  if ((v.deviceCondition ?? "").trim().length > CONDITION_ROOM) return "repairs.offline.err.conditionLong";
+  const parsed = IntakeSchema.safeParse({
+    customerId: v.customerId,
+    customerName: v.customerName,
+    customerPhone: v.customerPhone,
+    deviceModel: v.deviceModel,
+    imei: v.imei,
+    reportedProblem: v.reportedProblem,
+    deviceCondition: v.deviceCondition,
+    accessories: v.accessories,
+    passcode: v.passcode,
+    notes: v.notes,
+    estimatedCost: v.estimatedCost,
+    laborCost: v.laborCost,
+    boxNumber: v.boxNumber,
+    warrantyDays: v.warrantyDays,
+    deposit: v.deposit,
+    depositMethod: v.depositMethod,
+  });
+  return parsed.success ? null : zodProblem(parsed.error.issues[0]);
 }
 
-/** `POST /pos/repairs` body: the same mapping as the `createRepairJob` action. */
-export const intakeBody = (v: IntakeValues) => ({
+/**
+ * A server-rule failure as a translation key (`key` or `key|<number>`, see `problemText`): too long, out of range, or "not valid".
+ * The server's own English sentences are not shown: the till speaks the shop's language.
+ */
+export function zodProblem(issue: { code: string; message?: string; maximum?: unknown } | undefined): string {
+  if (!issue) return "repairs.offline.err.invalid";
+  if (issue.code === "too_big" && typeof issue.maximum === "number") return `repairs.offline.err.tooBig|${issue.maximum}`;
+  return "repairs.offline.err.invalid";
+}
+
+/** Text of a problem returned by the `*Problem` checks: a plain key, or `key|number` (the number is the limit shown in the sentence). */
+export function problemText(problem: string, t: (key: string, opts?: Record<string, unknown>) => string): string {
+  const [key, max] = problem.split("|");
+  return t(key, max ? { max } : undefined);
+}
+
+/**
+ * `POST /pos/repairs` body: the same mapping as the `createRepairJob` action. With `ref` (the provisional reference printed on the
+ * claim ticket) the reference is written into the device-condition text so Blink keeps it: every till then finds the ticket by it.
+ */
+export const intakeBody = (v: IntakeValues, ref?: string) => ({
   ...(v.customerId ? { customer_id: v.customerId } : { customer_name: orNull(v.customerName) ?? undefined, customer_phone: orNull(v.customerPhone) ?? undefined }),
   device_model: v.deviceModel.trim(),
   imei: orNull(v.imei),
   reported_problem: v.reportedProblem.trim(),
-  device_condition: orNull(v.deviceCondition),
+  device_condition: ref ? withRefTag(v.deviceCondition, ref) : orNull(v.deviceCondition),
   accessories: orNull(v.accessories),
   passcode: orNull(v.passcode),
   notes: orNull(v.notes),
@@ -182,7 +257,7 @@ export function createTicketCall(v: IntakeValues, customer: IntakeCustomer | nul
     estimatedCost: v.estimatedCost ?? null,
     finalCost: null,
     boxNumber: v.boxNumber ?? null,
-    deviceCondition: orNull(v.deviceCondition),
+    deviceCondition: withRefTag(v.deviceCondition, provisionalRef(tempId)),
     accessories: orNull(v.accessories),
     laborCost: v.laborCost ?? 0,
     discount: 0,
@@ -210,7 +285,7 @@ export function createTicketCall(v: IntakeValues, customer: IntakeCustomer | nul
     seed,
     method: "POST",
     path: "/pos/repairs",
-    body: intakeBody(v),
+    body: intakeBody(v, seed.ticketRef ?? undefined),
     label: { key: "repairs.sync.create", params: { name: name || "—", device: seed.deviceModel } },
     optimistic: [
       { key: REPAIRS_LIST_KEY, at: "rows", op: "prepend", row: listRowFromDetail(seed) as unknown as Record<string, unknown> },
@@ -218,8 +293,9 @@ export function createTicketCall(v: IntakeValues, customer: IntakeCustomer | nul
       { key: REPAIRS_PURCHASES_KEY, at: "openJobs", op: "prepend", row: { id: tempId, ticketNumber: 0, ticketRef: seed.ticketRef, deviceModel: seed.deviceModel, customerName: name } },
       refPatch(tempId),
     ],
-    invalidates: INVALIDATE,
+    invalidates: [LIST, PURCHASES, STATS, repairItemKey(tempId)],
     tempIds: { [tempId]: "job_id" },
+    seeds: [repairItemKey(tempId)],
   };
 }
 
@@ -259,9 +335,16 @@ export const editBody = (v: EditValues) => ({
 /** The server refuses a charge change on a closed (collected) job. */
 export const editVerdict = (job: Pick<RepairDetailWire, "status" | "laborCost" | "discount" | "partial">, v: EditValues): "ok" | "partial" | "charges_closed" => {
   if (job.partial) return "partial";
-  if (job.status === "COLLECTED" && (roundMoney(v.laborCost) !== roundMoney(job.laborCost) || roundMoney(v.discount) !== roundMoney(job.discount))) return "charges_closed";
+  // The server (`!isOpenStatus`) closes the charges of a collected AND a cancelled ticket.
+  if (!isOpenStatus(job.status) && (roundMoney(v.laborCost) !== roundMoney(job.laborCost) || roundMoney(v.discount) !== roundMoney(job.discount))) return "charges_closed";
   return "ok";
 };
+
+/** The server action's own rules for an edit (limits, ranges), checked before the change is queued. Null = fine. */
+export function editProblem(v: EditValues): string | null {
+  const parsed = UpdateSchema.safeParse({ ...v, estimatedCost: v.estimatedCost, boxNumber: v.boxNumber });
+  return parsed.success ? null : zodProblem(parsed.error.issues[0]);
+}
 
 export function editCall(job: RepairDetailWire, v: EditValues, opId: string, ctx: CallCtx): RepairCall {
   const fields = {
@@ -288,7 +371,7 @@ export function editCall(job: RepairDetailWire, v: EditValues, opId: string, ctx
     body: editBody(v),
     label: { key: "repairs.sync.edit", params: labelParams(job) },
     optimistic: [itemMerge(job.id, fields), listUpdate(job.id, listFields)],
-    invalidates: INVALIDATE,
+    invalidates: touch(job.id, LIST, STATS),
   };
 }
 
@@ -312,7 +395,7 @@ export function statusCall(job: RepairDetailWire, status: string, note: string |
       listUpdate(job.id, fields),
       ...(closes ? [dropOpenJob(job.id)] : []),
     ],
-    invalidates: INVALIDATE,
+    invalidates: closes ? touch(job.id, LIST, PURCHASES, STATS) : touch(job.id, LIST),
   };
 }
 
@@ -326,7 +409,7 @@ export function noteCall(job: RepairDetailWire, note: string, opId: string, ctx:
     body: { note: text },
     label: { key: "repairs.sync.note", params: labelParams(job) },
     optimistic: [{ key: repairItemKey(job.id), at: "events", op: "prepend", row: eventRow(job, opId, ctx, job.status, text) }],
-    invalidates: INVALIDATE,
+    invalidates: touch(job.id),
   };
 }
 
@@ -339,7 +422,7 @@ export function notifiedCall(job: RepairDetailWire, opId: string, ctx: CallCtx):
     path: `/pos/repairs/${ticketRef(job.id)}/notified`,
     label: { key: "repairs.sync.notified", params: labelParams(job) },
     optimistic: [itemMerge(job.id, fields), { key: repairItemKey(job.id), at: "events", op: "prepend", row: eventRow(job, opId, ctx, job.status, "Customer notified") }, listUpdate(job.id, { notifiedAt: fields.notifiedAt })],
-    invalidates: INVALIDATE,
+    invalidates: touch(job.id, LIST),
   };
 }
 
@@ -348,6 +431,12 @@ export function notifiedCall(job: RepairDetailWire, opId: string, ctx: CallCtx):
 export type PartInput =
   | { source: "inventory"; productId: string; description: string; quantity: number; unitPrice: number; unitCost: number }
   | { source: "manual"; description: string; quantity: number; unitCost: number; unitPrice: number };
+
+/** The server action's rules for a part (limits, ranges). Null = fine. */
+export function partProblem(part: PartInput): string | null {
+  const parsed = PartSchema.safeParse(part);
+  return parsed.success ? null : zodProblem(parsed.error.issues[0]);
+}
 
 const partsLite = (job: RepairDetailWire, omitId?: string) => job.parts.filter((p) => p.id !== omitId).map((p) => ({ quantity: p.quantity, unitCost: p.unitCost, unitPrice: p.unitPrice }));
 
@@ -379,7 +468,7 @@ export function addPartCall(job: RepairDetailWire, part: PartInput, opId: string
       { key: repairItemKey(job.id), at: "parts", op: "append", row },
       listUpdate(job.id, { parts: [...partsLite(job), { quantity: part.quantity, unitCost: part.unitCost, unitPrice: part.unitPrice }] }),
     ],
-    invalidates: INVALIDATE,
+    invalidates: touch(job.id, LIST, STATS),
   };
 }
 
@@ -392,19 +481,34 @@ export function removePartCall(job: RepairDetailWire, partId: string, opId: stri
     path: `/pos/repairs/parts/${partId}`,
     label: { key: "repairs.sync.part_remove", params: { ...labelParams(job), part: part?.description ?? "" } },
     optimistic: [{ key: repairItemKey(job.id), at: "parts", op: "remove", id: partId }, listUpdate(job.id, { parts: partsLite(job, partId) })],
-    invalidates: INVALIDATE,
+    invalidates: touch(job.id, LIST, STATS),
   };
 }
 
-/** Can the "remove" button act? A part the server knows: yes. A part added offline: only while its operation still waits. */
-export function partRemoval(partId: string, pendingOpIds: ReadonlySet<string>, partial?: boolean): "queue" | "cancel" | "wait" | "unavailable" {
+/**
+ * Can the "remove" button act?
+ *  - a part the server knows: `queue` (a DELETE is queued);
+ *  - a part added on its own offline (`tmpi_<opId>`): `cancel` while that operation still waits (only that part goes away);
+ *  - a part fitted by a spare-part PURCHASE still waiting (`tmpi_<purchaseOpId>_p<n>`): `purchase` - it cannot be taken off alone
+ *    (cancelling would delete the whole receipt, its supplier debt and the other lines); the page explains and points to the purchase;
+ *  - anything else offline (its operation was sent meanwhile): `wait`.
+ */
+export function partRemoval(partId: string, pendingOpIds: ReadonlySet<string>, partial?: boolean): "queue" | "cancel" | "purchase" | "wait" | "unavailable" {
   if (partial) return "unavailable";
   if (!isTmpi(partId)) return "queue";
-  const op = opIdOfTmpi(partId);
-  return op && pendingOpIds.has(op) ? "cancel" : "wait";
+  const own = opIdOfOwnTmpi(partId);
+  if (own) return pendingOpIds.has(own) ? "cancel" : "wait";
+  const piece = opIdOfTmpi(partId);
+  return piece && pendingOpIds.has(piece) ? "purchase" : "wait";
 }
 
 // ─── 5. payments ───
+
+/** The server action's rules for a deposit. Null = fine. */
+export function depositProblem(amount: number, method: "CASH" | "CARD"): string | null {
+  const parsed = DepositSchema.safeParse({ amount, method });
+  return parsed.success ? null : zodProblem(parsed.error.issues[0]);
+}
 
 /** `POST /pos/repairs/:id/payments`: a deposit. */
 export function depositCall(job: RepairDetailWire, amount: number, method: "CASH" | "CARD", opId: string, ctx: CallCtx): RepairCall {
@@ -420,7 +524,7 @@ export function depositCall(job: RepairDetailWire, amount: number, method: "CASH
       itemMerge(job.id, { paidAmount: roundMoney(num(job.paidAmount) + amount) }),
       listUpdate(job.id, { payments: [...job.payments.map((p) => ({ kind: p.kind, amount: p.amount })), { kind: "DEPOSIT", amount: roundMoney(amount) }] }),
     ],
-    invalidates: INVALIDATE,
+    invalidates: touch(job.id, LIST, STATS),
   };
 }
 
@@ -451,7 +555,12 @@ export function collectPlan(job: Pick<RepairDetailWire, "laborCost" | "discount"
  */
 export const offlineCollectAllowed = (plan: Pick<CollectPlan, "credit">): boolean => plan.credit <= 0;
 
-/** `POST /pos/repairs/:id/collect`. Only built for a plan without credit (see `offlineCollectAllowed`). */
+/**
+ * `POST /pos/repairs/:id/collect`. Only built for a plan without credit (see `offlineCollectAllowed`). The body always carries
+ * `max_credit: 0`: the plan was worked out from the copy on THIS PC, and the server refuses (`repair_credit_exceeded`, nothing
+ * collected) if, at the moment it replays, anything would still go on the customer's account (an earlier change refused, another till
+ * having added a part...). The call is also made to WAIT for every earlier waiting change of the same ticket (`repairs-tickets.ts`).
+ */
 export function collectCall(job: RepairDetailWire, plan: CollectPlan, method: "CASH" | "CARD", dueDate: string | undefined, opId: string, ctx: CallCtx): RepairCall {
   const payments = job.payments.map((p) => ({ kind: p.kind, amount: p.amount }));
   const newPay = plan.paidNow > 0 ? { id: tmpiId(opId, "_p"), jobId: job.id, kind: "PAYMENT", amount: plan.paidNow, method, createdAt: iso(ctx.now), cashier: byOf(ctx) } : plan.refund > 0 ? { id: tmpiId(opId, "_p"), jobId: job.id, kind: "REFUND", amount: plan.refund, method, createdAt: iso(ctx.now), cashier: byOf(ctx) } : null;
@@ -460,7 +569,7 @@ export function collectCall(job: RepairDetailWire, plan: CollectPlan, method: "C
     opId,
     method: "POST",
     path: `/pos/repairs/${ticketRef(job.id)}/collect`,
-    body: { amount_now: plan.paidNow, method: method.toLowerCase(), ...(plan.credit > 0 && dueDate ? { due_date: dueDate } : {}) },
+    body: { amount_now: plan.paidNow, method: method.toLowerCase(), max_credit: 0, ...(plan.credit > 0 && dueDate ? { due_date: dueDate } : {}) },
     label: { key: "repairs.sync.collect", params: labelParams(job) },
     optimistic: [
       itemMerge(job.id, fields),
@@ -469,7 +578,7 @@ export function collectCall(job: RepairDetailWire, plan: CollectPlan, method: "C
       listUpdate(job.id, { status: "COLLECTED", collectedAt: fields.collectedAt, finalCost: plan.total, creditAmount: plan.credit, dueDate: null, updatedAt: fields.updatedAt, payments: newPay ? [...payments, { kind: newPay.kind, amount: newPay.amount }] : payments }),
       dropOpenJob(job.id),
     ],
-    invalidates: INVALIDATE,
+    invalidates: touch(job.id, LIST, PURCHASES, STATS),
   };
 }
 
@@ -523,7 +632,8 @@ export function warrantyCall(original: RepairDetailWire, problem: string, opId: 
     seed,
     method: "POST",
     path: `/pos/repairs/${ticketRef(original.id)}/warranty`,
-    body: { problem: text },
+    // The claim ticket's provisional reference rides in the problem text so Blink keeps it (the warranty call has no free field besides this).
+    body: { problem: `${text.slice(0, 190 - REF_TAG_RESERVE)} ${refTag(seed.ticketRef ?? provisionalRef(tempId))}` },
     label: { key: "repairs.sync.warranty", params: labelParams(original) },
     optimistic: [
       { key: REPAIRS_LIST_KEY, at: "rows", op: "prepend", row: listRowFromDetail(seed) as unknown as Record<string, unknown> },
@@ -532,8 +642,9 @@ export function warrantyCall(original: RepairDetailWire, problem: string, opId: 
       { key: REPAIRS_PURCHASES_KEY, at: "openJobs", op: "prepend", row: { id: tempId, ticketNumber: 0, ticketRef: seed.ticketRef, deviceModel: seed.deviceModel, customerName: seed.customerName } },
       refPatch(tempId),
     ],
-    invalidates: INVALIDATE,
+    invalidates: [LIST, PURCHASES, STATS, repairItemKey(tempId), repairItemKey(original.id)],
     tempIds: { [tempId]: "job_id" },
+    seeds: [repairItemKey(tempId)],
   };
 }
 
@@ -555,7 +666,7 @@ export function deleteCall(job: RepairDetailWire, opId: string): RepairCall {
       itemMerge(job.id, { deleted: true }),
       dropOpenJob(job.id),
     ],
-    invalidates: INVALIDATE,
+    invalidates: touch(job.id, LIST, PURCHASES, STATS),
   };
 }
 
@@ -592,6 +703,9 @@ export interface PendingStore {
 /** Past this many characters of photo the queued call would be refused for size (the server caps a replayed body at 2,000,000). */
 export const MAX_QUEUED_IMAGE_CHARS = 1_200_000;
 
+/** Is the receipt photo too big to be kept in a queued call? (Then it cannot be sent later: the user is told, never left guessing.) */
+export const imageTooBigToQueue = (image: string | undefined | null): boolean => !!image && image.length > MAX_QUEUED_IMAGE_CHARS;
+
 export const purchaseTotal = (items: Pick<PurchaseLine, "quantity" | "unitCost">[]): number => roundMoney(items.reduce((s, i) => s + roundMoney(i.quantity * i.unitCost), 0));
 
 export function purchaseProblem(v: PurchaseValues): string | null {
@@ -599,7 +713,9 @@ export function purchaseProblem(v: PurchaseValues): string | null {
   if (!v.items.length || v.items.some((i) => !i.description.trim())) return "repairs.offline.err.items";
   if (v.items.some((i) => !(i.quantity > 0))) return "repairs.offline.err.quantity";
   if (v.amountPaid > purchaseTotal(v.items)) return "repairs.offline.err.overpaid";
-  return null;
+  // The server action's own limits (190-character texts...), so a value Blink would refuse is refused now.
+  const parsed = PurchaseSchema.safeParse({ ...v, image: undefined, scanData: undefined });
+  return parsed.success ? null : zodProblem(parsed.error.issues[0]);
 }
 
 const sameName = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
@@ -629,7 +745,8 @@ export function createPurchaseCall(v: PurchaseValues, env: PurchaseEnv, opId: st
   const reuse = useNew ? env.pendingStore : undefined;
   const supplierId = v.supplierId ?? (reuse ? opRef(reuse.opId, "supplier_id") : undefined);
   const storeName = (env.supplier?.name ?? v.newStoreName ?? "").trim();
-  const includeImage = !!v.image && v.image.length <= MAX_QUEUED_IMAGE_CHARS;
+  // A photo past the cap is NOT queued (the replayed body is capped); the hook refuses offline and warns when it still got queued.
+  const includeImage = !!v.image && !imageTooBigToQueue(v.image);
   const body = {
     supplier_id: supplierId,
     ...(!supplierId ? { new_store_name: v.newStoreName?.trim(), new_store_phone: orNull(v.newStorePhone) ?? undefined } : {}),
@@ -699,7 +816,7 @@ export function createPurchaseCall(v: PurchaseValues, env: PurchaseEnv, opId: st
     body,
     label: { key: "repairs.sync.purchase", params: { store: storeName || "—", total: total } },
     optimistic: patches,
-    invalidates: INVALIDATE,
+    invalidates: [PURCHASES, LIST, STATS, ...Object.keys(env.jobs).map(repairItemKey)],
     tempIds: { [tempId]: "purchase_id", ...(!env.supplier && !reuse ? { [tempSupplier]: "supplier_id" } : {}) },
   };
 }
@@ -737,7 +854,7 @@ export function assignItemCall(
       { key: repairItemKey(job.id), at: "parts", op: "append", row: part },
       listUpdate(job.id, { parts: [...job.parts, { quantity: item.quantity, unitCost: item.unitCost, unitPrice }] }),
     ],
-    invalidates: INVALIDATE,
+    invalidates: touch(job.id, PURCHASES, LIST, STATS),
   };
 }
 
@@ -769,6 +886,6 @@ export function deletePurchaseCall(
     path: `/pos/repairs/purchases/${purchase.id}`,
     label: { key: "repairs.sync.purchase_delete", params: { store: purchase.supplier.name, receipt: purchase.receiptNumber ?? "—" } },
     optimistic: patches,
-    invalidates: INVALIDATE,
+    invalidates: [PURCHASES, LIST, STATS, ...purchase.items.flatMap((i) => (i.repairPart ? [repairItemKey(i.repairPart.job.id)] : []))],
   };
 }

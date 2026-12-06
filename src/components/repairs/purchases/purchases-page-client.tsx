@@ -37,7 +37,8 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { getPartPurchases, getReceiptImage } from "@/app/repairs/purchases/actions";
-import { NotSavedYet, SavedDataNote } from "@/components/offline/saved-data-note";
+import { NotSavedYet } from "@/components/offline/saved-data-note";
+import { SavedNote as SavedDataNote } from "@/components/services/saved-note";
 import { OnlineOnly } from "@/components/offline/online-only";
 import { useRepairWrites } from "@/hooks/use-repair-writes";
 import { useSnapshot } from "@/hooks/use-snapshot";

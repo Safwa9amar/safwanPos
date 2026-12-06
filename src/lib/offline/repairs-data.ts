@@ -23,7 +23,17 @@ export const REPAIRS_REFS_KEY = "repairs.refs";
 /** Every repairs snapshot starts with this: the prefix to refetch after a change. */
 export const REPAIRS_PREFIX = "repairs.";
 export const repairItemKey = (id: string): string => snapKey("repairs.item", id);
-export const repairStatsKey = (range: string): string => snapKey("repairs.stats", { range });
+/**
+ * The calendar period a stats range means today: the local day (today / 7d / 30d), the month, or the year. Part of the key, so a
+ * snapshot saved in January is never served as "this month" in February (offline it shows "not saved" instead of the wrong figures).
+ */
+export function statsPeriod(range: string, now: Date = new Date()): string {
+  const pad = (n: number) => String(n).padStart(2, "0");
+  if (range === "this-year") return String(now.getFullYear());
+  if (range === "this-month") return `${now.getFullYear()}-${pad(now.getMonth() + 1)}`;
+  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+}
+export const repairStatsKey = (range: string, now: Date = new Date()): string => snapKey("repairs.stats", { range, on: statsPeriod(range, now) });
 
 // ─── Size policy ───
 
@@ -101,6 +111,27 @@ export const tempIdForOp = (opId: string): string => `tmp_${opId}`;
 
 /** Short, readable and unique on this till: "OFF-3F9A1" from the temp id. Obviously not a real ticket number. */
 export const provisionalRef = (tempId: string): string => `OFF-${tempUuid(tempId).replace(/-/g, "").slice(0, 5).toUpperCase()}`;
+
+/**
+ * The provisional reference travels to Blink inside the ticket itself, in a field the server stores and returns on every list and
+ * detail answer (the "device condition" text, up to 2000 characters). Every till then finds the ticket by it after it was sent,
+ * even when this PC's local map (`repairs.refs`) was wiped by a sign-out, a store switch or the cache cleaner.
+ */
+export const REF_TAG_RESERVE = 20;
+export const refTag = (ref: string): string => `[${ref}]`;
+/** `text` with the reference line added (the text stays first, the tag is on its own line). */
+export const withRefTag = (text: string | null | undefined, ref: string): string => {
+  const t = (text ?? "").trim();
+  return t ? `${t}\n${refTag(ref)}` : refTag(ref);
+};
+/** The provisional reference written in a ticket's text, if any ("OFF-3F9A1"). */
+export const refFromText = (...texts: (string | null | undefined)[]): string | null => {
+  for (const t of texts) {
+    const m = /\[(OFF-[0-9A-F]{5})\]/.exec(t ?? "");
+    if (m) return m[1];
+  }
+  return null;
+};
 
 /** Letters and digits only, upper case: what a scanner / the keyboard may have typed ("off-3f9a1" -> "OFF3F9A1"). */
 export const normalizeRef = (value: string): string => value.toUpperCase().replace(/[^A-Z0-9]/g, "");
@@ -182,9 +213,11 @@ const date = (v: unknown): Date | null => (v === null || v === undefined || v ==
 
 /** A server list item (view model with Dates) -> the stored row (only what the list shows). */
 export function toListRowWire(job: RepairJobListItem): RepairListRowWire {
+  const ref = refFromText(job.deviceCondition, job.reportedProblem);
   return {
     id: job.id,
     ticketNumber: job.ticketNumber,
+    ...(ref ? { ticketRef: ref } : {}),
     customerName: job.customerName,
     customerPhone: job.customerPhone,
     customerId: job.customerId,

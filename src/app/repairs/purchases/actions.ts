@@ -7,6 +7,7 @@ import { blinkFetch } from "@/lib/blink/client";
 import { actionError, repairSession } from "@/lib/blink/repairs-api";
 import { toPurchaseList, type PartPurchaseListData } from "@/lib/blink/types/repairs";
 import { parseImageDataUrl } from "@/lib/receipt-image";
+import { PurchaseSchema } from "@/lib/repairs-schemas";
 
 /**
  * Parts bought from other stores.
@@ -35,38 +36,6 @@ export async function getPartPurchases() {
 }
 
 export type PartPurchaseList = PartPurchaseListData;
-
-const money = z.coerce.number().nonnegative().finite();
-
-const PurchaseSchema = z
-  .object({
-    supplierId: z.string().optional(),
-    newStoreName: z.string().trim().max(190).optional(),
-    newStorePhone: z.string().trim().max(190).optional(),
-    receiptNumber: z.string().trim().max(190).optional().transform((v) => v || null),
-    purchaseDate: z.string().optional(),
-    amountPaid: money,
-    notes: z.string().trim().max(190).optional().transform((v) => v || null),
-    items: z
-      .array(
-        z.object({
-          description: z.string().trim().min(1, "Every item needs a description").max(190),
-          quantity: z.coerce.number().positive("Quantity must be positive").finite(),
-          unitCost: money,
-          /** Fit this item to an open repair job straight away. */
-          repairJobId: z.string().optional(),
-          /** What to charge the customer for it; defaults to the cost. */
-          unitPrice: money.optional(),
-        })
-      )
-      .min(1, "Add at least one item"),
-    image: z.string().optional(),
-    scanData: z.unknown().optional(),
-  })
-  .refine((v) => v.supplierId || v.newStoreName, {
-    message: "Pick the store or enter its name.",
-    path: ["supplierId"],
-  });
 
 export type CreatePartPurchaseInput = z.input<typeof PurchaseSchema>;
 

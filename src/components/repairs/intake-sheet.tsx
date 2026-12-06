@@ -91,6 +91,7 @@ export function IntakeSheet({
     const result = await writes.createTicket(
       {
         ...(known ? { customerId: known.id } : mode === "existing" && customer ? { customerName: customer.name, customerPhone: customer.phone ?? "" } : { customerName: form.customerName, customerPhone: form.customerPhone }),
+        ...(unsent && customer ? { pendingCustomerId: customer.id } : {}),
         deviceModel: form.deviceModel,
         imei: form.imei,
         reportedProblem: form.reportedProblem,

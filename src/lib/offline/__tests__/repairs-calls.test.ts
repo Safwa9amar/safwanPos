@@ -22,8 +22,15 @@ import {
   noteCall,
   notifiedCall,
   offlineCollectAllowed,
+  opIdOfOwnTmpi,
   opIdOfTmpi,
+  partProblem,
   partRemoval,
+  problemText,
+  depositProblem,
+  editProblem,
+  imageTooBigToQueue,
+  phoneIsMatchable,
   purchaseDeleteVerdict,
   purchaseProblem,
   purchaseTotal,
@@ -37,7 +44,7 @@ import {
   type IntakeValues,
   type RepairCall,
 } from "@/lib/offline/repairs-calls";
-import { hydrateDetail, provisionalRef, repairItemKey, tempIdForOp, type PurchasesWire, type RepairDetailWire, type RepairListData } from "@/lib/offline/repairs-data";
+import { hydrateDetail, provisionalRef, refFromText, repairItemKey, repairStatsKey, statsPeriod, tempIdForOp, toListRowWire, type PurchasesWire, type RepairDetailWire, type RepairListData } from "@/lib/offline/repairs-data";
 import { applyPatchesTo } from "@/lib/offline/snapshots";
 
 const ctx: CallCtx = { now: new Date("2026-12-06T10:00:00.000Z"), staffName: "Samir" };
@@ -126,7 +133,7 @@ describe("create a ticket", () => {
   it("makes a provisional ticket: temp id from the op id, reference, list row, seeded ticket, deposit, history, tempIds", () => {
     const c = createTicketCall(v, customer, OP, ctx);
     expect(c.tempId).toBe(`tmp_${OP}`);
-    expect(c).toMatchObject({ method: "POST", path: "/pos/repairs", opId: OP, tempIds: { [`tmp_${OP}`]: "job_id" }, invalidates: ["repairs."] });
+    expect(c).toMatchObject({ method: "POST", path: "/pos/repairs", opId: OP, tempIds: { [`tmp_${OP}`]: "job_id" }, invalidates: ["repairs.list", "repairs.purchases", "repairs.stats", `repairs.item.tmp_${OP}`] });
     expect(c.label).toEqual({ key: "repairs.sync.create", params: { name: "Ahmed", device: "Galaxy S9" } });
     expect(c.seed).toMatchObject({ id: c.tempId, ticketNumber: null, ticketRef: provisionalRef(c.tempId), status: "RECEIVED", customerName: "Ahmed", paidAmount: 400 });
     expect(c.seed.payments).toMatchObject([{ kind: "DEPOSIT", amount: 400, method: "CASH", cashier: { name: "Samir" } }]);
@@ -268,7 +275,7 @@ describe("collect: only a bill settled now can be handed over offline", () => {
   it("a deposit above the bill is handed back as a refund line", () => {
     const j = job({ laborCost: 100, parts: [] });
     const c = collectCall(j, collectPlan(j, 0), "CASH", undefined, OP, ctx);
-    expect(c.body).toEqual({ amount_now: 0, method: "cash" });
+    expect(c.body).toEqual({ amount_now: 0, method: "cash", max_credit: 0 });
     expect(viewItem(c, "job-1", j).payments[1]).toMatchObject({ kind: "REFUND", amount: 300 });
   });
 });
@@ -277,7 +284,7 @@ describe("warranty ticket", () => {
   it("opens a provisional ticket linked to the original, queued behind it when the original was made offline", () => {
     const done = job({ status: "COLLECTED", collectedAt: "2026-12-02T10:00:00.000Z" });
     const c = warrantyCall(done, "Screen again", OP, ctx);
-    expect(c).toMatchObject({ method: "POST", path: "/pos/repairs/job-1/warranty", body: { problem: "Screen again" }, tempIds: { [`tmp_${OP}`]: "job_id" } });
+    expect(c).toMatchObject({ method: "POST", path: "/pos/repairs/job-1/warranty", body: { problem: `Screen again [${provisionalRef(tempIdForOp(OP))}]` }, tempIds: { [`tmp_${OP}`]: "job_id" } });
     expect(c.seed).toMatchObject({ ticketNumber: null, status: "RECEIVED", laborCost: 0, warrantyOfId: "job-1", parts: [], payments: [], warrantyOf: { id: "job-1", ticketNumber: 12 } });
     expect(viewList(c, listData(done)).rows[0]).toMatchObject({ id: c.tempId, ticketRef: provisionalRef(c.tempId) });
     expect(viewItem(c, "job-1", done).warrantyReturns).toMatchObject([{ id: c.tempId, status: "RECEIVED" }]);
@@ -382,4 +389,113 @@ describe("spare-part purchases", () => {
     expect(data.stores[0].balance).toBe(1000);
     expect(viewItem(c, "job-1", j).parts.map((p) => p.id)).toEqual(["part-1"]);
   });
+});
+
+describe("Stage 5 fix B", () => {
+  const line = (n: number) => ({ description: `Part ${n}`, quantity: 1, unitCost: 100 });
+
+  it("C1: a part fitted by an unsent purchase can NOT be taken off alone (that would cancel the whole receipt)", () => {
+    const fitted = tmpiId(OP, "_p0");
+    expect(partRemoval(fitted, new Set([OP]), false)).toBe("purchase");
+    expect(partRemoval(fitted, new Set(), false)).toBe("wait");
+    // only a line made all by itself (add-part / assign) maps to "cancel that operation"
+    expect(partRemoval(tmpiId(OP), new Set([OP]), false)).toBe("cancel");
+    expect(partRemoval(tmpiId(OP, "_i0"), new Set([OP]), false)).toBe("purchase");
+    expect(opIdOfOwnTmpi(tmpiId(OP))).toBe(OP);
+    expect(opIdOfOwnTmpi(tmpiId(OP, "_p0"))).toBeNull();
+    // and the purchase really does make such lines
+    const p = createPurchaseCall({ supplierId: "s1", amountPaid: 0, items: [{ ...line(0), repairJobId: "job-1" }] }, { supplier: { id: "s1", name: "Shop", balance: 0 }, jobs: { "job-1": { ticketNumber: 12, deviceModel: "S9", parts: [] } } }, OP, ctx);
+    const part = (p.optimistic.find((x) => x.key === repairItemKey("job-1") && x.op === "append") as unknown as { row: { id: string } }).row;
+    expect(part.id).toBe(tmpiId(OP, "_p0"));
+    expect(partRemoval(part.id, new Set([OP]), false)).toBe("purchase");
+  });
+
+  it("I1: a collect carries max_credit 0 so the server refuses any leftover on the customer's account", () => {
+    const j = job();
+    expect((collectCall(j, collectPlan(j, 1100), "CASH", undefined, OP, ctx).body as { max_credit: number }).max_credit).toBe(0);
+  });
+
+  it("I3: the provisional reference is sent to Blink in the ticket's device-condition text and is found again from server data", () => {
+    const c = createTicketCall({ customerName: "Sara", customerPhone: "0666123456", deviceModel: "S9", reportedProblem: "Screen", deviceCondition: "scratched", warrantyDays: 0, deposit: 0, depositMethod: "CASH" }, null, OP, ctx);
+    const ref = provisionalRef(c.tempId);
+    expect((c.body as { device_condition: string }).device_condition).toBe(`scratched\n[${ref}]`);
+    expect(refFromText((c.body as { device_condition: string }).device_condition)).toBe(ref);
+    expect((createTicketCall({ customerName: "Sara", customerPhone: "0666123456", deviceModel: "S9", reportedProblem: "x", warrantyDays: 0, deposit: 0, depositMethod: "CASH" }, null, OP, ctx).body as { device_condition: string }).device_condition).toBe(`[${ref}]`);
+    // the list row built from the SERVER's answer carries it, so the till's search matches it even when the local map is gone
+    const serverRow = toListRowWire({ ...hydrateListRowFixture(), id: "real-1", ticketNumber: 77, deviceCondition: `scratched\n[${ref}]` } as never);
+    expect(serverRow).toMatchObject({ id: "real-1", ticketNumber: 77, ticketRef: ref });
+  });
+
+  it("I4: the create names the snapshot it seeded (so a dismissed / refused ticket leaves no ghost)", () => {
+    const c = createTicketCall({ customerName: "Sara", customerPhone: "0666123456", deviceModel: "S9", reportedProblem: "x", warrantyDays: 0, deposit: 0, depositMethod: "CASH" }, null, OP, ctx);
+    expect(c.seeds).toEqual([repairItemKey(c.tempId)]);
+    expect(toQueueInput(c)).toMatchObject({ seeds: [repairItemKey(c.tempId)] });
+    expect(toQueueInput(addPartCall(job(), { source: "manual", description: "G", quantity: 1, unitCost: 1, unitPrice: 2 }, OP, ctx))).not.toHaveProperty("seeds");
+    expect(warrantyCall(job({ status: "COLLECTED" }), "again", OP, ctx).seeds).toEqual([repairItemKey(tempIdForOp(OP))]);
+  });
+
+  it("I5: a write marks stale only the keys it touches, never every repairs key", () => {
+    const keys = [
+      statusCall(job(), "READY", undefined, OP, ctx).invalidates,
+      noteCall(job(), "hi", OP, ctx).invalidates,
+      editCall(job(), { deviceModel: "x", reportedProblem: "y", estimatedCost: null, laborCost: 1, discount: 0, boxNumber: null, warrantyDays: 0 }, OP, ctx).invalidates,
+      depositCall(job(), 5, "CASH", OP, ctx).invalidates,
+    ];
+    for (const k of keys) {
+      expect(k).not.toContain("repairs.");
+      expect(k).toContain(repairItemKey("job-1"));
+    }
+    expect(noteCall(job(), "hi", OP, ctx).invalidates).toEqual([repairItemKey("job-1")]);
+    expect(statusCall(job(), "READY", undefined, OP, ctx).invalidates).not.toContain("repairs.purchases");
+  });
+
+  it("M5: the server action's limits are checked before a write is queued", () => {
+    const base: IntakeValues = { customerId: "c", deviceModel: "S9", reportedProblem: "x", warrantyDays: 30, deposit: 0, depositMethod: "CASH" };
+    expect(intakeProblem({ ...base, warrantyDays: 4000 })).toBe("repairs.offline.err.tooBig|3650");
+    expect(intakeProblem({ ...base, deviceModel: "x".repeat(191) })).toMatch(/^repairs\.offline\.err\.tooBig\|190$/);
+    expect(intakeProblem({ ...base, reportedProblem: "y".repeat(191) })).toMatch(/tooBig/);
+    expect(intakeProblem({ ...base, deviceCondition: "z".repeat(1990) })).toBe("repairs.offline.err.conditionLong");
+    expect(editProblem({ deviceModel: "x", reportedProblem: "y", estimatedCost: null, laborCost: 1, discount: 0, boxNumber: null, warrantyDays: 5000 })).toBe("repairs.offline.err.tooBig|3650");
+    expect(partProblem({ source: "manual", description: "d".repeat(200), quantity: 1, unitCost: 1, unitPrice: 2 })).toMatch(/tooBig/);
+    expect(depositProblem(-1, "CASH")).not.toBeNull();
+    expect(purchaseProblem({ supplierId: "s", amountPaid: 0, items: [{ description: "d".repeat(200), quantity: 1, unitCost: 1 }] })).toMatch(/tooBig/);
+    expect(problemText("repairs.offline.err.tooBig|190", (k, o) => `${k}:${o?.max}`)).toBe("repairs.offline.err.tooBig:190");
+  });
+
+  it("M4: a receipt photo past the cap is detected (never dropped quietly)", () => {
+    expect(imageTooBigToQueue("x".repeat(1_200_001))).toBe(true);
+    expect(imageTooBigToQueue("x".repeat(100))).toBe(false);
+    expect(imageTooBigToQueue(undefined)).toBe(false);
+  });
+
+  it("M6: charges of a CANCELLED ticket are closed like a collected one", () => {
+    const vals = { deviceModel: "x", reportedProblem: "y", estimatedCost: null, laborCost: 999, discount: 0, boxNumber: null, warrantyDays: 0 };
+    expect(editVerdict(job({ status: "CANCELLED" }), vals)).toBe("charges_closed");
+    expect(editVerdict(job({ status: "CANCELLED", laborCost: 999 }), vals)).toBe("ok");
+  });
+
+  it("M7: repair stats keys carry the period, so January's figures are not served as this month's in February", () => {
+    const jan = new Date(2026, 0, 15);
+    const feb = new Date(2026, 1, 3);
+    expect(repairStatsKey("this-month", jan)).not.toBe(repairStatsKey("this-month", feb));
+    expect(repairStatsKey("this-month", new Date(2026, 0, 2))).toBe(repairStatsKey("this-month", new Date(2026, 0, 30)));
+    expect(repairStatsKey("this-year", jan)).toBe(repairStatsKey("this-year", feb));
+    expect(repairStatsKey("this-year", jan)).not.toBe(repairStatsKey("this-year", new Date(2027, 0, 1)));
+    expect(repairStatsKey("today", jan)).not.toBe(repairStatsKey("today", new Date(2026, 0, 16)));
+    expect(statsPeriod("30d", jan)).toBe("2026-01-15");
+  });
+
+  it("M14: a customer made on this till needs a phone Blink can match", () => {
+    expect(phoneIsMatchable("0555 12 34")).toBe(true);
+    expect(phoneIsMatchable("123")).toBe(false);
+    const base: IntakeValues = { customerName: "Sara", customerPhone: "12", deviceModel: "S9", reportedProblem: "x", warrantyDays: 0, deposit: 0, depositMethod: "CASH" };
+    expect(intakeProblem({ ...base, pendingCustomerId: "c-1" })).toBe("repairs.offline.err.pendingPhone");
+    expect(intakeProblem({ ...base, customerPhone: "0555123456", pendingCustomerId: "c-1" })).toBeNull();
+    expect(intakeProblem(base)).toBeNull(); // a plain typed new customer is not affected
+  });
+});
+
+const hydrateListRowFixture = () => ({
+  id: "x", ticketNumber: 1, customerName: "A", customerPhone: "1", customerId: null, deviceModel: "d", imei: null, reportedProblem: "p", notes: null, status: "RECEIVED", estimatedCost: null, finalCost: null, boxNumber: null, deviceCondition: null, accessories: null,
+  laborCost: 0, discount: 0, readyAt: null, notifiedAt: null, collectedAt: null, creditAmount: 0, dueDate: null, warrantyDays: 0, warrantyOfId: null, paidAmount: 0, createdAt: new Date(), updatedAt: new Date(), parts: [], payments: [],
 });

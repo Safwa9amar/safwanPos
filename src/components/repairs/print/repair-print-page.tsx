@@ -10,12 +10,14 @@ import { getCompanyProfile } from "@/app/settings/invoice/actions";
 import { NotSavedYet } from "@/components/offline/saved-data-note";
 import { useAuth } from "@/context/auth-context";
 import { useSync } from "@/context/sync-context";
+import { useRefusedOps } from "@/hooks/use-repair-local";
 import { useRouteId } from "@/hooks/use-route-id";
+import { RefusedNotice } from "../refused-notice";
 import { useSnapshot } from "@/hooks/use-snapshot";
 import { useTranslation } from "@/hooks/use-translation";
 import type { CompanyProfile } from "@/lib/blink/types/settings";
 import { INVOICE_SNAP_KEY } from "@/lib/offline/invoice-profile";
-import { REPAIRS_MIN_ROLE, hydrateDetail, repairItemKey, toDetailWire, type RepairDetailWire } from "@/lib/offline/repairs-data";
+import { REPAIRS_MIN_ROLE, hydrateDetail, opIdOfTemp, repairItemKey, toDetailWire, type RepairDetailWire } from "@/lib/offline/repairs-data";
 import { ensureOk, SnapshotFetchError } from "@/lib/offline/snapshots";
 import { isTempId } from "@/lib/offline/api-call";
 import { RepairPrint } from "./repair-print";
@@ -32,6 +34,8 @@ export function RepairPrintPage() {
   const { user } = useAuth();
   const { state } = useSync();
   const temp = !!id && isTempId(id);
+  const refused = useRefusedOps(id);
+  const createRefused = temp && id ? refused.find((o) => o.opId === opIdOfTemp(id)) : undefined;
 
   const snap = useSnapshot<RepairDetailWire>(
     id ? repairItemKey(id) : null,
@@ -52,6 +56,15 @@ export function RepairPrintPage() {
     return { name, address: p?.address ?? null, phone: p?.phone ?? null, logoUrl: online ? (p?.logoUrl ?? user?.store?.logo ?? null) : null, invoiceFooter: p?.invoiceFooter ?? null };
   }, [profile.data, user, online]);
 
+  // A ticket Blink refused was never saved: nothing to hand to a customer.
+  if (createRefused) {
+    return (
+      <div className="mx-auto w-full max-w-md space-y-4 p-4">
+        <RefusedNotice ops={[createRefused]} ticket />
+        <Link href="/repairs" className="text-sm underline">{t("repairs.title")}</Link>
+      </div>
+    );
+  }
   if (!id || snap.loading) {
     return (
       <div className="flex justify-center p-10">
@@ -67,5 +80,15 @@ export function RepairPrintPage() {
       </div>
     );
   }
-  return <RepairPrint job={job} shop={shop} mode={type === "label" ? "label" : "ticket"} />;
+  return (
+    <>
+      {/* A ticket only known from the list prints without its accessories, condition and notes: say so before it is handed over. */}
+      {snap.data?.partial && (
+        <p className="mx-auto mb-2 w-full max-w-md rounded-md border border-amber-400 bg-amber-50 p-3 text-sm text-amber-900 print:hidden" role="alert">
+          {t("repairs.offline.partialPrint")}
+        </p>
+      )}
+      <RepairPrint job={job} shop={shop} mode={type === "label" ? "label" : "ticket"} />
+    </>
+  );
 }

@@ -397,7 +397,7 @@ export function RepairDetailClient({
                             size="icon"
                             className="h-8 w-8"
                             aria-label={t("repairs.removePart")}
-                            title={partRemoval(part.id, waiting, wire.partial) === "cancel" ? t("repairs.offline.removeWaiting") : undefined}
+                            title={partRemoval(part.id, waiting, wire.partial) === "cancel" ? t("repairs.offline.removeWaiting") : partRemoval(part.id, waiting, wire.partial) === "purchase" ? t("repairs.offline.err.partInPurchase") : undefined}
                             disabled={busy || partRemoval(part.id, waiting, wire.partial) === "wait" || partRemoval(part.id, waiting, wire.partial) === "unavailable"}
                             onClick={() => run(() => writes.removePart(wire, part.id, waiting), t("repairs.partRemoved"))}
                           >
