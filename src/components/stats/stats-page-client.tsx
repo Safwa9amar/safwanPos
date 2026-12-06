@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import Link from "next/link";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { useTranslation } from "react-i18next";
@@ -22,7 +22,10 @@ import { startOfDay, subDays, startOfWeek, startOfMonth, startOfYear, endOfDay, 
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useCurrency } from "@/hooks/use-currency";
 import { Separator } from "../ui/separator";
-import { useAuth } from "@/context/auth-context";
+import { NotSavedYet, SavedDataNote } from "@/components/offline/saved-data-note";
+import { useSnapshot } from "@/hooks/use-snapshot";
+import { DEFAULT_STATS_RANGE, otherStatsRanges, statsKey } from "@/lib/offline/reports-keys";
+import { ensureOk } from "@/lib/offline/snapshots";
 import { cn } from "@/lib/utils";
 import { toLocaleTag } from "@/lib/money";
 
@@ -76,28 +79,46 @@ function dateRangeFor(key: RangeKey): { from: Date; to: Date } {
     }
 }
 
+/** One `GET /pos/reports/stats` for a range, as the saved copy of that range (throws when it fails: see `ensureOk`). */
+const loadStats = async (range: RangeKey): Promise<StatsData> => ensureOk(await getStatsData(dateRangeFor(range))) as StatsData;
+
 export function StatsPageClient() {
   const { t, i18n } = useTranslation();
-  const { user } = useAuth();
   const { formatCurrency } = useCurrency();
-  const [stats, setStats] = useState<StatsData | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
-  const [selectedRange, setSelectedRange] = useState<RangeKey>('7d');
+  const [selectedRange, setSelectedRange] = useState<RangeKey>(DEFAULT_STATS_RANGE);
 
-  useEffect(() => {
-    if (user) {
-        const fetchStats = async (rangeKey: RangeKey) => {
-            setIsLoading(true);
-            // Resolved here, not at module scope, so "Today" follows the clock.
-            const data = await getStatsData(dateRangeFor(rangeKey));
-            setStats(data);
-            setIsLoading(false);
-        };
-        fetchStats(selectedRange);
-    }
-  }, [selectedRange, user]);
+  // One saved copy per range. Once a range loaded online the other four are saved in the background (a few KB each), so
+  // switching range works offline too; a range never loaded shows "not saved yet" rather than wrong numbers.
+  const snap = useSnapshot<StatsData>(statsKey(selectedRange), () => loadStats(selectedRange), {
+    minRole: "admin_repair",
+    prefetch: () => otherStatsRanges(selectedRange).map((r) => ({ key: statsKey(r), load: () => loadStats(r) })),
+  });
+  const stats = snap.data;
+  const isLoading = snap.loading;
 
-  if (isLoading || !stats) {
+  const header = (
+      <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+        <CardHeader className="p-0">
+          <CardTitle className="text-3xl font-bold tracking-tight">{t('stats.title')}</CardTitle>
+          <CardDescription>{t('stats.description')}</CardDescription>
+        </CardHeader>
+        <div className="flex items-center gap-2">
+            <Select value={selectedRange} onValueChange={(value) => setSelectedRange(value as RangeKey)} disabled={isLoading}>
+                <SelectTrigger className="w-[180px]">
+                    <SelectValue placeholder={t('stats.selectRange')} />
+                </SelectTrigger>
+                <SelectContent>
+                    {Object.entries(RANGE_KEYS).map(([key, labelKey]) => (
+                        <SelectItem key={key} value={key}>{t(labelKey as any)}</SelectItem>
+                    ))}
+                </SelectContent>
+            </Select>
+            {isLoading && <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />}
+        </div>
+      </div>
+  );
+
+  if (isLoading && !stats) {
     return (
         <div className="p-4 md:p-6 space-y-6">
             <Loader2 className="mx-auto h-8 w-8 animate-spin text-primary" />
@@ -105,8 +126,13 @@ export function StatsPageClient() {
     )
   }
 
-  if (stats.error) {
-    return <div className="p-4">{stats.error}</div>;
+  if (!stats) {
+    return (
+      <div className="p-4 md:p-6 space-y-6">
+        {header}
+        {snap.notSaved ? <NotSavedYet onRetry={() => void snap.refresh()} /> : <p>{snap.error ?? t('reports.stats.error')}</p>}
+      </div>
+    );
   }
 
   const {
@@ -158,25 +184,9 @@ export function StatsPageClient() {
 
   return (
     <div className="p-4 md:p-6 space-y-6">
-      <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
-        <CardHeader className="p-0">
-          <CardTitle className="text-3xl font-bold tracking-tight">{t('stats.title')}</CardTitle>
-          <CardDescription>{t('stats.description')}</CardDescription>
-        </CardHeader>
-        <div className="flex items-center gap-2">
-            <Select value={selectedRange} onValueChange={(value) => setSelectedRange(value as RangeKey)} disabled={isLoading}>
-                <SelectTrigger className="w-[180px]">
-                    <SelectValue placeholder={t('stats.selectRange')} />
-                </SelectTrigger>
-                <SelectContent>
-                    {Object.entries(RANGE_KEYS).map(([key, labelKey]) => (
-                        <SelectItem key={key} value={key}>{t(labelKey as any)}</SelectItem>
-                    ))}
-                </SelectContent>
-            </Select>
-            {isLoading && <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />}
-        </div>
-      </div>
+      {header}
+
+      <SavedDataNote savedAt={snap.savedAt} fromCache={snap.fromCache} />
 
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
         <Card className="shadow-lg">
