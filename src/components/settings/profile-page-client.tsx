@@ -1,45 +1,56 @@
 "use client";
 
-import { Info } from "lucide-react";
+import { Info, Loader2 } from "lucide-react";
 
+import { getProfile } from "@/app/settings/profile/actions";
 import { PinCard } from "@/components/account/pin-card";
 import { ProfileForm } from "@/components/account/profile-form";
 
+import { NeedsInternet } from "@/components/offline/needs-internet";
+import { NotSavedYet, SavedDataNote } from "@/components/offline/saved-data-note";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useAuth } from "@/context/auth-context";
+import { useSnapshot } from "@/hooks/use-snapshot";
 import { useTranslation } from "@/hooks/use-translation";
 import type { ApiAuthUser } from "@/lib/blink/types/account";
+import { PROFILE_SNAP_KEY } from "@/lib/offline/account-snapshots";
+import { ensureOk } from "@/lib/offline/snapshots";
 
 /**
  * The signed-in Blink merchant. The owner edits their profile and PIN here (the Blink app's
  * "My Profile"); a staff member only sees who they are. There is no password: the till signs in
  * with the merchant's phone + OTP.
  */
-export function ProfilePageClient({
-  initialUser = null,
-  initialError = null,
-}: {
-  initialUser?: ApiAuthUser | null;
-  initialError?: string | null;
-}) {
+export function ProfilePageClient() {
   const { t } = useTranslation();
   const { user } = useAuth();
+  const isOwner = user?.posRole === "owner";
+  // Personal details (phone, address, bank RIB): owner only, deleted from this PC when someone else unlocks the till.
+  const profile = useSnapshot<ApiAuthUser>(PROFILE_SNAP_KEY, async () => ensureOk(await getProfile()).user, { minRole: "owner", enabled: isOwner });
 
-  if (user?.posRole === "owner") {
+  if (isOwner) {
     return (
       <div className="mx-auto w-full max-w-3xl space-y-6 p-4 md:p-6">
-        {initialUser ? (
-          <ProfileForm initialUser={initialUser} />
-        ) : (
+        <SavedDataNote savedAt={profile.savedAt} fromCache={profile.fromCache} />
+        {profile.data ? (
+          <ProfileForm initialUser={profile.data} onSaved={() => void profile.refresh()} />
+        ) : profile.loading ? (
+          <div className="flex justify-center p-8"><Loader2 className="h-6 w-6 animate-spin text-muted-foreground" aria-hidden /></div>
+        ) : profile.error ? (
           <Alert variant="destructive">
             <Info className="h-4 w-4" />
-            <AlertDescription>{initialError ?? t("account.profile.load_failed")}</AlertDescription>
+            <AlertDescription>{profile.error || t("account.profile.load_failed")}</AlertDescription>
           </Alert>
+        ) : (
+          <NotSavedYet onRetry={() => void profile.refresh()} />
         )}
-        <PinCard />
+        {/* The PIN is checked and stored by Blink: it is never kept on this PC or queued. */}
+        <NeedsInternet title={t("settings.profile.pinOfflineTitle")} body={t("settings.profile.pinOfflineBody")}>
+          <PinCard />
+        </NeedsInternet>
       </div>
     );
   }
