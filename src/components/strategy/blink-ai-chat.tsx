@@ -5,6 +5,9 @@ import { useEffect, useRef, useState } from "react";
 import { Bot, Check, Loader2, Send, X } from "lucide-react";
 
 import { sendChatMessage } from "@/app/strategy/actions";
+import { OnlineOnly } from "@/components/offline/online-only";
+import { useQueueApiCall } from "@/hooks/use-queue-api-call";
+import { suggestionStatusCall } from "@/lib/offline/reports-calls";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -22,21 +25,31 @@ const PROMPTS = ["prompt_slow_days", "prompt_prices", "prompt_restock", "prompt_
 export function SuggestionCard({
   suggestion,
   onChange,
+  messageId,
 }: {
   suggestion: Suggestion;
-  onChange: (s: Suggestion) => void;
+  onChange?: (s: Suggestion) => void;
+  /** The chat message that carries it (its saved copy is updated too). */
+  messageId?: string;
 }) {
   const { t } = useTranslation();
   const { toast } = useToast();
+  const queueApiCall = useQueueApiCall();
   const [busy, setBusy] = useState<"applied" | "dismissed" | null>(null);
   const target = suggestionTarget(suggestion.kind);
 
   const set = async (status: "applied" | "dismissed") => {
     setBusy(status);
-    const res = await updateSuggestion(suggestion.id, status);
+    // Online it is today's server action; offline it is saved on this PC and sent later (the card changes at once either way).
+    const res = await queueApiCall({ ...suggestionStatusCall(suggestion, status, messageId), direct: () => updateSuggestion(suggestion.id, status) });
     setBusy(null);
-    if (res.ok) onChange(res.suggestion);
-    else toast({ variant: "destructive", title: t("strategy.suggestion_failed"), description: res.error });
+    if (res.status === "failed") {
+      toast({ variant: "destructive", title: t("strategy.suggestion_failed"), description: res.error });
+      return;
+    }
+    const answer = res.status === "done" ? (res.result as { suggestion?: Suggestion }).suggestion : undefined;
+    onChange?.(answer ?? { ...suggestion, status });
+    if (res.status === "queued") toast({ title: t("reports.savedOffline"), description: t("reports.savedOfflineDescription") });
   };
 
   return (
@@ -79,14 +92,20 @@ export function SuggestionCard({
 }
 
 export function BlinkAiChat({
-  initialMessages,
+  messages: saved,
   historyFailed,
+  onSent,
 }: {
-  initialMessages: AiMessage[];
+  /** The saved conversation (`reports.strategy.chat`). */
+  messages: AiMessage[];
   historyFailed: boolean;
+  /** Called after a message was answered (the page refreshes the saved conversation). */
+  onSent?: () => void;
 }) {
   const { t } = useTranslation();
-  const [messages, setMessages] = useState<AiMessage[]>(initialMessages);
+  // Messages exchanged in this visit, until the saved conversation includes them.
+  const [extra, setExtra] = useState<AiMessage[]>([]);
+  const messages = mergeMessages(saved, extra);
   const [draft, setDraft] = useState("");
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -108,7 +127,8 @@ export function BlinkAiChat({
     setSending(false);
     setPendingText(null);
     if (res.ok) {
-      setMessages((m) => mergeMessages(m, res.messages));
+      setExtra((m) => mergeMessages(m, res.messages));
+      onSent?.();
     } else {
       // The server saves nothing on failure: hand the question back to retry.
       setDraft(text);
@@ -117,7 +137,7 @@ export function BlinkAiChat({
   };
 
   const patchSuggestion = (s: Suggestion) =>
-    setMessages((m) => m.map((x) => (x.suggestion?.id === s.id ? { ...x, suggestion: s } : x)));
+    setExtra((m) => m.map((x) => (x.suggestion?.id === s.id ? { ...x, suggestion: s } : x)));
 
   return (
     <Card className="flex h-[calc(100vh-15rem)] min-h-[420px] flex-col">
@@ -140,19 +160,21 @@ export function BlinkAiChat({
         {messages.length === 0 && !pendingText && (
           <div className="space-y-3">
             <Bubble role="assistant">{t("strategy.ai_welcome")}</Bubble>
-            <div className="flex flex-wrap gap-2">
-              {PROMPTS.map((k) => (
-                <Button key={k} size="sm" variant="outline" disabled={sending} onClick={() => send(t(`strategy.${k}`))}>
-                  {t(`strategy.${k}`)}
-                </Button>
-              ))}
-            </div>
+            <OnlineOnly>
+              <div className="flex flex-wrap gap-2">
+                {PROMPTS.map((k) => (
+                  <Button key={k} size="sm" variant="outline" disabled={sending} onClick={() => send(t(`strategy.${k}`))}>
+                    {t(`strategy.${k}`)}
+                  </Button>
+                ))}
+              </div>
+            </OnlineOnly>
           </div>
         )}
         {messages.map((m) => (
           <Bubble key={m.id} role={m.role}>
             <span dir="auto" className="block whitespace-pre-wrap text-start">{stripSuggestionBlock(m.content)}</span>
-            {m.suggestion && <SuggestionCard suggestion={m.suggestion} onChange={patchSuggestion} />}
+            {m.suggestion && <SuggestionCard suggestion={m.suggestion} messageId={m.id} onChange={patchSuggestion} />}
           </Bubble>
         ))}
         {pendingText && <Bubble role="user">{pendingText}</Bubble>}
@@ -167,34 +189,37 @@ export function BlinkAiChat({
         <div ref={bottomRef} />
       </CardContent>
 
-      <div className="space-y-2 border-t p-3">
-        {error && (
-          <Alert variant="destructive">
-            <AlertDescription>{error}</AlertDescription>
-          </Alert>
-        )}
-        <div className="flex items-end gap-2">
-          <Textarea
-            value={draft}
-            onChange={(e) => setDraft(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
-                e.preventDefault();
-                void send(draft);
-              }
-            }}
-            maxLength={2000}
-            rows={2}
-            placeholder={t("strategy.ai_placeholder")}
-            className="min-h-0 resize-none"
-            disabled={sending}
-          />
-          <Button onClick={() => send(draft)} disabled={sending || !draft.trim()} aria-label={t("strategy.send")}>
-            {sending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4 rtl:-scale-x-100" />}
-          </Button>
+      {/* Blink AI answers: the composer needs the internet (the saved conversation above stays readable). */}
+      <OnlineOnly>
+        <div className="space-y-2 border-t p-3">
+          {error && (
+            <Alert variant="destructive">
+              <AlertDescription>{error}</AlertDescription>
+            </Alert>
+          )}
+          <div className="flex items-end gap-2">
+            <Textarea
+              value={draft}
+              onChange={(e) => setDraft(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+                  e.preventDefault();
+                  void send(draft);
+                }
+              }}
+              maxLength={2000}
+              rows={2}
+              placeholder={t("strategy.ai_placeholder")}
+              className="min-h-0 resize-none"
+              disabled={sending}
+            />
+            <Button onClick={() => send(draft)} disabled={sending || !draft.trim()} aria-label={t("strategy.send")}>
+              {sending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4 rtl:-scale-x-100" />}
+            </Button>
+          </div>
+          <p className="text-xs text-muted-foreground">{t("strategy.ai_hint")}</p>
         </div>
-        <p className="text-xs text-muted-foreground">{t("strategy.ai_hint")}</p>
-      </div>
+      </OnlineOnly>
     </Card>
   );
 }

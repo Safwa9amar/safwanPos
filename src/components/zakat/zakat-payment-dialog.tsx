@@ -10,7 +10,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { addPayment } from "@/app/zakat/actions";
+import { useZakatWrites } from "@/hooks/use-zakat-writes";
 import { useToast } from "@/hooks/use-toast";
 import { useTranslation } from "@/hooks/use-translation";
 import { roundMoney } from "@/lib/money";
@@ -38,6 +38,7 @@ interface Props {
 export function ZakatPaymentDialog({ open, onOpenChange, today, assessment, onSaved }: Props) {
   const { t } = useTranslation();
   const { toast } = useToast();
+  const writes = useZakatWrites();
 
   const remaining = assessment ? roundMoney(Math.max(0, assessment.zakat_due - assessment.paid)) : 0;
 
@@ -53,19 +54,19 @@ export function ZakatPaymentDialog({ open, onOpenChange, today, assessment, onSa
   });
 
   const onSubmit = async (v: PaymentValues) => {
-    const result = await addPayment({
+    const result = await writes.addPayment({
       amount: v.amount,
       paid_at: v.paidAt,
       channel: v.channel,
       ...(v.recipient?.trim() ? { recipient: v.recipient.trim() } : {}),
       ...(v.note?.trim() ? { note: v.note.trim() } : {}),
       ...(assessment ? { assessment_id: assessment.id } : {}),
-    });
-    if ("error" in result && result.error) {
+    }, { assessments: assessment ? [assessment] : [] });
+    if (result.status === "failed") {
       toast({ variant: "destructive", title: t("zakat.saveFailed"), description: result.error });
       return;
     }
-    toast({ title: t("zakat.paymentSaved") });
+    toast({ title: t("zakat.paymentSaved"), description: result.status === "queued" ? t("reports.savedOfflineDescription") : undefined });
     onOpenChange(false);
     onSaved();
   };

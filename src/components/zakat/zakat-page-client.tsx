@@ -1,10 +1,15 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { useRouter } from "next/navigation";
 import { HandHeart } from "lucide-react";
 
+import { getZakat } from "@/app/zakat/actions";
+import { NotSavedYet, SavedDataNote } from "@/components/offline/saved-data-note";
+import { Skeleton } from "@/components/ui/skeleton";
+import { useSnapshot } from "@/hooks/use-snapshot";
 import { useTranslation } from "@/hooks/use-translation";
+import { ZAKAT_KEY } from "@/lib/offline/reports-keys";
+import { SnapshotFetchError, ensureOk } from "@/lib/offline/snapshots";
 import type { ZakatAssessment, ZakatOverview } from "@/lib/blink/types/zakat";
 import { ZakatStatusCard } from "./zakat-status-card";
 import { ZakatCalculator } from "./zakat-calculator";
@@ -18,15 +23,31 @@ function pickCurrent(data: ZakatOverview): ZakatAssessment | null {
   return sorted.find((a) => a.hawl_date === data.settings.hawl_date) ?? sorted[0] ?? null;
 }
 
-export function ZakatPageClient({ data }: { data: ZakatOverview }) {
+/** The overview is the `reports.zakat` saved copy; every write is applied to it at once (and sent now, or later when offline). */
+export function ZakatPageClient() {
   const { t } = useTranslation();
-  const router = useRouter();
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [payOpen, setPayOpen] = useState(false);
   const [payFor, setPayFor] = useState<ZakatAssessment | null>(null);
 
-  const current = useMemo(() => pickCurrent(data), [data]);
-  const refresh = () => router.refresh();
+  const snap = useSnapshot<ZakatOverview>(ZAKAT_KEY, async () => {
+    const res = ensureOk(await getZakat());
+    if (!res.data) throw new SnapshotFetchError("Failed to load zakat.");
+    return res.data;
+  }, { minRole: "admin" });
+  const data = snap.data;
+  const current = useMemo(() => (data ? pickCurrent(data) : null), [data]);
+  // A write patches / refreshes the saved overview itself: nothing to reload here (this used to be `router.refresh()`).
+  const refresh = () => undefined;
+
+  if (!data) {
+    if (snap.loading) return <div className="mx-auto w-full max-w-5xl space-y-4 p-4 md:p-6"><Skeleton className="h-40 w-full rounded-2xl" /><Skeleton className="h-72 w-full rounded-2xl" /></div>;
+    return (
+      <div className="mx-auto w-full max-w-5xl p-4 md:p-6">
+        {snap.notSaved ? <NotSavedYet onRetry={() => void snap.refresh()} /> : <div className="p-4">{t("reports.zakat.error", { error: snap.error ?? "" })}</div>}
+      </div>
+    );
+  }
 
   const give = (assessment: ZakatAssessment | null) => {
     setPayFor(assessment);
@@ -42,6 +63,8 @@ export function ZakatPageClient({ data }: { data: ZakatOverview }) {
         </h1>
         <p className="text-muted-foreground">{t("zakat.description")}</p>
       </div>
+
+      <SavedDataNote savedAt={snap.savedAt} fromCache={snap.fromCache} />
 
       <ZakatStatusCard
         data={data}

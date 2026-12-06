@@ -9,7 +9,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Progress } from "@/components/ui/progress";
-import { saveZakatSettings } from "@/app/zakat/actions";
+import { useZakatWrites } from "@/hooks/use-zakat-writes";
 import { useCurrency } from "@/hooks/use-currency";
 import { useToast } from "@/hooks/use-toast";
 import { useTranslation } from "@/hooks/use-translation";
@@ -31,6 +31,7 @@ export function ZakatStatusCard({ data, current, onGive, onOpenSettings, onSaved
   const { formatCurrency } = useCurrency();
   const [date, setDate] = useState(data.today);
   const [saving, setSaving] = useState(false);
+  const writes = useZakatWrites();
 
   const tag = toLocaleTag(language);
   const hawl = data.settings.hawl_date;
@@ -38,13 +39,13 @@ export function ZakatStatusCard({ data, current, onGive, onOpenSettings, onSaved
   const saveDate = async () => {
     if (!date) return;
     setSaving(true);
-    const result = await saveZakatSettings({ hawl_date: date });
+    const result = await writes.saveSettings({ hawl_date: date });
     setSaving(false);
-    if ("error" in result && result.error) {
+    if (result.status === "failed") {
       toast({ variant: "destructive", title: t("zakat.saveFailed"), description: result.error });
       return;
     }
-    toast({ title: t("zakat.settingsSaved") });
+    toast({ title: t("zakat.settingsSaved"), description: result.status === "queued" ? t("reports.savedOfflineDescription") : undefined });
     onSaved();
   };
 

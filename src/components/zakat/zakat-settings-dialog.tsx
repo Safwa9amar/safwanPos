@@ -9,7 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
-import { saveZakatSettings } from "@/app/zakat/actions";
+import { useZakatWrites } from "@/hooks/use-zakat-writes";
 import { useCurrency } from "@/hooks/use-currency";
 import { useToast } from "@/hooks/use-toast";
 import { useTranslation } from "@/hooks/use-translation";
@@ -35,6 +35,7 @@ export function ZakatSettingsDialog({ open, onOpenChange, settings, defaults, on
   const [receivables, setReceivables] = useState(settings.include_receivables);
   const [suppliers, setSuppliers] = useState(settings.deduct_supplier_debts);
   const [saving, setSaving] = useState(false);
+  const writes = useZakatWrites();
 
   const submit = async () => {
     const goldNum = gold.trim() === "" ? null : Number(gold);
@@ -43,7 +44,7 @@ export function ZakatSettingsDialog({ open, onOpenChange, settings, defaults, on
       return;
     }
     setSaving(true);
-    const result = await saveZakatSettings({
+    const result = await writes.saveSettings({
       ...(hawl ? { hawl_date: hawl } : {}),
       calendar,
       valuation,
@@ -52,11 +53,11 @@ export function ZakatSettingsDialog({ open, onOpenChange, settings, defaults, on
       deduct_supplier_debts: suppliers,
     });
     setSaving(false);
-    if ("error" in result && result.error) {
+    if (result.status === "failed") {
       toast({ variant: "destructive", title: t("zakat.saveFailed"), description: result.error });
       return;
     }
-    toast({ title: t("zakat.settingsSaved") });
+    toast({ title: t("zakat.settingsSaved"), description: result.status === "queued" ? t("reports.savedOfflineDescription") : undefined });
     onOpenChange(false);
     onSaved();
   };
