@@ -13,6 +13,7 @@ import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetT
 import { useToast } from "@/hooks/use-toast";
 import { useTranslation } from "@/hooks/use-translation";
 import { addLibraryProduct } from "@/app/product-discovery/actions";
+import { useCanActOnline } from "@/hooks/use-can-act-online";
 import { runWithConcurrency } from "@/lib/blink/bulk";
 import {
   applyToAll,
@@ -44,6 +45,7 @@ interface Props {
 export function BulkAddSheet({ items, categories, open, onOpenChange, onAdded, onRemove }: Props) {
   const { t, language } = useTranslation();
   const { toast } = useToast();
+  const online = useCanActOnline();
   const [drafts, setDrafts] = useState<Record<string, BulkAddDraft>>({});
   const [states, setStates] = useState<Record<string, ItemState>>({});
   const [running, setRunning] = useState(false);
@@ -240,7 +242,7 @@ export function BulkAddSheet({ items, categories, open, onOpenChange, onAdded, o
           <p className="text-xs text-muted-foreground">{t("inventory.onlinePriceHelp")}</p>
           <div className="flex justify-end gap-2">
             <Button variant="outline" onClick={() => onOpenChange(false)} disabled={running}>{t("inventory.discovery.cancel")}</Button>
-            <Button onClick={run} disabled={running || pending.length === 0}>
+            <Button onClick={run} disabled={running || pending.length === 0 || !online}>
               {running && <Loader2 className="me-2 h-4 w-4 animate-spin" />}
               {failed > 0 && !running ? t("inventory.discovery.bulk.retryFailed") : t("inventory.discovery.bulk.addAll", { count: pending.length })}
             </Button>

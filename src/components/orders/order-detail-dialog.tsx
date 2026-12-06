@@ -29,6 +29,7 @@ export function OrderDetailDialog({
   onClose,
   initialPane,
   onChanged,
+  offline = false,
 }: {
   order: OrderView | null;
   onClose: () => void;
@@ -36,6 +37,8 @@ export function OrderDetailDialog({
   initialPane?: AssignMode | null;
   /** The order changed here (rider request, hand-over): the list refetches. */
   onChanged?: () => void;
+  /** No internet: show the saved row only (no detail fetch, no delivery actions): a rider request or hand-over needs the server now. */
+  offline?: boolean;
 }) {
   const { t, language } = useTranslation();
   const tx = t as unknown as Tx;
@@ -60,7 +63,7 @@ export function OrderDetailDialog({
   }, [id]);
 
   useEffect(() => {
-    if (!id) return;
+    if (!id || offline) return;
     let alive = true;
     let timer: ReturnType<typeof setTimeout> | undefined;
     const run = async () => {
@@ -85,7 +88,7 @@ export function OrderDetailDialog({
       alive = false;
       if (timer) clearTimeout(timer);
     };
-  }, [id, tick]);
+  }, [id, tick, offline]);
 
   // The list row already has everything but the customer phone and the timeline.
   const view = detail ?? order;
@@ -109,7 +112,7 @@ export function OrderDetailDialog({
               <DialogDescription>{fmt(view.createdAt)}</DialogDescription>
             </DialogHeader>
 
-            {pane ? (
+            {pane && !offline ? (
               <OrderRiderPicker
                 order={view}
                 mode={pane}
@@ -121,12 +124,16 @@ export function OrderDetailDialog({
               />
             ) : (
             <div className="space-y-4 text-sm">
-              <OrderDeliverySection
-                order={view}
-                detail={detail}
-                onPick={setPane}
-                onChanged={afterChange}
-              />
+              {offline ? (
+                <p className="rounded-md border border-warning/40 bg-warning/10 px-3 py-2 text-xs">{tx("storesArea.orders.detail_offline")}</p>
+              ) : (
+                <OrderDeliverySection
+                  order={view}
+                  detail={detail}
+                  onPick={setPane}
+                  onChanged={afterChange}
+                />
+              )}
 
               {(view.stage === "rejected" || view.stage === "canceled") && (
                 <div className="flex gap-2 rounded-xl border border-destructive/30 bg-destructive/10 p-3">
@@ -200,8 +207,8 @@ export function OrderDetailDialog({
                 <Row label={t("orders.total")} value={formatCurrency(view.total)} strong />
               </dl>
 
-              {failed && <p className="text-xs text-muted-foreground">{t("orders.detail_failed")}</p>}
-              {!detail && !failed && (
+              {failed && !offline && <p className="text-xs text-muted-foreground">{t("orders.detail_failed")}</p>}
+              {!detail && !failed && !offline && (
                 <Loader2 className="mx-auto h-4 w-4 animate-spin text-muted-foreground" aria-label={t("orders.loading")} />
               )}
 

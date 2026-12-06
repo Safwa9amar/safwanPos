@@ -5,12 +5,15 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 import { ImageIcon, Loader2, RefreshCw, Search, SlidersHorizontal, X } from "lucide-react";
 
-import { listPricingProducts } from "@/app/pricing/actions";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { useLanguage } from "@/context/language-context";
+import { SavedDataNote } from "@/components/offline/saved-data-note";
+import { OfflineNote } from "@/components/stores/offline-note";
+import { useCanActOnline } from "@/hooks/use-can-act-online";
+import { usePricingProducts } from "@/hooks/use-pricing-products";
 import { useTranslation } from "@/hooks/use-translation";
 import {
   ALL_CATEGORIES,
@@ -43,21 +46,18 @@ function ReviewBadge({ product }: { product: PricingProduct }) {
   );
 }
 
-/** Pricing management: every product with Blink's reference against your price, plus search and filters. */
-export function PricingPageClient({
-  initialProducts,
-  initialError,
-  initialStatus,
-}: {
-  initialProducts: PricingProduct[] | null;
-  initialError: string | null;
-  initialStatus: PriceStatus | null;
-}) {
+/**
+ * Pricing management: every product with Blink's reference against your price, plus search and filters. The products come from this
+ * PC's own copy (it works offline); Blink's review of each price is a saved answer from the server. Sending a price stays online only.
+ */
+export function PricingPageClient({ initialStatus }: { initialStatus: PriceStatus | null }) {
   const { t, language } = useTranslation();
   const tx = t as unknown as Tx;
   const { dir } = useLanguage();
-  const [products, setProducts] = useState(initialProducts);
-  const [error, setError] = useState(initialError);
+  const online = useCanActOnline();
+  const data = usePricingProducts();
+  const products = data.ready ? data.products : null;
+  const error = data.error;
   const [loading, setLoading] = useState(false);
   const [search, setSearch] = useState("");
   const [filters, setFilters] = useState<PricingFilters>(
@@ -67,14 +67,8 @@ export function PricingPageClient({
 
   const reload = async () => {
     setLoading(true);
-    const res = await listPricingProducts();
+    await data.refresh();
     setLoading(false);
-    if ("error" in res) {
-      setError(res.error);
-      return;
-    }
-    setError(null);
-    setProducts(res.products);
   };
 
   const categories = useMemo(() => distinctCategories(products ?? []), [products]);
@@ -88,10 +82,13 @@ export function PricingPageClient({
         <p className="text-sm text-muted-foreground">{tx("pricing.subtitle")}</p>
       </div>
 
+      {data.ready && data.fromCache && <SavedDataNote savedAt={data.savedAt} fromCache className="mt-0" />}
+      {!online && <OfflineNote messageKey="storesArea.pricing.offline_note" />}
+
       {!products ? (
         <div className="flex flex-col items-center gap-3 rounded-2xl border p-10 text-center">
-          <p className="text-sm text-muted-foreground">{error ?? tx("pricing.load_failed")}</p>
-          <Button variant="outline" onClick={() => void reload()} disabled={loading}>
+          <p className="text-sm text-muted-foreground">{!data.ready ? tx("storesArea.pricing.not_ready") : (error ?? tx("pricing.load_failed"))}</p>
+          <Button variant="outline" onClick={() => void reload()} disabled={loading || !online}>
             {loading ? <Loader2 className="animate-spin" /> : <RefreshCw />}
             {tx("pricing.retry")}
           </Button>
@@ -128,7 +125,7 @@ export function PricingPageClient({
                 </span>
               )}
             </Button>
-            <Button type="button" variant="outline" size="icon" onClick={() => void reload()} disabled={loading} aria-label={tx("pricing.refresh")}>
+            <Button type="button" variant="outline" size="icon" onClick={() => void reload()} disabled={loading || !online} aria-label={tx("pricing.refresh")}>
               <RefreshCw className={cn(loading && "animate-spin")} />
             </Button>
           </div>

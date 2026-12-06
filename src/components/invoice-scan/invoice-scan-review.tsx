@@ -24,6 +24,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
+import { OfflineNote } from "@/components/stores/offline-note";
+import { useCanActOnline } from "@/hooks/use-can-act-online";
 import { useCurrency } from "@/hooks/use-currency";
 import { useTranslation } from "@/hooks/use-translation";
 import {
@@ -69,6 +71,8 @@ export function InvoiceScanReview({
   const { t, language } = useTranslation();
   const { formatCurrency } = useCurrency();
   const router = useRouter();
+  // Saving changes stock and costs on the server in one transaction (and reads the scan the AI made there): online only.
+  const online = useCanActOnline();
   const [state, setState] = useState<ReviewState>(() =>
     initReview(scan, { suppliers, preselectSupplierId, costBasis: "ttc" })
   );
@@ -185,6 +189,7 @@ export function InvoiceScanReview({
 
   return (
     <div className="space-y-4 p-4 md:p-6">
+      {!online && <OfflineNote messageKey="storesArea.scan.offline_note" />}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-xl font-bold">{t("invoice_scan.review.title")}</h1>
@@ -207,7 +212,7 @@ export function InvoiceScanReview({
             {!scan.ocr_used && <span className="text-xs text-muted-foreground">{t("invoice_scan.review.ai_only")}</span>}
           </div>
         </div>
-        <Button variant="ghost" size="sm" className="text-muted-foreground" onClick={() => setDiscardOpen(true)}>
+        <Button variant="ghost" size="sm" className="text-muted-foreground" disabled={!online} onClick={() => setDiscardOpen(true)}>
           <Trash2 className="me-2 h-4 w-4" />
           {t("invoice_scan.review.discard")}
         </Button>
@@ -463,7 +468,7 @@ export function InvoiceScanReview({
               <p className="text-xl font-extrabold tabular-nums">{formatCurrency(total)}</p>
             </div>
             <div className="flex flex-col items-end gap-1">
-              <Button size="lg" disabled={blockers.length > 0 || saving} onClick={() => submit(false)}>
+              <Button size="lg" disabled={blockers.length > 0 || saving || !online} onClick={() => submit(false)}>
                 {saving && <Loader2 className="me-2 h-4 w-4 animate-spin" />}
                 {saving ? t("invoice_scan.footer.saving") : t("invoice_scan.footer.save")}
               </Button>
