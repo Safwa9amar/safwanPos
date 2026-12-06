@@ -4,14 +4,21 @@ import Link from "next/link";
 import { History, Plus, RefreshCw, Smartphone, Ticket, Wallet } from "lucide-react";
 import { useCallback, useState } from "react";
 
-import { getFlexyBalance, type FlexyResult, type FlexyOverview } from "@/app/flexy/actions";
+import { getFlexyBalance, getFlexyOverview } from "@/app/flexy/actions";
 import { LoadError, PageHeader } from "@/components/blink-cash/shared";
+import { NotSavedYet, SavedDataNote } from "@/components/offline/saved-data-note";
+import { AsOfNote } from "@/components/services/as-of-note";
+import { OnlineAction, useServicesOnline } from "@/components/services/online-action";
+import { ServicesLoading } from "@/components/services/skeleton";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/context/auth-context";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { useCurrency } from "@/hooks/use-currency";
+import { useSnapshot } from "@/hooks/use-snapshot";
 import { useTranslation } from "@/hooks/use-translation";
 import type { FlexyBalance, FlexyCategory, FlexyOrder } from "@/lib/blink/types/flexy";
+import { FLEXY_OVERVIEW_KEY, FLEXY_TILL_ROLES } from "@/lib/offline/services";
+import { ensureOk } from "@/lib/offline/snapshots";
 
 import { CardsPanel } from "./cards-panel";
 import { CardsSuccess } from "./cards-success";
@@ -24,29 +31,37 @@ type View =
   | { kind: "topup"; order: FlexyOrder }
   | { kind: "cards"; orders: FlexyOrder[]; category: FlexyCategory };
 
-/** /flexy: balance chip, Flexy | Cards tabs, then the live status / the bought cards. */
-export function FlexyPageClient({ result }: { result: FlexyResult<FlexyOverview> }) {
+/**
+ * /flexy: balance chip, Flexy | Cards tabs, then the live status / the bought cards.
+ * Offline: the saved balance and catalog can be looked at (with the "as of" line), but sending a top-up and buying cards are online only.
+ */
+export function FlexyPageClient() {
   const { t } = useTranslation();
   const { formatCurrency } = useCurrency();
   const { user } = useAuth();
-  const [balance, setBalance] = useState<FlexyBalance | null>(result.ok ? result.data.balance : null);
+  const snap = useSnapshot(FLEXY_OVERVIEW_KEY, async () => ensureOk(await getFlexyOverview()).data, { minRole: FLEXY_TILL_ROLES });
+  // A balance returned by a sale / refresh on this screen is newer than the stored copy it was made on top of.
+  const [fresh, setFresh] = useState<{ balance: FlexyBalance; base: string | null } | null>(null);
+  const balance = fresh && fresh.base === snap.savedAt ? fresh.balance : (snap.data?.balance ?? null);
+  const setBalance = useCallback((b: FlexyBalance) => setFresh({ balance: b, base: snap.savedAt }), [snap.savedAt]);
   const [view, setView] = useState<View>({ kind: "sell" });
   const [tab, setTab] = useState("flexy");
 
   const refreshBalance = useCallback(async () => {
     const r = await getFlexyBalance();
     if (r.ok) setBalance(r.data);
-  }, []);
+  }, [setBalance]);
 
-  if (!result.ok || !balance) {
+  if (snap.loading) return <div className="mx-auto w-full max-w-4xl p-4 md:p-6"><ServicesLoading /></div>;
+  if (!snap.data || !balance) {
     return (
       <div className="mx-auto w-full max-w-4xl space-y-6 p-4 md:p-6">
         <PageHeader title={t("flexy.title")} />
-        <LoadError message={!result.ok ? result.error : t("flexy.error.generic")} retryLabel={t("flexy.retry")} onRetry={() => window.location.reload()} />
+        {snap.notSaved ? <NotSavedYet onRetry={() => void snap.refresh()} /> : <LoadError message={snap.error ?? t("flexy.error.generic")} retryLabel={t("flexy.retry")} onRetry={() => void snap.refresh()} />}
       </div>
     );
   }
-  const catalog = result.data.catalog;
+  const catalog = snap.data.catalog;
 
   return (
     <div className="mx-auto w-full max-w-6xl space-y-5 p-4 md:p-6">
@@ -54,17 +69,21 @@ export function FlexyPageClient({ result }: { result: FlexyResult<FlexyOverview>
         title={t("flexy.title")}
         action={
           <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={() => void refreshBalance()}
-              title={t("flexy.refreshBalance")}
-              className="inline-flex items-center gap-2 rounded-full border bg-card px-4 py-2 text-sm font-semibold shadow-sm hover:bg-muted"
-            >
-              <Wallet className="h-4 w-4 text-primary" aria-hidden />
-              <span>{t("flexy.balanceLabel")}</span>
-              <Ltr className="tabular-nums">{formatCurrency(balance.available)}</Ltr>
-              <RefreshCw className="h-3.5 w-3.5 text-muted-foreground" aria-hidden />
-            </button>
+            <OnlineAction messageKey="services.needs.refresh">
+              <button
+                type="button"
+                onClick={() => void refreshBalance()}
+                title={t("flexy.refreshBalance")}
+                className="inline-flex items-center gap-2 rounded-full border bg-card px-4 py-2 text-sm font-semibold shadow-sm hover:bg-muted"
+              >
+                <Wallet className="h-4 w-4 text-primary" aria-hidden />
+                <span>{t("flexy.balanceLabel")}</span>
+                <Ltr className="tabular-nums">{formatCurrency(balance.available)}</Ltr>
+                <RefreshCw className="h-3.5 w-3.5 text-muted-foreground" aria-hidden />
+              </button>
+            </OnlineAction>
+            {/* Offline the chip is replaced by the saved figure with its date: a balance must never look current when it is not. */}
+            <SavedBalance fromCache={snap.fromCache} amount={balance.available} />
             {user?.posRole === "owner" && (
               <Button asChild size="sm">
                 <Link href="/flexy/wallet">
@@ -82,6 +101,8 @@ export function FlexyPageClient({ result }: { result: FlexyResult<FlexyOverview>
           </div>
         }
       />
+      <SavedDataNote savedAt={snap.savedAt} fromCache={snap.fromCache} />
+      <AsOfNote savedAt={snap.savedAt} fromCache={snap.fromCache} kind="balance" />
       {balance.frozen && <p className="rounded-2xl border border-destructive/30 bg-destructive/5 p-4 text-sm text-destructive">{t("flexy.error.wallet_frozen")}</p>}
 
       {view.kind === "topup" ? (
@@ -129,5 +150,19 @@ export function FlexyPageClient({ result }: { result: FlexyResult<FlexyOverview>
         </Tabs>
       )}
     </div>
+  );
+}
+
+function SavedBalance({ fromCache, amount }: { fromCache: boolean; amount: number }) {
+  const online = useServicesOnline();
+  const { t } = useTranslation();
+  const { formatCurrency } = useCurrency();
+  if (online || !fromCache) return null;
+  return (
+    <span className="inline-flex items-center gap-2 rounded-full border bg-card px-4 py-2 text-sm font-semibold shadow-sm">
+      <Wallet className="h-4 w-4 text-primary" aria-hidden />
+      <span>{t("flexy.balanceLabel")}</span>
+      <Ltr className="tabular-nums">{formatCurrency(amount)}</Ltr>
+    </span>
   );
 }

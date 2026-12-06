@@ -3,17 +3,21 @@ import { redirect } from "next/navigation";
 import { AuthGuard } from "@/components/auth-guard";
 import { FlexyHistoryClient } from "@/components/flexy/flexy-history-client";
 import { MainLayout } from "@/components/main-layout";
-import { getSession } from "@/lib/blink/session";
+import { OfflineRoleGate } from "@/components/offline/offline-role-gate";
+import { getPosSession } from "@/lib/blink/session";
 
+/** Thin page (offline recipe): the frame only. The data comes from saved snapshots on the client, so this shell is cached. */
 export default async function FlexyHistoryPage() {
-  const session = await getSession();
+  const session = await getPosSession();
   if (!session) redirect("/login");
   if (session.posRole === "repair") redirect("/");
 
   return (
     <AuthGuard>
       <MainLayout>
-        <FlexyHistoryClient canManage={session.posRole === "owner" || session.posRole === "manager"} />
+        <OfflineRoleGate>
+          <FlexyHistoryClient />
+        </OfflineRoleGate>
       </MainLayout>
     </AuthGuard>
   );

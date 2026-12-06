@@ -1,30 +1,29 @@
 "use client";
 
 import { Eye, Loader2, Printer, RefreshCw } from "lucide-react";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 
-import { getFlexyOverview, listFlexyOrders, refreshFlexyOrder, revealFlexyKey } from "@/app/flexy/actions";
+import { getFlexyOverview, listFlexyOrders, refreshFlexyOrder, revealFlexyKey, type FlexyOverview } from "@/app/flexy/actions";
 import { LoadError, PageHeader, useDateFormat } from "@/components/blink-cash/shared";
+import { NotSavedYet, SavedDataNote } from "@/components/offline/saved-data-note";
+import { AsOfNote } from "@/components/services/as-of-note";
+import { OnlineAction, useServicesOnline } from "@/components/services/online-action";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { useAuth } from "@/context/auth-context";
+import { useSync } from "@/context/sync-context";
 import { useCurrency } from "@/hooks/use-currency";
 import { usePrintFlexy } from "@/hooks/use-print-flexy";
+import { useSnapshot } from "@/hooks/use-snapshot";
 import { useTranslation } from "@/hooks/use-translation";
-import type { FlexyKind, FlexyOrder, FlexyOrdersPage, FlexyStatus } from "@/lib/blink/types/flexy";
+import type { FlexyKind, FlexyOrder, FlexyStatus } from "@/lib/blink/types/flexy";
 import { formatLocalNumber, groupKey, isOpenStatus } from "@/lib/flexy";
+import { FLEXY_OVERVIEW_KEY, FLEXY_TILL_ROLES, flexyOrdersKey, flexyRangeBounds, type FlexyRange } from "@/lib/offline/services";
+import { ensureOk, readSnapshotView } from "@/lib/offline/snapshots";
 
 import { CopyButton, ErrorNote, Ltr, StatusBadge } from "./shared";
 
-type Range = "today" | "week" | "all";
-
-/** Local-day bounds as ISO strings (the server filters on created_at). */
-function rangeBounds(r: Range, now = new Date()): { from?: string; to?: string } {
-  if (r === "all") return {};
-  const start = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  if (r === "week") start.setDate(start.getDate() - 6);
-  const end = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
-  return { from: start.toISOString(), to: end.toISOString() };
-}
+type Range = FlexyRange;
 
 const STATUSES: (FlexyStatus | "")[] = ["", "pending", "sent", "refunded", "unknown"];
 
@@ -37,42 +36,51 @@ function Stat({ label, value, tone }: { label: string; value: string; tone?: str
   );
 }
 
-export function FlexyHistoryClient({ canManage }: { canManage: boolean }) {
+/**
+ * Flexy history. Page 1 of each view you have opened is saved on this PC (one snapshot per range / kind / status, the day in the key for
+ * "today" and "week"); more pages, refreshing an order and revealing a card key are online only. A revealed key lives in this screen's
+ * memory only: it is never saved.
+ */
+export function FlexyHistoryClient() {
   const { t } = useTranslation();
   const { formatCurrency } = useCurrency();
+  const { user } = useAuth();
+  const canManage = user?.posRole === "owner" || user?.posRole === "manager";
+  const online = useServicesOnline();
+  const { db } = useSync();
   const date = useDateFormat();
   const print = usePrintFlexy();
 
   const [range, setRange] = useState<Range>("today");
   const [status, setStatus] = useState<FlexyStatus | "">("");
   const [kind, setKind] = useState<FlexyKind | "">("");
-  const [data, setData] = useState<FlexyOrdersPage | null>(null);
-  const [orders, setOrders] = useState<FlexyOrder[]>([]);
-  const [error, setError] = useState<string | null>(null);
-  const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [revealed, setRevealed] = useState<Record<string, { key: string; serial: string | null }>>({});
   const [rowError, setRowError] = useState<{ id: string; message: string } | null>(null);
+  const [patched, setPatched] = useState<Record<string, FlexyOrder>>({});
+  // Pages after the first: fetched on demand, online only, never stored. Tied to the view they were loaded for.
+  const [extra, setExtra] = useState<{ view: string; orders: FlexyOrder[]; page: number; total: number } | null>(null);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [moreError, setMoreError] = useState<string | null>(null);
 
-  const filter = useMemo(() => ({ status, kind, ...rangeBounds(range) }), [status, kind, range]);
+  const filter = useMemo(() => ({ status, kind, ...flexyRangeBounds(range) }), [status, kind, range]);
+  const viewKey = flexyOrdersKey({ range, kind, status });
+  const snap = useSnapshot(viewKey, async () => ensureOk(await listFlexyOrders({ ...filter, page: 1 })).data, { minRole: FLEXY_TILL_ROLES });
+  const data = snap.data;
+  const more = extra && extra.view === viewKey ? extra : null;
+  const orders = useMemo(() => [...(data?.orders ?? []), ...(more?.orders ?? [])].map((o) => patched[o.id] ?? o), [data, more, patched]);
+  const loading = snap.loading;
+  const error = snap.error && !data ? snap.error : null;
 
-  const load = useCallback(
-    async (page: number) => {
-      setLoading(true);
-      const r = await listFlexyOrders({ ...filter, page });
-      setLoading(false);
-      if (!r.ok) return setError(r.error);
-      setError(null);
-      setData(r.data);
-      setOrders((prev) => (page === 1 ? r.data.orders : [...prev, ...r.data.orders]));
-    },
-    [filter]
-  );
-  useEffect(() => {
-    void load(1);
-  }, [load]);
-
-  const replace = (o: FlexyOrder) => setOrders((prev) => prev.map((x) => (x.id === o.id ? o : x)));
+  const loadMore = async () => {
+    setLoadingMore(true);
+    setMoreError(null);
+    const page = (more?.page ?? 1) + 1;
+    const r = await listFlexyOrders({ ...filter, page });
+    setLoadingMore(false);
+    if (!r.ok) return setMoreError(r.error);
+    setExtra({ view: viewKey, orders: [...(more?.orders ?? []), ...r.data.orders], page, total: r.data.total });
+  };
 
   const refresh = async (id: string) => {
     setBusyId(id);
@@ -80,8 +88,8 @@ export function FlexyHistoryClient({ canManage }: { canManage: boolean }) {
     const r = await refreshFlexyOrder(id);
     setBusyId(null);
     if (r.ok) {
-      replace(r.data);
-      void load(1); // the totals moved
+      setPatched((m) => ({ ...m, [id]: r.data }));
+      void snap.refresh(); // the totals moved
     } else setRowError({ id, message: r.error });
   };
 
@@ -96,18 +104,30 @@ export function FlexyHistoryClient({ canManage }: { canManage: boolean }) {
 
   const printOrder = async (o: FlexyOrder) => {
     const key = revealed[o.id]?.key ?? o.voucher_key;
-    // Redeem instructions live in the catalog, not on the order.
-    const overview = o.kind === "voucher" ? await getFlexyOverview() : null;
-    const category = overview?.ok ? overview.data.catalog.voucher_categories.find((c) => c.name === o.voucher_category) : undefined;
+    // Redeem instructions live in the catalog, not on the order: use the copy saved on this PC, else ask (online).
+    let overview: FlexyOverview | null = null;
+    if (o.kind === "voucher") {
+      const stored = db ? await readSnapshotView<FlexyOverview>(db, FLEXY_OVERVIEW_KEY, user?.posRole) : null;
+      overview = stored?.data ?? null;
+      if (!overview && online) {
+        const live = await getFlexyOverview();
+        overview = live.ok ? live.data : null;
+      }
+    }
+    const category = overview?.catalog.voucher_categories.find((c) => c.name === o.voucher_category);
     await print({ ...o, voucher_key: key ?? null }, { redeem: category ? { link: category.redeem_link, instructions: category.redeem_instructions } : null });
   };
 
   const totals = data?.totals;
-  const hasMore = data ? orders.length < data.total : false;
+  const total = more?.total ?? data?.total ?? 0;
+  const hasMore = data ? orders.length < total : false;
 
   return (
     <div className="mx-auto w-full max-w-5xl space-y-5 p-4 md:p-6">
       <PageHeader title={t("flexy.history.title")} backHref="/flexy" backLabel={t("flexy.title")} />
+      <SavedDataNote savedAt={snap.savedAt} fromCache={snap.fromCache} />
+      {/* Open (pending) orders look pending forever offline: the date says how old the picture is. */}
+      <AsOfNote savedAt={snap.savedAt} fromCache={snap.fromCache} kind="status" />
 
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
         <Stat label={t("flexy.history.count")} value={String(totals?.count ?? 0)} />
@@ -136,8 +156,13 @@ export function FlexyHistoryClient({ canManage }: { canManage: boolean }) {
         ))}
       </div>
 
-      {error ? (
-        <LoadError message={error} retryLabel={t("flexy.retry")} onRetry={() => void load(1)} />
+      {snap.notSaved ? (
+        <div className="space-y-2">
+          <NotSavedYet onRetry={() => void snap.refresh()} />
+          <p className="text-center text-sm text-muted-foreground">{t("services.flexy.historyFiltersNote")}</p>
+        </div>
+      ) : error ? (
+        <LoadError message={error} retryLabel={t("flexy.retry")} onRetry={() => void snap.refresh()} />
       ) : orders.length === 0 && !loading ? (
         <p className="py-10 text-center text-muted-foreground">{t("flexy.history.empty")}</p>
       ) : (
@@ -172,10 +197,12 @@ export function FlexyHistoryClient({ canManage }: { canManage: boolean }) {
                       <Ltr className="font-mono font-bold">{shown ? groupKey(shown.key) : (o.voucher_key_masked ?? "••••")}</Ltr>
                       {shown && <CopyButton value={shown.key} label={t("flexy.cards.copyKey")} />}
                       {canManage && !shown && (
-                        <Button size="sm" variant="outline" disabled={busyId === o.id} onClick={() => void reveal(o.id)}>
-                          {busyId === o.id ? <Loader2 className="me-1.5 h-4 w-4 animate-spin" aria-hidden /> : <Eye className="me-1.5 h-4 w-4" aria-hidden />}
-                          {t("flexy.history.reveal")}
-                        </Button>
+                        <OnlineAction messageKey="services.needs.revealKey">
+                          <Button size="sm" variant="outline" disabled={busyId === o.id} onClick={() => void reveal(o.id)}>
+                            {busyId === o.id ? <Loader2 className="me-1.5 h-4 w-4 animate-spin" aria-hidden /> : <Eye className="me-1.5 h-4 w-4" aria-hidden />}
+                            {t("flexy.history.reveal")}
+                          </Button>
+                        </OnlineAction>
                       )}
                     </div>
                   )}
@@ -187,10 +214,12 @@ export function FlexyHistoryClient({ canManage }: { canManage: boolean }) {
                     </span>
                     <span className="flex gap-2">
                       {canManage && isOpenStatus(o.status) && (
-                        <Button size="sm" variant="outline" disabled={busyId === o.id} onClick={() => void refresh(o.id)}>
-                          {busyId === o.id ? <Loader2 className="me-1.5 h-4 w-4 animate-spin" aria-hidden /> : <RefreshCw className="me-1.5 h-4 w-4" aria-hidden />}
-                          {t("flexy.history.refresh")}
-                        </Button>
+                        <OnlineAction messageKey="services.needs.refreshOrder">
+                          <Button size="sm" variant="outline" disabled={busyId === o.id} onClick={() => void refresh(o.id)}>
+                            {busyId === o.id ? <Loader2 className="me-1.5 h-4 w-4 animate-spin" aria-hidden /> : <RefreshCw className="me-1.5 h-4 w-4" aria-hidden />}
+                            {t("flexy.history.refresh")}
+                          </Button>
+                        </OnlineAction>
                       )}
                       {o.status === "sent" && (o.kind === "topup" || shown) && (
                         <Button size="sm" variant="outline" onClick={() => void printOrder(o)}>
@@ -209,11 +238,14 @@ export function FlexyHistoryClient({ canManage }: { canManage: boolean }) {
         </ul>
       )}
 
-      {loading && <Loader2 className="mx-auto h-6 w-6 animate-spin text-primary" aria-hidden />}
-      {hasMore && !loading && (
-        <Button variant="outline" className="mx-auto flex" onClick={() => void load((data?.page ?? 1) + 1)}>
-          {t("flexy.history.more")}
-        </Button>
+      {(loading || loadingMore) && <Loader2 className="mx-auto h-6 w-6 animate-spin text-primary" aria-hidden />}
+      {moreError && <p className="text-center text-sm text-destructive">{moreError}</p>}
+      {hasMore && !loading && !loadingMore && (
+        <OnlineAction messageKey="services.flexy.moreNeedsInternet">
+          <Button variant="outline" className="mx-auto flex" onClick={() => void loadMore()}>
+            {t("flexy.history.more")}
+          </Button>
+        </OnlineAction>
       )}
     </div>
   );

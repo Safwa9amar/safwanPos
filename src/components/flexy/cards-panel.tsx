@@ -4,6 +4,7 @@ import { ChevronLeft, Loader2, Minus, PackageX, Plus, ShoppingBag } from "lucide
 import { useRef, useState } from "react";
 
 import { buyCards } from "@/app/flexy/actions";
+import { OnlineAction } from "@/components/services/online-action";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { useCurrency } from "@/hooks/use-currency";
@@ -146,10 +147,12 @@ export function CardsPanel({
               </div>
               {!enough && <ErrorNote code="insufficient_balance" />}
               {error && <ErrorNote code={error.code} message={error.message} />}
-              <Button className="h-16 w-full text-xl" disabled={busy || !enough || balance.frozen} onClick={() => void buy()}>
-                {busy ? <Loader2 className="me-2 h-5 w-5 animate-spin" aria-hidden /> : <ShoppingBag className="me-2 h-5 w-5" aria-hidden />}
-                {t("flexy.cards.buy")}
-              </Button>
+              <OnlineAction messageKey="services.needs.cards">
+                <Button className="h-16 w-full text-xl" disabled={busy || !enough || balance.frozen} onClick={() => void buy()}>
+                  {busy ? <Loader2 className="me-2 h-5 w-5 animate-spin" aria-hidden /> : <ShoppingBag className="me-2 h-5 w-5" aria-hidden />}
+                  {t("flexy.cards.buy")}
+                </Button>
+              </OnlineAction>
             </>
           ) : (
             <p className="text-sm text-muted-foreground">{t("flexy.cards.pick")}</p>
