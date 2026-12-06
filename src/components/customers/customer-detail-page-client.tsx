@@ -200,7 +200,7 @@ export function CustomerDetailPageClient({ initialCustomer, shopName }: { initia
                                 <ul className="mt-1.5 space-y-0.5 text-sm text-muted-foreground">
                                   {sale.items.map((item) => (
                                     <li key={item.id} className="flex justify-between gap-3">
-                                      <span className="truncate">{item.product.name} <span className="tabular-nums">×{item.quantity}</span></span>
+                                      <span className="flex min-w-0 gap-1"><span className="truncate">{item.product.name}</span><span className="shrink-0 tabular-nums">×{item.quantity}</span></span>
                                       <span className="shrink-0 tabular-nums">{formatCurrency(item.price * item.quantity)}</span>
                                     </li>
                                   ))}
