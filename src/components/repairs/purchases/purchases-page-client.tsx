@@ -36,7 +36,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { getPartPurchases, getReceiptImage } from "@/app/repairs/purchases/actions";
+import { getReceiptImage } from "@/app/repairs/purchases/actions";
 import { NotSavedYet } from "@/components/offline/saved-data-note";
 import { SavedNote as SavedDataNote } from "@/components/services/saved-note";
 import { OnlineOnly } from "@/components/offline/online-only";
@@ -46,8 +46,8 @@ import { useTranslation } from "@/hooks/use-translation";
 import { useCurrency } from "@/hooks/use-currency";
 import { useToast } from "@/hooks/use-toast";
 import { canAssignItem } from "@/lib/offline/repairs-calls";
-import { REPAIRS_MIN_ROLE, REPAIRS_PURCHASES_KEY, ticketLabel, toPurchasesWire, type PurchasesWire } from "@/lib/offline/repairs-data";
-import { ensureOk } from "@/lib/offline/snapshots";
+import { REPAIRS_MIN_ROLE, REPAIRS_PURCHASES_KEY, ticketLabel, type PurchasesWire } from "@/lib/offline/repairs-data";
+import { loadPurchases } from "@/lib/offline/repairs-loaders";
 import { roundMoney, sumMoney } from "@/lib/money";
 import { cn } from "@/lib/utils";
 import { PurchaseSheet } from "./purchase-sheet";
@@ -58,7 +58,7 @@ type PurchaseItem = Purchase["items"][number];
 
 /** Thin page: the purchases come from the `repairs.purchases` snapshot (the last 200, with the stores and open tickets). */
 export function PurchasesPageClient() {
-  const snap = useSnapshot<PurchasesWire>(REPAIRS_PURCHASES_KEY, async () => toPurchasesWire(ensureOk(await getPartPurchases())), { minRole: REPAIRS_MIN_ROLE });
+  const snap = useSnapshot<PurchasesWire>(REPAIRS_PURCHASES_KEY, loadPurchases, { minRole: REPAIRS_MIN_ROLE });
   if (snap.loading) {
     return (
       <div className="flex justify-center p-10">

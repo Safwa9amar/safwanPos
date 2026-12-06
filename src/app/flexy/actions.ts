@@ -1,7 +1,7 @@
 "use server";
 
 import { codeOf } from "@/lib/blink/error-code";
-import { BlinkApiError, blinkFetch } from "@/lib/blink/client";
+import { blinkFetch } from "@/lib/blink/client";
 import { requirePosRole } from "@/lib/blink/session";
 import { actionError } from "@/lib/blink/suppliers-api";
 import type {

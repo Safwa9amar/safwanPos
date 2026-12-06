@@ -5,7 +5,6 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Loader2 } from "lucide-react";
 
-import { getRepairJob, getRepairJobs } from "@/app/repairs/actions";
 import { NotSavedYet } from "@/components/offline/saved-data-note";
 import { SavedNote as SavedDataNote } from "@/components/services/saved-note";
 import { useAuth } from "@/context/auth-context";
@@ -24,12 +23,11 @@ import {
   partialDetailFromRow,
   repairItemKey,
   resolveTempId,
-  toDetailWire,
-  toListData,
   type RepairDetailWire,
   type RepairListData,
 } from "@/lib/offline/repairs-data";
-import { ensureOk, putSnapshot, SnapshotFetchError } from "@/lib/offline/snapshots";
+import { loadRepairDetail, loadRepairList } from "@/lib/offline/repairs-loaders";
+import { putSnapshot, SnapshotFetchError } from "@/lib/offline/snapshots";
 import { RepairDetailClient } from "./repair-detail-client";
 
 /**
@@ -53,7 +51,7 @@ export function RepairDetailPage() {
     async () => {
       // A ticket made on this till has no server record yet: nothing to fetch, the saved copy is the truth.
       if (temp) throw new SnapshotFetchError("This ticket is waiting to be sent.", "network");
-      return toDetailWire(ensureOk(await getRepairJob(id!)).job);
+      return loadRepairDetail(id!);
     },
     { minRole: REPAIRS_MIN_ROLE }
   );
@@ -66,7 +64,7 @@ export function RepairDetailPage() {
 
   // Never saved in full: build it from the list row so every listed ticket opens (flagged partial).
   const needsList = !!id && !temp && !snap.loading && !snap.data;
-  const list = useSnapshot<RepairListData>(REPAIRS_LIST_KEY, async () => toListData(ensureOk(await getRepairJobs()).jobs), { minRole: REPAIRS_MIN_ROLE, enabled: needsList });
+  const list = useSnapshot<RepairListData>(REPAIRS_LIST_KEY, loadRepairList, { minRole: REPAIRS_MIN_ROLE, enabled: needsList });
   const row = needsList ? list.data?.rows.find((r) => r.id === id) : undefined;
   useEffect(() => {
     if (db && row && id) void putSnapshot(db, repairItemKey(id), partialDetailFromRow(row), { minRole: REPAIRS_MIN_ROLE }).catch(() => undefined);

@@ -14,6 +14,9 @@ import { SnapshotFetchError, ensureOk } from "@/lib/offline/snapshots";
  * EXACTLY the same shape under the same key. Each throws on failure (`useSnapshot` needs that); `code` reaches `isNetworkError`.
  */
 
+/** The snapshot key of the sync review page (open items). */
+export const REVIEW_ISSUES_KEY = "sync.issues.open";
+
 export const loadInvoiceProfile = async (): Promise<CompanyProfile> => ensureOk(await getCompanyProfile()).profile;
 
 export async function loadOfflineSettings(): Promise<OfflineSettings> {

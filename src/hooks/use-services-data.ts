@@ -3,8 +3,8 @@
 import { useMemo } from "react";
 import { useSearchParams } from "next/navigation";
 
-import { getDues, getManualMethods, getOnlineMethods, getPayment } from "@/app/blink-cash/actions";
-import { getEarnings, getScopeStores, type ScopeStore } from "@/app/earnings/actions";
+import { getManualMethods, getOnlineMethods, getPayment } from "@/app/blink-cash/actions";
+import { getEarnings, type ScopeStore } from "@/app/earnings/actions";
 import { useSnapshot } from "@/hooks/use-snapshot";
 import type { ApiEarnings, ApiPayment, ApiPaymentMethod, DuesOverview, EarningsQuery } from "@/lib/blink/types/money";
 import {
@@ -20,11 +20,12 @@ import {
   onlinePaymentIdsToPrefetch,
   paymentKey,
 } from "@/lib/offline/services";
-import { SnapshotFetchError, ensureOk } from "@/lib/offline/snapshots";
+import { ensureOk } from "@/lib/offline/snapshots";
+import { loadDues, loadEarnings, loadScopeStores } from "@/lib/offline/services-loaders";
 
 /** The Blink Cash overview (dues, per-store dues, dues payments). Owner only. Shared by Blink Cash, transactions, dues/[id] and pay. */
 export function useDues() {
-  return useSnapshot<DuesOverview>(DUES_KEY, async () => ensureOk(await getDues()).data, {
+  return useSnapshot<DuesOverview>(DUES_KEY, loadDues, {
     minRole: OWNER_ONLY,
     // The status page of a recent online payment is saved too (one request each, newest 10).
     prefetch: (d) => onlinePaymentIdsToPrefetch(d.transactions).map((id) => ({ key: paymentKey(id), load: async () => ensureOk(await getPayment(id)).data })),
@@ -51,7 +52,7 @@ export function useManualMethods(enabled = true) {
 
 /** Earnings of one period / scope. One snapshot per combination; the default view is saved whenever another one is opened. */
 export function useEarnings(query: EarningsQuery, enabled = true) {
-  return useSnapshot<ApiEarnings>(earningsKey(query), async () => ensureOk(await getEarnings(query)).data, {
+  return useSnapshot<ApiEarnings>(earningsKey(query), () => loadEarnings(query), {
     minRole: OWNER_ONLY,
     enabled,
     prefetch: () => (isDefaultEarnings(query) ? [] : [{ key: earningsKey(DEFAULT_EARNINGS_QUERY), load: async () => ensureOk(await getEarnings(DEFAULT_EARNINGS_QUERY)).data }]),
@@ -62,11 +63,7 @@ export function useEarnings(query: EarningsQuery, enabled = true) {
 export function useScopeStores() {
   return useSnapshot<ScopeStore[]>(
     EARNINGS_STORES_KEY,
-    async () => {
-      const stores = await getScopeStores();
-      if (stores.length === 0) throw new SnapshotFetchError("no stores");
-      return stores;
-    },
+    loadScopeStores,
     { minRole: OWNER_ONLY }
   );
 }

@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { endOfDay, endOfMonth, endOfYear, format, startOfDay, startOfMonth, startOfYear, subDays } from "date-fns";
+import { format } from "date-fns";
 import {
   AlarmClock,
   Ban,
@@ -26,40 +26,21 @@ import { useTranslation } from "@/hooks/use-translation";
 import { useCurrency } from "@/hooks/use-currency";
 import { cn } from "@/lib/utils";
 import type { RepairStats } from "@/lib/repair-stats";
-import { getRepairStats } from "@/app/repairs/stats/actions";
 import { useSnapshot } from "@/hooks/use-snapshot";
 import { REPAIRS_MIN_ROLE, repairStatsKey } from "@/lib/offline/repairs-data";
-import { ensureOk } from "@/lib/offline/snapshots";
+import { DEFAULT_REPAIR_STATS_RANGE, REPAIR_STATS_RANGES, loadRepairStats, type RepairStatsRange } from "@/lib/offline/repairs-loaders";
 import { relativeTime } from "@/lib/offline/relative-time";
 import { RepairStatusBadge } from "./status-badge";
 
-const RANGES = ["today", "7d", "30d", "this-month", "this-year"] as const;
-type RangeKey = (typeof RANGES)[number];
-
-/** Resolved when asked, so a tab left open overnight still means today. */
-function dateRangeFor(key: RangeKey): { from: Date; to: Date } {
-  const now = new Date();
-  switch (key) {
-    case "today":
-      return { from: startOfDay(now), to: endOfDay(now) };
-    case "7d":
-      return { from: subDays(startOfDay(now), 6), to: endOfDay(now) };
-    case "this-month":
-      return { from: startOfMonth(now), to: endOfMonth(now) };
-    case "this-year":
-      return { from: startOfYear(now), to: endOfYear(now) };
-    case "30d":
-    default:
-      return { from: subDays(startOfDay(now), 29), to: endOfDay(now) };
-  }
-}
+const RANGES = REPAIR_STATS_RANGES;
+type RangeKey = RepairStatsRange;
 
 export function RepairStatsClient() {
   const { t, language } = useTranslation();
   const { formatCurrency } = useCurrency();
-  const [range, setRange] = useState<RangeKey>("30d");
+  const [range, setRange] = useState<RangeKey>(DEFAULT_REPAIR_STATS_RANGE);
   // Server-computed figures, one snapshot per period (never recomputed here: offline they show what was last fetched for that period).
-  const snap = useSnapshot<RepairStats>(repairStatsKey(range), async () => ensureOk(await getRepairStats(dateRangeFor(range), -new Date().getTimezoneOffset())), { minRole: REPAIRS_MIN_ROLE });
+  const snap = useSnapshot<RepairStats>(repairStatsKey(range), () => loadRepairStats(range), { minRole: REPAIRS_MIN_ROLE });
   const stats = snap.data;
   const error = snap.error && !stats ? snap.error : null;
   const isLoading = snap.loading;

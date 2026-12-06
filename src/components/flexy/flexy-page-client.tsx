@@ -5,7 +5,7 @@ import { History, Plus, RefreshCw, Smartphone, Ticket, Wallet } from "lucide-rea
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 
-import { getFlexyBalance, getFlexyOverview } from "@/app/flexy/actions";
+import { getFlexyBalance } from "@/app/flexy/actions";
 import { LoadError, PageHeader } from "@/components/blink-cash/shared";
 import { NotSavedYet } from "@/components/offline/saved-data-note";
 import { SavedNote as SavedDataNote } from "@/components/services/saved-note";
@@ -21,7 +21,8 @@ import { useSnapshot } from "@/hooks/use-snapshot";
 import { useTranslation } from "@/hooks/use-translation";
 import type { FlexyBalance, FlexyCategory, FlexyOrder } from "@/lib/blink/types/flexy";
 import { FLEXY_OVERVIEW_KEY, FLEXY_TILL_ROLES } from "@/lib/offline/services";
-import { ensureOk, SnapshotFetchError } from "@/lib/offline/snapshots";
+import { SnapshotFetchError } from "@/lib/offline/snapshots";
+import { loadFlexyOverview } from "@/lib/offline/services-loaders";
 
 import { CardsPanel } from "./cards-panel";
 import { CardsSuccess } from "./cards-success";
@@ -51,7 +52,7 @@ export function FlexyPageClient() {
     FLEXY_OVERVIEW_KEY,
     async () => {
       try {
-        return ensureOk(await getFlexyOverview()).data;
+        return await loadFlexyOverview();
       } catch (e) {
         if (e instanceof SnapshotFetchError && e.code === "flexy_unavailable") {
           if (db) await db.snapshots.delete(FLEXY_OVERVIEW_KEY).catch(() => undefined);

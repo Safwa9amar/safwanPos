@@ -193,6 +193,12 @@ They are deleted when the call is cancelled and when it was refused and the refu
 dismissed they stay, and `refusedCallForKey(db, key)` returns `{ opId, error, code, label }` so the page can show the record as "Blink refused this". Try again keeps them;
 an applied create renames the keys that mention its temp id (`replaceTempIds`).
 
+#### Waiting for other changes: `needs`
+
+`queueApiCall({ ..., needs: [opId, ...] })` makes the call wait for those still-waiting operations (any kind, e.g. a `customer.create`) in addition to the ones its
+`{{op:...}}` tokens name. They are written in the same transaction as the enqueue: the call is never in the outbox, or sent, without them, and when one is refused this one
+is refused too (`dependency_failed`) instead of being replayed alone. Ids that are not waiting any more are ignored.
+
 #### Refetch only after a queued call settles: `invalidatesWhenQueued`
 
 Like `invalidates`, but not after a `direct` online call. For counters (`unread`): a fetch that lands between "Blink applied it" and "settled" already has the change and the

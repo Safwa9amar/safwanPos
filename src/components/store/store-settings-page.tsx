@@ -2,14 +2,13 @@
 
 import { useSearchParams } from "next/navigation";
 
-import { getStore } from "@/app/store/actions";
 import { SavedNote as SavedDataNote } from "@/components/services/saved-note";
 import { StoreLinks } from "@/components/riders/store-links";
 import { StorePageClient } from "@/components/store/store-page-client";
 import { SnapshotGate } from "@/components/stores/snapshot-states";
 import { useSnapshot } from "@/hooks/use-snapshot";
 import type { ApiMerchantStore } from "@/lib/blink/types/store";
-import { ensureOk } from "@/lib/offline/snapshots";
+import { loadStoreSettings } from "@/lib/offline/stores-loaders";
 import { STORE_SETTINGS_KEY } from "@/lib/offline/stores-snapshots";
 import { parseStoreTab } from "@/lib/store-required-actions";
 
@@ -19,7 +18,7 @@ import { parseStoreTab } from "@/lib/store-required-actions";
  */
 export function StoreSettingsPage() {
   const tab = parseStoreTab(useSearchParams().get("tab") ?? undefined);
-  const snap = useSnapshot<ApiMerchantStore>(STORE_SETTINGS_KEY, async () => ensureOk(await getStore()).store, { minRole: "admin" });
+  const snap = useSnapshot<ApiMerchantStore>(STORE_SETTINGS_KEY, loadStoreSettings, { minRole: "admin" });
   return (
     <SnapshotGate snap={snap}>
       {(store) => (

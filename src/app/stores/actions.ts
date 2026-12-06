@@ -3,7 +3,7 @@
 import { codeOf } from "@/lib/blink/error-code";
 import { revalidatePath } from "next/cache";
 
-import { BlinkApiError, blinkFetch } from "@/lib/blink/client";
+import { blinkFetch } from "@/lib/blink/client";
 import { AuthError, getPosSession, requirePosRole } from "@/lib/blink/session";
 import { actionError } from "@/lib/blink/suppliers-api";
 import {

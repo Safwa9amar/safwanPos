@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Bike, Check, Loader2, PackageCheck, RefreshCw, WifiOff, X } from "lucide-react";
 
-import { actOnOrder, getOrders } from "@/app/orders/actions";
+import { actOnOrder } from "@/app/orders/actions";
 import { NotSavedYet } from "@/components/offline/saved-data-note";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -19,8 +19,8 @@ import type { OrderAction, OrdersScope, RejectReason } from "@/lib/blink/types/o
 import { deliveryPhase } from "@/lib/order-delivery";
 import { REJECT_REASONS, type OrderView } from "@/lib/orders";
 import { toLocaleTag } from "@/lib/money";
-import { ensureOk } from "@/lib/offline/snapshots";
-import { ordersKey, shouldPollOrders } from "@/lib/offline/stores-snapshots";
+import { loadOrders } from "@/lib/offline/stores-loaders";
+import { DEFAULT_ORDERS_SCOPE, ordersKey, shouldPollOrders } from "@/lib/offline/stores-snapshots";
 import { relativeTime } from "@/lib/offline/relative-time";
 import { playSound } from "@/lib/sounds";
 import { cn } from "@/lib/utils";
@@ -41,8 +41,8 @@ export function OrdersPageClient() {
   const tx = t as unknown as (k: string, p?: Record<string, unknown>) => string;
   const online = useCanActOnline();
   const offline = useIsOffline(); // wording only: false while the first check is running (actions still key on `online`)
-  const [scope, setScope] = useState<OrdersScope>("active");
-  const snap = useSnapshot<OrderView[]>(ordersKey(scope), async () => ensureOk(await getOrders(scope)).orders, { minRole: "all" });
+  const [scope, setScope] = useState<OrdersScope>(DEFAULT_ORDERS_SCOPE);
+  const snap = useSnapshot<OrderView[]>(ordersKey(scope), () => loadOrders(scope), { minRole: "all" });
   const orders = snap.data ?? [];
   const error = snap.data ? null : snap.error;
   const [refreshing, setRefreshing] = useState(false);

@@ -1,4 +1,4 @@
-import { loadInvoiceProfile, loadNotificationsPage1, loadOfflineSettings, loadOwnerProfile, loadReviewItems, loadStaff } from "@/lib/offline/settings-loaders";
+import { REVIEW_ISSUES_KEY, loadInvoiceProfile, loadNotificationsPage1, loadOfflineSettings, loadOwnerProfile, loadReviewItems, loadStaff } from "@/lib/offline/settings-loaders";
 import { PROFILE_SNAP_KEY } from "@/lib/offline/account-snapshots";
 import { INVOICE_SNAP_KEY } from "@/lib/offline/invoice-profile";
 import { NOTIFICATIONS_LIST_KEY, notificationKey } from "@/lib/offline/notification-reads";
@@ -12,7 +12,7 @@ export const settingsWarmers: WarmerList = () => [
   { key: INVOICE_SNAP_KEY, minRole: "admin_repair", fetch: loadInvoiceProfile },
   { key: OFFLINE_HOURS_SNAP_KEY, minRole: "admin", fetch: loadOfflineSettings },
   { key: STAFF_SNAP_KEY, minRole: "admin", fetch: loadStaff },
-  { key: "sync.issues.open", minRole: "admin", fetch: loadReviewItems },
+  { key: REVIEW_ISSUES_KEY, minRole: "admin", fetch: loadReviewItems },
   { key: PROFILE_SNAP_KEY, minRole: "owner", fetch: loadOwnerProfile },
   {
     key: NOTIFICATIONS_LIST_KEY,

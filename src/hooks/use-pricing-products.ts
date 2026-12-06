@@ -3,13 +3,12 @@
 import { useCallback, useMemo } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
 
-import { listPricingProducts } from "@/app/pricing/actions";
 import { useSync } from "@/context/sync-context";
 import { useSnapshot } from "@/hooks/use-snapshot";
 import type { PricingProduct } from "@/lib/blink/types/pricing";
 import { getMeta } from "@/lib/offline/db";
-import { newestFirst, reviewRowsOf, withReview, type PricingReviewRow } from "@/lib/offline/pricing-local";
-import { ensureOk } from "@/lib/offline/snapshots";
+import { newestFirst, withReview, type PricingReviewRow } from "@/lib/offline/pricing-local";
+import { loadPricingReview } from "@/lib/offline/stores-loaders";
 import { PRICING_REVIEW_KEY } from "@/lib/offline/stores-snapshots";
 
 /**
@@ -20,7 +19,7 @@ import { PRICING_REVIEW_KEY } from "@/lib/offline/stores-snapshots";
 export function usePricingProducts(): { products: PricingProduct[] | null; ready: boolean; error: string | null; savedAt: string | null; fromCache: boolean; refresh: () => Promise<void> } {
   const { db } = useSync();
   const local = useLiveQuery(async () => (db ? { products: await db.products.toArray(), synced: !!(await getMeta<string>(db, "cursor")) } : undefined), [db]);
-  const review = useSnapshot<PricingReviewRow[]>(PRICING_REVIEW_KEY, async () => reviewRowsOf(ensureOk(await listPricingProducts()).products), { minRole: "admin" });
+  const review = useSnapshot<PricingReviewRow[]>(PRICING_REVIEW_KEY, loadPricingReview, { minRole: "admin" });
   const { refresh: refreshReview } = review;
   const refresh = useCallback(() => refreshReview(), [refreshReview]);
   const products = useMemo(() => (local ? withReview(newestFirst(local.products), review.data, review.savedAt) : null), [local, review.data, review.savedAt]);

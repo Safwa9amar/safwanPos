@@ -8,8 +8,8 @@ import { useCanActOnline } from "@/hooks/use-can-act-online";
 import { useConnectivityGate } from "@/hooks/use-connectivity-gate";
 import { useSnapshot } from "@/hooks/use-snapshot";
 import type { ApiLibraryList } from "@/lib/blink/types/library";
-import { ensureOk } from "@/lib/offline/snapshots";
-import { libraryKey, shouldStoreLibrary, staleLibraryKeys } from "@/lib/offline/stores-snapshots";
+import { loadDefaultLibrary } from "@/lib/offline/stores-loaders";
+import { DEFAULT_LIBRARY_KEY, shouldStoreLibrary, staleLibraryKeys } from "@/lib/offline/stores-snapshots";
 
 type Data = Partial<ApiLibraryList>;
 export interface LibraryListResult {
@@ -21,9 +21,6 @@ export interface LibraryListResult {
   fromCache: boolean;
   refresh: () => Promise<void>;
 }
-
-/** The default library list, the only one this PC keeps (`stores.library`): a search or a category is read from Blink each time. */
-export const fetchDefaultLibrary = async (): Promise<Data> => ensureOk(await searchLibrary("", undefined));
 
 /**
  * The library browser's list. Only the DEFAULT list (no search text, no category) is saved on this PC, with the category chips
@@ -45,7 +42,7 @@ export function useLibraryList(q: string, category: string): LibraryListResult {
       .catch(() => undefined);
   }, [db]);
   const store = shouldStoreLibrary(q, category);
-  const stored = useSnapshot<Data>(libraryKey("", ""), fetchDefaultLibrary, { minRole: "all", enabled: store });
+  const stored = useSnapshot<Data>(DEFAULT_LIBRARY_KEY, loadDefaultLibrary, { minRole: "all", enabled: store });
 
   const liveKey = `${q.trim()}|${category}`;
   const [live, setLive] = useState<{ key: string; data: Data | null; error: string | null } | null>(null);

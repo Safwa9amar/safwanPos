@@ -16,10 +16,14 @@ export const STORE_SETTINGS_KEY = "stores.store";
 export const STORE_CUSTOMERS_KEY = "stores.customers";
 export const STORE_RIDERS_KEY = "stores.riders";
 export const ordersKey = (scope: "active" | "history") => snapKey("stores.orders", { scope });
+/** The scope the orders page opens on (its `useState` initial value, and the one the warm-up saves). */
+export const DEFAULT_ORDERS_SCOPE = "active" as const;
 export const PRICING_REVIEW_KEY = "stores.pricing.review";
 export const priceHistoryKey = (productId: string) => snapKey("stores.pricing.history", productId);
 export const LIBRARY_CATEGORIES_KEY = "stores.library.categories";
 export const libraryKey = (query: string, category: string) => snapKey("stores.library", { q: query.trim(), category });
+/** The default library list (no search text, no category): the key the library browser reads and the warm-up saves. */
+export const DEFAULT_LIBRARY_KEY = libraryKey("", "");
 /** Only the default library list (no search text, no category) is kept on this PC; everything else is read live. */
 export const shouldStoreLibrary = (query: string, category: string): boolean => !query.trim() && !category;
 /** Saved library searches from earlier versions (every key under `stores.library.` except the category chips): to delete. */

@@ -13,7 +13,6 @@ import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { getRepairJob, getRepairJobs } from "@/app/repairs/actions";
 import { NotSavedYet } from "@/components/offline/saved-data-note";
 import { SavedNote as SavedDataNote } from "@/components/services/saved-note";
 import { useListRowOverrides, useRepairForms, useRepairRefs } from "@/hooks/use-repair-local";
@@ -29,11 +28,9 @@ import {
   repairItemKey,
   ticketLabel,
   ticketQuery,
-  toDetailWire,
-  toListData,
   type RepairListData,
 } from "@/lib/offline/repairs-data";
-import { ensureOk } from "@/lib/offline/snapshots";
+import { loadRepairDetail, loadRepairList } from "@/lib/offline/repairs-loaders";
 import { sumMoney } from "@/lib/money";
 import { cn } from "@/lib/utils";
 import { REPAIR_STATUSES, isOpenStatus, parseTicketQuery } from "@/lib/repairs";
@@ -47,10 +44,10 @@ type Filter = "OPEN" | "ALL" | (typeof REPAIR_STATUSES)[number];
 const prefetchOrder = (data: RepairListData) =>
   [...data.rows]
     .sort((a, b) => Number(isOpenStatus(b.status)) - Number(isOpenStatus(a.status)) || (a.createdAt < b.createdAt ? 1 : -1))
-    .map((r) => ({ key: repairItemKey(r.id), load: async () => toDetailWire(ensureOk(await getRepairJob(r.id)).job) }));
+    .map((r) => ({ key: repairItemKey(r.id), load: () => loadRepairDetail(r.id) }));
 
 export function RepairsPageClient() {
-  const list = useSnapshot<RepairListData>(REPAIRS_LIST_KEY, async () => toListData(ensureOk(await getRepairJobs()).jobs), { minRole: REPAIRS_MIN_ROLE, prefetch: prefetchOrder });
+  const list = useSnapshot<RepairListData>(REPAIRS_LIST_KEY, loadRepairList, { minRole: REPAIRS_MIN_ROLE, prefetch: prefetchOrder });
   const { customers, pendingCustomers } = useRepairForms();
   const refs = useRepairRefs();
   const overrides = useListRowOverrides();

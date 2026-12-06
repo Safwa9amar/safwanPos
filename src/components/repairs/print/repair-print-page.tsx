@@ -5,8 +5,6 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Loader2 } from "lucide-react";
 
-import { getRepairJob } from "@/app/repairs/actions";
-import { getCompanyProfile } from "@/app/settings/invoice/actions";
 import { NotSavedYet } from "@/components/offline/saved-data-note";
 import { useAuth } from "@/context/auth-context";
 import { useSync } from "@/context/sync-context";
@@ -17,8 +15,10 @@ import { useSnapshot } from "@/hooks/use-snapshot";
 import { useTranslation } from "@/hooks/use-translation";
 import type { CompanyProfile } from "@/lib/blink/types/settings";
 import { INVOICE_SNAP_KEY } from "@/lib/offline/invoice-profile";
-import { REPAIRS_MIN_ROLE, hydrateDetail, opIdOfTemp, repairItemKey, toDetailWire, type RepairDetailWire } from "@/lib/offline/repairs-data";
-import { ensureOk, SnapshotFetchError } from "@/lib/offline/snapshots";
+import { REPAIRS_MIN_ROLE, hydrateDetail, opIdOfTemp, repairItemKey, type RepairDetailWire } from "@/lib/offline/repairs-data";
+import { loadRepairDetail } from "@/lib/offline/repairs-loaders";
+import { loadInvoiceProfile } from "@/lib/offline/settings-loaders";
+import { SnapshotFetchError } from "@/lib/offline/snapshots";
 import { isTempId } from "@/lib/offline/api-call";
 import { RepairPrint } from "./repair-print";
 
@@ -41,11 +41,11 @@ export function RepairPrintPage() {
     id ? repairItemKey(id) : null,
     async () => {
       if (temp) throw new SnapshotFetchError("This ticket is waiting to be sent.", "network");
-      return toDetailWire(ensureOk(await getRepairJob(id!)).job);
+      return loadRepairDetail(id!);
     },
     { minRole: REPAIRS_MIN_ROLE }
   );
-  const profile = useSnapshot<CompanyProfile>(INVOICE_SNAP_KEY, async () => ensureOk(await getCompanyProfile()).profile, { minRole: "admin_repair" });
+  const profile = useSnapshot<CompanyProfile>(INVOICE_SNAP_KEY, loadInvoiceProfile, { minRole: "admin_repair" });
 
   const job = useMemo(() => (snap.data && !snap.data.deleted ? hydrateDetail(snap.data) : null), [snap.data]);
   const online = state.connectivity === "online";

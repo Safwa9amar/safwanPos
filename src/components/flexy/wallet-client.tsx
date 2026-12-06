@@ -6,7 +6,6 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import {
   getWalletEntries,
-  getWalletOverview,
   getWalletTopupStatus,
   quoteWalletTopup,
   startWalletTopup,
@@ -25,7 +24,7 @@ import { useCurrency } from "@/hooks/use-currency";
 import { useSnapshot } from "@/hooks/use-snapshot";
 import { useTranslation } from "@/hooks/use-translation";
 import { FLEXY_WALLET_KEY, OWNER_ONLY } from "@/lib/offline/services";
-import { ensureOk } from "@/lib/offline/snapshots";
+import { loadWalletOverview } from "@/lib/offline/services-loaders";
 import type { FlexyBalance, WalletEntry, WalletMethodId, WalletTopupQuote, WalletTopupStatus } from "@/lib/blink/types/flexy";
 import {
   WALLET_MAX,
@@ -53,7 +52,7 @@ export function WalletClient() {
   const { formatCurrency } = useCurrency();
   const online = useServicesOnline();
   const paymentId = returnedPaymentId(useSearchParams()?.get("payment"));
-  const snap = useSnapshot<WalletOverview>(FLEXY_WALLET_KEY, async () => ensureOk(await getWalletOverview()).data, { minRole: OWNER_ONLY });
+  const snap = useSnapshot<WalletOverview>(FLEXY_WALLET_KEY, loadWalletOverview, { minRole: OWNER_ONLY });
   // Pages after the first: fetched on demand (online only), not stored; dropped when the first page is refreshed.
   const [extra, setExtra] = useState<{ base: string | null; items: WalletEntry[]; page: number; total: number } | null>(null);
   const [loadingMore, setLoadingMore] = useState(false);
