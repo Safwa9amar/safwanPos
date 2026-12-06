@@ -104,7 +104,7 @@ export function SupplierTable({ suppliers, hasAny, last, onEdit, onView, onPay, 
 
               <div className="hidden min-w-0 lg:block">
                 <div className="text-xs text-muted-foreground">{t("suppliers.phone")}</div>
-                <div className="truncate tabular-nums" dir="ltr">{supplier.phone || "—"}</div>
+                <div className="truncate tabular-nums"><bdi dir="ltr">{supplier.phone || "—"}</bdi></div>
               </div>
 
               <div className="hidden min-w-0 md:block">

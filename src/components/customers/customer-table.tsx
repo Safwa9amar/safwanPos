@@ -106,7 +106,7 @@ export function CustomerTable({ customers, hasAny, onEdit, onView, onCollect }: 
 
               <div className="hidden min-w-0 lg:block">
                 <div className="text-xs text-muted-foreground">{t("customers.phone")}</div>
-                <div className="truncate tabular-nums" dir="ltr">{customer.phone || "—"}</div>
+                <div className="truncate tabular-nums"><bdi dir="ltr">{customer.phone || "—"}</bdi></div>
               </div>
 
               {/* Null means no ceiling; 0 is a real limit meaning no credit. */}
