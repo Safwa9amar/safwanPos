@@ -3,5 +3,16 @@
     "settings.invoice.savedOffline": "Enregistré sur ce PC",
     "settings.invoice.savedOfflineDescription": "Pas d'internet pour le moment. Vos réglages de facture seront envoyés à Blink dès que vous serez de nouveau en ligne.",
     "notifications.sync.read": "Notification marquée comme lue",
-    "notifications.sync.read_all": "Toutes les notifications marquées comme lues"
+    "notifications.sync.read_all": "Toutes les notifications marquées comme lues",
+    "settings.backup.offlineTitle": "La sauvegarde nécessite internet",
+    "settings.backup.offlineBody": "Télécharger une sauvegarde de votre boutique ou en restaurer une passe par Blink : impossible sans connexion. Rien n'est perdu : rouvrez cette page quand internet est revenu.",
+    "settings.delete.offlineTitle": "Supprimer votre compte nécessite internet",
+    "settings.delete.offlineBody": "Blink doit d'abord vérifier votre compte (sommes dues, commandes en cours) : impossible sans connexion. Rien n'a été modifié. Rouvrez cette page quand internet est revenu.",
+    "settings.offline.sync_label": "Heures hors ligne modifiées",
+    "settings.offline.savedOffline": "Enregistré sur ce PC",
+    "settings.offline.savedOfflineDescription": "Pas d'internet pour le moment. Cette caisse utilise déjà les nouvelles heures, et Blink les recevra dès que vous serez de nouveau en ligne.",
+    "settings.review.offlineNote": "Vous pouvez lire cette liste sans internet. Marquer un élément comme vérifié, ou choisir garder le mien ou garder le leur, modifie ce que Blink a enregistré : c'est possible uniquement en ligne.",
+    "settings.users.offlineNote": "Vous pouvez voir votre personnel sans internet. Ajouter ou modifier une personne, définir un code PIN, désactiver ou supprimer quelqu'un n'est possible qu'en ligne (un code PIN n'est jamais gardé sur ce PC).",
+    "settings.profile.pinOfflineTitle": "Votre code PIN nécessite internet",
+    "settings.profile.pinOfflineBody": "Votre code PIN est vérifié et conservé par Blink, jamais sur ce PC : il ne peut être défini ou changé qu'en ligne. Les modifications du profil et les photos nécessitent aussi internet."
 }

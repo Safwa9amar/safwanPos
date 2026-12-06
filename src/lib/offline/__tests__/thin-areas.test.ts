@@ -33,7 +33,7 @@ describe("thin pages are registered per area", () => {
     expect(settings.warm).toContain("/notifications/shell");
   });
   it("a page of an area that has not been converted is still network-only", () => {
-    for (const p of ["/reports/sales", "/repairs", "/stores", "/flexy", "/settings/users", "/settings"]) expect(shellKeyOf(p)).toBeNull();
+    for (const p of ["/reports/sales", "/repairs", "/stores", "/flexy", "/settings/unknown", "/login"]) expect(shellKeyOf(p)).toBeNull();
   });
   it("no path is registered by two areas, and no item key is used twice", () => {
     const lists = Object.values(THIN_AREAS).flatMap((a) => a.list);

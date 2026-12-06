@@ -3,7 +3,6 @@
 import { useState } from "react";
 import { format } from "date-fns";
 import { KeyRound, MoreHorizontal, Pencil, Power, Trash2 } from "lucide-react";
-import { useRouter } from "next/navigation";
 
 import { deleteStaff, setStaffActive } from "@/app/settings/users/actions";
 import {
@@ -32,12 +31,15 @@ import type { StaffMember } from "@/lib/blink/types/settings";
 interface StaffTableProps {
   staff: StaffMember[];
   onEdit: (member: StaffMember) => void;
+  /** Offline: nothing here can change (PINs, switching off and deleting all need Blink), so the actions column is hidden. */
+  readOnly?: boolean;
+  /** Called after a change was saved, so the list can refresh. */
+  onChanged: () => void;
 }
 
-export function StaffTable({ staff, onEdit }: StaffTableProps) {
+export function StaffTable({ staff, onEdit, readOnly = false, onChanged }: StaffTableProps) {
   const { t } = useTranslation();
   const { toast } = useToast();
-  const router = useRouter();
   const [isAlertOpen, setIsAlertOpen] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
   const [selected, setSelected] = useState<StaffMember | null>(null);
@@ -50,7 +52,7 @@ export function StaffTable({ staff, onEdit }: StaffTableProps) {
     if (result.success) {
       toast({ title: t("staff.deleteSuccess") });
       setSelected(null);
-      router.refresh();
+      onChanged();
     } else {
       toast({ variant: "destructive", title: t("staff.deleteFailed"), description: result.error });
     }
@@ -61,7 +63,7 @@ export function StaffTable({ staff, onEdit }: StaffTableProps) {
     const result = await setStaffActive(member.id, !member.isActive);
     if (result.success) {
       toast({ title: member.isActive ? t("staff.deactivated") : t("staff.activated") });
-      router.refresh();
+      onChanged();
     } else {
       toast({ variant: "destructive", title: t("staff.saveFailed"), description: result.error });
     }
@@ -76,7 +78,7 @@ export function StaffTable({ staff, onEdit }: StaffTableProps) {
             <TableHead>{t("staff.role")}</TableHead>
             <TableHead>{t("staff.status")}</TableHead>
             <TableHead>{t("staff.added")}</TableHead>
-            <TableHead className="w-[80px] text-end">{t("inventory.actions")}</TableHead>
+            {!readOnly && <TableHead className="w-[80px] text-end">{t("inventory.actions")}</TableHead>}
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -94,6 +96,7 @@ export function StaffTable({ staff, onEdit }: StaffTableProps) {
                 </Badge>
               </TableCell>
               <TableCell>{format(member.createdAt, "PP")}</TableCell>
+              {!readOnly && (
               <TableCell className="text-end">
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
@@ -128,6 +131,7 @@ export function StaffTable({ staff, onEdit }: StaffTableProps) {
                   </DropdownMenuContent>
                 </DropdownMenu>
               </TableCell>
+              )}
             </TableRow>
           ))}
         </TableBody>

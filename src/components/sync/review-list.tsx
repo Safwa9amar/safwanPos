@@ -1,26 +1,35 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState, useTransition, type ReactNode } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { Check, ExternalLink } from "lucide-react";
+import { Check, ExternalLink, WifiOff } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 import { resolveReviewItem, type ReviewItem } from "@/app/settings/sync/review/actions";
 import { KeepMineButton } from "@/components/sync/keep-mine-button";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { useSync } from "@/context/sync-context";
 import { useCurrency } from "@/hooks/use-currency";
 import { useToast } from "@/hooks/use-toast";
 import { groupIssues } from "@/lib/offline/catalog-issue-text";
+import { canUseOnlineOnly } from "@/lib/offline/online-only-controls";
 import { formatIssueLine, issueText } from "@/lib/sync-issue-text";
 
-export function ReviewList({ initialItems }: { initialItems: ReviewItem[] }) {
+/**
+ * The open review items. `items` is the saved list (it shows offline). Resolving an item (checked / keep mine / keep theirs)
+ * acts on what Blink has saved, so it needs the internet: offline the buttons are hidden and one note says why.
+ * `onChanged` refreshes the list after an item was resolved.
+ */
+export function ReviewList({ items: all, onChanged, header }: { items: ReviewItem[]; onChanged: () => void; header?: ReactNode }) {
   const { t, i18n } = useTranslation();
   const { formatCurrency } = useCurrency();
   const { toast } = useToast();
-  const router = useRouter();
-  const [items, setItems] = useState(initialItems);
+  const online = canUseOnlineOnly(useSync().state.connectivity);
+  // Items resolved here disappear at once; the refetch then confirms it.
+  const [gone, setGone] = useState<ReadonlySet<string>>(new Set());
+  const items = all.filter((i) => !gone.has(i.id));
+  const hide = (id: string) => setGone((s) => new Set(s).add(id));
   const [pending, startTransition] = useTransition();
 
   const check = (id: string) =>
@@ -30,23 +39,30 @@ export function ReviewList({ initialItems }: { initialItems: ReviewItem[] }) {
         toast({ variant: "destructive", title: t("sync.review.failed") });
         return;
       }
-      setItems((list) => list.filter((i) => i.id !== id));
-      router.refresh();
+      hide(id);
+      onChanged();
     });
 
   const drop = (id: string) => {
-    setItems((list) => list.filter((i) => i.id !== id));
-    router.refresh();
+    hide(id);
+    onChanged();
   };
 
   const when = (iso: string | null) => (iso ? new Date(iso).toLocaleString(i18n.language, { dateStyle: "medium", timeStyle: "short" }) : "");
 
   return (
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-3 p-4 sm:p-6">
+      {header}
       <div>
         <h1 className="font-poppins text-2xl font-semibold">{t("sync.review.title")}</h1>
         <p className="text-sm text-muted-foreground">{t("sync.review.subtitle")}</p>
       </div>
+      {!online && items.length > 0 && (
+        <p className="flex items-start gap-2 rounded-md bg-muted px-3 py-2 text-xs text-muted-foreground" role="status">
+          <WifiOff className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />
+          <span>{t("settings.review.offlineNote")}</span>
+        </p>
+      )}
       {items.length === 0 && <p className="text-sm text-muted-foreground">{t("sync.review.empty")}</p>}
       {groupIssues(items).map((g) => {
         const cards = g.items.map((item) => {
@@ -76,11 +92,13 @@ export function ReviewList({ initialItems }: { initialItems: ReviewItem[] }) {
                 {[item.tillName, item.staffName ?? t("sync.review.owner"), when(item.occurredAt)].filter(Boolean).join(" · ")}
               </p>
               <div className="flex flex-wrap gap-2">
-                {text.keepMine && <KeepMineButton keep={text.keepMine} issueId={item.id} onDone={(resolved) => (resolved ? drop(item.id) : check(item.id))} />}
-                <Button size="sm" disabled={pending} onClick={() => check(item.id)}>
-                  <Check className="h-4 w-4" aria-hidden />
-                  {t(text.keepMine ? "sync.review.keepTheirs" : "sync.review.checked")}
-                </Button>
+                {online && text.keepMine && <KeepMineButton keep={text.keepMine} issueId={item.id} onDone={(resolved) => (resolved ? drop(item.id) : check(item.id))} />}
+                {online && (
+                  <Button size="sm" disabled={pending} onClick={() => check(item.id)}>
+                    <Check className="h-4 w-4" aria-hidden />
+                    {t(text.keepMine ? "sync.review.keepTheirs" : "sync.review.checked")}
+                  </Button>
+                )}
                 {text.saleId && (
                   <Button size="sm" variant="outline" asChild>
                     <Link href={`/reports/history?sale=${text.saleId}`}>

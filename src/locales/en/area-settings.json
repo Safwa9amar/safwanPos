@@ -3,5 +3,16 @@
     "settings.invoice.savedOffline": "Saved on this PC",
     "settings.invoice.savedOfflineDescription": "No internet right now. Your invoice settings will be sent to Blink as soon as you are back online.",
     "notifications.sync.read": "Notification marked as read",
-    "notifications.sync.read_all": "All notifications marked as read"
+    "notifications.sync.read_all": "All notifications marked as read",
+    "settings.backup.offlineTitle": "Backup needs the internet",
+    "settings.backup.offlineBody": "Downloading a backup of your shop and restoring one both go through Blink, so they cannot be done without a connection. Nothing is lost: open this page again when the internet is back.",
+    "settings.delete.offlineTitle": "Deleting your account needs the internet",
+    "settings.delete.offlineBody": "Blink has to check your account first (money you owe, open orders), so this cannot be done without a connection. Nothing was changed. Open this page again when the internet is back.",
+    "settings.offline.sync_label": "Offline hours changed",
+    "settings.offline.savedOffline": "Saved on this PC",
+    "settings.offline.savedOfflineDescription": "No internet right now. This till uses the new hours already, and Blink will get them as soon as you are back online.",
+    "settings.review.offlineNote": "You can read this list without internet. Marking an item as checked, or choosing keep mine or keep theirs, changes what Blink has saved, so it is only possible when you are online.",
+    "settings.users.offlineNote": "You can see your staff without internet. Adding or editing a person, setting a PIN, switching someone off or deleting them is only possible when you are online (a PIN is never kept on this PC).",
+    "settings.profile.pinOfflineTitle": "Your PIN needs the internet",
+    "settings.profile.pinOfflineBody": "Your PIN is checked and kept by Blink, never on this PC, so it can only be set or changed when you are online. Profile changes and photos also need the internet."
 }

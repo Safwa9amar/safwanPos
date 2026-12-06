@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Camera, Loader2, User as UserIcon } from "lucide-react";
@@ -9,6 +9,7 @@ import { useForm } from "react-hook-form";
 import { z } from "zod";
 
 import { updateProfile, uploadAvatar } from "@/app/settings/profile/actions";
+import { OnlineOnly } from "@/components/offline/online-only";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
@@ -35,7 +36,7 @@ const Schema = z.object({
 const today = () => new Date().toISOString().slice(0, 10);
 
 /** The owner's editable profile (the app's "My Profile"): name, gender, birthday, email, wilaya, bank RIB + avatar. */
-export function ProfileForm({ initialUser }: { initialUser: ApiAuthUser }) {
+export function ProfileForm({ initialUser, onSaved }: { initialUser: ApiAuthUser; onSaved?: () => void }) {
   const { t, language } = useTranslation();
   const tx = t as unknown as Tx;
   const { toast } = useToast();
@@ -47,6 +48,17 @@ export function ProfileForm({ initialUser }: { initialUser: ApiAuthUser }) {
   const initial = toProfileValues(user);
   const form = useForm<ProfileValues>({ resolver: zodResolver(Schema), defaultValues: initial });
   const { isDirty, isSubmitting } = form.formState;
+
+  // A fresher copy of the profile (the page shows the saved one first) replaces the form unless the person is typing.
+  const [seen, setSeen] = useState(initialUser);
+  if (seen !== initialUser && JSON.stringify(seen) !== JSON.stringify(initialUser) && !isDirty) {
+    setSeen(initialUser);
+    setUser(initialUser);
+  }
+  useEffect(() => {
+    if (!form.formState.isDirty) form.reset(toProfileValues(user));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user]);
 
   const wilayaName = (code: string) => wilayaByCode(code)?.name ?? null;
   const wilayaLabel = (w: { code: string; name: string; nameAr: string }) => `${w.code} · ${language === "ar" ? w.nameAr : w.name}`;
@@ -66,6 +78,7 @@ export function ProfileForm({ initialUser }: { initialUser: ApiAuthUser }) {
     form.reset(toProfileValues(res.user));
     toast({ title: tx("account.profile.saved") });
     router.refresh();
+    onSaved?.();
   };
 
   const onAvatar = async (file: File | undefined) => {
@@ -78,6 +91,7 @@ export function ProfileForm({ initialUser }: { initialUser: ApiAuthUser }) {
       setUser(res.user);
       toast({ title: tx("account.profile.saved") });
       router.refresh();
+      onSaved?.();
     } catch (e) {
       toast({
         variant: "destructive",
@@ -123,10 +137,13 @@ export function ProfileForm({ initialUser }: { initialUser: ApiAuthUser }) {
               className="sr-only"
               onChange={(e) => void onAvatar(e.target.files?.[0])}
             />
-            <Button type="button" variant="outline" size="sm" disabled={uploading} onClick={() => fileRef.current?.click()}>
-              {uploading ? <Loader2 className="animate-spin" /> : <Camera />}
-              {uploading ? tx("account.profile.avatar_uploading") : tx("account.profile.avatar_change")}
-            </Button>
+            {/* A photo upload goes to Blink: not possible offline. */}
+            <OnlineOnly>
+              <Button type="button" variant="outline" size="sm" disabled={uploading} onClick={() => fileRef.current?.click()}>
+                {uploading ? <Loader2 className="animate-spin" /> : <Camera />}
+                {uploading ? tx("account.profile.avatar_uploading") : tx("account.profile.avatar_change")}
+              </Button>
+            </OnlineOnly>
           </div>
         </div>
 
@@ -245,10 +262,13 @@ export function ProfileForm({ initialUser }: { initialUser: ApiAuthUser }) {
             />
 
             <div className="flex justify-end sm:col-span-2">
-              <Button type="submit" disabled={!isDirty || isSubmitting}>
-                {isSubmitting && <Loader2 className="animate-spin" />}
-                {tx("account.profile.save")}
-              </Button>
+              {/* Profile changes go to the Blink account (`/auth/profile`), which cannot wait in the till's queue. */}
+              <OnlineOnly>
+                <Button type="submit" disabled={!isDirty || isSubmitting}>
+                  {isSubmitting && <Loader2 className="animate-spin" />}
+                  {tx("account.profile.save")}
+                </Button>
+              </OnlineOnly>
             </div>
           </form>
         </Form>
