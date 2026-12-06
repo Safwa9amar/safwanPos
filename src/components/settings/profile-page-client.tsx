@@ -2,7 +2,7 @@
 
 import { Info, Loader2 } from "lucide-react";
 
-import { getProfile } from "@/app/settings/profile/actions";
+import { loadOwnerProfile } from "@/lib/offline/settings-loaders";
 import { PinCard } from "@/components/account/pin-card";
 import { ProfileForm } from "@/components/account/profile-form";
 
@@ -17,7 +17,6 @@ import { useSnapshot } from "@/hooks/use-snapshot";
 import { useTranslation } from "@/hooks/use-translation";
 import type { ApiAuthUser } from "@/lib/blink/types/account";
 import { PROFILE_SNAP_KEY } from "@/lib/offline/account-snapshots";
-import { ensureOk } from "@/lib/offline/snapshots";
 
 /**
  * The signed-in Blink merchant. The owner edits their profile and PIN here (the Blink app's
@@ -29,7 +28,7 @@ export function ProfilePageClient() {
   const { user } = useAuth();
   const isOwner = user?.posRole === "owner";
   // Personal details (phone, address, bank RIB): owner only, deleted from this PC when someone else unlocks the till.
-  const profile = useSnapshot<ApiAuthUser>(PROFILE_SNAP_KEY, async () => ensureOk(await getProfile()).user, { minRole: "owner", enabled: isOwner });
+  const profile = useSnapshot<ApiAuthUser>(PROFILE_SNAP_KEY, loadOwnerProfile, { minRole: "owner", enabled: isOwner });
 
   if (isOwner) {
     return (

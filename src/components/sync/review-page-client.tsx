@@ -2,22 +2,18 @@
 
 import { Loader2 } from "lucide-react";
 
-import { getReviewItems, type ReviewItem } from "@/app/settings/sync/review/actions";
+import { type ReviewItem } from "@/app/settings/sync/review/actions";
+import { loadReviewItems } from "@/lib/offline/settings-loaders";
 import { NotSavedYet, SavedDataNote } from "@/components/offline/saved-data-note";
 import { ReviewList } from "@/components/sync/review-list";
 import { ReviewLoadError } from "@/components/sync/review-load-error";
 import { useSnapshot } from "@/hooks/use-snapshot";
-import { SnapshotFetchError } from "@/lib/offline/snapshots";
 
 /** The open review items (owner + manager) from the `sync.issues.open` snapshot: the saved list shows offline, never "Nothing to review" when it could not be loaded. */
 export function ReviewPageClient() {
   const issues = useSnapshot<ReviewItem[]>(
     "sync.issues.open",
-    async () => {
-      const res = await getReviewItems();
-      if (!res.items) throw new SnapshotFetchError(res.error ?? "failed");
-      return res.items;
-    },
+    loadReviewItems,
     { minRole: "admin" }
   );
 

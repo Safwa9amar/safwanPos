@@ -1,3 +1,4 @@
+import { codeOf } from "@/lib/blink/error-code";
 import "server-only";
 
 import { BlinkApiError } from "@/lib/blink/client";
@@ -30,7 +31,7 @@ export function failure(e: unknown): Failure {
     const b = e.body ?? {};
     return {
       error: e.message,
-      code: e.code,
+      code: codeOf(e),
       status: e.status,
       attemptsLeft: typeof b.attempts_left === "number" ? b.attempts_left : undefined,
       retryAfter: typeof b.retry_after === "number" ? b.retry_after : undefined,

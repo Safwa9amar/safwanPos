@@ -1,4 +1,4 @@
-import type { SaleCancelReason, SaleHistoryRow } from "@/components/reports/sale-history-types";
+import type { SaleCancelReason, SaleHistoryCompanyProfile, SaleHistoryRow } from "@/components/reports/sale-history-types";
 import type { CompanyProfile } from "@/lib/blink/types/settings";
 import type { LocalSale } from "@/lib/offline/types";
 
@@ -8,7 +8,9 @@ import type { LocalSale } from "@/lib/offline/types";
  */
 
 /** A `SaleHistoryRow` with every Date as an ISO string (what the snapshot stores). */
-export type SaleHistoryJson = Omit<SaleHistoryRow, "saleDate" | "dueDate" | "cancellation"> & {
+export type SaleHistoryJson = Omit<SaleHistoryRow, "saleDate" | "dueDate" | "cancellation" | "user"> & {
+  /** `companyProfile` is left out when it equals the snapshot's `profile` (the shop header is the same on every row: stored once). */
+  user: { name: string; companyProfile?: SaleHistoryCompanyProfile };
   saleDate: string;
   dueDate: string | null;
   cancellation: (Omit<NonNullable<SaleHistoryRow["cancellation"]>, "at"> & { at: string }) | null;
@@ -18,18 +20,35 @@ export type SaleHistoryJson = Omit<SaleHistoryRow, "saleDate" | "dueDate" | "can
 export interface SalesSnapshot {
   from: string;
   to: string;
+  /** The shop header every row's `user.companyProfile` repeats, stored ONCE (rows that differ keep their own). Older copies have none: their rows carry it. */
+  profile?: SaleHistoryCompanyProfile | null;
   rows: SaleHistoryJson[];
 }
 
 const iso = (d: Date | string): string => (d instanceof Date ? d.toISOString() : new Date(d).toISOString());
 
-export function rowToJson(r: SaleHistoryRow): SaleHistoryJson {
-  return { ...r, saleDate: iso(r.saleDate), dueDate: r.dueDate ? iso(r.dueDate) : null, cancellation: r.cancellation ? { ...r.cancellation, at: iso(r.cancellation.at) } : null };
+const sameProfile = (a: SaleHistoryCompanyProfile | undefined | null, b: SaleHistoryCompanyProfile | undefined | null): boolean => !!a && !!b && JSON.stringify(a) === JSON.stringify(b);
+
+/** `profile` = the snapshot's shared shop header: a row whose own header is the same does not repeat it. */
+export function rowToJson(r: SaleHistoryRow, profile?: SaleHistoryCompanyProfile | null): SaleHistoryJson {
+  const user = sameProfile(r.user.companyProfile, profile) ? { name: r.user.name } : r.user;
+  return { ...r, user, saleDate: iso(r.saleDate), dueDate: r.dueDate ? iso(r.dueDate) : null, cancellation: r.cancellation ? { ...r.cancellation, at: iso(r.cancellation.at) } : null };
 }
 
-export function rowFromJson(r: SaleHistoryJson): SaleHistoryRow {
-  return { ...r, saleDate: new Date(r.saleDate), dueDate: r.dueDate ? new Date(r.dueDate) : null, cancellation: r.cancellation ? { ...r.cancellation, at: new Date(r.cancellation.at) } : null };
+/** `profile` = the snapshot's shared shop header, put back on rows that do not carry their own. */
+export function rowFromJson(r: SaleHistoryJson, profile?: SaleHistoryCompanyProfile | null): SaleHistoryRow {
+  const companyProfile = r.user.companyProfile ?? profile ?? shopProfile(null, r.user.name);
+  return { ...r, user: { name: r.user.name, companyProfile }, saleDate: new Date(r.saleDate), dueDate: r.dueDate ? new Date(r.dueDate) : null, cancellation: r.cancellation ? { ...r.cancellation, at: new Date(r.cancellation.at) } : null };
 }
+
+/** The window a server answer covers, as the lean saved copy: the shop header once, rows without it. */
+export function packSales(rows: SaleHistoryRow[], from: Date, to: Date): SalesSnapshot {
+  const profile = rows[0]?.user.companyProfile ?? null;
+  return { from: from.toISOString(), to: to.toISOString(), profile, rows: rows.map((r) => rowToJson(r, profile)) };
+}
+
+/** The rows of a saved copy as the page uses them (dates revived, shop header restored). */
+export const unpackSales = (snap: SalesSnapshot): SaleHistoryRow[] => snap.rows.map((r) => rowFromJson(r, snap.profile));
 
 const shopProfile = (p: CompanyProfile | null | undefined, name: string | null) => ({
   name: p?.name ?? name,
@@ -108,5 +127,5 @@ export function mergeSalesRows(server: SaleHistoryRow[], local: LocalSale[], win
 export function sliceSalesSnapshot(snap: SalesSnapshot, w: MergeWindow): SalesSnapshot | null {
   const covers = startOfDayMs(new Date(snap.from)) <= startOfDayMs(w.from) && endOfDayMs(new Date(snap.to)) >= endOfDayMs(w.to);
   if (!covers) return null;
-  return { from: w.from.toISOString(), to: w.to.toISOString(), rows: snap.rows.filter((r) => inWindow(new Date(r.saleDate), w)) };
+  return { from: w.from.toISOString(), to: w.to.toISOString(), profile: snap.profile, rows: snap.rows.filter((r) => inWindow(new Date(r.saleDate), w)) };
 }

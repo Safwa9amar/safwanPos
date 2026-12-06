@@ -10,7 +10,7 @@ import { snapKey } from "@/lib/offline/snapshots";
 export const NOTIFICATIONS_LIST_KEY = "notifications.list";
 export const notificationKey = (id: string) => snapKey("notifications.item", id);
 
-type ReadCall = Pick<QueueApiCallInput, "method" | "path" | "label" | "optimistic" | "invalidates" | "minRole">;
+type ReadCall = Pick<QueueApiCallInput, "method" | "path" | "label" | "optimistic" | "invalidates" | "invalidatesWhenQueued" | "minRole">;
 
 export const markReadCall = (id: string): ReadCall => ({
   method: "PATCH",
@@ -21,8 +21,10 @@ export const markReadCall = (id: string): ReadCall => ({
     { key: NOTIFICATIONS_LIST_KEY, op: "inc", field: "unread", by: -1, min: 0 },
     { key: notificationKey(id), op: "merge", fields: { is_unread: false } },
   ],
-  // The patches are already the new truth: no refetch needed.
+  // Online (direct) the patches are already the new truth. A QUEUED read refetches the list once it settled: a fetch that landed between
+  // "Blink applied it" and "settled" already has the new count, and the baked `inc` would take one off again (badge off by one).
   invalidates: [],
+  invalidatesWhenQueued: [NOTIFICATIONS_LIST_KEY],
   minRole: "admin",
 });
 
@@ -36,5 +38,6 @@ export const markAllReadCall = (): ReadCall => ({
     { key: "notifications.item.*", op: "merge", fields: { is_unread: false } },
   ],
   invalidates: [],
+  invalidatesWhenQueued: [NOTIFICATIONS_LIST_KEY],
   minRole: "admin",
 });

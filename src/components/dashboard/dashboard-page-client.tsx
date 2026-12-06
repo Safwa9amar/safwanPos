@@ -4,8 +4,6 @@ import { RefreshCw } from "lucide-react";
 import { useSearchParams } from "next/navigation";
 import { useState } from "react";
 
-import { getStoreDashboard } from "@/app/dashboard/actions";
-import { getStore } from "@/app/store/actions";
 import { NotSavedYet, SavedDataNote } from "@/components/offline/saved-data-note";
 import { StoreAvatar } from "@/components/shell/store-avatar";
 import { Button } from "@/components/ui/button";
@@ -14,11 +12,8 @@ import { useAuth } from "@/context/auth-context";
 import { useSnapshot } from "@/hooks/use-snapshot";
 import { useTranslation } from "@/hooks/use-translation";
 import { DEFAULT_PERIOD, parsePeriod, type DashPeriod, type StoreDashboardData } from "@/lib/blink/types/dashboard";
-import type { ApiOwnedStore } from "@/lib/blink/types/stores";
-import { toStoreCard } from "@/lib/blink/types/stores";
 import { DASHBOARD_STORE_KEY, dashboardKey, otherDashboardPeriods } from "@/lib/offline/reports-keys";
-import { ensureOk } from "@/lib/offline/snapshots";
-import { todayHoursLabel } from "@/lib/store-hours";
+import { loadPeriod, loadStoreInfo, type DashboardStoreInfo } from "@/lib/offline/reports-loaders";
 import { cn } from "@/lib/utils";
 import { DashboardState } from "./dashboard-state";
 import { DashboardTabScene } from "./dashboard-tab-scene";
@@ -26,29 +21,9 @@ import { PeriodSelector } from "./period-selector";
 
 type Tx = (k: string, o?: Record<string, unknown>) => string;
 
-export interface DashboardStoreInfo {
-  name: string;
-  logo: string | null;
-  address: string;
-  rating: number;
-  reviewCount: number;
-  /** Today's shifts ("08:00 - 22:00") or null when closed today. */
-  hoursToday: string | null;
-  deliveryTime: string | null;
-}
+export type { DashboardStoreInfo };
 
 const EMPTY_STORE: DashboardStoreInfo = { name: "", logo: null, address: "", rating: 0, reviewCount: 0, hoursToday: null, deliveryTime: null };
-
-/** The store card of the header, from `GET /merchant/stores/{id}` (the same fields the server page used to pick). */
-async function loadStoreInfo(): Promise<DashboardStoreInfo> {
-  const res = ensureOk(await getStore());
-  const s = res.store as unknown as ApiOwnedStore;
-  const card = toStoreCard(s);
-  return { name: card.name, logo: card.logo, address: card.address, rating: card.rating, reviewCount: card.reviewCount, hoursToday: todayHoursLabel(s.hours), deliveryTime: s.delivery_time?.trim() || null };
-}
-
-/** One period of `GET /merchant/dashboard` (throws when it fails: see `ensureOk`). */
-const loadPeriod = async (p: DashPeriod): Promise<StoreDashboardData> => ensureOk(await getStoreDashboard(p)).data;
 
 /**
  * The app's store dashboard for the till's store: tabs of KPIs, charts and findings per period. Every period and the store card are

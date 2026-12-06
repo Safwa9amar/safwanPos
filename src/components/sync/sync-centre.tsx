@@ -15,7 +15,7 @@ import { Input } from "@/components/ui/input";
 import { useAuth } from "@/context/auth-context";
 import { useSync } from "@/context/sync-context";
 import { useToast } from "@/hooks/use-toast";
-import { apiCallReasonKey, dismissApiCall, labelText, retryApiCall } from "@/lib/offline/api-call";
+import { apiCallReasonKey, canSeeApiCall, dismissApiCall, labelText, retryApiCall } from "@/lib/offline/api-call";
 import { getMeta } from "@/lib/offline/db";
 import { API_CALL_KIND } from "@/lib/offline/snapshot-types";
 import type { OutboxOp, SyncDevice } from "@/lib/offline/types";
@@ -53,6 +53,7 @@ export function SyncCentre() {
   const ops = useLiveQuery(async () => (db ? db.outbox.orderBy("seq").reverse().limit(100).toArray() : []), [db]) ?? [];
   const device = useLiveQuery(async () => (db ? ((await getMeta<SyncDevice>(db, "device")) ?? null) : null), [db, state.lastSyncAt]) ?? null;
 
+  const [retrying, setRetrying] = useState<string | null>(null);
   const [tills, setTills] = useState<TillRow[]>([]);
   const [editing, setEditing] = useState<string | null>(null);
   const [name, setName] = useState("");
@@ -75,9 +76,13 @@ export function SyncCentre() {
   };
 
   const busy = state.phase !== "idle";
+  const staffId = user?.staff?.id ?? null;
+  const seeable = (op: OutboxOp) => canSeeApiCall(op, user?.posRole, staffId);
 
   /** The reason shown under a refused record: a friendly line for the codes we know, else the server's own text. */
   const reasonOf = (op: OutboxOp) => {
+    // A call made by a higher role: its amounts and the server's wording stay with that role.
+    if (!seeable(op)) return op.status === "rejected" ? t("sync.apiCall.hiddenRefused") : null;
     if (op.code === "till_unreadable") return t("sync.review.reason.till_unreadable");
     const key = op.kind === API_CALL_KIND ? apiCallReasonKey(op.code) : null;
     return key ? t(key) : op.error;
@@ -186,14 +191,26 @@ export function SyncCentre() {
                 {ops.map((op) => (
                   <tr key={op.opId} className="border-b last:border-0">
                     <td className="px-4 py-2 tabular-nums sm:px-6">{time(op.occurredAt)}</td>
-                    <td className="px-4 py-2">{op.kind === API_CALL_KIND ? <bdi>{labelText(op.label, t as never, t("sync.kind.api.call"))}</bdi> : t(`sync.kind.${op.kind}`, { defaultValue: op.kind })}</td>
+                    <td className="px-4 py-2">{op.kind === API_CALL_KIND ? <bdi>{seeable(op) ? labelText(op.label, t as never, t("sync.kind.api.call")) : t("sync.apiCall.hidden")}</bdi> : t(`sync.kind.${op.kind}`, { defaultValue: op.kind })}</td>
                     <td className={`px-4 py-2 sm:px-6 ${STATE_TONE[op.status]}`}>
                       {t(`sync.state.${op.status}`)}
-                      {op.error ? <span className="block text-xs text-muted-foreground"><bdi>{reasonOf(op)}</bdi></span> : null}
-                      {op.kind === API_CALL_KIND && op.status === "rejected" && db ? (
+                      {op.error || !seeable(op) ? <span className="block text-xs text-muted-foreground"><bdi>{reasonOf(op)}</bdi></span> : null}
+                      {op.kind === API_CALL_KIND && op.status === "rejected" && db && seeable(op) ? (
                         <span className="mt-1 flex flex-wrap gap-2">
-                          <Button size="sm" onClick={() => void retryApiCall(db, op.opId).then(syncNow)}>{t("sync.apiCall.retry")}</Button>
-                          <Button size="sm" variant="outline" onClick={() => void dismissApiCall(db, op.opId)}>{t("sync.apiCall.dismiss")}</Button>
+                          <Button
+                            size="sm"
+                            disabled={retrying === op.opId}
+                            onClick={() => {
+                              setRetrying(op.opId);
+                              void retryApiCall(db, op.opId)
+                                .then(syncNow)
+                                .catch(() => undefined)
+                                .finally(() => setRetrying(null));
+                            }}
+                          >
+                            {t("sync.apiCall.retry")}
+                          </Button>
+                          <Button size="sm" variant="outline" disabled={retrying === op.opId} onClick={() => void dismissApiCall(db, op.opId)}>{t("sync.apiCall.dismiss")}</Button>
                         </span>
                       ) : null}
                     </td>

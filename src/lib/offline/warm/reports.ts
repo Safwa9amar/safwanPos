@@ -1,0 +1,39 @@
+import { DEFAULT_PERIOD } from "@/lib/blink/types/dashboard";
+import { loadAiHistory, loadPeriod, loadSalesLast30, loadStats, loadStoreInfo, loadStrategy, loadStrategyChat, loadToday, loadZakat } from "@/lib/offline/reports-loaders";
+import { AI_HISTORY_KEY, DASHBOARD_STORE_KEY, DEFAULT_STATS_RANGE, SALES_LAST30_KEY, STRATEGY_CHAT_KEY, STRATEGY_KEY, TODAY_KEY, TODAY_PROFIT_KEY, ZAKAT_KEY, dashboardKey, statsKey } from "@/lib/offline/reports-keys";
+import type { WarmerList } from "@/lib/offline/warm/types";
+
+/** The two `reports.today*` copies come from ONE request: whichever warmer runs second reuses the answer (for 15 s). */
+let todayAt = 0;
+let todayAnswer: ReturnType<typeof loadToday> | null = null;
+const today = () => {
+  if (!todayAnswer || Date.now() - todayAt > 15_000) {
+    todayAt = Date.now();
+    todayAnswer = loadToday();
+    todayAnswer.catch(() => {
+      todayAnswer = null;
+    });
+  }
+  return todayAnswer;
+};
+
+/** Reports area (`/home` figures, `/stats`, `/dashboard`, `/reports/*`, `/strategy`, `/zakat`): the default view of every page. */
+export const reportsWarmers: WarmerList = () => [
+  {
+    key: TODAY_KEY,
+    minRole: "all",
+    fetch: async () => {
+      const { totalRevenue, totalSales, totalItemsSold } = await today();
+      return { totalRevenue, totalSales, totalItemsSold };
+    },
+  },
+  { key: TODAY_PROFIT_KEY, minRole: "admin_repair", fetch: async () => ({ totalProfit: (await today()).totalProfit }) },
+  { key: statsKey(DEFAULT_STATS_RANGE), minRole: "admin_repair", fetch: () => loadStats(DEFAULT_STATS_RANGE) },
+  { key: dashboardKey(DEFAULT_PERIOD), minRole: "admin", fetch: () => loadPeriod(DEFAULT_PERIOD) },
+  { key: DASHBOARD_STORE_KEY, minRole: "admin", fetch: loadStoreInfo },
+  { key: AI_HISTORY_KEY, minRole: "admin_repair", fetch: loadAiHistory },
+  { key: SALES_LAST30_KEY, minRole: "admin_repair", fetch: () => loadSalesLast30() },
+  { key: STRATEGY_KEY, minRole: "admin", fetch: () => loadStrategy() },
+  { key: STRATEGY_CHAT_KEY, minRole: "admin", fetch: loadStrategyChat },
+  { key: ZAKAT_KEY, minRole: "admin", fetch: loadZakat },
+];

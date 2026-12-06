@@ -5,6 +5,7 @@ import { endOfDay, startOfDay } from "date-fns";
 
 import { sanitizeReportHtml } from "@/components/reports/sanitize-report-html";
 import type { SaleHistoryRow } from "@/components/reports/sale-history-types";
+import { codeOf } from "@/lib/blink/error-code";
 import { BlinkApiError, blinkFetch } from "@/lib/blink/client";
 import { apiMessage } from "@/lib/blink/finance";
 import { getSession } from "@/lib/blink/session";
@@ -12,7 +13,6 @@ import type { ApiReport, ApiSalesHistory, SaleCancelReason } from "@/lib/blink/t
 import { packContentsLabel, toPackContents } from "@/lib/blink/types/sales";
 
 /** The API's own error code (`network` = Blink was unreachable): lets the offline layer tell an outage from a refusal. */
-const codeOf = (error: unknown): string | undefined => (error instanceof BlinkApiError ? error.code : undefined);
 
 /** Report languages blink-server writes in. Anything else falls back to English. */
 function reportLanguage(language: string): "en" | "fr" | "ar" {
@@ -53,7 +53,7 @@ export async function getBusinessReport(language: string) {
         if (error instanceof BlinkApiError && error.code === "no_data") {
             return { summary: "No data available to generate a report." };
         }
-        return { error: apiMessage(error, "Failed to generate business report.") };
+        return { error: apiMessage(error, "Failed to generate business report."), code: codeOf(error) };
     }
 }
 

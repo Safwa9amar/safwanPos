@@ -1,4 +1,4 @@
-import type { QueueApiCallInput } from "@/lib/offline/api-call";
+import { isTempId, opRef, type QueueApiCallInput } from "@/lib/offline/api-call";
 import { AI_HISTORY_KEY, STRATEGY_CHAT_KEY, STRATEGY_KEY, ZAKAT_KEY } from "@/lib/offline/reports-keys";
 import type { AssessmentInput, PaymentInput, ZakatAssessment, ZakatOverview, ZakatPayment, ZakatSettings } from "@/lib/blink/types/zakat";
 import { computeZakat, rateFor } from "@/lib/zakat";
@@ -13,7 +13,17 @@ import type { Suggestion } from "@/lib/strategy";
  *   reports.strategy       StrategyData
  *   reports.strategy.chat  { messages: AiMessage[] }
  */
-type Call = Pick<QueueApiCallInput, "method" | "path" | "body" | "label" | "optimistic" | "invalidates" | "minRole" | "tempIds">;
+type Call = Pick<QueueApiCallInput, "method" | "path" | "body" | "label" | "optimistic" | "invalidates" | "minRole" | "tempIds" | "opId">;
+
+/** The op id of a call that creates a record shown under `tmp_<uuid>`: it IS that uuid, so a later call can name the record's real id before it exists. */
+export const opIdOfTmp = (tmpId: string): string => tmpId.replace(/^tmp_/, "");
+
+/**
+ * An id as a later call sends it: the real id, or, for a record this till made and Blink has not answered yet (`tmp_…`), the token
+ * `{{op:<creating op>:<field>}}` the server swaps for the real id (and that makes the call wait for its creator).
+ * Without it the server would get the temp id and refuse for good, and Try again could never work.
+ */
+export const idRef = (id: string, field: string): string => (isTempId(id) ? opRef(opIdOfTmp(id), field) : id);
 
 // ─── /reports/ai-history ───
 
@@ -29,7 +39,7 @@ export const deleteReportCall = (id: string): Call => ({
 
 // ─── /zakat ───
 
-const zpath = (kind: "assessments" | "payments", id: string) => `/pos/zakat/${kind}/${encodeURIComponent(id)}`;
+const zpath = (kind: "assessments" | "payments", id: string) => `/pos/zakat/${kind}/${isTempId(id) ? idRef(id, kind === "assessments" ? "assessment.id" : "payment.id") : encodeURIComponent(id)}`;
 
 /** `PUT /pos/zakat/settings` with the partial settings the dialog / the date card send. */
 export const zakatSettingsCall = (settings: Partial<ZakatSettings>): Call => ({
@@ -92,6 +102,7 @@ export function zakatAssessmentCall(input: AssessmentInput, data: Pick<ZakatOver
     optimistic: [exists ? { key: ZAKAT_KEY, at: "assessments", op: "update", id: row.id, fields: { ...row } } : { key: ZAKAT_KEY, at: "assessments", op: "append", row: { ...row } }],
     invalidates: [ZAKAT_KEY],
     tempIds: exists ? undefined : { [tmpId]: "assessment.id" },
+    ...(exists ? {} : { opId: opIdOfTmp(tmpId) }),
     minRole: "admin",
   };
 }
@@ -122,7 +133,8 @@ export function zakatPaymentCall(input: PaymentInput, data: Pick<ZakatOverview, 
   return {
     method: "POST",
     path: "/pos/zakat/payments",
-    body: input,
+    // The year it is for may itself still be waiting (made offline): name it by its creating call, not by its temporary id.
+    body: input.assessment_id ? { ...input, assessment_id: idRef(input.assessment_id, "assessment.id") } : input,
     label: { key: "reports.sync.zakat_payment", params: { amount: roundMoney(input.amount) } },
     optimistic: [
       { key: ZAKAT_KEY, at: "payments", op: "append", row: { ...row } },
@@ -130,6 +142,7 @@ export function zakatPaymentCall(input: PaymentInput, data: Pick<ZakatOverview, 
     ],
     invalidates: [ZAKAT_KEY],
     tempIds: { [tmpId]: "payment.id" },
+    opId: opIdOfTmp(tmpId),
     minRole: "admin",
   };
 }

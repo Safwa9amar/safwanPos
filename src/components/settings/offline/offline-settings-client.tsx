@@ -2,7 +2,7 @@
 
 import { Loader2, WifiOff } from "lucide-react";
 
-import { getOfflineSettings } from "@/app/settings/offline/actions";
+import { loadOfflineSettings } from "@/lib/offline/settings-loaders";
 import { NotSavedYet, SavedDataNote } from "@/components/offline/saved-data-note";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -10,7 +10,6 @@ import { useSnapshot } from "@/hooks/use-snapshot";
 import { useTranslation } from "@/hooks/use-translation";
 import { OFFLINE_HOURS_SNAP_KEY } from "@/lib/offline/offline-hours-call";
 import type { OfflineSettings } from "@/lib/offline/offline-limits";
-import { SnapshotFetchError } from "@/lib/offline/snapshots";
 import { OfflineSettingsForm } from "./offline-settings-form";
 
 /** Reads the `settings.offline` snapshot (owner + manager), so the hours can be seen and changed with no internet. */
@@ -18,11 +17,7 @@ export function OfflineSettingsClient() {
   const { t } = useTranslation();
   const settings = useSnapshot<OfflineSettings>(
     OFFLINE_HOURS_SNAP_KEY,
-    async () => {
-      const res = await getOfflineSettings();
-      if (!res.settings) throw new SnapshotFetchError(res.error || "Could not load the offline settings.");
-      return res.settings;
-    },
+    loadOfflineSettings,
     { minRole: "admin" }
   );
 

@@ -2,7 +2,7 @@ import type { PosLocalDb } from "@/lib/offline/db";
 import { fxKey, saveFx, type Fx } from "@/lib/offline/effects";
 import { isOfflineBlocked } from "@/lib/offline/offline-blocked";
 import { enqueue, type EnqueueInput } from "@/lib/offline/outbox";
-import type { Access } from "@/lib/offline/roles";
+import { canSee, type Access } from "@/lib/offline/roles";
 import { API_CALL_KIND, type ApiCallPayload, type ApiLabel, type ApiMethod, type SnapFx, type SnapPatch } from "@/lib/offline/snapshot-types";
 import { bakePatches, invalidateSnapshots, isNetworkError, replaceIds, replaceTempIds } from "@/lib/offline/snapshots";
 import type { OutboxOp } from "@/lib/offline/types";
@@ -85,6 +85,11 @@ export interface QueueApiCallInput {
   optimistic?: SnapPatch[];
   /** Snapshot key prefixes to refetch once the call is settled. Defaults to the keys the optimistic patches touch. */
   invalidates?: string[];
+  /**
+   * Key prefixes to refetch only when the call was QUEUED and then settled (not after a direct online call, whose patches are already the truth).
+   * For counters: a fetch that lands between "Blink applied it" and "settled" already has the change, and baking the patch again would count it twice.
+   */
+  invalidatesWhenQueued?: string[];
   /** Temp ids this call creates (put `newTempId()` in the optimistic rows) -> the field of the server's result holding the real id. */
   tempIds?: Record<string, string>;
   /** Who may see the data the patches carry (default "owner": the safest). */
@@ -165,7 +170,7 @@ export async function queueApiCall(env: ApiCallEnv, input: QueueApiCallInput): P
   const opId = input.opId ?? crypto.randomUUID();
   const payload: ApiCallPayload = { method: input.method, path: input.path, ...(input.body !== undefined ? { body: input.body } : {}) };
   const pending = new Set((await db.outbox.where("kind").equals(API_CALL_KIND).filter((o) => o.status === "pending").primaryKeys()) as string[]);
-  const snap: SnapFx = { patches, invalidates, minRole: input.minRole ?? "owner", ...(input.tempIds ? { tempIds: input.tempIds } : {}), ...(input.seeds?.length ? { seeds: input.seeds } : {}) };
+  const snap: SnapFx = { patches, invalidates: [...new Set([...invalidates, ...(input.invalidatesWhenQueued ?? [])])], minRole: input.minRole ?? "owner", ...(input.tempIds ? { tempIds: input.tempIds } : {}), ...(input.seeds?.length ? { seeds: input.seeds } : {}) };
   try {
     await enqueue(
     db,
@@ -375,6 +380,17 @@ export async function retryApiCall(db: PosLocalDb, opId: string, now?: () => Dat
   } finally {
     retrying.delete(opId);
   }
+}
+
+/**
+ * May the acting role read what this queued call says (its label, amounts, the server's reason) and Dismiss / Try again it?
+ * An `api.call` carries a `minRole` (who may see the data it changes; default owner). Roles below it get a neutral line, and no buttons,
+ * unless it was their own call (`staffId` = the unlocked staff member who made it). Other kinds of operation are not covered here.
+ */
+export function canSeeApiCall(op: Pick<OutboxOp, "kind" | "minRole" | "staffId">, role: string | null | undefined, staffId: string | null | undefined): boolean {
+  if (op.kind !== API_CALL_KIND) return true;
+  if (canSee(role, op.minRole ?? "owner")) return true;
+  return !!op.staffId && op.staffId === staffId;
 }
 
 /** The reason the sync centre shows for a refused call: a known code gets a friendly line (translation key), anything else the server's own text. */

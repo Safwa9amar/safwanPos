@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import { Loader2, PlusCircle, WifiOff } from "lucide-react";
 
-import { getStaff } from "@/app/settings/users/actions";
+import { loadStaff } from "@/lib/offline/settings-loaders";
 import { NotSavedYet, SavedDataNote } from "@/components/offline/saved-data-note";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -12,8 +12,7 @@ import { useSnapshot } from "@/hooks/use-snapshot";
 import { useTranslation } from "@/hooks/use-translation";
 import type { StaffMember } from "@/lib/blink/types/settings";
 import { canUseOnlineOnly, connectivityGate } from "@/lib/offline/online-only-controls";
-import { ensureOk } from "@/lib/offline/snapshots";
-import { STAFF_SNAP_KEY, staffFromStored, staffToStored, type StoredStaff } from "@/lib/offline/staff-snapshot";
+import { STAFF_SNAP_KEY, staffFromStored, type StoredStaff } from "@/lib/offline/staff-snapshot";
 import { StaffSheet } from "./staff-sheet";
 import { StaffTable } from "./staff-table";
 
@@ -27,7 +26,7 @@ export function StaffPageClient() {
   const online = canUseOnlineOnly(connectivity);
   // The "needs internet" note only when Blink really could not be reached (not during the first check).
   const offline = connectivityGate(connectivity) === "offline";
-  const stored = useSnapshot<StoredStaff[]>(STAFF_SNAP_KEY, async () => staffToStored(ensureOk(await getStaff()).staff), { minRole: "admin" });
+  const stored = useSnapshot<StoredStaff[]>(STAFF_SNAP_KEY, loadStaff, { minRole: "admin" });
   const staff = useMemo(() => (stored.data ? staffFromStored(stored.data) : null), [stored.data]);
   const [isSheetOpen, setIsSheetOpen] = useState(false);
   const [editing, setEditing] = useState<StaffMember | null>(null);

@@ -1,6 +1,7 @@
 "use server";
 
-import { BlinkApiError, blinkFetch } from "@/lib/blink/client";
+import { codeOf } from "@/lib/blink/error-code";
+import { blinkFetch } from "@/lib/blink/client";
 import { AuthError, requirePosRole, requireTenantId } from "@/lib/blink/session";
 import { actionError } from "@/lib/blink/suppliers-api";
 import {
@@ -30,6 +31,6 @@ export async function getStoreDashboard(period: DashPeriod): Promise<{ data: Sto
   } catch (e) {
     if (e instanceof AuthError) return { error: e.message, code: "forbidden" };
     const message = actionError(e, "Something went wrong. Please try again.");
-    return { error: message, code: e instanceof BlinkApiError ? e.code : undefined };
+    return { error: message, code: codeOf(e) };
   }
 }

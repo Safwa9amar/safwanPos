@@ -1,5 +1,6 @@
 "use server";
 
+import { codeOf } from "@/lib/blink/error-code";
 import { BlinkApiError, blinkFetch } from "@/lib/blink/client";
 import { getSession } from "@/lib/blink/session";
 
@@ -91,7 +92,7 @@ export async function getStatsData(dateRange?: DateRange): Promise<StatsResult> 
       return { ...EMPTY_STATS, error: "You are not authorized to perform this action." };
     }
     console.error("Failed to fetch stats data:", error);
-    return { ...EMPTY_STATS, error: "Failed to load statistics.", code: error instanceof BlinkApiError ? error.code : undefined };
+    return { ...EMPTY_STATS, error: "Failed to load statistics.", code: codeOf(error) };
   }
 }
 
@@ -140,6 +141,6 @@ export async function fetchTodayStats(): Promise<
     const s = await blinkFetch<{ total_revenue: number; total_sales: number; total_items_sold: number; total_profit: number | null }>("/pos/reports/today");
     return { totalRevenue: s.total_revenue, totalSales: s.total_sales, totalItemsSold: s.total_items_sold, totalProfit: s.total_profit };
   } catch (error) {
-    return { error: "Failed to load today's figures.", code: error instanceof BlinkApiError ? error.code : undefined };
+    return { error: "Failed to load today's figures.", code: codeOf(error) };
   }
 }

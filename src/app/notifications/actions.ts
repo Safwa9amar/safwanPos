@@ -1,5 +1,6 @@
 "use server";
 
+import { codeOf } from "@/lib/blink/error-code";
 import { BlinkApiError, blinkFetch } from "@/lib/blink/client";
 import { AuthError, requirePosRole } from "@/lib/blink/session";
 import type { ApiNotification, ApiNotificationList } from "@/lib/blink/types/store";
@@ -10,7 +11,7 @@ import type { ApiNotification, ApiNotificationList } from "@/lib/blink/types/sto
 type Failure = { error: string; code?: string };
 
 function fail(e: unknown): Failure {
-  if (e instanceof BlinkApiError) return { error: e.message, code: e.code };
+  if (e instanceof BlinkApiError) return { error: e.message, code: codeOf(e) };
   if (e instanceof AuthError) return { error: e.message, code: "forbidden" };
   // Next's login / lock redirect must propagate.
   throw e;

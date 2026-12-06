@@ -1,5 +1,6 @@
 "use server";
 
+import { codeOf } from "@/lib/blink/error-code";
 import { revalidatePath } from "next/cache";
 
 import { blinkFetch } from "@/lib/blink/client";
@@ -8,7 +9,7 @@ import { AuthError, getSession, requirePosRole } from "@/lib/blink/session";
 import { hasOfflineLimitsErrors, validateOfflineLimits, type OfflineSettings } from "@/lib/offline/offline-limits";
 
 /** `GET /pos/settings/offline`: the hours without internet after which a till warns, and after which it stops selling. */
-export async function getOfflineSettings(): Promise<{ settings?: OfflineSettings; error?: string }> {
+export async function getOfflineSettings(): Promise<{ settings?: OfflineSettings; error?: string; code?: string }> {
     const session = await getSession();
     if (!session) {
         return { error: "You are not signed in." };
@@ -17,7 +18,7 @@ export async function getOfflineSettings(): Promise<{ settings?: OfflineSettings
     try {
         return { settings: await blinkFetch<OfflineSettings>("/pos/settings/offline") };
     } catch (error) {
-        return { error: apiMessage(error, "Could not load the offline settings.") };
+        return { error: apiMessage(error, "Could not load the offline settings."), code: codeOf(error) };
     }
 }
 
@@ -45,7 +46,6 @@ export async function saveOfflineSettings(input: { warn_h: number; block_h: numb
         return { settings };
     } catch (error) {
         if (error instanceof AuthError) return { error: error.message, code: "forbidden" };
-        const code = (error as { code?: string } | null)?.code;
-        return { error: apiMessage(error, "Failed to save the offline settings."), code };
+        return { error: apiMessage(error, "Failed to save the offline settings."), code: codeOf(error) };
     }
 }
