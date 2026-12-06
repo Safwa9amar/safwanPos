@@ -268,5 +268,14 @@
     "inventory.categoryToast.updated": "تم تعديل الفئة",
     "inventory.categoryToast.deleted": "تم حذف الفئة",
     "inventory.categoryToast.failed": "لم يتم حفظ الفئة",
-    "inventory.barcodeRequired": "أضف باركود واحدًا على الأقل: كل منتج يحتاج إلى باركود."
+    "inventory.barcodeRequired": "أضف باركود واحدًا على الأقل: كل منتج يحتاج إلى باركود.",
+    "inventory.lib.checking": "جاري البحث عن هذا الرمز…",
+    "inventory.lib.none": "غير موجود في مكتبة Blink. أدخل معلومات المنتج.",
+    "inventory.lib.mine": "هذا الرمز موجود في متجرك: {{name}}.",
+    "inventory.lib.found": "موجود في مكتبة Blink",
+    "inventory.lib.foundHint": "أدخل السعر والمخزون فقط ثم احفظ",
+    "inventory.lib.notThis": "ليس هذا المنتج",
+    "inventory.lib.added": "تمت إضافة المنتج",
+    "inventory.lib.addedDesc": "تمت إضافة {{name}} من مكتبة Blink.",
+    "inventory.lib.failed": "تعذرت إضافة المنتج"
 }

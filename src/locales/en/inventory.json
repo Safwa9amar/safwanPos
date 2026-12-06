@@ -264,5 +264,14 @@
     "inventory.categoryToast.updated": "Category updated",
     "inventory.categoryToast.deleted": "Category deleted",
     "inventory.categoryToast.failed": "The category was not saved",
-    "inventory.barcodeRequired": "Add at least one barcode: every product needs one."
+    "inventory.barcodeRequired": "Add at least one barcode: every product needs one.",
+    "inventory.lib.checking": "Looking this barcode up…",
+    "inventory.lib.none": "Not in the Blink Library. Fill in the product details.",
+    "inventory.lib.mine": "This barcode is already in your store: {{name}}.",
+    "inventory.lib.found": "Found in the Blink Library",
+    "inventory.lib.foundHint": "Just set the price and stock, then save",
+    "inventory.lib.notThis": "Not this product",
+    "inventory.lib.added": "Product added",
+    "inventory.lib.addedDesc": "{{name}} was added from the Blink Library.",
+    "inventory.lib.failed": "The product could not be added"
 }

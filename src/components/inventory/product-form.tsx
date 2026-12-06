@@ -13,11 +13,11 @@ import { useToast } from "@/hooks/use-toast";
 import { useCatalogOps } from "@/hooks/use-catalog-ops";
 import { saveFailure } from "@/lib/offline/save-failure";
 import { roundMoney } from "@/lib/money";
-import { CalendarIcon, Loader2, PlusCircle, Trash2 } from "lucide-react";
+import { CalendarIcon, Library, Loader2, PlusCircle, Trash2, X } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { ProductWithCategoryAndBarcodes } from "@/types";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { PRODUCT_UNITS } from "@/lib/blink/types/catalog";
 import { ProductImagePicker } from "./product-image-picker";
@@ -25,6 +25,16 @@ import { ProductPricingPanel } from "./product-pricing-panel";
 import { decidePrice, referencePrice } from "@/lib/blink/pricing";
 import { PriceMargin } from "./price-margin";
 import { useCurrency } from "@/hooks/use-currency";
+import { useSync } from "@/context/sync-context";
+import { canUseOnlineOnly } from "@/lib/offline/online-only-controls";
+import { lookupPurchaseBarcode } from "@/app/suppliers/purchase-order-actions";
+import { addLibraryProduct } from "@/app/product-discovery/actions";
+import type { LibraryHit } from "@/lib/blink/types/purchase-order";
+
+/** What a scanner types: 6 to 14 digits. Anything else is not looked up. */
+const BARCODE_RE = /^\d{6,14}$/;
+/** What looking a new product's barcode up found. */
+type Lookup = { state: "idle" } | { state: "busy" } | { state: "none" } | { state: "mine"; name: string } | { state: "library"; hit: LibraryHit };
 
 const units = PRODUCT_UNITS;
 
@@ -72,6 +82,13 @@ export function ProductForm({ product, categories, onFinished, initialData, stoc
   const { toast } = useToast();
   const { formatCurrency } = useCurrency();
   const ops = useCatalogOps();
+  const { state: syncState, syncNow } = useSync();
+  const online = canUseOnlineOnly(syncState.connectivity);
+  const { i18n } = useTranslation("translation");
+  // New product only: a scanned barcode is looked up in the store, then in the Blink Library.
+  const [lookup, setLookup] = useState<Lookup>({ state: "idle" });
+  const lastLooked = useRef("");
+  const library = lookup.state === "library" ? lookup.hit : null;
 
   const getDefaultValues = (): ProductFormValues => {
     if (product) { // Editing existing product
@@ -188,7 +205,66 @@ export function ProductForm({ product, categories, onFinished, initialData, stoc
     name: "barcodes"
   });
 
+  /** The name in the screen's language when the library has it. */
+  const libraryName = (hit: LibraryHit) => (i18n.language?.startsWith("ar") && hit.nameAr) || (i18n.language?.startsWith("fr") && hit.nameFr) || hit.name;
+
+  /**
+   * A barcode was scanned or typed into the first field of a NEW product. Already in the store: say so.
+   * In the Blink Library: fill the form from it (name, photo, unit, category) so only the price and stock
+   * are left; saving then adds the library product itself. Unknown: the form stays as it is.
+   */
+  const lookUpBarcode = async (raw: string) => {
+    const code = raw.trim();
+    if (product || !online || !BARCODE_RE.test(code) || code === lastLooked.current) return;
+    lastLooked.current = code;
+    setLookup({ state: "busy" });
+    const res = await lookupPurchaseBarcode(code).catch(() => null);
+    // The field changed while we were asking: this answer is for another code.
+    if (lastLooked.current !== code) return;
+    const found = res?.lookup;
+    if (!found) return setLookup({ state: "idle" });
+    if (found.kind === "product") return setLookup({ state: "mine", name: found.product.name });
+    if (found.kind === "none") return setLookup({ state: "none" });
+    const hit = found.library;
+    setValue("name", libraryName(hit), { shouldValidate: true });
+    if (hit.image) setValue("image", hit.image);
+    const unit = units.find((u) => u.toLowerCase() === hit.unit?.toLowerCase());
+    if (unit) setValue("unit", unit);
+    const category = categories.find((c) => c.name.trim().toLowerCase() === hit.category?.trim().toLowerCase());
+    if (category) setValue("categoryId", category.id);
+    setLookup({ state: "library", hit });
+    // Only the price is left to type.
+    setTimeout(() => form.setFocus("price"), 0);
+  };
+
+  /** "Not this product": back to a hand-filled product, keeping the barcode. */
+  const dropLibrary = () => {
+    setValue("name", "");
+    setValue("image", "");
+    setLookup({ state: "idle" });
+  };
+
   const onSubmit = async (data: ProductFormValues & { costPrice?: number }) => {
+    // Found in the Blink Library: add that product (its photo, names and barcode) with this store's prices and stock.
+    if (!product && library) {
+      const price = roundMoney(data.price);
+      const added = await addLibraryProduct({
+        libraryId: library.id,
+        onlinePrice: data.onlinePrice != null && Number.isFinite(data.onlinePrice) && data.onlinePrice > 0 ? data.onlinePrice : price,
+        posPrice: price,
+        costPrice: data.costPrice != null && !Number.isNaN(data.costPrice) ? data.costPrice : undefined,
+        stock: data.stock,
+        category: categories.find((c) => c.id === data.categoryId)?.name ?? library.category ?? undefined,
+      }).catch(() => ({ error: t("inventory.lib.failed"), success: false as const }));
+      if (added.success) {
+        syncNow(); // brings the new product onto this PC
+        toast({ title: t("inventory.lib.added"), description: t("inventory.lib.addedDesc", { name: data.name }) });
+        onFinished();
+      } else {
+        toast({ variant: "destructive", title: t("inventory.lib.failed"), description: added.error });
+      }
+      return;
+    }
     if (!ops) {
       toast({ variant: "destructive", title: t("pos.tillNotReady") });
       return;
@@ -239,27 +315,77 @@ export function ProductForm({ product, categories, onFinished, initialData, stoc
       <input type="hidden" {...register("id")} />
       
       <div className="space-y-2">
-        <Label htmlFor="name">{t("inventory.productName")}</Label>
-        <Input id="name" {...register("name")} />
-        {formState.errors.name && <p className="text-sm text-destructive">{formState.errors.name.message}</p>}
-      </div>
-      
-      <div className="space-y-2">
         <Label>{t("inventory.barcode")}</Label>
-        {fields.map((field, index) => (
+        {fields.map((field, index) => {
+            // The first barcode of a new product is looked up when the scanner sends Enter, or on leaving the field.
+            const reg = register(`barcodes.${index}.value`);
+            const watchFirst = !product && index === 0;
+            return (
             <div key={field.id} className="flex gap-2 items-center">
-                <Input {...register(`barcodes.${index}.value`)} />
+                <Input
+                  {...reg}
+                  inputMode="numeric"
+                  autoFocus={watchFirst}
+                  readOnly={watchFirst && !!library}
+                  onChange={(e) => {
+                    void reg.onChange(e);
+                    if (watchFirst && lookup.state !== "idle" && lookup.state !== "library" && e.target.value.trim() !== lastLooked.current) {
+                      lastLooked.current = "";
+                      setLookup({ state: "idle" });
+                    }
+                  }}
+                  onBlur={(e) => {
+                    void reg.onBlur(e);
+                    if (watchFirst) void lookUpBarcode(e.target.value);
+                  }}
+                  onKeyDown={(e) => {
+                    if (watchFirst && e.key === "Enter") {
+                      e.preventDefault(); // a scanner's Enter must not save a half-filled product
+                      void lookUpBarcode(e.currentTarget.value);
+                    }
+                  }}
+                />
                 <Button type="button" variant="ghost" size="icon" onClick={() => remove(index)} disabled={fields.length <= 1}>
                     <Trash2 className="h-4 w-4 text-destructive"/>
                 </Button>
             </div>
-        ))}
+            );
+        })}
+        {!product && lookup.state === "busy" && (
+          <p className="flex items-center gap-2 text-sm text-muted-foreground" role="status"><Loader2 className="h-4 w-4 animate-spin" /> {t("inventory.lib.checking")}</p>
+        )}
+        {!product && lookup.state === "none" && <p className="text-sm text-muted-foreground" role="status">{t("inventory.lib.none")}</p>}
+        {!product && lookup.state === "mine" && <p className="text-sm font-medium text-amber-700 dark:text-amber-400" role="status">{t("inventory.lib.mine", { name: lookup.name })}</p>}
+        {!product && library && (
+          <div className="flex items-center gap-3 rounded-xl border border-primary/30 bg-primary/5 p-3" role="status">
+            {library.image ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={library.image} alt="" className="h-14 w-14 shrink-0 rounded-lg bg-background object-contain" />
+            ) : (
+              <div className="grid h-14 w-14 shrink-0 place-items-center rounded-lg bg-background text-primary"><Library className="h-6 w-6" /></div>
+            )}
+            <div className="min-w-0 flex-1">
+              <p className="flex items-center gap-1.5 text-xs font-bold text-primary"><Library className="h-3.5 w-3.5" /> {t("inventory.lib.found")}</p>
+              <p className="truncate font-semibold">{libraryName(library)}</p>
+              <p className="text-xs text-muted-foreground">{[library.brand, t("inventory.lib.foundHint")].filter(Boolean).join(" · ")}</p>
+            </div>
+            <Button type="button" variant="ghost" size="sm" className="shrink-0" onClick={dropLibrary}>
+              <X className="me-1 h-4 w-4" /> {t("inventory.lib.notThis")}
+            </Button>
+          </div>
+        )}
          <Button type="button" variant="outline" size="sm" onClick={() => append({ value: "" })}>
             <PlusCircle className="me-2 h-4 w-4"/> Add Barcode
         </Button>
         {formState.errors.barcodes && <p className="text-sm text-destructive">{t((formState.errors.barcodes.message || formState.errors.barcodes.root?.message || "inventory.barcodeRequired") as never)}</p>}
       </div>
 
+      <div className="space-y-2">
+        <Label htmlFor="name">{t("inventory.productName")}</Label>
+        <Input id="name" {...register("name")} readOnly={!product && !!library} />
+        {formState.errors.name && <p className="text-sm text-destructive">{formState.errors.name.message}</p>}
+      </div>
+      
       {product && (
         <div className="flex flex-wrap items-center gap-2 rounded-md border bg-muted/40 p-3 text-sm">
           <Badge variant={product.reviewStatus === "approved" ? "default" : "secondary"}>{t("inventory.online.title")}</Badge>

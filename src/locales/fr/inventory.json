@@ -264,5 +264,14 @@
     "inventory.categoryToast.updated": "Catégorie modifiée",
     "inventory.categoryToast.deleted": "Catégorie supprimée",
     "inventory.categoryToast.failed": "La catégorie n'a pas été enregistrée",
-    "inventory.barcodeRequired": "Ajoutez au moins un code-barres : chaque produit en a besoin d'un."
+    "inventory.barcodeRequired": "Ajoutez au moins un code-barres : chaque produit en a besoin d'un.",
+    "inventory.lib.checking": "Recherche de ce code-barres…",
+    "inventory.lib.none": "Absent de la bibliothèque Blink. Renseignez les informations du produit.",
+    "inventory.lib.mine": "Ce code-barres est déjà dans votre magasin : {{name}}.",
+    "inventory.lib.found": "Trouvé dans la bibliothèque Blink",
+    "inventory.lib.foundHint": "Indiquez le prix et le stock, puis enregistrez",
+    "inventory.lib.notThis": "Pas ce produit",
+    "inventory.lib.added": "Produit ajouté",
+    "inventory.lib.addedDesc": "{{name}} a été ajouté depuis la bibliothèque Blink.",
+    "inventory.lib.failed": "Le produit n'a pas pu être ajouté"
 }
