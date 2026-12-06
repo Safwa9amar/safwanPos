@@ -23,14 +23,15 @@ function near(a: string, b: string): boolean {
   return la > lb ? a.slice(i + 1) === b.slice(i) : a.slice(i) === b.slice(i + 1);
 }
 
-/** How well one typed word matches one field (0 = not at all). */
-function wordScore(token: string, field: string, words: string[]): number {
+/** How well one typed word matches one field (0 = not at all). `loose` also accepts one wrong letter. */
+function wordScore(token: string, field: string, words: string[], loose = false): number {
   if (!field) return 0;
   if (field.startsWith(token)) return 60;
   if (words.some((w) => w.startsWith(token))) return 45;
   if (field.includes(token)) return 25;
-  // One wrong letter, only on words long enough for that to be a typo and not another word.
-  if (token.length >= 4 && words.some((w) => near(token, w.slice(0, token.length)) || near(token, w))) return 12;
+  // One wrong letter: only on words long enough for that to be a typo and not another word ("coca" must not
+  // find "corail" or "local"), and the first letter must be right.
+  if (loose && token.length >= 5 && words.some((w) => w[0] === token[0] && (near(token, w.slice(0, token.length)) || near(token, w)))) return 12;
   return 0;
 }
 
@@ -40,6 +41,12 @@ function wordScore(token: string, field: string, words: string[]): number {
  * or in one of the other names; a match in the name counts more than one elsewhere.
  */
 export function smartFind<T>(items: T[], text: string, describe: (item: T) => Findable, limit = 6): T[] {
+  const exact = rank(items, text, describe, limit, false);
+  // Typos are forgiven only when nothing matches as typed, so a correct word never brings look-alikes with it.
+  return exact.length > 0 ? exact : rank(items, text, describe, limit, true);
+}
+
+function rank<T>(items: T[], text: string, describe: (item: T) => Findable, limit: number, loose: boolean): T[] {
   const q = normalizeSearch(text);
   if (!q) return [];
   const digits = /^\d+$/.test(q);
@@ -67,7 +74,7 @@ export function smartFind<T>(items: T[], text: string, describe: (item: T) => Fi
       let total = 0;
       let all = true;
       for (const token of tokens) {
-        const inName = wordScore(token, name, nameWords);
+        const inName = wordScore(token, name, nameWords, loose);
         let best = inName;
         if (best < 60) for (const o of others) best = Math.max(best, wordScore(token, o, o.split(" ")) - 8);
         if (best <= 0) {

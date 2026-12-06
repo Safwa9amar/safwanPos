@@ -1,6 +1,6 @@
 "use client";
 
-import { ShortcutHint } from "@/components/shell/shortcut-hint";
+import { useShortcutText } from "@/components/shell/shortcut-hint";
 import Link from "next/link";
 import { Fragment, useEffect, useRef } from "react";
 import { ChevronDown } from "lucide-react";
@@ -26,11 +26,14 @@ const GO_SHORTCUT: Record<string, string> = {
 export function SidebarLink({ page, active, counts, onNavigate }: { page: NavPage; active: boolean; counts: NavStatus["counts"] | undefined; onNavigate?: () => void }) {
   const { t } = useTranslation();
   const Icon = page.icon;
+  // The page's "go to" shortcut, in the tooltip.
+  const keys = useShortcutText(GO_SHORTCUT[page.href] ?? "");
   return (
     <Link
       href={page.href}
       onClick={onNavigate}
       aria-current={active ? "page" : undefined}
+      title={keys ? `${t(page.labelKey as never)} (${keys})` : undefined}
       className={cn(
         "flex w-full items-center gap-2.5 rounded-xl px-2 py-1.5 text-sm font-semibold transition-colors hover:bg-muted/70",
         active ? "text-primary" : "text-foreground/80"
@@ -46,7 +49,6 @@ export function SidebarLink({ page, active, counts, onNavigate }: { page: NavPag
       </span>
       <span className="flex-1 truncate text-start">{t(page.labelKey as never)}</span>
       {page.counter && <CounterPill value={counts?.[page.counter.key]} tone={page.counter.tone} />}
-      {GO_SHORTCUT[page.href] && <ShortcutHint id={GO_SHORTCUT[page.href]} className="opacity-70" />}
     </Link>
   );
 }

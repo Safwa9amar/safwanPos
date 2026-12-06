@@ -4,7 +4,7 @@
 import { ShortcutHint, useShortcutText } from "@/components/shell/shortcut-hint";
 import { useShortcut } from "@/hooks/use-shortcuts";
 import { isWeightedUnit } from "@/lib/blink/types/catalog";
-import { useState, useRef, useCallback, useEffect, useMemo, useDeferredValue } from 'react';
+import { useState, useRef, useCallback, useEffect, useMemo } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { smartFind, smartMatches, type Findable } from '@/lib/smart-find';
 import { cn } from '@/lib/utils';
@@ -112,9 +112,8 @@ export function PosPageClient() {
     },
     [libraryNames]
   );
-  // The list under the scan box while a name (or part of a barcode) is typed. Deferred: a scanner's burst must not wait for it.
-  const typed = useDeferredValue(barcode);
-  const suggestions = useMemo(() => (typed.trim().length >= 2 ? smartFind(initialProducts, typed, describe, 6) : []), [initialProducts, typed, describe]);
+  // The list under the scan box while a name (or part of a barcode) is typed.
+  const suggestions = useMemo(() => (barcode.trim().length >= 2 ? smartFind(initialProducts, barcode, describe, 6) : []), [initialProducts, barcode, describe]);
   const [pick, setPick] = useState(0);
   const pickedIndex = Math.min(pick, Math.max(suggestions.length - 1, 0));
 
@@ -523,7 +522,7 @@ export function PosPageClient() {
                     <div className="flex min-w-0 flex-1 basis-full flex-wrap justify-end gap-2 sm:basis-auto">
                         <div className="relative min-w-[150px] flex-1 sm:max-w-xs">
                             <Search className="absolute start-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-                            <ShortcutHint id="till_search_products" className="pointer-events-none absolute end-2.5 top-1/2 -translate-y-1/2" />
+                            <span className="pointer-events-none absolute end-2.5 top-1/2 hidden -translate-y-1/2 lg:block"><ShortcutHint id="till_search_products" /></span>
                             <Input 
                                 ref={productSearchRef}
                                 type="search"

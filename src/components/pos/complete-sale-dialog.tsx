@@ -363,15 +363,12 @@ export function CompleteSaleDialog({ onConfirm, cart, isCompleting, customers }:
                 disabled={blocked}
                 onClick={primary ? undefined : () => void confirm(print)}
               >
-                <span className="flex min-w-0 items-center gap-2">
+                <span className="flex shrink-0 items-center gap-2">
                   {isCompleting && primary ? <Loader2 className="h-4 w-4 shrink-0 animate-spin" /> : <Icon className="h-4 w-4 shrink-0" />}
-                  <span className="truncate">{t(print ? 'pos.pay.confirmPrint' : 'pos.pay.confirm')}</span>
+                  <span className="whitespace-nowrap">{t(print ? 'pos.pay.confirmPrint' : 'pos.pay.confirm')}</span>
                 </span>
                 {primary ? (
-                  <span className="flex shrink-0 items-center gap-2">
-                    <ShortcutHint id={print ? 'pay_confirm_print' : 'pay_confirm'} tone="onPrimary" />
-                    <span className="whitespace-nowrap tabular-nums opacity-90">{formatCurrency(paymentType === 'CREDIT' ? payment.amountPaid : totalAfterDiscount)}</span>
-                  </span>
+                  <span className="shrink-0 whitespace-nowrap tabular-nums opacity-90">{formatCurrency(paymentType === 'CREDIT' ? payment.amountPaid : totalAfterDiscount)}</span>
                 ) : (
                   <ShortcutHint id={print ? 'pay_confirm_print' : 'pay_confirm'} />
                 )}

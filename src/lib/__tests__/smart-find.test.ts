@@ -41,10 +41,16 @@ describe("smart find", () => {
     expect(ids("1l coca")).toEqual(["coca1l"]);
     expect(ids("coca lait")).toEqual([]);
   });
-  it("forgives one wrong letter in a longer word", () => {
+  it("forgives one wrong letter in a longer word of the name, only when nothing matches as typed", () => {
     expect(ids("candai")).toEqual([]);
     expect(ids("cendia")).toEqual(["candia"]);
-    expect(ids("biscuit bino")).toEqual(["bimo"]);
+    expect(ids("biscuits bimu")).toEqual([]); // 4 letters: too short to be sure it is a typo
+    expect(ids("biscuitz")).toEqual(["bimo"]);
+  });
+  it("a correct word never brings look-alikes with it", () => {
+    const more = [...P, { id: "corail", name: "Lentilles corail", barcodes: ["1"], also: ["Local"] }, { id: "pain", name: "Pain Tradition", barcodes: ["2"], also: ["Local", "Food"] }];
+    expect(smartFind(more, "coca", (p) => p).map((p) => p.id)).toEqual(["coca1l", "cocacan"]);
+    expect(smartFind(more, "corai", (p) => p).map((p) => p.id)).toEqual(["corail"]);
   });
   it("ranks a name match above a match elsewhere, and limits the list", () => {
     expect(ids("drinks").length).toBe(3);
