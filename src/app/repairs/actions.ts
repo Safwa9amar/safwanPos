@@ -1,10 +1,11 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { z } from "zod";
+import type { z } from "zod";
 
 import { blinkFetch } from "@/lib/blink/client";
 import { actionError, repairSession, type Result } from "@/lib/blink/repairs-api";
+import { CollectSchema, DepositSchema, IntakeSchema, PartSchema, UpdateSchema } from "@/lib/repairs-schemas";
 import {
   toDetail,
   toFormOptions,
@@ -33,13 +34,6 @@ function revalidateJob(jobId?: string, customerId?: string | null) {
   }
 }
 
-const money = z.coerce.number().nonnegative().finite();
-const optionalText = z
-  .string()
-  .trim()
-  .max(190)
-  .optional()
-  .transform((v) => (v ? v : null));
 
 // ---------------------------------------------------------------------------
 // Reading
@@ -82,30 +76,6 @@ export async function getRepairFormOptions(): Promise<(RepairFormOptions & { err
 // Intake
 // ---------------------------------------------------------------------------
 
-const IntakeSchema = z
-  .object({
-    customerId: z.string().optional(),
-    customerName: z.string().trim().max(190).optional(),
-    customerPhone: z.string().trim().max(190).optional(),
-    deviceModel: z.string().trim().min(1, "Device model is required").max(190),
-    imei: optionalText,
-    reportedProblem: z.string().trim().min(1, "Describe the problem").max(190),
-    deviceCondition: z.string().trim().max(2000).optional().transform((v) => v || null),
-    accessories: optionalText,
-    passcode: optionalText,
-    notes: optionalText,
-    estimatedCost: money.optional(),
-    laborCost: money.optional(),
-    boxNumber: z.coerce.number().int().nonnegative().optional(),
-    warrantyDays: z.coerce.number().int().min(0).max(3650).default(0),
-    deposit: money.default(0),
-    depositMethod: z.enum(["CASH", "CARD"]).default("CASH"),
-  })
-  .refine((v) => v.customerId || (v.customerName && v.customerPhone), {
-    message: "Pick a customer or enter a name and phone number.",
-    path: ["customerName"],
-  });
-
 export type IntakeInput = z.input<typeof IntakeSchema>;
 
 export async function createRepairJob(input: IntakeInput): Promise<Result<{ jobId: string }>> {
@@ -145,21 +115,6 @@ export async function createRepairJob(input: IntakeInput): Promise<Result<{ jobI
     return actionError(error, "Failed to save the repair job.");
   }
 }
-
-const UpdateSchema = z.object({
-  deviceModel: z.string().trim().min(1, "Device model is required").max(190),
-  imei: optionalText,
-  reportedProblem: z.string().trim().min(1, "Describe the problem").max(190),
-  deviceCondition: z.string().trim().max(2000).optional().transform((v) => v || null),
-  accessories: optionalText,
-  passcode: optionalText,
-  notes: optionalText,
-  estimatedCost: money.nullable().optional(),
-  laborCost: money,
-  discount: money,
-  boxNumber: z.coerce.number().int().nonnegative().nullable().optional(),
-  warrantyDays: z.coerce.number().int().min(0).max(3650),
-});
 
 export type UpdateRepairInput = z.input<typeof UpdateSchema>;
 
@@ -247,22 +202,6 @@ export async function markRepairNotified(id: string): Promise<Result> {
 // Parts
 // ---------------------------------------------------------------------------
 
-const PartSchema = z.discriminatedUnion("source", [
-  z.object({
-    source: z.literal("inventory"),
-    productId: z.string().min(1),
-    quantity: z.coerce.number().positive().finite(),
-    unitPrice: money.optional(),
-  }),
-  z.object({
-    source: z.literal("manual"),
-    description: z.string().trim().min(1, "Describe the part").max(190),
-    quantity: z.coerce.number().positive().finite(),
-    unitCost: money,
-    unitPrice: money,
-  }),
-]);
-
 export type AddPartInput = z.input<typeof PartSchema>;
 
 export async function addRepairPart(jobId: string, input: AddPartInput): Promise<Result> {
@@ -318,9 +257,7 @@ export async function addRepairDeposit(
 ): Promise<Result> {
   const session = await repairSession();
   if ("error" in session) return session;
-  const parsed = z
-    .object({ amount: z.number().positive("Enter an amount").finite(), method: z.enum(["CASH", "CARD"]) })
-    .safeParse(input);
+  const parsed = DepositSchema.safeParse(input);
   if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Invalid deposit." };
 
   try {
@@ -334,13 +271,6 @@ export async function addRepairDeposit(
     return actionError(error, "Failed to record the deposit.");
   }
 }
-
-const CollectSchema = z.object({
-  /** Taken at the counter now. Anything left goes on the customer's account. */
-  amountNow: money,
-  method: z.enum(["CASH", "CARD"]),
-  dueDate: z.string().optional(),
-});
 
 export type CollectInput = z.input<typeof CollectSchema>;
 
@@ -365,6 +295,8 @@ export async function collectRepair(jobId: string, input: CollectInput): Promise
         amount_now: parsed.data.amountNow,
         method: parsed.data.method.toLowerCase(),
         due_date: parsed.data.dueDate || undefined,
+        // Set when the till's form showed NO credit: the server refuses if more would go on the customer's account.
+        ...(parsed.data.maxCredit !== undefined ? { max_credit: parsed.data.maxCredit } : {}),
       },
     });
     // The job's customer may have a new balance: refresh their pages too.

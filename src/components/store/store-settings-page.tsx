@@ -3,7 +3,7 @@
 import { useSearchParams } from "next/navigation";
 
 import { getStore } from "@/app/store/actions";
-import { SavedDataNote } from "@/components/offline/saved-data-note";
+import { SavedNote as SavedDataNote } from "@/components/services/saved-note";
 import { StoreLinks } from "@/components/riders/store-links";
 import { StorePageClient } from "@/components/store/store-page-client";
 import { SnapshotGate } from "@/components/stores/snapshot-states";

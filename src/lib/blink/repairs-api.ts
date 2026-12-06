@@ -12,7 +12,7 @@ import { getSession, type SessionUser } from "@/lib/blink/session";
  */
 const REPAIR_ROLES = ["ADMIN", "PHONE_REPAIR"];
 
-export type Result<T = object> = ({ success: true } & T) | { success?: false; error: string };
+export type Result<T = object> = ({ success: true } & T) | { success?: false; error: string; code?: string };
 
 export async function repairSession(): Promise<SessionUser | { error: string }> {
   const session = await getSession();
@@ -25,9 +25,10 @@ export async function repairSession(): Promise<SessionUser | { error: string }> 
  * Message for a failed blink-server call. Re-throws Next's redirect: a 401 makes `blinkFetch`
  * redirect to `/login`, and a catch-all must not swallow it.
  */
-export function actionError(error: unknown, fallback: string): { error: string } {
+export function actionError(error: unknown, fallback: string): { error: string; code?: string } {
   if (isRedirectError(error)) throw error;
-  if (error instanceof BlinkApiError && error.message) return { error: error.message };
+  // The server's own `code` rides along (e.g. `repair_credit_exceeded`) so the page can show a plain sentence in the shop's language.
+  if (error instanceof BlinkApiError && error.message) return { error: error.message, ...(error.code ? { code: error.code } : {}) };
   console.error(fallback, error);
   return { error: fallback };
 }

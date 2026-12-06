@@ -59,5 +59,21 @@
     "repairs.offline.removeWaiting": "Take this part off (it has not been sent yet)",
     "repairs.offline.photoNeedsInternet": "The receipt photo is only available with internet.",
     "repairs.offline.pendingBadge": "Not sent yet",
-    "repairs.offline.offlineStoreNote": "The purchase will be sent to Blink when you are back online."
+    "repairs.offline.offlineStoreNote": "The purchase will be sent to Blink when you are back online.",
+    "repairs.offline.err.partInPurchase": "This part came with a spare-part purchase that has not been sent yet, so it cannot be removed on its own. To take it off, delete the whole purchase in Spare-part purchases (its receipt and the other parts on it go too).",
+    "repairs.offline.err.pendingPhone": "This customer was just added on this PC and has no phone number with enough digits. Add their phone number first, otherwise Blink would create a second customer.",
+    "repairs.offline.err.conditionLong": "The device condition is too long (the ticket reference is added to it).",
+    "repairs.offline.err.tooBig": "A value is too long or too big (the limit is {{max}}). Shorten it and try again.",
+    "repairs.offline.err.invalid": "Some of the values are not valid. Check the amounts and the texts.",
+    "repairs.offline.err.photoTooBig": "The receipt photo is too big to keep until you are back online. Remove the photo (the purchase is saved without it), or connect to the internet first.",
+    "repairs.offline.photoDropped": "The receipt photo was too big to keep and was NOT saved. Add it again once you are back online.",
+    "repairs.offline.refusedTitle": "Blink refused some changes on this ticket (not saved)",
+    "repairs.offline.refusedTicketTitle": "Refused: not saved to Blink",
+    "repairs.offline.refusedTicketBody": "This ticket was made on this PC but Blink refused it, so it does not exist. Nothing more can be done on it.",
+    "repairs.offline.refusedSync": "Open Sync in the menu to dismiss it or try again.",
+    "repairs.offline.reason.repair_credit_exceeded": "The bill was higher than expected, so an amount would have been left on the customer's account. Nothing was collected. Open the ticket and collect it again with the customer present.",
+    "repairs.offline.reason.dependency_failed": "An earlier change on this ticket was refused, so this one was not sent.",
+    "repairs.offline.reason.not_allowed": "Blink does not accept this change from the queue.",
+    "sync.apiCall.reason.repair_credit_exceeded": "The bill was higher than expected, so an amount would have been left on the customer's account. Nothing was collected.",
+    "repairs.offline.partialPrint": "This ticket was only saved from the list, so it prints without the accessories, the device condition and the notes. Open it once with internet to print the complete ticket."
 }

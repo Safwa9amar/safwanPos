@@ -1,12 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Banknote, CheckCircle2, Clock, CreditCard, Loader2, Lock } from "lucide-react";
 
 import { payDues, type MoneyResult } from "@/app/blink-cash/actions";
 import { NeedsInternet } from "@/components/offline/needs-internet";
+import { useSync } from "@/context/sync-context";
+import { canUseOnlineOnly } from "@/lib/offline/online-only-controls";
 import { ServicesLoading } from "@/components/services/skeleton";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -51,20 +53,30 @@ interface Done {
  */
 export function PayDuesClient() {
   const { t } = useTranslation();
-  return (
-    <NeedsInternet title={t("services.pay.offlineTitle")} body={t("services.pay.offlineBody")}>
-      <PayDuesLive />
-    </NeedsInternet>
-  );
+  const usable = canUseOnlineOnly(useSync().state.connectivity);
+  // While a payment is being sent (or its result is on screen) the form stays mounted even if the connection drops: unmounting it
+  // would lose the answer of a payment that may well have gone through, and the cashier could pay twice.
+  const [sticky, setSticky] = useState(false);
+  if (usable || sticky) return <PayDuesLive sticky={sticky} onSticky={setSticky} />;
+  return <NeedsInternet title={t("services.pay.offlineTitle")} body={t("services.pay.offlineBody")} />;
 }
 
-function PayDuesLive() {
+type Kept = { dues: MoneyResult<DuesOverview>; online: ApiPaymentMethod[]; manual: { id: string; label: string }[] | null };
+
+function PayDuesLive({ sticky, onSticky }: { sticky: boolean; onSticky: (v: boolean) => void }) {
   const { t } = useTranslation();
   const dues = useDues();
   const onlineMethods = useOnlineMethods();
   const manualMethods = useManualMethods();
   const storeId = useSearchParams()?.get("store") ?? null;
   const head = <PageHeader title={t("money.pay_title")} backHref="/blink-cash" backLabel={t("money.back_to_cash")} />;
+  // The last FRESH answer the form was built on, kept while a payment is in flight and the connection is gone.
+  const [kept, setKept] = useState<Kept | null>(null);
+  const fresh = !!dues.data && !dues.fromCache && onlineMethods.data !== null && manualMethods.data !== null;
+  if (fresh && dues.data && onlineMethods.data && (kept?.dues.ok !== true || (kept.dues.ok && kept.dues.data !== dues.data))) {
+    setKept({ dues: { ok: true, data: dues.data }, online: onlineMethods.data, manual: Array.isArray(manualMethods.data) ? manualMethods.data : null });
+  }
+  if (sticky && kept) return <PayForm dues={kept.dues} online={kept.online} manual={kept.manual} storeId={storeId} onBusy={onSticky} />;
   const frame = (child: React.ReactNode) => <div className="mx-auto w-full max-w-2xl space-y-6 p-4 md:p-6">{head}{child}</div>;
 
   if (dues.error && !dues.data) return frame(<LoadError message={dues.error} retryLabel={t("money.retry")} onRetry={() => void dues.refresh()} />);
@@ -79,7 +91,7 @@ function PayDuesLive() {
     );
   }
   const manual = Array.isArray(manualMethods.data) ? manualMethods.data : null;
-  return <PayForm dues={{ ok: true, data: dues.data }} online={onlineMethods.data} manual={manual} storeId={storeId} />;
+  return <PayForm dues={{ ok: true, data: dues.data }} online={onlineMethods.data} manual={manual} storeId={storeId} onBusy={onSticky} />;
 }
 
 function PayForm({
@@ -87,7 +99,10 @@ function PayForm({
   online,
   manual,
   storeId,
+  onBusy,
 }: {
+  /** Told when a payment is in flight or its result is showing (the page then keeps the form mounted offline). */
+  onBusy: (busy: boolean) => void;
   dues: MoneyResult<DuesOverview>;
   online: ApiPaymentMethod[];
   /** Server-configured manual methods; null = the call failed (use the defaults). */
@@ -112,6 +127,11 @@ function PayForm({
   const [pin, setPin] = useState("");
   const [failure, setFailure] = useState<PayFailure | null>(null);
   const [done, setDone] = useState<Done | null>(null);
+
+  const busy = pending || done !== null;
+  useEffect(() => {
+    onBusy(busy);
+  }, [busy, onBusy]);
 
   const amount = parseAmount(amountStr);
   const check = checkPayAmount(amount, outstanding);

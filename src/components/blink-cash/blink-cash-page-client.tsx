@@ -4,7 +4,8 @@ import Link from "next/link";
 import { useState } from "react";
 import { ArrowUpRight, ChevronDown, Eye, EyeOff, Info, Store } from "lucide-react";
 
-import { NotSavedYet, SavedDataNote } from "@/components/offline/saved-data-note";
+import { NotSavedYet } from "@/components/offline/saved-data-note";
+import { SavedNote as SavedDataNote } from "@/components/services/saved-note";
 import { AsOfNote } from "@/components/services/as-of-note";
 import { OnlineAction } from "@/components/services/online-action";
 import { ServicesLoading } from "@/components/services/skeleton";

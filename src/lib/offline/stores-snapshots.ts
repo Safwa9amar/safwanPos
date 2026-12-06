@@ -20,6 +20,10 @@ export const PRICING_REVIEW_KEY = "stores.pricing.review";
 export const priceHistoryKey = (productId: string) => snapKey("stores.pricing.history", productId);
 export const LIBRARY_CATEGORIES_KEY = "stores.library.categories";
 export const libraryKey = (query: string, category: string) => snapKey("stores.library", { q: query.trim(), category });
+/** Only the default library list (no search text, no category) is kept on this PC; everything else is read live. */
+export const shouldStoreLibrary = (query: string, category: string): boolean => !query.trim() && !category;
+/** Saved library searches from earlier versions (every key under `stores.library.` except the category chips): to delete. */
+export const staleLibraryKeys = (keys: readonly string[]): string[] => keys.filter((k) => k.startsWith("stores.library.") && k !== LIBRARY_CATEGORIES_KEY);
 export const scanKey = (id: string) => snapKey("stores.scan", id);
 
 /** How often the orders list is refetched: never while offline or with the tab hidden (nothing can arrive; it would only fail). */

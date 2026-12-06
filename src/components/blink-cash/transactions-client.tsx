@@ -2,7 +2,8 @@
 
 import { useMemo, useState } from "react";
 
-import { NotSavedYet, SavedDataNote } from "@/components/offline/saved-data-note";
+import { NotSavedYet } from "@/components/offline/saved-data-note";
+import { SavedNote as SavedDataNote } from "@/components/services/saved-note";
 import { AsOfNote } from "@/components/services/as-of-note";
 import { ServicesLoading } from "@/components/services/skeleton";
 import { Card } from "@/components/ui/card";

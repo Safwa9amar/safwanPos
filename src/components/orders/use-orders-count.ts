@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 
 import { getOrdersCount } from "@/app/orders/actions";
+import { useCanActOnline } from "@/hooks/use-can-act-online";
 import { playSound } from "@/lib/sounds";
 import type { ApiOrdersCount } from "@/lib/blink/types/orders";
 
@@ -12,13 +13,16 @@ export const ORDERS_POLL_MS = 10_000;
 /**
  * Polls the pending/active online-order counts. With `ring`, plays a sound whenever
  * the number of orders waiting for a decision goes UP (a new order arrived) — the
- * first reading never rings. Pauses while the tab is hidden and catches up on return.
+ * first reading never rings. Pauses while the tab is hidden and catches up on return, and does not ask at all while there is
+ * no internet (the last counts stay; polling starts again by itself when the connection returns).
  */
 export function useOrdersCount({ ring = false }: { ring?: boolean } = {}): ApiOrdersCount | null {
   const [counts, setCounts] = useState<ApiOrdersCount | null>(null);
   const lastPending = useRef<number | null>(null);
+  const online = useCanActOnline();
 
   useEffect(() => {
+    if (!online) return;
     let alive = true;
     let timer: ReturnType<typeof setTimeout> | undefined;
 
@@ -53,7 +57,7 @@ export function useOrdersCount({ ring = false }: { ring?: boolean } = {}): ApiOr
       if (timer) clearTimeout(timer);
       document.removeEventListener("visibilitychange", onVisible);
     };
-  }, [ring]);
+  }, [ring, online]);
 
   return counts;
 }

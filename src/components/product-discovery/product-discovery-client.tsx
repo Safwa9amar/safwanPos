@@ -7,13 +7,13 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
-import { NotSavedYet, SavedDataNote } from '@/components/offline/saved-data-note';
+import { NotSavedYet } from "@/components/offline/saved-data-note";
+import { SavedNote as SavedDataNote } from "@/components/services/saved-note";
 import { OfflineNote } from '@/components/stores/offline-note';
 import { useCanActOnline } from '@/hooks/use-can-act-online';
-import { useSnapshot } from '@/hooks/use-snapshot';
+import { useLibraryList } from '@/hooks/use-library-list';
 import { useToast } from '@/hooks/use-toast';
 import { useTranslation } from '@/hooks/use-translation';
-import { searchLibrary } from '@/app/product-discovery/actions';
 import {
   localizedLibraryField,
   toLibraryCategories,
@@ -21,8 +21,6 @@ import {
   type ApiLibraryProduct,
   type LibraryCategory,
 } from '@/lib/blink/types/library';
-import { ensureOk } from '@/lib/offline/snapshots';
-import { libraryKey } from '@/lib/offline/stores-snapshots';
 import { cn } from '@/lib/utils';
 import type { Category } from '@/types';
 
@@ -52,7 +50,7 @@ export function ProductDiscoveryClient({ categories }: { categories: Category[] 
     return () => clearTimeout(handle);
   }, [query, activeCategory]);
 
-  const snap = useSnapshot<Partial<ApiLibraryList>>(libraryKey(settled.q, settled.category), async () => ensureOk(await searchLibrary(settled.q, settled.category || undefined)), { minRole: 'all' });
+  const snap = useLibraryList(settled.q, settled.category);
   const isLoading = snap.loading || settled.q !== query || settled.category !== activeCategory;
   const failed = !snap.data && !!snap.error;
   const notSaved = !snap.data && snap.notSaved && !snap.error;

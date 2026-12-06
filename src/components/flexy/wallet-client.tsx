@@ -13,7 +13,8 @@ import {
   type WalletOverview,
 } from "@/app/flexy/wallet/actions";
 import { LoadError, PageHeader, useDateFormat } from "@/components/blink-cash/shared";
-import { NotSavedYet, SavedDataNote } from "@/components/offline/saved-data-note";
+import { NotSavedYet } from "@/components/offline/saved-data-note";
+import { SavedNote as SavedDataNote } from "@/components/services/saved-note";
 import { AsOfNote } from "@/components/services/as-of-note";
 import { OnlineAction, useServicesOnline } from "@/components/services/online-action";
 import { ServicesLoading } from "@/components/services/skeleton";

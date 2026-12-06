@@ -2,18 +2,20 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ChevronDown, ChevronLeft, ImageIcon, Loader2, RefreshCw, Tag } from "lucide-react";
 
 import { suggestPrice } from "@/app/pricing/actions";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { OfflineNote } from "@/components/stores/offline-note";
+import { useSync } from "@/context/sync-context";
 import { useCanActOnline } from "@/hooks/use-can-act-online";
 import { useToast } from "@/hooks/use-toast";
 import { useTranslation } from "@/hooks/use-translation";
 import { suggestionNote, type PricingProduct, type SuggestionStatus } from "@/lib/blink/types/pricing";
 import { formatMoney } from "@/lib/money";
+import { PRICING_OVERRIDE_MS, pricingCaughtUp } from "@/lib/offline/pricing-local";
 import { cn } from "@/lib/utils";
 import { PriceEditor } from "./price-editor";
 import { PriceHistory } from "./price-history";
@@ -67,14 +69,19 @@ export function ProductPricingDetail({
   const { toast } = useToast();
   // Sending a price is decided by Blink (applied now, or reviewed): never queued, online only.
   const online = useCanActOnline();
-  // The product returned by the last price sent from this screen; dropped as soon as the saved copy changes.
+  const { syncNow } = useSync();
+  // The product Blink returned for the last price sent from this screen. It stays on screen until this PC's copy has caught up with it
+  // (the pull brings the new price a moment later), so the old price never shows next to an "accepted" suggestion. A few minutes at
+  // most: after that the saved copy is shown whatever it holds (Blink may have changed the product again meanwhile).
   const [override, setOverride] = useState<PricingProduct | null>(null);
-  const [seenProduct, setSeenProduct] = useState(initialProduct);
-  if (seenProduct !== initialProduct) {
-    setSeenProduct(initialProduct);
-    if (JSON.stringify(seenProduct) !== JSON.stringify(initialProduct)) setOverride(null);
-  }
-  const product = override ?? initialProduct;
+  useEffect(() => {
+    if (!override) return;
+    const id = setTimeout(() => setOverride(null), PRICING_OVERRIDE_MS);
+    return () => clearTimeout(id);
+  }, [override]);
+  const caughtUp = !!override && !!initialProduct && pricingCaughtUp(initialProduct, override);
+  if (caughtUp) setOverride(null); // render-phase reset: the saved copy has the new price, stop covering it
+  const product = override && !caughtUp ? override : initialProduct;
   const error = initialError;
   const [loading, setLoading] = useState(false);
   const [expanded, setExpanded] = useState(false);
@@ -146,6 +153,7 @@ export function ProductPricingDetail({
       return;
     }
     setOverride(res.product);
+    syncNow();
     void onReload();
     setSuggesting(false);
     setHistoryKey(String(Date.now()));

@@ -59,5 +59,21 @@
     "repairs.offline.removeWaiting": "Retirer cette pièce (elle n'a pas encore été envoyée)",
     "repairs.offline.photoNeedsInternet": "La photo du reçu n'est disponible qu'avec internet.",
     "repairs.offline.pendingBadge": "Pas encore envoyé",
-    "repairs.offline.offlineStoreNote": "L'achat sera envoyé à Blink au retour d'internet."
+    "repairs.offline.offlineStoreNote": "L'achat sera envoyé à Blink au retour d'internet.",
+    "repairs.offline.err.partInPurchase": "Cette pièce vient d'un achat de pièces qui n'a pas encore été envoyé : elle ne peut pas être retirée seule. Pour la retirer, supprimez tout l'achat dans Achats de pièces (le reçu et les autres pièces de cet achat partent aussi).",
+    "repairs.offline.err.pendingPhone": "Ce client vient d'être ajouté sur ce PC et n'a pas de numéro de téléphone assez long. Ajoutez d'abord son numéro, sinon Blink créerait un deuxième client.",
+    "repairs.offline.err.conditionLong": "L'état de l'appareil est trop long (la référence du ticket y est ajoutée).",
+    "repairs.offline.err.tooBig": "Une valeur est trop longue ou trop grande (limite : {{max}}). Raccourcissez-la et réessayez.",
+    "repairs.offline.err.invalid": "Certaines valeurs ne sont pas valides. Vérifiez les montants et les textes.",
+    "repairs.offline.err.photoTooBig": "La photo du reçu est trop lourde pour être gardée jusqu'au retour d'Internet. Retirez la photo (l'achat est enregistré sans elle) ou connectez-vous d'abord.",
+    "repairs.offline.photoDropped": "La photo du reçu était trop lourde et n'a PAS été enregistrée. Ajoutez-la de nouveau au retour d'Internet.",
+    "repairs.offline.refusedTitle": "Blink a refusé des modifications sur ce ticket (non enregistrées)",
+    "repairs.offline.refusedTicketTitle": "Refusé : non enregistré dans Blink",
+    "repairs.offline.refusedTicketBody": "Ce ticket a été créé sur ce PC mais Blink l'a refusé : il n'existe pas. Plus aucune action n'est possible dessus.",
+    "repairs.offline.refusedSync": "Ouvrez Synchronisation dans le menu pour l'ignorer ou réessayer.",
+    "repairs.offline.reason.repair_credit_exceeded": "La facture était plus élevée que prévu : un montant serait resté sur le compte du client. Rien n'a été encaissé. Ouvrez le ticket et encaissez de nouveau en présence du client.",
+    "repairs.offline.reason.dependency_failed": "Une modification précédente de ce ticket a été refusée : celle-ci n'a pas été envoyée.",
+    "repairs.offline.reason.not_allowed": "Blink n'accepte pas cette modification depuis la file d'attente.",
+    "sync.apiCall.reason.repair_credit_exceeded": "La facture était plus élevée que prévu : un montant serait resté sur le compte du client. Rien n'a été encaissé.",
+    "repairs.offline.partialPrint": "Ce ticket n'a été enregistré que depuis la liste : il s'imprime sans les accessoires, l'état de l'appareil ni les notes. Ouvrez-le une fois avec Internet pour imprimer le ticket complet."
 }

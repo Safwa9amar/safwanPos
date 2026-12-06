@@ -222,7 +222,15 @@ export function PurchaseSheet({
       toast({ variant: "destructive", title: t("repairPurchases.saveFailed"), description: result.error });
       return;
     }
-    toast(result.queued ? { title: t("repairs.offline.savedTitle"), description: t("repairs.offline.savedBody") } : { title: t("repairPurchases.saved") });
+    // A queued purchase cannot keep a receipt photo past the size cap: say so plainly (the photo is not saved, the rest is).
+    const photoDropped = (result as { photoDropped?: boolean }).photoDropped === true;
+    toast(
+      photoDropped
+        ? { variant: "destructive", title: t("repairs.offline.savedTitle"), description: `${t("repairs.offline.savedBody")} ${t("repairs.offline.photoDropped")}` }
+        : result.queued
+          ? { title: t("repairs.offline.savedTitle"), description: t("repairs.offline.savedBody") }
+          : { title: t("repairPurchases.saved") }
+    );
     reset();
     onOpenChange(false);
   };

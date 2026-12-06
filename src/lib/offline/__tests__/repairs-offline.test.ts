@@ -34,6 +34,7 @@ import {
   type RepairListData,
 } from "@/lib/offline/repairs-data";
 import { cancelOfflineTicket, cancelPendingCall, dependentsOf, ensureRefsSnapshot, pendingCustomerIds, pendingNewStores, pendingRepairOpIds } from "@/lib/offline/repairs-queue";
+import { addNeeds, customerCreateOpOf, earlierOpsOfTicket, queueWithNeeds, refusedCreateOf, refusedOpsOfTicket, ticketsWithWaitingChanges } from "@/lib/offline/repairs-tickets";
 import { putSnapshot, readSnapshotView, scrubSnapshots } from "@/lib/offline/snapshots";
 import type { SyncTransport } from "@/lib/offline/transport";
 import type { OutboxOp, PullResponse, PushBody, WireResult } from "@/lib/offline/types";
@@ -258,5 +259,93 @@ describe("who may see the saved repairs data", () => {
     expect((await db.meta.get(fxKey(OP)))!.value).toMatchObject({ snap: { minRole: "admin_repair", tempIds: { [c.tempId]: "job_id" } } });
     const row = hydrateDetail((await item(c.tempId))!);
     expect(row.ticketRef).toBe(c.seed.ticketRef);
+  });
+});
+
+describe("Stage 5 fix B: the queue", () => {
+  beforeEach(async () => {
+    await putSnapshot(db, REPAIRS_LIST_KEY, baseList, { minRole: REPAIRS_MIN_ROLE });
+    await putSnapshot(db, REPAIRS_PURCHASES_KEY, { purchases: [], stores: [], openJobs: [] }, { minRole: REPAIRS_MIN_ROLE });
+  });
+
+  it("I1: a queued collect waits for EVERY earlier waiting change of its ticket, so a refused predecessor refuses it (never replayed against another bill)", async () => {
+    const c = await createOffline(OP);
+    const seed = (await item(c.tempId))!;
+    await send(depositCall(seed, 200, "CASH", OP2, ctx));
+    await send(addPartCall(seed, { source: "manual", description: "Glue", quantity: 1, unitCost: 50, unitPrice: 100 }, OP3, ctx));
+    // another ticket's change must NOT be waited for
+    const other: RepairDetailWire = { ...seed, id: "job-other", ticketNumber: 5, ticketRef: null };
+    await putSnapshot(db, repairItemKey("job-other"), other, { minRole: REPAIRS_MIN_ROLE });
+    await send(noteCall(other, "x", OP4, ctx));
+
+    const now = (await item(c.tempId))!;
+    const earlier = await earlierOpsOfTicket(db, c.tempId, now.parts.map((p) => p.id));
+    expect(earlier).toEqual([OP, OP2, OP3]);
+
+    const plan = collectPlan(now, 2000);
+    const COLLECT = "aa000000-1111-4222-8333-444455556666";
+    const res = await queueWithNeeds({ db, online: false, staffId: null }, toQueueInput(collectCall(now, plan, "CASH", undefined, COLLECT, ctx)), earlier);
+    expect(res.status).toBe("queued");
+    expect((await op(COLLECT)).needs).toEqual([...new Set([OP, OP2, OP3])]);
+    expect(((await op(COLLECT)).payload as { body: { max_credit: number } }).body.max_credit).toBe(0);
+
+    // the engine sends the needs to Blink, which answers dependency_failed when one of them was refused
+    const t = transport((o) => (o.op_id === OP ? { result: { job_id: "real-job" } } : { result: { success: true } }));
+    await new SyncEngine(db, t).syncOnce();
+    expect(t.pushed[0].ops.find((o) => o.op_id === COLLECT)!.needs).toEqual([OP, OP2, OP3]);
+  });
+
+  it("I1: the engine is not woken before the needs are in place", async () => {
+    const c = await createOffline(OP);
+    const order: string[] = [];
+    const real = db.outbox.update.bind(db.outbox);
+    db.outbox.update = ((...a: Parameters<typeof real>) => (order.push("needs"), real(...a))) as typeof real;
+    await queueWithNeeds({ db, online: false, staffId: null, syncNow: () => order.push("sync") }, toQueueInput(noteCall((await item(c.tempId))!, "hi", OP2, ctx)), [OP]);
+    expect(order).toEqual(["needs", "sync"]);
+  });
+
+  it("I4: a ticket whose creation was refused is known as refused, with its reason and the changes that depended on it", async () => {
+    const c = await createOffline(OP);
+    await send(statusCall((await item(c.tempId))!, "READY", undefined, OP2, ctx));
+    expect(await refusedCreateOf(db, c.tempId)).toBeNull();
+    await new SyncEngine(db, transport((o) => (o.op_id === OP ? { status: "rejected", code: "customer_not_found", error: "Customer not found." } : { status: "rejected", code: "dependency_failed", error: "needs" }))).syncOnce();
+    const refused = await refusedCreateOf(db, c.tempId);
+    expect(refused).toMatchObject({ opId: OP, status: "rejected", code: "customer_not_found" });
+    expect((await refusedOpsOfTicket(db, c.tempId)).map((o) => o.opId).sort()).toEqual([OP, OP2].sort());
+    expect(await refusedCreateOf(db, "real-id")).toBeNull();
+  });
+
+  it("I5: after a status change is applied only the ticket, the list and the stats are marked stale (not every repairs key)", async () => {
+    const real: RepairDetailWire = { ...(await createOffline(OP)).seed, id: "job-9", ticketNumber: 9, ticketRef: null };
+    await db.outbox.delete(OP);
+    await db.meta.delete(fxKey(OP));
+    await putSnapshot(db, repairItemKey("job-9"), real, { minRole: REPAIRS_MIN_ROLE });
+    await putSnapshot(db, repairItemKey("job-8"), { ...real, id: "job-8" }, { minRole: REPAIRS_MIN_ROLE });
+    await putSnapshot(db, "repairs.stats.range=today", { x: 1 }, { minRole: REPAIRS_MIN_ROLE });
+    await send(statusCall(real, "DIAGNOSING", undefined, OP2, ctx));
+    await new SyncEngine(db, transport(() => ({ result: { success: true } }))).syncOnce();
+    expect((await db.snapshots.get(repairItemKey("job-9")))!.staleAt).toBeTruthy();
+    expect((await db.snapshots.get(REPAIRS_LIST_KEY))!.staleAt).toBeTruthy();
+    expect((await db.snapshots.get(repairItemKey("job-8")))!.staleAt).toBeFalsy();
+    expect((await db.snapshots.get(REPAIRS_PURCHASES_KEY))!.staleAt).toBeFalsy();
+    expect((await db.snapshots.get("repairs.stats.range=today"))!.staleAt).toBeFalsy();
+  });
+
+  it("M12: tickets with waiting changes are found, so the list can recompute their rows from the ticket's own saved copy", async () => {
+    const c = await createOffline(OP);
+    await send(addPartCall((await item(c.tempId))!, { source: "manual", description: "Glue", quantity: 1, unitCost: 50, unitPrice: 100 }, OP2, ctx));
+    expect(await ticketsWithWaitingChanges(db)).toEqual([c.tempId]);
+    await cancelPendingCall(db, OP2);
+    expect(await ticketsWithWaitingChanges(db)).toEqual([]); // the part is gone; the create's own row patch is complete on its own
+  });
+
+  it("M14: a ticket for a customer made on this till waits for that customer's creation", async () => {
+    await db.outbox.put({ opId: "cust-op", seq: 1, kind: "customer.create", payload: { customer_id: "cus-new", name: "N", phone: "0555123456" }, occurredAt: "x", status: "pending", attempts: 0, error: null, code: null, result: null, syncedAt: null, staffId: null });
+    expect(await customerCreateOpOf(db, "cus-new")).toBe("cust-op");
+    expect(await customerCreateOpOf(db, "cus-other")).toBeNull();
+    const c = await createOffline(OP, { customerName: "N", customerPhone: "0555123456" });
+    await addNeeds(db, OP, ["cust-op"]);
+    expect((await op(OP)).needs).toEqual(["cust-op"]);
+    expect(c.tempId).toBe(`tmp_${OP}`);
   });
 });

@@ -30,8 +30,9 @@ export const DEFAULT_EARNINGS_QUERY: EarningsQuery = { period: "this_month", sco
 export const WIDEST_EARNINGS_QUERY: EarningsQuery = { period: "this_year", scope: "all" };
 
 /**
- * One snapshot per period / scope combination. "Today" and "this week" depend on the clock, so their key carries the local day:
- * a copy saved yesterday is never shown as today's. (A calendar month / year is covered by the "as of" line.)
+ * One snapshot per period / scope combination. Every period that depends on the clock carries its marker in the key: the local
+ * day (today, this week), the month (this month), the year (this year). A copy saved yesterday / last month / last year is never
+ * shown as the current one; offline it shows "not saved yet" instead of the wrong figures.
  */
 export function earningsKey(q: EarningsQuery, today: string = localDay()): string {
   return snapKey("services.earnings", {
@@ -40,6 +41,9 @@ export function earningsKey(q: EarningsQuery, today: string = localDay()): strin
     from: q.period === "custom" ? q.from : undefined,
     to: q.period === "custom" ? q.to : undefined,
     day: q.period === "today" || q.period === "this_week" ? today : undefined,
+    // A calendar month / year carries its own marker too: a January copy must never be served as "this month" in February.
+    month: q.period === "this_month" ? today.slice(0, 7) : undefined,
+    year: q.period === "this_year" ? today.slice(0, 4) : undefined,
   });
 }
 

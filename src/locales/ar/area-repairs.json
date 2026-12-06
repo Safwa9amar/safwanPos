@@ -59,5 +59,21 @@
     "repairs.offline.removeWaiting": "حذف هذه القطعة (لم تُرسل بعد)",
     "repairs.offline.photoNeedsInternet": "صورة الوصل متاحة مع الإنترنت فقط.",
     "repairs.offline.pendingBadge": "لم يُرسل بعد",
-    "repairs.offline.offlineStoreNote": "سيُرسل الشراء إلى بلينك عند عودة الاتصال بالإنترنت."
+    "repairs.offline.offlineStoreNote": "سيُرسل الشراء إلى بلينك عند عودة الاتصال بالإنترنت.",
+    "repairs.offline.err.partInPurchase": "هذه القطعة جاءت مع شراء قطع غيار لم يُرسل بعد، لذلك لا يمكن حذفها وحدها. لإزالتها احذف الشراء كاملاً من مشتريات قطع الغيار (سيُحذف معه الوصل والقطع الأخرى المرتبطة به).",
+    "repairs.offline.err.pendingPhone": "تمت إضافة هذا الزبون للتو على هذا الحاسوب وليس له رقم هاتف كافٍ. أضف رقم هاتفه أولاً، وإلا ستنشئ بلينك زبوناً ثانياً.",
+    "repairs.offline.err.conditionLong": "وصف حالة الجهاز طويل جداً (تُضاف إليه مرجعية التذكرة).",
+    "repairs.offline.err.tooBig": "قيمة طويلة أو كبيرة جداً (الحد الأقصى {{max}}). اختصرها وحاول مجدداً.",
+    "repairs.offline.err.invalid": "بعض القيم غير صالحة. تحقق من المبالغ والنصوص.",
+    "repairs.offline.err.photoTooBig": "صورة الوصل كبيرة جداً ولا يمكن حفظها إلى حين عودة الإنترنت. احذف الصورة (يُحفظ الشراء بدونها) أو اتصل بالإنترنت أولاً.",
+    "repairs.offline.photoDropped": "كانت صورة الوصل كبيرة جداً ولم تُحفظ. أضفها مجدداً عند عودة الإنترنت.",
+    "repairs.offline.refusedTitle": "رفضت بلينك بعض التغييرات على هذه التذكرة (لم تُحفظ)",
+    "repairs.offline.refusedTicketTitle": "مرفوض: لم يُحفظ في بلينك",
+    "repairs.offline.refusedTicketBody": "أُنشئت هذه التذكرة على هذا الحاسوب لكن بلينك رفضتها، فهي غير موجودة. لا يمكن فعل أي شيء عليها.",
+    "repairs.offline.refusedSync": "افتح المزامنة من القائمة لتجاهله أو إعادة المحاولة.",
+    "repairs.offline.reason.repair_credit_exceeded": "كانت الفاتورة أعلى من المتوقع، وكان سيبقى مبلغ على حساب الزبون. لم يُحصَّل شيء. افتح التذكرة وأعد التحصيل بحضور الزبون.",
+    "repairs.offline.reason.dependency_failed": "رُفض تغيير سابق على هذه التذكرة فلم يُرسل هذا التغيير.",
+    "repairs.offline.reason.not_allowed": "لا تقبل بلينك هذا التغيير من قائمة الانتظار.",
+    "sync.apiCall.reason.repair_credit_exceeded": "كانت الفاتورة أعلى من المتوقع وكان سيبقى مبلغ على حساب الزبون. لم يُحصَّل شيء.",
+    "repairs.offline.partialPrint": "حُفظت هذه التذكرة من القائمة فقط، لذا تُطبع بدون الملحقات وحالة الجهاز والملاحظات. افتحها مرة واحدة مع الإنترنت لطباعة التذكرة كاملة."
 }

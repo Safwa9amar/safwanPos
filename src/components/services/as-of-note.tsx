@@ -4,6 +4,7 @@ import { Clock } from "lucide-react";
 import { useEffect, useState } from "react";
 
 import { useServicesOnline } from "@/components/services/online-action";
+import { useSync } from "@/context/sync-context";
 import { useTranslation } from "@/hooks/use-translation";
 import { toLocaleTag } from "@/lib/money";
 import { cn } from "@/lib/utils";
@@ -25,6 +26,9 @@ export function formatAsOf(iso: string, language: string): string {
 export function AsOfNote({ savedAt, fromCache, kind = "amount", className }: { savedAt: string | null | undefined; fromCache: boolean; kind?: AsOfKind; className?: string }) {
   const { t, language } = useTranslation();
   const online = useServicesOnline();
+  // Known offline (not merely "not checked yet"): the connection can drop AFTER a successful fetch, when `fromCache` is still false,
+  // and the figure on screen is then as old as its saved time.
+  const offline = useSync().state.connectivity === "offline";
   // Online, the stored copy is on screen only until the fresh answer lands (a moment): do not flash a warning at every page load.
   // If it is still the stored copy after a second and a half, the fetch failed and the warning is due.
   const [late, setLate] = useState(false);
@@ -36,7 +40,8 @@ export function AsOfNote({ savedAt, fromCache, kind = "amount", className }: { s
     const id = setTimeout(() => setLate(true), 1500);
     return () => clearTimeout(id);
   }, [fromCache]);
-  if (!fromCache || !savedAt || (online && !late)) return null;
+  if (!savedAt) return null;
+  if (!offline && (!fromCache || (online && !late))) return null;
   return (
     <p className={cn("flex items-start gap-2 rounded-md border border-warning/40 bg-warning/10 px-3 py-2 text-xs font-medium text-foreground", className)} role="status">
       <Clock className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />

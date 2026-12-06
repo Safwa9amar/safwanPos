@@ -6,18 +6,21 @@ import { useRouter } from "next/navigation";
 import { Loader2 } from "lucide-react";
 
 import { getRepairJob, getRepairJobs } from "@/app/repairs/actions";
-import { NotSavedYet, SavedDataNote } from "@/components/offline/saved-data-note";
+import { NotSavedYet } from "@/components/offline/saved-data-note";
+import { SavedNote as SavedDataNote } from "@/components/services/saved-note";
 import { useAuth } from "@/context/auth-context";
 import { useSync } from "@/context/sync-context";
-import { useRepairForms, useRepairRefs } from "@/hooks/use-repair-local";
+import { useRefusedOps, useRepairForms, useRepairRefs } from "@/hooks/use-repair-local";
 import { useRouteId } from "@/hooks/use-route-id";
 import { useSnapshot } from "@/hooks/use-snapshot";
 import { useTranslation } from "@/hooks/use-translation";
 import { isTempId } from "@/lib/offline/api-call";
+import { RefusedNotice } from "./refused-notice";
 import {
   REPAIRS_LIST_KEY,
   REPAIRS_MIN_ROLE,
   hydrateDetail,
+  opIdOfTemp,
   partialDetailFromRow,
   repairItemKey,
   resolveTempId,
@@ -42,6 +45,8 @@ export function RepairDetailPage() {
   const refs = useRepairRefs();
   const { products } = useRepairForms();
   const temp = !!id && isTempId(id);
+  const refused = useRefusedOps(id);
+  const createRefused = temp && id ? refused.find((o) => o.opId === opIdOfTemp(id)) : undefined;
 
   const snap = useSnapshot<RepairDetailWire>(
     id ? repairItemKey(id) : null,
@@ -67,9 +72,18 @@ export function RepairDetailPage() {
     if (db && row && id) void putSnapshot(db, repairItemKey(id), partialDetailFromRow(row), { minRole: REPAIRS_MIN_ROLE }).catch(() => undefined);
   }, [db, row, id]);
 
-  const wire = snap.data;
+  const wire = createRefused ? null : snap.data;
   const job = useMemo(() => (wire ? hydrateDetail(wire) : null), [wire]);
 
+  // A ticket made on this till that Blink refused: it was never saved, so it takes no actions (the saved copy may still be on this PC).
+  if (createRefused) {
+    return (
+      <div className="mx-auto w-full max-w-2xl space-y-4 p-4 md:p-6">
+        <RefusedNotice ops={[createRefused]} ticket />
+        <Link href="/repairs" className="text-sm underline">{t("repairs.title")}</Link>
+      </div>
+    );
+  }
   if (!id || snap.loading || (needsList && list.loading) || (real && !wire)) {
     return (
       <div className="flex justify-center p-10">
@@ -96,6 +110,7 @@ export function RepairDetailPage() {
   return (
     <>
       {!temp && <SavedDataNote savedAt={snap.savedAt} fromCache={snap.fromCache} className="mx-4 mt-4 md:mx-6" />}
+      {refused.length > 0 && <RefusedNotice ops={refused} className="mx-4 mt-4 md:mx-6" />}
       <RepairDetailClient job={job} wire={wire} products={products} shopName={user?.store?.name ?? null} />
     </>
   );

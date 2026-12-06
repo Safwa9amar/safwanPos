@@ -104,7 +104,7 @@ export function StorePageClient({
         </div>
       ) : (
         <>
-          <StatusBanner store={store} onStore={setStore} onReload={() => void reload()} editable />
+          <StatusBanner store={store} onStore={setStore} onReload={() => void reload()} editable={online} />
           <OpenNowCard store={store} onStore={setStore} editable={online} />
           <RequiredActionsPanel />
           <Tabs value={tab} onValueChange={onTab}>

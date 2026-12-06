@@ -4,7 +4,7 @@ import { AREA_RESOURCES } from "@/locales/areas";
 import { ONLINE_ONLY_CONTROLS } from "@/lib/offline/online-only-controls";
 import { reviewRowsOf, localToPricingProduct, withReview } from "@/lib/offline/pricing-local";
 import { canSee } from "@/lib/offline/roles";
-import { libraryKey, ordersKey, priceHistoryKey, scanKey, shouldPollOrders, storeItemKey, STORES_LIST_KEY } from "@/lib/offline/stores-snapshots";
+import { libraryKey, ordersKey, priceHistoryKey, scanKey, shouldPollOrders, shouldStoreLibrary, staleLibraryKeys, storeItemKey, STORES_LIST_KEY, LIBRARY_CATEGORIES_KEY } from "@/lib/offline/stores-snapshots";
 import { SHELL_WARM_PATHS, shellCacheable, shellKeyOf } from "@/lib/offline/thin-pages";
 import { stores } from "@/lib/offline/thin/stores";
 import type { PricingProduct } from "@/lib/blink/types/pricing";
@@ -117,5 +117,37 @@ describe("stores area: registries", () => {
     expect(keys("fr")).toEqual(keys("en"));
     expect(keys("ar")).toEqual(keys("en"));
     for (const l of ["en", "fr", "ar"] as const) for (const k of keys(l)) expect((AREA_RESOURCES[l] as Record<string, string>)[k].length, `${l} ${k}`).toBeGreaterThan(5);
+  });
+});
+
+describe("Stage 5 fix B: stores area", () => {
+  it("I6: the local pricing list keeps the server's order, newest created first (updated_at stands in for rows pulled before Stage 2)", async () => {
+    const { newestFirst } = await import("@/lib/offline/pricing-local");
+    const rows = [
+      product({ id: "a", created_at: "2026-01-01T00:00:00.000Z" }),
+      product({ id: "c", created_at: "2026-03-01T00:00:00.000Z" }),
+      product({ id: "b", created_at: "2026-02-01T00:00:00.000Z" }),
+      product({ id: "old", created_at: undefined, updated_at: "2026-02-15T00:00:00.000Z" }),
+    ];
+    expect(newestFirst(rows).map((p) => p.id)).toEqual(["c", "old", "b", "a"]);
+    expect(rows.map((p) => p.id)).toEqual(["a", "c", "b", "old"]); // input untouched
+  });
+
+  it("I6: after a price is sent the returned product stays on screen until this PC's copy has caught up", async () => {
+    const { pricingCaughtUp, PRICING_OVERRIDE_MS } = await import("@/lib/offline/pricing-local");
+    const sent = { ...localToPricingProduct(product({ online_price: 120 })), suggestionStatus: "accepted" as const, suggestedPrice: 120 };
+    const stillOld = { ...sent, finalPrice: 100 };
+    expect(pricingCaughtUp(stillOld, sent)).toBe(false); // the old price must not show next to an "accepted" suggestion
+    expect(pricingCaughtUp({ ...sent }, sent)).toBe(true);
+    expect(pricingCaughtUp({ ...sent, suggestionStatus: "pending" }, sent)).toBe(false);
+    expect(PRICING_OVERRIDE_MS).toBeGreaterThan(0);
+  });
+
+  it("M9: only the default library list is kept on this PC; searches and categories are live, and old saved searches are swept", () => {
+    expect(shouldStoreLibrary("", "")).toBe(true);
+    expect(shouldStoreLibrary("  ", "")).toBe(true);
+    expect(shouldStoreLibrary("milk", "")).toBe(false);
+    expect(shouldStoreLibrary("", "dairy")).toBe(false);
+    expect(staleLibraryKeys(["stores.library", "stores.library.q=milk", "stores.library.category=dairy&q=x", LIBRARY_CATEGORIES_KEY, "stores.list"])).toEqual(["stores.library.q=milk", "stores.library.category=dairy&q=x"]);
   });
 });

@@ -29,6 +29,11 @@ import {
   createPurchaseCall,
   createTicketCall,
   deleteCall,
+  depositProblem,
+  editProblem,
+  imageTooBigToQueue,
+  partProblem,
+  problemText,
   deletePurchaseCall,
   deleteVerdict,
   depositCall,
@@ -69,13 +74,21 @@ import {
   type RepairListData,
 } from "@/lib/offline/repairs-data";
 import { cancelOfflineTicket, cancelPendingCall, ensureRefsSnapshot, pendingNewStores, pendingRepairOpIds } from "@/lib/offline/repairs-queue";
+import { repairRefusalKey } from "@/lib/offline/repairs-refusals";
+import { customerCreateOpOf, earlierOpsOfTicket, queueWithNeeds } from "@/lib/offline/repairs-tickets";
 import { bakePatches, invalidateSnapshots, putSnapshot, readSnapshotView } from "@/lib/offline/snapshots";
 import type { SnapPatch } from "@/lib/offline/snapshot-types";
 
 /** What a write answers: saved/sent (`queued` = only saved on this PC for now), or a plain reason. `error` is already translated or the server's own text. */
-export type WriteResult<T = unknown> = ({ success: true; queued: boolean } & T) | { success: false; error: string };
+export type WriteResult<T = unknown> = ({ success: true; queued: boolean } & T) | { success: false; error: string; code?: string };
 
 const fail = (error: string): WriteResult<never> => ({ success: false, error });
+
+/** The words for a refusal: a plain sentence in the shop's language for the codes we know, else the server's own text. */
+const refusalText = (res: { error: string; code?: string }, t: (key: string, opts?: Record<string, unknown>) => string): string => {
+  const key = repairRefusalKey(res.code);
+  return key ? t(key) : res.error;
+};
 
 /** The ids of the repairs operations still waiting (so the page knows which lines can be taken back). */
 export function usePendingRepairOpIds(): ReadonlySet<string> {
@@ -91,7 +104,7 @@ export function usePendingRepairOpIds(): ReadonlySet<string> {
  */
 export function useRepairWrites() {
   const queue = useQueueApiCall();
-  const { db, state } = useSync();
+  const { db, state, syncNow } = useSync();
   const { user } = useAuth();
   const { t } = useTranslation();
   const role = user?.posRole ?? null;
@@ -99,14 +112,18 @@ export function useRepairWrites() {
   const staffName = user?.staff?.name ?? user?.name ?? null;
   const ctx = (): CallCtx => ({ now: new Date(), staffName });
 
+  const staffId = user?.staff?.id ?? null;
   const send = useCallback(
-    async <T,>(call: RepairCall, direct: () => Promise<unknown>, extra: Partial<QueueApiCallInput> = {}, mapDone?: (result: unknown) => T): Promise<WriteResult<T>> => {
-      const res = await queue({ ...toQueueInput(call, direct), ...extra });
-      if (res.status === "failed") return fail(res.error);
+    async <T,>(call: RepairCall, direct: () => Promise<unknown>, extra: Partial<QueueApiCallInput> = {}, mapDone?: (result: unknown) => T, needs: string[] = []): Promise<WriteResult<T>> => {
+      const input = { ...toQueueInput(call, direct), ...extra };
+      // With `needs` the call is queued behind those waiting changes (so one of them being refused refuses it too, instead of replaying it alone).
+      const raw = needs.length ? await queueWithNeeds({ db, online, staffId, syncNow }, input, needs) : await queue(input);
+      const res = raw.status === "failed" && raw.code === "offline_blocked" ? { ...raw, error: t("offline.blocked.error") } : raw;
+      if (res.status === "failed") return { success: false, error: res.error, ...(res.code ? { code: res.code } : {}) };
       if (res.status === "done") return { success: true, queued: false, ...((mapDone ? mapDone(res.result) : {}) as T) };
       return { success: true, queued: true, ...((mapDone ? mapDone(undefined) : {}) as T) };
     },
-    [queue]
+    [queue, db, online, staffId, syncNow, t]
   );
 
   /** After an online create the optimistic temp rows are not wanted: take them out (the refetch brings the real ones). */
@@ -126,15 +143,17 @@ export function useRepairWrites() {
   const createTicket = useCallback(
     async (values: IntakeValues, customer: IntakeCustomer | null): Promise<WriteResult<{ jobId: string }>> => {
       const problem = intakeProblem(values);
-      if (problem) return fail(t(problem));
+      if (problem) return fail(problemText(problem, t));
       const opId = crypto.randomUUID();
       const call = createTicketCall(values, customer, opId, ctx());
+      // A customer made on this till and not yet sent: the ticket waits for that creation (refused customer -> refused ticket, never a twin).
+      const customerOp = db && values.pendingCustomerId ? await customerCreateOpOf(db, values.pendingCustomerId) : null;
       if (db) {
         await ensureRefsSnapshot(db);
         // A patch cannot make a snapshot: the new ticket's own page is stored now, under its temp id.
         await putSnapshot(db, repairItemKey(call.tempId), call.seed, { minRole: REPAIRS_MIN_ROLE });
       }
-      const out = await send<{ jobId: string }>(call, () => createRepairJob(toActionIntake(values)), {}, (r) => ({ jobId: (r as { jobId?: string } | undefined)?.jobId ?? call.tempId }));
+      const out = await send<{ jobId: string }>(call, () => createRepairJob(toActionIntake(values)), {}, (r) => ({ jobId: (r as { jobId?: string } | undefined)?.jobId ?? call.tempId }), customerOp ? [customerOp] : []);
       if (!out.success) {
         if (db) await db.snapshots.delete(repairItemKey(call.tempId));
       } else if (!out.queued && db) {
@@ -152,6 +171,8 @@ export function useRepairWrites() {
       const verdict = editVerdict(job, values);
       if (verdict === "partial") return fail(t("repairs.offline.editNeedsInternet"));
       if (verdict === "charges_closed") return fail(t("repairs.offline.chargesClosed"));
+      const problem = editProblem(values);
+      if (problem) return fail(problemText(problem, t));
       return send(editCall(job, values, crypto.randomUUID(), ctx()), () => updateRepairJob(job.id, values));
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -182,6 +203,8 @@ export function useRepairWrites() {
   const addPart = useCallback(
     async (job: RepairDetailWire, part: PartInput & { localStock?: number }): Promise<WriteResult> => {
       if (!(part.quantity > 0)) return fail(t("repairs.offline.err.quantity"));
+      const problem = partProblem(part);
+      if (problem) return fail(problemText(problem, t));
       if (!online && part.source === "inventory" && part.localStock !== undefined && part.quantity > part.localStock) return fail(t("repairs.offline.err.stock", { count: part.localStock, name: part.description }));
       const action = part.source === "inventory" ? { source: "inventory" as const, productId: part.productId, quantity: part.quantity, unitPrice: part.unitPrice } : { source: "manual" as const, description: part.description, quantity: part.quantity, unitCost: part.unitCost, unitPrice: part.unitPrice };
       return send(addPartCall(job, part, crypto.randomUUID(), ctx()), () => addRepairPart(job.id, action));
@@ -195,6 +218,8 @@ export function useRepairWrites() {
       const how = partRemoval(partId, waiting, job.partial);
       if (how === "unavailable") return fail(t("repairs.offline.err.partUnavailable"));
       if (how === "wait") return fail(t("repairs.offline.err.partWait"));
+      // Fitted by a purchase that has not been sent: it cannot leave alone (the receipt and its supplier debt would go with it).
+      if (how === "purchase") return fail(t("repairs.offline.err.partInPurchase"));
       if (how === "cancel") {
         const r = db ? await cancelPendingCall(db, opIdOfTmpi(partId)!) : "not_waiting";
         if (r === "cancelled") return { success: true, queued: false };
@@ -208,6 +233,8 @@ export function useRepairWrites() {
   const addDeposit = useCallback(
     async (job: RepairDetailWire, amount: number, method: "CASH" | "CARD"): Promise<WriteResult> => {
       if (!(amount > 0)) return fail(t("repairs.offline.err.amount"));
+      const problem = depositProblem(amount, method);
+      if (problem) return fail(problemText(problem, t));
       return send(depositCall(job, amount, method, crypto.randomUUID(), ctx()), () => addRepairDeposit(job.id, { amount, method }));
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -228,11 +255,21 @@ export function useRepairWrites() {
         if (!online) return fail(t("repairs.offline.creditNeedsInternet"));
         if (waiting > 0) return fail(t("repairs.offline.creditWaiting"));
         const res = await collectRepair(job.id, { amountNow: plan.paidNow, method: input.method, dueDate: input.dueDate });
-        if ("error" in res && res.error) return fail(res.error);
+        if ("error" in res && res.error) return fail(refusalText(res, t));
         if (db) await invalidateSnapshots(db, [REPAIRS_PREFIX]);
         return { success: true, queued: false, ...done(res) };
       }
-      return send(collectCall(job, plan, input.method, input.dueDate, crypto.randomUUID(), ctx()), () => collectRepair(job.id, { amountNow: plan.paidNow, method: input.method }), {}, done);
+      // No credit on this collection: the server is told so (`max_credit: 0`), online and queued, and a queued collection waits behind
+      // every earlier waiting change of the ticket (a refused deposit or part can never leave it replayed against a different bill).
+      const earlier = db ? await earlierOpsOfTicket(db, job.id, job.parts.map((p) => p.id)) : [];
+      const out = await send(
+        collectCall(job, plan, input.method, input.dueDate, crypto.randomUUID(), ctx()),
+        () => collectRepair(job.id, { amountNow: plan.paidNow, method: input.method, maxCredit: 0 }),
+        {},
+        done,
+        earlier
+      );
+      return !out.success && out.code ? fail(refusalText(out, t)) : out;
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [db, online, send, t, staffName]
@@ -278,7 +315,10 @@ export function useRepairWrites() {
   const createPurchase = useCallback(
     async (values: PurchaseValues, stores: PurchasesWire["stores"]): Promise<WriteResult> => {
       const problem = purchaseProblem(values);
-      if (problem) return fail(t(problem));
+      if (problem) return fail(problemText(problem, t));
+      // A receipt photo too big to keep for later is never dropped quietly: offline the save is refused with the reason.
+      const photoTooBig = imageTooBigToQueue(values.image);
+      if (photoTooBig && !online) return fail(t("repairs.offline.err.photoTooBig"));
       const rows = await listRows();
       const jobs: Parameters<typeof createPurchaseCall>[1]["jobs"] = {};
       for (const l of values.items) {
@@ -288,12 +328,12 @@ export function useRepairWrites() {
       const store = values.supplierId ? stores.find((s) => s.id === values.supplierId) : undefined;
       const pendingStore = !values.supplierId && db ? findPendingStore(await pendingNewStores(db), values.newStoreName) : undefined;
       const call = createPurchaseCall(values, { supplier: store ? { id: store.id, name: store.name, balance: store.balance } : null, pendingStore, jobs }, crypto.randomUUID(), ctx());
-      const out = await send(call, () => createPartPurchase(toActionPurchase(values)));
+      const out = await send<{ photoDropped?: boolean }>(call, () => createPartPurchase(toActionPurchase(values)), {}, (r) => (r === undefined && photoTooBig ? { photoDropped: true } : ({} as { photoDropped?: boolean })));
       if (out.success && !out.queued) await dropTemp([{ key: REPAIRS_PURCHASES_KEY, at: "purchases", op: "remove", id: call.tempId }]);
       return out;
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [db, listRows, send, dropTemp, t, staffName]
+    [db, online, listRows, send, dropTemp, t, staffName]
   );
 
   const assignItem = useCallback(

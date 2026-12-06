@@ -1,7 +1,7 @@
 "use client";
 
 import { getOwnedStore } from "@/app/stores/actions";
-import { SavedDataNote } from "@/components/offline/saved-data-note";
+import { SavedNote as SavedDataNote } from "@/components/services/saved-note";
 import { SnapshotGate } from "@/components/stores/snapshot-states";
 import { StoreDetailClient } from "@/components/stores/store-detail-client";
 import { StoreDetailError } from "@/components/stores/store-detail-error";
