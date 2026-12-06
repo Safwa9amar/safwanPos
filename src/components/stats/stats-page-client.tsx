@@ -13,37 +13,18 @@ import {
   YAxis,
   CartesianGrid,
   Tooltip,
-  Legend,
   ResponsiveContainer,
 } from "recharts";
 import { ChartContainer, ChartTooltipContent } from "@/components/ui/chart";
-import { getStatsData } from "@/app/stats/actions";
-import { startOfDay, subDays, startOfWeek, startOfMonth, startOfYear, endOfDay, endOfMonth, endOfYear } from "date-fns";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useCurrency } from "@/hooks/use-currency";
 import { Separator } from "../ui/separator";
 import { NotSavedYet, SavedDataNote } from "@/components/offline/saved-data-note";
 import { useSnapshot } from "@/hooks/use-snapshot";
 import { DEFAULT_STATS_RANGE, otherStatsRanges, statsKey } from "@/lib/offline/reports-keys";
-import { ensureOk } from "@/lib/offline/snapshots";
+import { loadStats, type StatsData } from "@/lib/offline/reports-loaders";
 import { cn } from "@/lib/utils";
 import { toLocaleTag } from "@/lib/money";
-
-type StatsData = {
-  totalRevenue: number;
-  totalSales: number;
-  totalItemsSold: number;
-  totalProfit: number;
-  uncostedUnits?: number;
-  revenueUncosted?: number;
-  salesChartData: { date: string; total: number }[];
-  topProducts: { name: string; quantity: number }[];
-  totalSuppliers: number;
-  totalPurchaseOrders: number;
-  totalPOCost: number;
-  topSuppliers: { name: string; total: number }[];
-  error?: string;
-};
 
 type RangeKey = 'today' | '7d' | '30d' | 'this-month' | 'this-year';
 
@@ -55,32 +36,6 @@ const RANGE_KEYS: Record<RangeKey, string> = {
     'this-month': 'stats.range.thisMonth',
     'this-year': 'stats.range.thisYear',
 };
-
-/**
- * The actual date bounds, computed *when asked*.
- *
- * These used to be built once at module scope, so a terminal left open
- * overnight kept reporting yesterday as "Today" until the tab was reloaded.
- */
-function dateRangeFor(key: RangeKey): { from: Date; to: Date } {
-    const now = new Date();
-    switch (key) {
-        case 'today':
-            return { from: startOfDay(now), to: endOfDay(now) };
-        case '30d':
-            return { from: subDays(startOfDay(now), 29), to: endOfDay(now) };
-        case 'this-month':
-            return { from: startOfMonth(now), to: endOfMonth(now) };
-        case 'this-year':
-            return { from: startOfYear(now), to: endOfYear(now) };
-        case '7d':
-        default:
-            return { from: subDays(startOfDay(now), 6), to: endOfDay(now) };
-    }
-}
-
-/** One `GET /pos/reports/stats` for a range, as the saved copy of that range (throws when it fails: see `ensureOk`). */
-const loadStats = async (range: RangeKey): Promise<StatsData> => ensureOk(await getStatsData(dateRangeFor(range))) as StatsData;
 
 export function StatsPageClient() {
   const { t, i18n } = useTranslation();

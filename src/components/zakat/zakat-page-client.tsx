@@ -3,13 +3,12 @@
 import { useMemo, useState } from "react";
 import { HandHeart } from "lucide-react";
 
-import { getZakat } from "@/app/zakat/actions";
 import { NotSavedYet, SavedDataNote } from "@/components/offline/saved-data-note";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useSnapshot } from "@/hooks/use-snapshot";
 import { useTranslation } from "@/hooks/use-translation";
 import { ZAKAT_KEY } from "@/lib/offline/reports-keys";
-import { SnapshotFetchError, ensureOk } from "@/lib/offline/snapshots";
+import { loadZakat } from "@/lib/offline/reports-loaders";
 import type { ZakatAssessment, ZakatOverview } from "@/lib/blink/types/zakat";
 import { ZakatStatusCard } from "./zakat-status-card";
 import { ZakatCalculator } from "./zakat-calculator";
@@ -30,11 +29,7 @@ export function ZakatPageClient() {
   const [payOpen, setPayOpen] = useState(false);
   const [payFor, setPayFor] = useState<ZakatAssessment | null>(null);
 
-  const snap = useSnapshot<ZakatOverview>(ZAKAT_KEY, async () => {
-    const res = ensureOk(await getZakat());
-    if (!res.data) throw new SnapshotFetchError("Failed to load zakat.");
-    return res.data;
-  }, { minRole: "admin" });
+  const snap = useSnapshot<ZakatOverview>(ZAKAT_KEY, loadZakat, { minRole: "admin" });
   const data = snap.data;
   const current = useMemo(() => (data ? pickCurrent(data) : null), [data]);
   // A write patches / refreshes the saved overview itself: nothing to reload here (this used to be `router.refresh()`).

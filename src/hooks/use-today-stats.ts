@@ -1,11 +1,10 @@
 "use client";
 
-import { fetchTodayStats } from "@/app/stats/actions";
 import { useAuth } from "@/context/auth-context";
 import { useSnapshot } from "@/hooks/use-snapshot";
 import { TODAY_KEY, TODAY_PROFIT_KEY } from "@/lib/offline/reports-keys";
 import { canSee } from "@/lib/offline/roles";
-import { ensureOk } from "@/lib/offline/snapshots";
+import { loadToday } from "@/lib/offline/reports-loaders";
 
 export interface TodayStats {
   totalRevenue: number;
@@ -14,22 +13,6 @@ export interface TodayStats {
   /** null for cashiers (margins are not theirs to see) and when the profit copy is not saved. */
   totalProfit: number | null;
 }
-
-type Answer = Awaited<ReturnType<typeof fetchTodayStats>>;
-type Ok = Exclude<Answer, { error: string }>;
-
-// The figures and the profit are two saved copies (different roles may see them) fed by ONE request.
-let inflight: Promise<Ok> | null = null;
-const loadToday = (): Promise<Ok> => {
-  if (!inflight) {
-    inflight = fetchTodayStats()
-      .then((r) => ensureOk(r) as Ok)
-      .finally(() => {
-        inflight = null;
-      });
-  }
-  return inflight;
-};
 
 /**
  * Today's headline numbers for the home page, saved on this PC. Revenue / sales / items are visible to every role

@@ -6,6 +6,7 @@ import { useMemo, useState } from "react";
 import { BellOff, CheckCheck, Loader2, RefreshCw } from "lucide-react";
 
 import { listNotificationPage, type NotificationPage } from "@/app/notifications/actions";
+import { loadNotificationsPage1 } from "@/lib/offline/settings-loaders";
 import { NotSavedYet, SavedDataNote } from "@/components/offline/saved-data-note";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/context/auth-context";
@@ -13,7 +14,6 @@ import { useNotificationReads } from "@/hooks/use-notification-reads";
 import { useSnapshot } from "@/hooks/use-snapshot";
 import { useTranslation } from "@/hooks/use-translation";
 import { NOTIFICATIONS_LIST_KEY, notificationKey } from "@/lib/offline/notification-reads";
-import { ensureOk } from "@/lib/offline/snapshots";
 import type { ApiNotification } from "@/lib/blink/types/store";
 import {
   NOTIFICATION_TABS,
@@ -43,7 +43,7 @@ export function NotificationsPageClient() {
   const lang = (["en", "fr", "ar"].includes(language) ? language : "en") as NotificationLang;
   const { markRead, markAllRead } = useNotificationReads();
 
-  const snap = useSnapshot<NotificationPage>(NOTIFICATIONS_LIST_KEY, async () => ensureOk(await listNotificationPage(1)), {
+  const snap = useSnapshot<NotificationPage>(NOTIFICATIONS_LIST_KEY, loadNotificationsPage1, {
     minRole: "admin",
     // The list rows are complete notifications: store each as its own detail snapshot, no extra requests.
     prefetch: (page) => page.notifications.map((n) => ({ key: notificationKey(n.id), data: n })),

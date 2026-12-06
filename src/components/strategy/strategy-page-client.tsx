@@ -6,13 +6,12 @@ import { Bot, Lightbulb, RefreshCw } from "lucide-react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { getChatHistory, getStrategy } from "@/app/strategy/actions";
 import { NotSavedYet, SavedDataNote } from "@/components/offline/saved-data-note";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useSnapshot } from "@/hooks/use-snapshot";
 import { useTranslation } from "@/hooks/use-translation";
 import { STRATEGY_CHAT_KEY, STRATEGY_KEY } from "@/lib/offline/reports-keys";
-import { ensureOk } from "@/lib/offline/snapshots";
+import { loadStrategy, loadStrategyChat } from "@/lib/offline/reports-loaders";
 import type { AiMessage, StrategyData } from "@/lib/strategy";
 import { BlinkAiChat } from "./blink-ai-chat";
 import { StrategyOverview } from "./strategy-overview";
@@ -25,14 +24,10 @@ export function StrategyPageClient() {
 
   const strategy = useSnapshot<StrategyData>(
     STRATEGY_KEY,
-    async () => {
-      const res = await getStrategy();
-      if (!res.ok && res.code === "403") setForbidden(true);
-      return ensureOk(res).strategy;
-    },
+    () => loadStrategy(() => setForbidden(true)),
     { minRole: "admin" }
   );
-  const chat = useSnapshot<{ messages: AiMessage[] }>(STRATEGY_CHAT_KEY, async () => ({ messages: ensureOk(await getChatHistory()).messages }), { minRole: "admin" });
+  const chat = useSnapshot<{ messages: AiMessage[] }>(STRATEGY_CHAT_KEY, loadStrategyChat, { minRole: "admin" });
   const pending = strategy.loading || chat.loading;
   const refresh = () => void Promise.all([strategy.refresh(), chat.refresh()]);
 

@@ -98,6 +98,25 @@ export function applyPatchesTo<T>(data: T, key: string, patches: SnapPatch[]): T
       continue;
     }
     const idField = ("idField" in p && p.idField) || "id";
+    if (p.op === "appendIn" || p.op === "removeIn" || p.op === "incIn") {
+      const row = value.find((r) => r && typeof r === "object" && (r as Record<string, unknown>)[idField] === p.id) as Record<string, unknown> | undefined;
+      if (!row) continue;
+      if (p.op === "incIn") {
+        const next = (typeof row[p.field] === "number" ? (row[p.field] as number) : 0) + p.by;
+        row[p.field] = p.min === undefined ? next : Math.max(p.min, next);
+        continue;
+      }
+      const inner = row[p.field];
+      if (!Array.isArray(inner)) continue;
+      const itemId = p.itemIdField ?? "id";
+      if (p.op === "appendIn") {
+        if (p.row[itemId] !== undefined && inner.some((r) => r && (r as Record<string, unknown>)[itemId] === p.row[itemId])) continue;
+        inner.push(structuredClone(p.row));
+      } else {
+        for (let i = inner.length - 1; i >= 0; i--) if (inner[i] && (inner[i] as Record<string, unknown>)[itemId] === p.itemId) inner.splice(i, 1);
+      }
+      continue;
+    }
     if (p.op === "append" || p.op === "prepend") {
       if (value.some((r) => r && (r as Record<string, unknown>)[idField] === p.row[idField] && p.row[idField] !== undefined)) continue;
       if (p.op === "append") value.push(structuredClone(p.row));
@@ -129,7 +148,14 @@ export function replaceIds<T>(value: T, map: Record<string, string>): T {
 
 const sizeOf = (json: string): number => (typeof TextEncoder !== "undefined" ? new TextEncoder().encode(json).length : json.length);
 
-export type PutResult = { stored: true; evicted: number } | { stored: false; reason: "too_big" | "unserializable" };
+/** Meta key: the role the snapshots were last scrubbed for. `putSnapshot` refuses rows that role may not see (a fetch started before a role change cannot write an owner-only row after the scrub). */
+export const SNAP_ROLE_KEY = "snapRole";
+
+/**
+ * `superseded` = a change invalidated this key while the fetch was running, so the answer may predate it: the stored row (with that change baked in) is kept and stays stale.
+ * `forbidden` = the acting role may not see this data (a role change happened while the fetch ran).
+ */
+export type PutResult = { stored: true; evicted: number } | { stored: false; reason: "too_big" | "unserializable" | "superseded" | "forbidden" };
 
 /**
  * Stores the server's answer for a key (replacing the previous one). Skips anything above SNAPSHOT_MAX_BYTES, and removes
@@ -153,8 +179,12 @@ export async function putSnapshot(
   if (bytes > (opts.maxBytes ?? SNAPSHOT_MAX_BYTES)) return { stored: false, reason: "too_big" };
   const savedAt = (opts.now?.() ?? new Date()).toISOString();
   const totalMax = opts.totalMaxBytes ?? SNAPSHOT_TOTAL_MAX_BYTES;
-  return db.transaction("rw", db.snapshots, async () => {
+  return db.transaction("rw", [db.snapshots, db.meta], async () => {
+    const scrubbedFor = (await db.meta.get(SNAP_ROLE_KEY))?.value;
+    if (typeof scrubbedFor === "string" && !canSee(scrubbedFor, opts.minRole)) return { stored: false as const, reason: "forbidden" as const };
     const existing = await db.snapshots.get(key);
+    // An invalidation (a change the server accepted) happened after this fetch began: the answer may be from before it. Keep the row that has the change baked in.
+    if (existing?.staleAt && opts.startedAt && existing.staleAt > opts.startedAt.toISOString()) return { stored: false as const, reason: "superseded" as const };
     let evicted = 0;
     // Sizes come from the `bytes` index (no row is loaded to add them up).
     const sizes = (await db.snapshots.orderBy("bytes").keys()) as number[];
@@ -169,8 +199,7 @@ export async function putSnapshot(
         evicted++;
       }
     }
-    const stillStale = existing?.staleAt && opts.startedAt && existing.staleAt > opts.startedAt.toISOString() ? existing.staleAt : null;
-    await db.snapshots.put({ key, data, savedAt, minRole: opts.minRole, bytes, staleAt: stillStale });
+    await db.snapshots.put({ key, data, savedAt, minRole: opts.minRole, bytes, staleAt: null });
     return { stored: true as const, evicted };
   });
 }
@@ -198,6 +227,8 @@ export interface SnapshotView<T = unknown> {
   savedAt: string;
   /** An operation changed this since it was fetched: refetch when online. */
   stale: boolean;
+  /** When it was marked stale (changes each time: lets a page refetch again if it was marked while a fetch was running). */
+  staleAt: string | null;
   /** Changes still waiting to be sent are shown on top of the stored value. */
   hasPending: boolean;
 }
@@ -210,7 +241,7 @@ export async function readSnapshotView<T = unknown>(db: PosLocalDb, key: string,
   const row = await db.snapshots.get(key);
   if (!row || !canSee(role, row.minRole)) return null;
   const patches = (await pendingPatches(db)).filter((p) => keyMatches(p.key, key));
-  return { data: patches.length ? applyPatchesTo(row.data as T, key, patches) : (row.data as T), savedAt: row.savedAt, stale: !!row.staleAt, hasPending: patches.length > 0 };
+  return { data: patches.length ? applyPatchesTo(row.data as T, key, patches) : (row.data as T), savedAt: row.savedAt, stale: !!row.staleAt, staleAt: row.staleAt ?? null, hasPending: patches.length > 0 };
 }
 
 /** Marks every snapshot whose key starts with one of the prefixes (a trailing `*` is ignored) as stale. Returns how many. */
@@ -230,9 +261,11 @@ export async function bakePatches(db: PosLocalDb, patches: SnapPatch[], map: Rec
   const real = replaceIds(patches, map);
   if (!real.length) return;
   await db.transaction("rw", db.snapshots, async () => {
-    for (const row of await db.snapshots.toArray()) {
-      if (!real.some((p) => keyMatches(p.key, row.key))) continue;
-      await db.snapshots.put({ ...row, data: applyPatchesTo(row.data, row.key, real) });
+    // Keys only (no row is read unless a patch targets it): a 50-call reconnect must not read the whole table fifty times.
+    for (const key of (await db.snapshots.toCollection().primaryKeys()) as string[]) {
+      if (!real.some((p) => keyMatches(p.key, key))) continue;
+      const row = await db.snapshots.get(key);
+      if (row) await db.snapshots.put({ ...row, data: applyPatchesTo(row.data, row.key, real) });
     }
   });
 }
@@ -261,6 +294,9 @@ export async function replaceTempIds(db: PosLocalDb, map: Record<string, string>
  */
 export async function scrubSnapshots(db: PosLocalDb, role: string | null | undefined): Promise<number> {
   return db.transaction("rw", [db.snapshots, db.outbox, db.meta], async () => {
+    // Same role as the last scrub: every row written since passed `putSnapshot`'s role check, so there is nothing to find. (Skips reading the whole table at every app start.)
+    if (typeof role === "string" && (await db.meta.get(SNAP_ROLE_KEY))?.value === role) return 0;
+    await db.meta.put({ key: SNAP_ROLE_KEY, value: role ?? null });
     const drop = (await db.snapshots.toArray()).filter((r) => !canSee(role, r.minRole)).map((r) => r.key);
     if (drop.length) await db.snapshots.bulkDelete(drop);
     for (const op of await db.outbox.where("kind").equals(API_CALL_KIND).filter((o) => o.status !== "pending").toArray()) {
@@ -268,6 +304,16 @@ export async function scrubSnapshots(db: PosLocalDb, role: string | null | undef
       if (fx?.snap && !canSee(role, fx.snap.minRole ?? "owner")) await db.meta.put({ key: `fx:${op.opId}`, value: { ...fx, snap: { ...fx.snap, patches: [] } } });
     }
     return drop.length;
+  });
+}
+
+/** Empties the optimistic patches saved next to waiting / refused `api.call` operations (they carry page data; the calls themselves are untouched). */
+export async function blankAllPatches(db: PosLocalDb): Promise<void> {
+  await db.transaction("rw", [db.outbox, db.meta], async () => {
+    for (const op of await db.outbox.where("kind").equals(API_CALL_KIND).toArray()) {
+      const fx = (await db.meta.get(`fx:${op.opId}`))?.value as { snap?: SnapFx } | undefined;
+      if (fx?.snap?.patches?.length) await db.meta.put({ key: `fx:${op.opId}`, value: { ...fx, snap: { ...fx.snap, patches: [] } } });
+    }
   });
 }
 
@@ -287,7 +333,9 @@ export async function wipeAllSnapshots(): Promise<void> {
       try {
         await db.open();
         await db.snapshots.clear();
+        await db.meta.delete(SNAP_ROLE_KEY);
         // The patches kept for waiting operations hold the same data: nothing to show for a store nobody is signed into.
+        await blankAllPatches(db);
       } catch {
         // A database another tab holds open or that cannot be opened: leave it, the next role scrub / sign-out retries.
       } finally {
@@ -367,7 +415,7 @@ export function isNetworkError(e: unknown): boolean {
     if (o.network === true || o.code === "network") return true;
     if (o.name === "AbortError" || o.name === "TimeoutError") return true;
     if (e instanceof TypeError || o.name === "TypeError") return /fetch|network|load failed|connection|internet/i.test(o.message ?? "");
-    if (/failed to fetch|networkerror|network request failed|load failed|err_internet|offline/i.test(o.message ?? "")) return true;
+    if (/failed to fetch|fetch failed|networkerror|network error|network request failed|load failed|err_internet|offline|econnrefused|econnreset|enotfound|etimedout|socket hang up|could not reach/i.test(o.message ?? "")) return true;
   }
   return false;
 }

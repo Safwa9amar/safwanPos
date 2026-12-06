@@ -2,6 +2,7 @@ import Dexie from "dexie";
 
 import { getMeta, setMeta, type PosLocalDb } from "@/lib/offline/db";
 import { CREATE_KINDS, capNeeds, computeNeeds, opRefs } from "@/lib/offline/op-links";
+import type { Access } from "@/lib/offline/roles";
 import type { ApiLabel } from "@/lib/offline/snapshot-types";
 import type { OutboxOp, SyncLimits, UndoPlan, WireResult } from "@/lib/offline/types";
 import { assertNotBlocked } from "@/lib/offline/offline-blocked";
@@ -24,6 +25,8 @@ export interface EnqueueInput {
   undo?: UndoPlan;
   /** `api.call` only: the sentence the sync centre shows. */
   label?: ApiLabel;
+  /** `api.call` only: who may see what the change says (see `OutboxOp.minRole`). */
+  minRole?: Access;
   /** Extra operations (by id) this one waits for, besides the ones found from its payload (`api.call` with `{{op:…}}` tokens). Only still-waiting ones matter. */
   needs?: string[];
 }
@@ -62,6 +65,7 @@ export async function enqueue(db: PosLocalDb, input: EnqueueInput, now: () => Da
       needs,
       undo: input.undo ?? null,
       ...(input.label ? { label: input.label } : {}),
+      ...(input.minRole ? { minRole: input.minRole } : {}),
     };
     await db.outbox.add(op);
     if (input.apply) await input.apply();
@@ -72,6 +76,27 @@ export async function enqueue(db: PosLocalDb, input: EnqueueInput, now: () => Da
 /** Waiting operations, oldest first. */
 export function pendingOps(db: PosLocalDb, limit = 50): Promise<OutboxOp[]> {
   return db.outbox.where("[status+seq]").between(["pending", Dexie.minKey], ["pending", Dexie.maxKey]).limit(limit).toArray();
+}
+
+/**
+ * The engine takes these operations for a push: in ONE transaction each still-waiting one is marked `sendingAt`, and the ones
+ * that were cancelled / settled meanwhile are left out. A cancel (`cancelWaitingApiCall`) is a transaction on the same table, so
+ * either it deleted the operation before this (it is not sent) or it sees the mark (it refuses): the two can never cross.
+ */
+export async function markSending(db: PosLocalDb, ops: OutboxOp[], now: () => Date = () => new Date()): Promise<OutboxOp[]> {
+  if (!ops.length) return [];
+  return db.transaction("rw", db.outbox, async () => {
+    const at = now().toISOString();
+    const out: OutboxOp[] = [];
+    for (const o of ops) {
+      const cur = await db.outbox.get(o.opId);
+      if (!cur || cur.status !== "pending") continue;
+      const sendingAt = cur.sendingAt ?? at;
+      if (!cur.sendingAt) await db.outbox.update(o.opId, { sendingAt });
+      out.push({ ...cur, sendingAt });
+    }
+    return out;
+  });
 }
 
 export function pendingCount(db: PosLocalDb): Promise<number> {
@@ -100,7 +125,8 @@ export async function applyResultsDetailed(
       const op = await db.outbox.get(r.op_id);
       if (!op || op.status !== "pending") continue;
       if (r.status === "retry") {
-        await db.outbox.update(r.op_id, { attempts: op.attempts + 1 });
+        // The server did not apply it: it is no longer "being sent".
+        await db.outbox.update(r.op_id, { attempts: op.attempts + 1, sendingAt: null });
         continue;
       }
       const patch = { status: r.status, result: r.result ?? null, error: r.error ?? null, code: r.code ?? null, syncedAt: now().toISOString() };

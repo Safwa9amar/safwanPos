@@ -54,3 +54,14 @@ export const onlineOnlyFor = (component: string): OnlineOnlyControl[] => ONLINE_
 
 /** Online-only controls work only once Blink was reached: before the first check ("unknown") they count as offline. */
 export const canUseOnlineOnly = (connectivity: "unknown" | "online" | "offline"): boolean => connectivity === "online";
+
+/**
+ * What a screen should SHOW about the connection, as opposed to whether it may ACT:
+ *  - "ready"   Blink was reached: show the control.
+ *  - "pending" the first check after the page loaded has not answered yet: show a neutral "checking" state (control disabled,
+ *              NO "needs internet" wording; the till may well be online).
+ *  - "offline" Blink could not be reached: explain.
+ * Acting stays strict: `canUseOnlineOnly` is false for "unknown", so no online-only action runs before the check answered.
+ */
+export type ConnectivityGate = "ready" | "pending" | "offline";
+export const connectivityGate = (connectivity: "unknown" | "online" | "offline"): ConnectivityGate => (connectivity === "online" ? "ready" : connectivity === "unknown" ? "pending" : "offline");

@@ -13,5 +13,6 @@
   "reports.sync.weekly_goal": "هدف الأسبوع: {{goal}}",
   "reports.history.notSent": "لم تُرسل بعد",
   "reports.stats.error": "تعذّر تحميل الإحصائيات.",
-  "reports.zakat.error": "خطأ في تحميل البيانات: {{error}}"
+  "reports.zakat.error": "خطأ في تحميل البيانات: {{error}}",
+  "reports.history.truncated": "المبيعات منذ {{date}} فقط محفوظة على هذا الحاسوب. الأقدم منها تحتاج إلى الإنترنت."
 }

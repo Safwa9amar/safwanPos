@@ -1,5 +1,6 @@
 "use server";
 
+import { codeOf } from "@/lib/blink/error-code";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
@@ -43,7 +44,7 @@ export async function getCompanyProfile() {
         const profile = toCompanyProfile(await blinkFetch<ApiSettings>("/pos/settings"));
         return { profile };
     } catch (error) {
-        return { error: apiMessage(error, "Could not load company profile.") };
+        return { error: apiMessage(error, "Could not load company profile."), code: codeOf(error) };
     }
 }
 
@@ -92,6 +93,6 @@ export async function upsertCompanyProfile(formData: FormData) {
         revalidatePath('/settings/invoice');
         return { success: true, profile: toCompanyProfile(out) };
     } catch (error) {
-        return { error: apiMessage(error, "Failed to save settings.") };
+        return { error: apiMessage(error, "Failed to save settings."), code: codeOf(error) };
     }
 }

@@ -15,7 +15,8 @@ behaviour as today when online. This is the template the area agents copy. Two w
 | Role gate in the browser | `src/components/offline/offline-role-gate.tsx`, role model in `src/lib/offline/roles.ts` |
 | "Saved on this PC" line / "not saved yet" state | `src/components/offline/saved-data-note.tsx` (`SavedDataNote`, `NotSavedYet`) |
 | Whole-page "needs internet" block / small control version | `src/components/offline/needs-internet.tsx` (`NeedsInternet`) / `online-only.tsx` (`OnlineOnly`) |
-| Sync centre (queue, reasons, Dismiss / Try again) | `src/components/sync/sync-centre.tsx` (already handles `api.call`) |
+| Sync centre (queue, reasons, Dismiss / Try again) | `src/components/sync/sync-centre.tsx` (already handles `api.call`; roles below a call's `minRole` see a neutral line and no buttons) |
+| Background warm-up of every page's default snapshot | `src/lib/offline/warm/` (`run.ts` runner, one file per area, `index.ts`), triggered from `src/context/sync-context.tsx` |
 
 ## The steps
 
@@ -64,6 +65,19 @@ Behaviour: stored data shows at once; online, `fetcher()` runs in the background
 Offline, or when the fetch fails for a network reason, the stored value is returned with `fromCache: true`. Nothing stored
 and no connection: `notSaved: true` (render `<NotSavedYet onRetry={repairs.refresh} />`). Never throws to the page.
 A non-network failure (the server said no) sets `error` and still returns stored data if there is some.
+
+What the page shows, precisely (`snapshot-display.ts`, unit-tested):
+* **The fresh answer always wins online.** The answer this mount just fetched is shown even when it could not be stored (above 2 MB, storage failing)
+  or the store has not caught up; an older stored row never freezes the page. Waiting changes are laid on top of it.
+* **`fromCache` is true only when the page really shows a saved copy because the fresh answer is not available**: offline, the fetch failed, or it has been
+  running for more than ~1.5 s. It is false while an online fetch is just starting, so `SavedDataNote` does not flash on every page open or filter switch.
+* **A change that settles while a fetch is running is never overwritten.** `putSnapshot` keeps the row (answer `superseded`) when the key was invalidated after
+  the fetch began, and the hook fetches again (up to 3 times in a row); the page keeps the offline edit after reconnecting.
+* The database and role are read when the fetch ENDS (a page mounted before the database opened still stores its answer; a fetch started as owner cannot store an
+  owner-only row after the role changed: `putSnapshot` refuses what the last scrubbed role may not see).
+* `opts.forStorage(data)`: store something other than the fetched value (the sales history stores only its newest days when the window would pass the 2 MB guard);
+  the page keeps the full answer while online.
+* `opts.prefetch` entries with `load` run after an idle moment, a few at a time, and stop when the page goes away, the key changes, the till goes offline or the role changes.
 
 Rules for the fetcher:
 * It must THROW on failure. Server actions that return `{ error }` are wrapped with `ensureOk(await action())`
@@ -151,6 +165,38 @@ Signatures: `queueApiCall(env: { db: PosLocalDb | null; online: boolean; staffId
   server's allow-list come back `api_call_not_allowed` (e.g. the notifications endpoints `/notifications/...` are not under `/pos/`: ask the
   server owner to allow them).
 * Always send ids and values in the body that make the call idempotent-safe on retry (the op id already dedupes the same op).
+  A `direct` call whose RESPONSE is lost (the server applied it, the network dropped) falls through to the queue and is sent again: the server dedupes only queued
+  ops by id. For a non-idempotent POST put a client-made id in the body so the endpoint can ignore the repeat.
+
+#### Who sees a queued call: `minRole`
+
+`minRole` (default `"owner"`, the safest) is stored on the operation. The sync centre shows a call to roles at or above it with its label, amounts and the
+server's reason; roles below it (and not the member who made it) see "A change made by a manager is waiting." and no Dismiss / Try again. Set it to the
+group that may see the data the call carries (`"admin"` for zakat, goals, notifications, `"admin_repair"` for invoice settings, `"all"` only when a cashier may read it).
+
+#### Cancelling a call that has not been sent: `cancelWaitingApiCall`
+
+```ts
+const r = await cancelWaitingApiCall(db, opId);         // CancelCallResult
+// { ok: true, seeds: string[] } | { ok: false, reason: "not_found" | "not_waiting" | "sending" | "has_dependents" }
+await cancelWaitingApiCalls(db, [opIdA, opIdB]);         // several at once, all or nothing
+```
+It deletes the operation, its saved patches and the snapshots it `seeds`, in ONE transaction that also reads the engine's `sendingAt` mark. The engine sets that mark
+(`markSending`, one transaction per batch) when it takes an operation for a push, and clears it only when the server answers "retry". So a cancel either wins (the
+op is never sent) or sees `sending` (the op may be on Blink: show "already being sent, try again in a moment"; once it settles it is a normal record). `not_waiting` =
+already applied / refused; `has_dependents` = another waiting call uses its result (`{{op:...}}`). Never delete an `api.call` from `db.outbox` yourself.
+
+#### Records a create seeds: `seeds`
+
+A create that shows a temp record before it exists (`putSnapshot(db, "repairs.item.tmp_<uuid>", ...)`) lists those keys: `queueApiCall({ ..., seeds: ["repairs.item.tmp_<uuid>"] })`.
+They are deleted when the call is cancelled and when it was refused and the refusal is Dismissed (so a ghost ticket cannot be opened). While it is refused but not
+dismissed they stay, and `refusedCallForKey(db, key)` returns `{ opId, error, code, label }` so the page can show the record as "Blink refused this". Try again keeps them;
+an applied create renames the keys that mention its temp id (`replaceTempIds`).
+
+#### Refetch only after a queued call settles: `invalidatesWhenQueued`
+
+Like `invalidates`, but not after a `direct` online call. For counters (`unread`): a fetch that lands between "Blink applied it" and "settled" already has the change and the
+baked `inc` would count it twice, so the queued path refetches once it settled. Applied calls that were never settled (the app closed, settling threw) are settled again at the start of the next sync round (`settlePendingApplied`; settling is one transaction per call).
 
 #### Optimistic patches (`SnapPatch`) are DATA, not functions
 
@@ -167,6 +213,12 @@ and `at` = dot path to the array/object inside the data, "" = root):
 | `remove` | `id`, `idField?` | remove the row |
 | `updateAll` | `where?`, `fields` | merge fields into every row whose fields equal `where` |
 | `inc` | `field`, `by`, `min?` | add to a counter of the object at `at` (e.g. `unread`) |
+| `appendIn` | `id`, `idField?`, `field`, `row`, `itemIdField?` | add `row` to the array `field` NESTED in the row `id` (a ticket's `parts` in the list row), once per item id |
+| `removeIn` | `id`, `idField?`, `field`, `itemId`, `itemIdField?` | remove the item from the nested array `field` of row `id` |
+| `incIn` | `id`, `idField?`, `field`, `by`, `min?` | add to a number `field` of row `id` (a balance, a count): the row-level `inc` |
+
+Prefer `appendIn` / `removeIn` / `incIn` over an `update` that carries a whole array or a computed total: each is independent of the others, so cancelling or refusing ONE
+earlier call leaves the rest of the list row right.
 
 A patch whose target is missing is skipped. Prefer patches that the server's answer would make true; the refetch corrects the rest.
 
@@ -187,6 +239,10 @@ if (created.status === "queued") {
 of `body`), or the real id when the call ran online. After the create is applied, the real id replaces the temp id in every stored
 snapshot (data and keys such as `repairs.item.tmp_...`) and in the waiting calls that mention it. Navigating to a temp-id URL works offline (item key exists);
 the URL is not rewritten.
+
+A later call that NAMES such a record (pay for a year made offline, delete a payment made offline) must not send the temp id: give the creating call `opId = tmp uuid`
+(`opIdOfTmp`) and send `idRef(id, "field")` = `{{op:<uuid>:field}}` in the path/body (see `reports-calls.ts`, zakat). The server then gets the real id, the call waits for its
+creator (`needs`), and Try again re-points the token at the new op id.
 
 ### 4. Money, stock and other existing offline kinds
 
@@ -210,7 +266,9 @@ Keys are flat and dotted, under your own prefix. Foundation strings (saved note,
   `new`, `import`, `export`, `statement`, ... are already covered.
 
 Register a route ONLY when its page is really thin (step 1). The aggregator `thin-pages.ts` needs no edit. Warming runs in the background, after the
-browser is idle, 3 shells at a time (`WARM_CONCURRENCY`), so ~60 shells do not block the till.
+browser is idle, 3 shells at a time (`WARM_CONCURRENCY`), so ~60 shells do not block the till. It runs once per app start (page load) and only fetches
+the paths the acting role may open (`roleMayOpen`; a path the middleware would redirect is skipped, and a redirected response is never counted: the service worker
+refuses to cache it too, so a redirect can never be stored as a shell). It stops when the connection drops or the role changes.
 
 ### 7. Role gate
 
@@ -224,10 +282,41 @@ Check the page's role in `src/middleware.ts` / `roles.ts` and use a `minRole` fo
 Sign-in, Blink Cash pay, Flexy top-up, AI features, backup, account deletion: still make the page thin and register its shell, so it opens, then wrap the
 section in `<NeedsInternet>` (`src/components/offline/needs-internet.tsx`): online it renders the children, offline it explains in plain words (pass your own
 `title` / `body` translations, or use the default). A single control inside an otherwise offline page uses `<OnlineOnly>` (the small note) instead.
+**Connectivity is `unknown` for the first moments after load (until the first Blink check answers).** `NeedsInternet`, `OnlineOnly` and `NeedsInternetNote` (so every wrapper built on
+them: `OnlineAction`, ...) show a neutral "Checking the connection…" then, never the "needs internet" explanation. Use `useConnectivityGate()` / `connectivityGate(c)` ("ready" | "pending" |
+"offline") to decide what to DISPLAY: "you are offline" wording only for "offline"; during "pending" disable the control quietly. To decide whether an ACTION may run keep using
+`canUseOnlineOnly` / `useCanActOnline` (false until Blink was reached). If this browser cannot open its local database (private window, blocked storage) connectivity follows
+`navigator.onLine`, so online-only screens (backup, account deletion, PIN, AI, staff edits) keep working online.
+
 Register each such control in `src/lib/offline/online-only/<area>.ts` (the arrays are aggregated into `ONLINE_ONLY_CONTROLS`; ids must be unique;
 `component` is the `.tsx` that wraps it; reasons include `payment`, `ai`, `account`).
 
-### 9. Tests
+### 9. Save the page in the background: register a snapshot warmer
+
+A page never opened online shows "Not saved on this PC yet" offline. So once per app start (after the first successful sync round and the shell warm-up, when the browser is
+idle) the till fetches the DEFAULT view of every page and stores it under the same key and `minRole` the page uses. You register your page's default view in your area's file
+under `src/lib/offline/warm/` (`settings.ts`, `reports.ts`, `stores.ts`, `services.ts`, `repairs.ts`; `index.ts` lists the areas):
+
+```ts
+export const repairsWarmers: WarmerList = (now) => [
+  { key: REPAIRS_LIST_KEY, minRole: REPAIRS_MIN_ROLE, feature: "repairs", fetch: async () => toListData(ensureOk(await getRepairJobs()).jobs) },
+];
+// SnapshotWarmer = { key; minRole: Access; fetch: () => Promise<unknown>; feature?: keyof typeof FEATURES; prefetch?: (data) => PrefetchEntry[] }
+```
+* `fetch` must return EXACTLY what the page's `useSnapshot` stores (same shape): put the page's fetcher in a shared module (`reports-loaders.ts`, `settings-loaders.ts`, the area's hook)
+  and import it from both. It throws on failure (`ensureOk`).
+* `key` is the default view only (`reports.stats.7d`, not every range). Keys that carry the day (`earningsKey`) are built from `now` when the list is requested.
+* `minRole` = the page's `minRole`: the runner (`warmSnapshots(db, role, { warmers, ... })`) only fetches what the acting role may see, and `putSnapshot` refuses a row above the last scrubbed role.
+* `feature` = the page sits behind `FEATURES.<name>`; skipped while the switch is off.
+* `prefetch` entries WITH `data` are stored (the list rows already carry the detail); entries with `load` are ignored by the warm-up (the page does those when opened).
+* The runner skips keys saved less than 30 minutes ago (`WARM_TTL_MS`) and not stale, runs 2 requests at a time, stops at once when the connection drops, the role changes or a request fails
+  with a network error, never throws, and one failing warmer does not stop the rest. Two warmers that need ONE request (`reports.today` and `.profit`) share its answer.
+* Not warmed on purpose: one-snapshot-per-search/id pages (`stores.library.<q>`, `services.payment.<id>`, `repairs.item.<id>`, scans), pay-form method lists (they call a payment provider).
+
+Request count of a normal OWNER start (flags as shipped: repairs and flexy off): 25 server-action calls (settings 6, reports 9, stores 7, services 3), plus the ~56 shell documents of
+the shell warm-up (`warmShells` skips paths the role may not open, so a cashier fetches 16 of the 56 shells and 3 snapshots, a manager 39 shells). A saved page is not fetched again for 30 minutes.
+
+### 10. Tests
 
 Vitest runs in node (no DOM): test the logic, not the hooks. Put `import "fake-indexeddb/auto";` first and use `new PosLocalDb("name-" + n)`.
 * Pure builders for your calls (`invoiceBody`, `markReadCall` style) in a `src/lib/offline/<thing>.ts`: assert the exact `{ method, path, body }`, the label key and the patches.
@@ -238,7 +327,7 @@ Vitest runs in node (no DOM): test the logic, not the hooks. Put `import "fake-i
 * i18n: your three `area-<area>.json` files have the same keys. Thin registration: `shellKeyOf(path)` returns your key (`thin-areas.test.ts` style).
 * Run: `npx vitest run`, `npx tsc --noEmit`, `npx eslint src`, `npm run build` then `rm -rf .next` (disk is tight).
 
-### 10. Check it in a browser (stop the server)
+### 11. Check it in a browser (stop the server)
 
 1. `npm run dev` (or `npm run build && npm start`), sign in online, open the page once (a snapshot is saved; the shell is cached after the first sync: wait for the sync pill to say Synced; for item pages open the list first).
 2. Stop the Next server (or tick "Offline" in DevTools > Network, which also covers the service worker; stopping the server is the stricter test).
@@ -249,11 +338,11 @@ Vitest runs in node (no DOM): test the logic, not the hooks. Put `import "fake-i
 
 ### Files an area agent must NOT edit
 
-`src/lib/offline/{snapshots,snapshot-types,api-call,roles,db,engine,effects,outbox,thin-pages,warm-shells,online-only-controls,session}.ts`,
+`src/lib/offline/{snapshots,snapshot-types,snapshot-display,api-call,roles,db,engine,effects,outbox,thin-pages,warm-shells,idle,online-only-controls,session}.ts`, `src/lib/offline/warm/{run,types,index}.ts`,
 `src/hooks/{use-snapshot,use-queue-api-call}.ts`, `src/components/offline/*`, `src/components/sync/*`, `src/context/sync-context.tsx`,
 `src/lib/i18n.ts`, `src/locales/areas.ts`, `src/locales/*/{offline,sync,common,settings,...}.json` (the existing shared JSON), `src/middleware.ts`,
-`src/lib/offline/thin/{core,types}.ts`, `src/lib/offline/online-only/core.ts`, other areas' files. If you need a new patch op, a new role group or a
-foundation fix, stop and report it instead of editing. You own: your pages, your components and hooks, your `thin/<area>.ts`, `online-only/<area>.ts`,
+`src/lib/offline/thin/{core,types}.ts`, `src/lib/offline/online-only/core.ts`, other areas' files. (Your own `src/lib/offline/warm/<area>.ts` is yours.) If you need a new patch op, a new role group or a
+foundation fix, stop and report it instead of editing. You own: your pages, your components and hooks, your `thin/<area>.ts`, `online-only/<area>.ts`, `warm/<area>.ts`,
 `src/locales/{en,fr,ar}/area-<area>.json`, your new `src/lib/offline/<thing>.ts` builders and their tests.
 
 ## Worked example 1: `/settings/invoice` (a settings form)

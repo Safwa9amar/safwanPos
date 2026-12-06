@@ -245,5 +245,7 @@
     "sync.apiCall.dismiss": "Ignorer",
     "sync.apiCall.refused": "Blink n'a pas accepté cette modification.",
     "sync.apiCall.reason.not_allowed": "Ce type de modification ne peut pas être envoyé depuis la caisse.",
-    "sync.apiCall.reason.dependency_failed": "Elle dépendait d'une autre modification qui a été refusée."
+    "sync.apiCall.reason.dependency_failed": "Elle dépendait d'une autre modification qui a été refusée.",
+    "sync.apiCall.hidden": "Une modification faite par un gérant est en attente.",
+    "sync.apiCall.hiddenRefused": "Une modification faite par un gérant n'a pas été acceptée. Un gérant peut voir pourquoi."
 }

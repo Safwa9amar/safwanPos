@@ -1,5 +1,6 @@
 import type { StockBatch, StockMovement } from "@/lib/blink/types/inventory";
 import type { ApiSellablePack, Sale } from "@/lib/blink/types/sales";
+import type { Access } from "@/lib/offline/roles";
 import type { ApiLabel } from "@/lib/offline/snapshot-types";
 
 /** Offline sync — shapes shared by the local DB, the engine and the `/sync-api` bridge (snake_case = wire). */
@@ -29,6 +30,13 @@ export interface OutboxOp {
   undo?: UndoPlan | null;
   /** `api.call` only: the sentence the sync centre shows ("Repair ticket for Ahmed: status changed to Ready"). */
   label?: ApiLabel;
+  /** `api.call` only: who may see what this change says (the sync centre shows a neutral line to roles below it). Default: owner. */
+  minRole?: Access;
+  /**
+   * Set (ISO) in the same transaction in which the engine takes the operation for a push, cleared only when the server answers "retry".
+   * While set, the operation may have reached Blink, so it can no longer be cancelled (`cancelWaitingApiCall`).
+   */
+  sendingAt?: string | null;
 }
 
 export interface SyncDevice {

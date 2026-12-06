@@ -1,5 +1,6 @@
 "use server";
 
+import { codeOf } from "@/lib/blink/error-code";
 import { revalidatePath } from "next/cache";
 
 import { BlinkApiError, blinkFetch } from "@/lib/blink/client";
@@ -11,7 +12,7 @@ type Result<T> = ({ ok: true } & T) | { ok: false; error: string; code?: string 
 function fail(e: unknown, fallback: string): { ok: false; error: string; code?: string } {
   if (e instanceof AuthError) return { ok: false, error: e.message, code: String(e.status) };
   if (e instanceof BlinkApiError) {
-    return { ok: false, error: e.message || fallback, code: e.code ?? String(e.status) };
+    return { ok: false, error: e.message || fallback, code: codeOf(e) ?? String(e.status) };
   }
   console.error(fallback, e);
   return { ok: false, error: fallback };

@@ -85,7 +85,7 @@ describe("shared registries", () => {
   it("online-only controls from every area file are aggregated with unique ids", () => {
     const ids = ONLINE_ONLY_CONTROLS.map((c) => c.id);
     expect(new Set(ids).size).toBe(ids.length);
-    expect(ONLINE_ONLY_CONTROLS.filter((c) => c.part === "3A" || c.part === "3B")).toHaveLength(15);
+    expect(ONLINE_ONLY_CONTROLS.filter((c) => c.part === "3A" || c.part === "3B")).toHaveLength(14);
   });
   it("every area has its own translation file in en, fr and ar, and they stay in step", () => {
     expect(Object.keys(AREA_RESOURCES).sort()).toEqual(["ar", "en", "fr"]);

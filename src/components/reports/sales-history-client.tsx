@@ -12,13 +12,13 @@ import { useTranslation } from "@/hooks/use-translation";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useCurrency } from "@/hooks/use-currency";
 import { Badge } from "@/components/ui/badge";
-import { format, subDays } from "date-fns";
+import { format } from "date-fns";
 import { Input } from "../ui/input";
 import { DateRange } from "react-day-picker";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
 import { Calendar } from "@/components/ui/calendar";
-import { getSalesHistory, type CancelSaleResult } from "@/app/reports/actions";
+import { type CancelSaleResult } from "@/app/reports/actions";
 import { SaleDetailDialog } from "./sale-detail-dialog";
 import { useAuth } from "@/context/auth-context";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, DropdownMenuSeparator } from "../ui/dropdown-menu";
@@ -29,18 +29,12 @@ import { NotSavedYet, SavedDataNote } from "@/components/offline/saved-data-note
 import { useSync } from "@/context/sync-context";
 import { useSnapshot } from "@/hooks/use-snapshot";
 import { SALES_LAST30_KEY, salesKey } from "@/lib/offline/reports-keys";
-import { mergeSalesRows, rowFromJson, rowToJson, sliceSalesSnapshot, type SalesSnapshot } from "@/lib/offline/sales-history-local";
-import { ensureOk } from "@/lib/offline/snapshots";
+import { mergeSalesRows, sliceSalesSnapshot, unpackSales, type SalesSnapshot } from "@/lib/offline/sales-history-local";
+import { loadSales, loadSalesLast30, salesForStorage } from "@/lib/offline/reports-loaders";
 
-
-/** Loads the sales of a window (`GET /pos/reports/sales`) in the saved-copy shape: dates as ISO strings, plus the window it covers. */
-async function loadSales(from: Date | undefined, to: Date | undefined): Promise<SalesSnapshot> {
-  const { sales } = ensureOk(await getSalesHistory({ dateFrom: from, dateTo: to }));
-  return { from: (from ?? new Date(0)).toISOString(), to: (to ?? new Date()).toISOString(), rows: (sales ?? []).map(rowToJson) };
-}
 
 export function SalesHistoryClient() {
-  const { t } = useTranslation();
+  const { t, language } = useTranslation();
   const { user } = useAuth();
   const { toast } = useToast();
   const { db } = useSync();
@@ -58,9 +52,9 @@ export function SalesHistoryClient() {
 
   // Each date range is its own saved copy; the default window (last 30 days) has a stable key, so it is there offline every day.
   const key = salesKey(date?.from, date?.to);
-  const snap = useSnapshot<SalesSnapshot>(key, () => loadSales(date?.from, date?.to), { minRole: "admin_repair" });
+  const snap = useSnapshot<SalesSnapshot>(key, () => loadSales(date?.from, date?.to), { minRole: "admin_repair", forStorage: salesForStorage });
   // A range that was never opened can still be answered from the saved last 30 days when it lies inside them.
-  const wide = useSnapshot<SalesSnapshot>(SALES_LAST30_KEY, () => loadSales(subDays(new Date(), 30), new Date()), { minRole: "admin_repair", enabled: snap.notSaved && key !== SALES_LAST30_KEY });
+  const wide = useSnapshot<SalesSnapshot>(SALES_LAST30_KEY, () => loadSalesLast30(), { minRole: "admin_repair", forStorage: salesForStorage, enabled: snap.notSaved && key !== SALES_LAST30_KEY });
   const range = useMemo(() => ({ from: date?.from ?? new Date(0), to: date?.to ?? new Date() }), [date]);
   const saved = useMemo(() => snap.data ?? (snap.notSaved && wide.data ? sliceSalesSnapshot(wide.data, range) : null), [snap.data, snap.notSaved, wide.data, range]);
   const fromWiderCopy = !snap.data && !!saved;
@@ -68,7 +62,7 @@ export function SalesHistoryClient() {
   // Sales made on this till (the server may not have them yet) and the cancellations done here.
   const local = useLiveQuery(async () => (db ? await db.sales.toArray() : []), [db]);
   const { rows: sales, pending } = useMemo(() => {
-    const merged = mergeSalesRows((saved?.rows ?? []).map(rowFromJson), local ?? [], range);
+    const merged = mergeSalesRows((saved ? unpackSales(saved) : []), local ?? [], range);
     return { rows: merged.rows.map((r) => (cancelled[r.id] && !r.cancellation ? { ...r, cancellation: cancelled[r.id] } : r)), pending: merged.pending };
   }, [saved, local, range, cancelled]);
   const isLoading = snap.loading;
@@ -278,6 +272,11 @@ export function SalesHistoryClient() {
             </div>
           </div>
           <SavedDataNote savedAt={fromWiderCopy ? wide.savedAt : snap.savedAt} fromCache={fromWiderCopy ? true : snap.fromCache} className="mb-4" />
+          {saved?.truncated && (snap.fromCache || fromWiderCopy) && (
+            <p className="mb-4 rounded-md bg-muted px-3 py-2 text-xs text-muted-foreground" role="status">
+              {t("reports.history.truncated", { date: new Date(saved.from).toLocaleDateString(language) })}
+            </p>
+          )}
           <Table>
             <TableHeader>
               <TableRow>

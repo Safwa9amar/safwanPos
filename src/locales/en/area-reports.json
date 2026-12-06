@@ -13,5 +13,6 @@
   "reports.sync.weekly_goal": "Weekly goal: {{goal}}",
   "reports.history.notSent": "Not sent yet",
   "reports.stats.error": "Failed to load statistics.",
-  "reports.zakat.error": "Error loading data: {{error}}"
+  "reports.zakat.error": "Error loading data: {{error}}",
+  "reports.history.truncated": "Only the sales since {{date}} are saved on this PC. Older ones need the internet."
 }

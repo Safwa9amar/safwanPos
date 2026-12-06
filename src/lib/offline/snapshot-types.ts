@@ -31,6 +31,15 @@ export type SnapPatch = { key: string; at?: string } & (
   | { op: "updateAll"; where?: Record<string, unknown>; fields: Record<string, unknown> }
   /** Adds `by` to the number `field` of the object at `at` (never below `min` when given): counters like "unread". */
   | { op: "inc"; field: string; by: number; min?: number }
+  /**
+   * Row-level patches for ARRAYS NESTED IN A ROW (a repair ticket's `parts` / `payments` inside the list row). Unlike `update` with
+   * an absolute array, each one is independent of the others, so cancelling or refusing ONE earlier call leaves the rest right.
+   * `id` names the row of the array at `at`; `field` is the nested array (or number) on that row.
+   */
+  | { op: "appendIn"; id: string; idField?: string; field: string; row: Record<string, unknown>; itemIdField?: string }
+  | { op: "removeIn"; id: string; idField?: string; field: string; itemId: string; itemIdField?: string }
+  /** Adds `by` to the number `field` of the row with `id` (a balance, a count): the row-level `inc`. */
+  | { op: "incIn"; id: string; idField?: string; field: string; by: number; min?: number }
 );
 
 /** What `queueApiCall` stores with a waiting operation (in `fx:<opId>`, next to the catalog effects). */
@@ -42,6 +51,12 @@ export interface SnapFx {
   tempIds?: Record<string, string>;
   /** Who may see the patched data (the patches are dropped from a retained rejected operation when the role cannot see it). */
   minRole?: Access;
+  /**
+   * Snapshot keys this call SEEDED itself (a temp record a create shows before it exists on the server, e.g. `repairs.item.tmp_…`).
+   * They are deleted when the call is cancelled (`cancelWaitingApiCall`) or when it was refused and is dismissed. While it is
+   * refused but not dismissed they stay, so the page can show the record as "refused" (see `refusedCallForKey`).
+   */
+  seeds?: string[];
 }
 
 /** The human sentence for the sync centre: plain text, or a translation key with values (resolved when shown, so it follows the language). */

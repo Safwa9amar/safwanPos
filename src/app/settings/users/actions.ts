@@ -1,5 +1,6 @@
 "use server";
 
+import { codeOf } from "@/lib/blink/error-code";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
@@ -45,7 +46,7 @@ export async function getStaff() {
     const { staff } = await blinkFetch<{ staff: ApiStaff[] }>("/pos/staff");
     return { staff: staff.map(toStaff) };
   } catch (error) {
-    return { error: apiMessage(error, "Failed to load staff.") };
+    return { error: apiMessage(error, "Failed to load staff."), code: codeOf(error) };
   }
 }
 
@@ -89,7 +90,7 @@ export async function upsertStaff(formData: FormData) {
     if (error instanceof BlinkApiError && error.status === 404) {
       return { error: "Staff member not found." };
     }
-    return { error: apiMessage(error, "Failed to save staff member.") };
+    return { error: apiMessage(error, "Failed to save staff member."), code: codeOf(error) };
   }
 }
 
@@ -106,7 +107,7 @@ export async function setStaffActive(staffId: string, isActive: boolean) {
     revalidatePath("/settings/users");
     return { success: true };
   } catch (error) {
-    return { error: apiMessage(error, "Failed to update staff member.") };
+    return { error: apiMessage(error, "Failed to update staff member."), code: codeOf(error) };
   }
 }
 
@@ -122,6 +123,6 @@ export async function deleteStaff(staffId: string) {
     revalidatePath("/settings/users");
     return { success: true };
   } catch (error) {
-    return { error: apiMessage(error, "Failed to delete staff member.") };
+    return { error: apiMessage(error, "Failed to delete staff member."), code: codeOf(error) };
   }
 }

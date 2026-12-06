@@ -1,8 +1,9 @@
 "use server";
 
+import { codeOf } from "@/lib/blink/error-code";
 import { revalidatePath } from "next/cache";
 
-import { BlinkApiError, blinkFetch } from "@/lib/blink/client";
+import { blinkFetch } from "@/lib/blink/client";
 import { apiMessage } from "@/lib/blink/finance";
 import { getSession } from "@/lib/blink/session";
 import type {
@@ -23,7 +24,6 @@ async function guard(): Promise<string | null> {
 }
 
 /** The API's own error code (`network` = Blink was unreachable): lets the offline layer tell an outage from a refusal. */
-const codeOf = (error: unknown): string | undefined => (error instanceof BlinkApiError ? error.code : undefined);
 
 export async function getZakat(): Promise<{ data?: ZakatOverview; error?: string; code?: string }> {
   const denied = await guard();

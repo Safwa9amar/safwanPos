@@ -8,13 +8,13 @@ import { Eye, Trash2 } from "lucide-react";
 import { useTranslation } from "@/hooks/use-translation";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { format } from "date-fns";
-import { getReportHistory, deleteReport } from "@/app/reports/actions";
+import { deleteReport } from "@/app/reports/actions";
 import { NotSavedYet, SavedDataNote } from "@/components/offline/saved-data-note";
 import { useQueueApiCall } from "@/hooks/use-queue-api-call";
 import { useSnapshot } from "@/hooks/use-snapshot";
 import { deleteReportCall } from "@/lib/offline/reports-calls";
 import { AI_HISTORY_KEY } from "@/lib/offline/reports-keys";
-import { ensureOk } from "@/lib/offline/snapshots";
+import { loadAiHistory } from "@/lib/offline/reports-loaders";
 import { useAuth } from "@/context/auth-context";
 import { useToast } from "@/hooks/use-toast";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "../ui/dialog";
@@ -48,10 +48,7 @@ export function ReportHistoryClient() {
   // works online only.
   const snap = useSnapshot<ReportJson[]>(
     AI_HISTORY_KEY,
-    async () => {
-      const { reports } = ensureOk(await getReportHistory());
-      return reports.map((r) => ({ id: r.id, title: r.title, content: r.content, createdAt: new Date(r.createdAt).toISOString() }));
-    },
+    loadAiHistory,
     { minRole: "admin_repair" }
   );
   const reports = useMemo<Report[]>(() => (snap.data ?? []).map((r) => ({ ...r, createdAt: new Date(r.createdAt) })), [snap.data]);

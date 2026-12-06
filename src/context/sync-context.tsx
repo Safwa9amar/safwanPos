@@ -18,6 +18,7 @@ import { httpTransport } from "@/lib/offline/transport";
 import { unseenRefusedCount } from "@/lib/offline/till-sales";
 import { scrubSnapshots } from "@/lib/offline/snapshots";
 import { warmShells } from "@/lib/offline/warm-shells";
+import { warmSnapshots } from "@/lib/offline/warm/run";
 import { OFFLINE_IDLE, type OfflineView } from "@/lib/offline/offline-state";
 import { loadOfflineView } from "@/lib/offline/offline-view-db";
 import { getDeviceId } from "@/lib/offline/db";
@@ -130,6 +131,21 @@ export function SyncProvider({ children }: { children: React.ReactNode }) {
     };
   }, [storeId]);
 
+  // The local database cannot be used (private window, blocked storage): the sync loop never runs, so connectivity would stay "unknown"
+  // for good and every online-only screen (backup, account deletion, PIN, AI chat, report generation, staff edits) would stay disabled
+  // although none of them needs local storage. Follow the browser's own online / offline flag instead.
+  useEffect(() => {
+    if (!dbError) return;
+    const apply = () => setState({ ...INITIAL_SYNC_STATE, connectivity: typeof navigator !== "undefined" && navigator.onLine === false ? "offline" : "online" });
+    apply();
+    window.addEventListener("online", apply);
+    window.addEventListener("offline", apply);
+    return () => {
+      window.removeEventListener("online", apply);
+      window.removeEventListener("offline", apply);
+    };
+  }, [dbError]);
+
   // Say it once when the connection drops or returns (not on the first check after opening the app).
   const previous = useRef<SyncState["connectivity"]>("unknown");
   useEffect(() => {
@@ -163,14 +179,36 @@ export function SyncProvider({ children }: { children: React.ReactNode }) {
     if (window.location.pathname !== "/lock") router.replace("/lock");
   }, [state.connectivity, sessionStaffId, storeId, router]);
 
-  // Once per app start, after a sync has succeeded, fetch the thin pages so their shells are cached
-  // while there is still internet (an item page is served from the one shell of its kind).
-  const warmed = useRef(false);
+  // Once per app start, after a sync has succeeded: fetch the thin pages so their shells are cached, then save the default view of
+  // every page the acting role may open (snapshots), while there is still internet. Both run when the browser is idle, only for what the
+  // acting role may open, and stop at once when the connection drops or the role changes (they start again on the next change of either).
+  const warmed = useRef<string | null>(null);
+  const liveRef = useRef({ connectivity: state.connectivity, posRole, db });
   useEffect(() => {
-    if (warmed.current || state.connectivity !== "online" || !state.lastSyncAt) return;
-    warmed.current = true;
-    void warmShells(undefined, undefined, { idle: true });
-  }, [state.connectivity, state.lastSyncAt]);
+    liveRef.current = { connectivity: state.connectivity, posRole, db };
+  });
+  useEffect(() => {
+    if (!storeId || !db || !posRole || warmed.current === storeId || state.connectivity !== "online" || !state.lastSyncAt) return;
+    warmed.current = storeId;
+    const role = posRole;
+    const stillOk = () => liveRef.current.connectivity === "online" && liveRef.current.posRole === role && liveRef.current.db === db;
+    void (async () => {
+      let interrupted: boolean;
+      try {
+        await warmShells(undefined, undefined, { idle: true, role, shouldContinue: stillOk });
+        if (!stillOk()) interrupted = true;
+        else {
+          const { allWarmers } = await import("@/lib/offline/warm");
+          const res = await warmSnapshots(db, role, { warmers: allWarmers(), idle: true, shouldContinue: stillOk });
+          interrupted = res.stopped;
+        }
+      } catch {
+        interrupted = true;
+      }
+      // Cut short: try again from the start when the connection / role is back (saved pages are skipped by their age).
+      if (interrupted && warmed.current === storeId) warmed.current = null;
+    })();
+  }, [storeId, db, posRole, state.connectivity, state.lastSyncAt]);
 
   const trySync = useCallback(async () => {
     const l = live.current;

@@ -13,7 +13,7 @@ import { useSync } from "@/context/sync-context";
 import { useCurrency } from "@/hooks/use-currency";
 import { useToast } from "@/hooks/use-toast";
 import { groupIssues } from "@/lib/offline/catalog-issue-text";
-import { canUseOnlineOnly } from "@/lib/offline/online-only-controls";
+import { canUseOnlineOnly, connectivityGate } from "@/lib/offline/online-only-controls";
 import { formatIssueLine, issueText } from "@/lib/sync-issue-text";
 
 /**
@@ -25,7 +25,9 @@ export function ReviewList({ items: all, onChanged, header }: { items: ReviewIte
   const { t, i18n } = useTranslation();
   const { formatCurrency } = useCurrency();
   const { toast } = useToast();
-  const online = canUseOnlineOnly(useSync().state.connectivity);
+  const connectivity = useSync().state.connectivity;
+  const online = canUseOnlineOnly(connectivity);
+  const offline = connectivityGate(connectivity) === "offline";
   // Items resolved here disappear at once; the refetch then confirms it.
   const [gone, setGone] = useState<ReadonlySet<string>>(new Set());
   const items = all.filter((i) => !gone.has(i.id));
@@ -57,7 +59,7 @@ export function ReviewList({ items: all, onChanged, header }: { items: ReviewIte
         <h1 className="font-poppins text-2xl font-semibold">{t("sync.review.title")}</h1>
         <p className="text-sm text-muted-foreground">{t("sync.review.subtitle")}</p>
       </div>
-      {!online && items.length > 0 && (
+      {offline && items.length > 0 && (
         <p className="flex items-start gap-2 rounded-md bg-muted px-3 py-2 text-xs text-muted-foreground" role="status">
           <WifiOff className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />
           <span>{t("settings.review.offlineNote")}</span>

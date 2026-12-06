@@ -1,5 +1,6 @@
 "use server";
 
+import { codeOf } from "@/lib/blink/error-code";
 import { getSession } from "@/lib/auth";
 import { blinkFetch } from "@/lib/blink/client";
 
@@ -26,15 +27,15 @@ interface ApiIssue {
 }
 
 /** Open review items (owner / manager). `error` when offline or not allowed. */
-export async function getReviewItems(): Promise<{ items: ReviewItem[]; error?: undefined } | { error: string; items?: undefined }> {
+export async function getReviewItems(): Promise<{ items: ReviewItem[]; error?: undefined; code?: undefined } | { error: string; code?: string; items?: undefined }> {
   if (!(await getSession())) return { error: "unauthenticated" };
   try {
     const res = await blinkFetch<{ issues: ApiIssue[] }>("/pos/sync/issues", { query: { status: "open", limit: 200 } });
     return {
       items: res.issues.map((i) => ({ id: i.id, kind: i.kind, severity: i.severity, details: i.details, createdAt: i.created_at, tillName: i.till_name, occurredAt: i.occurred_at, staffName: i.staff_name })),
     };
-  } catch {
-    return { error: "failed" };
+  } catch (e) {
+    return { error: "failed", code: codeOf(e) };
   }
 }
 
