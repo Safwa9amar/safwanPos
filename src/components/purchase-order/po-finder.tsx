@@ -1,5 +1,6 @@
 "use client";
 
+import { ShortcutHint } from "@/components/shell/shortcut-hint";
 import { AlertTriangle, Barcode, Library, ScanLine, X } from "lucide-react";
 import { useEffect, useRef } from "react";
 
@@ -221,11 +222,11 @@ export function PoFinder({
       )}
 
       <div className="mt-4 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
-        <span><kbd className="rounded border px-1">F2</kbd> {t("po.new.hint.search")}</span>
+        <span className="inline-flex items-center gap-1"><ShortcutHint id="po_focus_search" className="!inline-flex" /> {t("po.new.hint.search")}</span>
         <span><kbd className="rounded border px-1">↑</kbd><kbd className="rounded border px-1">↓</kbd> {t("po.new.hint.choose")}</span>
         <span><kbd className="rounded border px-1">Enter</kbd> {t("po.new.hint.add")}</span>
         <span><kbd className="rounded border px-1">+</kbd>/<kbd className="rounded border px-1">−</kbd> {t("po.new.hint.qty")}</span>
-        <span><kbd className="rounded border px-1">Ctrl</kbd>+<kbd className="rounded border px-1">S</kbd> {t("po.new.hint.save")}</span>
+        <span className="inline-flex items-center gap-1"><ShortcutHint id="po_save" className="!inline-flex" /> {t("po.new.hint.save")}</span>
       </div>
     </div>
   );

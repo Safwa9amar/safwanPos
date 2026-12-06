@@ -1,5 +1,7 @@
 "use client";
 
+import { useShortcut } from "@/hooks/use-shortcuts";
+import { ShortcutHint } from "@/components/shell/shortcut-hint";
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { PlusCircle, Search } from "lucide-react";
@@ -53,6 +55,9 @@ export function SuppliersPageClient({ initialSuppliers, overview }: SuppliersPag
     setIsSheetOpen(true);
   };
 
+  useShortcut("suppliers_new", () => {
+    if (!isSheetOpen) handleAddSupplier();
+  });
   // `?new=1` (header "Create" menu, ⌘K) opens the new-supplier sheet.
   useDeepLink("new", () => handleAddSupplier());
 
@@ -101,6 +106,7 @@ export function SuppliersPageClient({ initialSuppliers, overview }: SuppliersPag
           <Button onClick={handleAddSupplier}>
             <PlusCircle className="me-2 h-4 w-4" />
             {t("suppliers.add")}
+            <ShortcutHint id="suppliers_new" tone="onPrimary" className="ms-2" />
           </Button>
         </div>
       </div>

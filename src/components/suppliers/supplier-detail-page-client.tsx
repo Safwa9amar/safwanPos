@@ -1,6 +1,8 @@
 
 "use client";
 
+import { useShortcut } from "@/hooks/use-shortcuts";
+import { ShortcutHint } from "@/components/shell/shortcut-hint";
 import { useState, useEffect } from "react";
 import type { ProductOption, SupplierCredit, SupplierPayment, SupplierWithDetails } from "@/lib/blink/types/suppliers";
 import Link from "next/link";
@@ -88,6 +90,8 @@ export function SupplierDetailPageClient({ initialSupplier, allProducts }: Suppl
   const day = (d: Date | null) => (d ? dates.long(new Date(d)) : null);
   const openPayment = () => { setEditingPayment(null); setIsPaymentSheetOpen(true); };
   const tabs: HistoryTab[] = ["all", "orders", "payments"];
+  useShortcut("supplier_payment", openPayment, !isPaymentSheetOpen);
+  useShortcut("supplier_order", () => router.push(`/suppliers/new-purchase-order?supplier=${supplier.id}`));
 
   return (
     <div className="space-y-4 p-4 md:p-6">
@@ -117,10 +121,12 @@ export function SupplierDetailPageClient({ initialSupplier, allProducts }: Suppl
           <Button variant="outline" onClick={() => router.push(`/suppliers/new-purchase-order?supplier=${supplier.id}`)}>
             <FilePlus2 className="me-2 h-4 w-4" />
             {t("suppliers.createPurchaseOrder")}
+            <ShortcutHint id="supplier_order" className="ms-2" />
           </Button>
           <Button onClick={openPayment}>
             <Banknote className="me-2 h-4 w-4" />
             {t("suppliers.r.paySupplier")}
+            <ShortcutHint id="supplier_payment" tone="onPrimary" className="ms-2" />
           </Button>
           <DropdownMenu>
             <DropdownMenuTrigger asChild>

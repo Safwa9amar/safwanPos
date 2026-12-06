@@ -1,5 +1,6 @@
 "use client";
 
+import { ShortcutHint } from "@/components/shell/shortcut-hint";
 import { Search } from "lucide-react";
 import { useEffect, useState } from "react";
 
@@ -32,9 +33,7 @@ export function NavSearch({ onNavigate }: { areas?: NavArea[]; onNavigate?: () =
     >
       <Search className="h-4 w-4" />
       <span className="flex-1 text-start">{t("search.pill" as never)}</span>
-      <kbd className="rounded-md bg-muted px-1.5 py-0.5 font-sans text-[10px] font-semibold text-muted-foreground">
-        {mac ? "⌘K" : "Ctrl K"}
-      </kbd>
+      <ShortcutHint id="search" className="!inline-flex" />
     </button>
   );
 }

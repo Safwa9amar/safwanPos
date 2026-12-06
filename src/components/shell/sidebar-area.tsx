@@ -1,5 +1,6 @@
 "use client";
 
+import { ShortcutHint } from "@/components/shell/shortcut-hint";
 import Link from "next/link";
 import { Fragment, useEffect, useRef } from "react";
 import { ChevronDown } from "lucide-react";
@@ -10,6 +11,16 @@ import { useTranslation } from "@/hooks/use-translation";
 import type { NavStatus } from "@/lib/blink/types/nav";
 import type { NavArea, NavPage } from "@/lib/nav-model";
 import { cn } from "@/lib/utils";
+
+/** The "go to" shortcut of a page, shown next to its link. */
+const GO_SHORTCUT: Record<string, string> = {
+  "/pos": "go_till",
+  "/orders": "go_orders",
+  "/inventory": "go_products",
+  "/customers": "go_customers",
+  "/suppliers": "go_suppliers",
+  "/reports/history": "go_history",
+};
 
 /** A page as a direct row of the expanded sidebar (the everyday list, or an area left with one page). */
 export function SidebarLink({ page, active, counts, onNavigate }: { page: NavPage; active: boolean; counts: NavStatus["counts"] | undefined; onNavigate?: () => void }) {
@@ -35,6 +46,7 @@ export function SidebarLink({ page, active, counts, onNavigate }: { page: NavPag
       </span>
       <span className="flex-1 truncate text-start">{t(page.labelKey as never)}</span>
       {page.counter && <CounterPill value={counts?.[page.counter.key]} tone={page.counter.tone} />}
+      {GO_SHORTCUT[page.href] && <ShortcutHint id={GO_SHORTCUT[page.href]} className="opacity-70" />}
     </Link>
   );
 }

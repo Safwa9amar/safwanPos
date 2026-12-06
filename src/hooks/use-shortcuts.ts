@@ -21,6 +21,16 @@ function save(next: ShortcutOverrides) {
   window.dispatchEvent(new Event(SHORTCUTS_EVENT));
 }
 
+/** True on a Mac (⌘ / ⌥ are shown for Ctrl / Alt). False until mounted, so server and client render the same. */
+export function useIsMac(): boolean {
+  const [mac, setMac] = useState(false);
+  useEffect(() => {
+    const id = window.setTimeout(() => setMac(/Mac|iPhone|iPad/.test(navigator.platform)), 0);
+    return () => window.clearTimeout(id);
+  }, []);
+  return mac;
+}
+
 /** While the settings screen is recording a new key, shortcuts must not fire. */
 let recording = false;
 export const setShortcutRecording = (on: boolean) => {

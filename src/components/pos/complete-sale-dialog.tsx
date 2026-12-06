@@ -2,6 +2,7 @@
 
 "use client";
 
+import { ShortcutHint } from '@/components/shell/shortcut-hint';
 import { useState } from 'react';
 import { useMultiCart } from '@/hooks/use-multi-cart';
 import { cashSuggestions, clampDiscount, resolveAmountPaid } from '@/lib/cart-math';
@@ -132,6 +133,14 @@ export function CompleteSaleDialog({ onConfirm, cart, isCompleting, customers }:
   useShortcut("pay_confirm_print", () => {
     if (!blocked) void confirm(true);
   }, open);
+  // Choosing the method by key clears the amount, like clicking it does.
+  const pick = (type: PaymentType) => {
+    setPaymentType(type);
+    setAmountPaid('');
+  };
+  useShortcut("pay_cash", () => pick('CASH'), open);
+  useShortcut("pay_card", () => pick('CARD'), open);
+  useShortcut("pay_credit", () => pick('CREDIT'), open);
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
@@ -139,6 +148,7 @@ export function CompleteSaleDialog({ onConfirm, cart, isCompleting, customers }:
         <Button className="w-full shadow-lg lg:shadow-none" size="lg" disabled={activeCart.items.length === 0 || isCompleting}>
           <CreditCard className="me-2 h-5 w-5" />
           {isCompleting ? t('pos.processing') : t('pos.completeSaleButton')}
+          <ShortcutHint id="till_pay" tone="onPrimary" className="ms-2" />
         </Button>
       </DialogTrigger>
       <DialogContent className="gap-0 p-0 sm:max-w-lg">
@@ -178,7 +188,7 @@ export function CompleteSaleDialog({ onConfirm, cart, isCompleting, customers }:
 
           <Tabs value={paymentType} onValueChange={(value) => { setPaymentType(value as PaymentType); setAmountPaid(''); }} className="w-full">
             <TabsList className="grid h-auto w-full grid-cols-3 gap-2 bg-transparent p-0">
-              {([['CASH', Banknote, 'pos.payment.cash'], ['CARD', CreditCard, 'pos.payment.card'], ['CREDIT', User, 'pos.payment.credit']] as const).map(([value, Icon, label]) => (
+              {([['CASH', Banknote, 'pos.payment.cash', 'pay_cash'], ['CARD', CreditCard, 'pos.payment.card', 'pay_card'], ['CREDIT', User, 'pos.payment.credit', 'pay_credit']] as const).map(([value, Icon, label, shortcut]) => (
                 <TabsTrigger
                   key={value}
                   value={value}
@@ -186,6 +196,7 @@ export function CompleteSaleDialog({ onConfirm, cart, isCompleting, customers }:
                 >
                   <Icon className="h-5 w-5" />
                   {t(label)}
+                  <ShortcutHint id={shortcut} />
                 </TabsTrigger>
               ))}
             </TabsList>
@@ -356,7 +367,14 @@ export function CompleteSaleDialog({ onConfirm, cart, isCompleting, customers }:
                   {isCompleting && primary ? <Loader2 className="h-4 w-4 shrink-0 animate-spin" /> : <Icon className="h-4 w-4 shrink-0" />}
                   <span className="truncate">{t(print ? 'pos.pay.confirmPrint' : 'pos.pay.confirm')}</span>
                 </span>
-                {primary && <span className="shrink-0 whitespace-nowrap tabular-nums opacity-90">{formatCurrency(paymentType === 'CREDIT' ? payment.amountPaid : totalAfterDiscount)}</span>}
+                {primary ? (
+                  <span className="flex shrink-0 items-center gap-2">
+                    <ShortcutHint id={print ? 'pay_confirm_print' : 'pay_confirm'} tone="onPrimary" />
+                    <span className="whitespace-nowrap tabular-nums opacity-90">{formatCurrency(paymentType === 'CREDIT' ? payment.amountPaid : totalAfterDiscount)}</span>
+                  </span>
+                ) : (
+                  <ShortcutHint id={print ? 'pay_confirm_print' : 'pay_confirm'} />
+                )}
               </Button>
             );
           })}

@@ -58,6 +58,9 @@ describe("shortcut bindings", () => {
     expect(conflictFor("till_pay", "Mod+K", {})?.id).toBe("search");
     expect(conflictFor("till_pay", "F10", {})?.id).toBe("till_focus_scan");
     expect(conflictFor("products_new", "F10", {})).toBeNull();
+    // The sale dialog opens on top of the till, so the two share their keys.
+    expect(conflictFor("pay_cash", "Alt+T", {})?.id).toBe("till_new_cart");
+    expect(conflictFor("customers_new", "Alt+A", {})).toBeNull();
     expect(conflictFor("lock", "F10", {})?.id).toBe("till_focus_scan");
     expect(conflictFor("till_pay", "Mod+K", { search: "" })).toBeNull();
   });

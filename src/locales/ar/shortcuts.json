@@ -41,5 +41,18 @@
     "shortcuts.action.products_new": "إضافة منتج",
     "shortcuts.fixed.carts": "التنقل بين السلال من 1 إلى 9",
     "shortcuts.fixed.enter": "التأكيد بالزر الرئيسي",
-    "shortcuts.fixed.escape": "إغلاق نافذة أو إلغاء"
+    "shortcuts.fixed.escape": "إغلاق نافذة أو إلغاء",
+    "shortcuts.scope.customers": "قائمة الزبائن",
+    "shortcuts.scope.customer": "صفحة الزبون",
+    "shortcuts.scope.suppliers": "قائمة الموردين",
+    "shortcuts.scope.supplier": "صفحة المورد",
+    "shortcuts.action.till_search_products": "وضع المؤشر في بحث المنتجات",
+    "shortcuts.action.pay_cash": "الدفع نقدا",
+    "shortcuts.action.pay_card": "الدفع بالبطاقة",
+    "shortcuts.action.pay_credit": "الدفع لاحقا (على حساب الزبون)",
+    "shortcuts.action.customers_new": "إضافة زبون",
+    "shortcuts.action.customer_payment": "تسجيل دفعة من الزبون",
+    "shortcuts.action.suppliers_new": "إضافة مورد",
+    "shortcuts.action.supplier_payment": "الدفع للمورد",
+    "shortcuts.action.supplier_order": "طلب شراء جديد"
 }

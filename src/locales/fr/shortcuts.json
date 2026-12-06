@@ -41,5 +41,18 @@
     "shortcuts.action.products_new": "Ajouter un produit",
     "shortcuts.fixed.carts": "Passer d'un panier à l'autre (1 à 9)",
     "shortcuts.fixed.enter": "Confirmer avec le bouton principal",
-    "shortcuts.fixed.escape": "Fermer une fenêtre ou annuler"
+    "shortcuts.fixed.escape": "Fermer une fenêtre ou annuler",
+    "shortcuts.scope.customers": "Liste des clients",
+    "shortcuts.scope.customer": "Fiche client",
+    "shortcuts.scope.suppliers": "Liste des fournisseurs",
+    "shortcuts.scope.supplier": "Fiche fournisseur",
+    "shortcuts.action.till_search_products": "Placer le curseur dans la recherche de produits",
+    "shortcuts.action.pay_cash": "Payer en espèces",
+    "shortcuts.action.pay_card": "Payer par carte",
+    "shortcuts.action.pay_credit": "Payer plus tard (sur le compte du client)",
+    "shortcuts.action.customers_new": "Ajouter un client",
+    "shortcuts.action.customer_payment": "Enregistrer un paiement du client",
+    "shortcuts.action.suppliers_new": "Ajouter un fournisseur",
+    "shortcuts.action.supplier_payment": "Payer le fournisseur",
+    "shortcuts.action.supplier_order": "Nouveau bon de commande"
 }

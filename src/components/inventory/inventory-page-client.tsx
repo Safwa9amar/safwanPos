@@ -1,6 +1,7 @@
 
 "use client";
 
+import { ShortcutHint } from "@/components/shell/shortcut-hint";
 import { useState, useMemo, useRef, useEffect, useCallback } from "react";
 import type { Product, Category } from "@/types";
 import { Button } from "@/components/ui/button";
@@ -346,6 +347,7 @@ export function InventoryPageClient({ initialProducts, categories }: { initialPr
             <Button onClick={handleAddProduct} className="justify-center">
               <PlusCircle className="me-2 h-4 w-4" />
               {t("inventory.addProduct")}
+              <ShortcutHint id="products_new" tone="onPrimary" className="ms-2" />
             </Button>
           </div>
         </CardHeader>

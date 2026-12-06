@@ -41,5 +41,18 @@
     "shortcuts.action.products_new": "Add a product",
     "shortcuts.fixed.carts": "Switch between carts 1 to 9",
     "shortcuts.fixed.enter": "Confirm with the main button",
-    "shortcuts.fixed.escape": "Close a window or cancel"
+    "shortcuts.fixed.escape": "Close a window or cancel",
+    "shortcuts.scope.customers": "Customers list",
+    "shortcuts.scope.customer": "Customer page",
+    "shortcuts.scope.suppliers": "Suppliers list",
+    "shortcuts.scope.supplier": "Supplier page",
+    "shortcuts.action.till_search_products": "Put the cursor in the product search",
+    "shortcuts.action.pay_cash": "Pay in cash",
+    "shortcuts.action.pay_card": "Pay by card",
+    "shortcuts.action.pay_credit": "Pay later (on the customer's account)",
+    "shortcuts.action.customers_new": "Add a customer",
+    "shortcuts.action.customer_payment": "Record a payment from the customer",
+    "shortcuts.action.suppliers_new": "Add a supplier",
+    "shortcuts.action.supplier_payment": "Pay the supplier",
+    "shortcuts.action.supplier_order": "New purchase order"
 }

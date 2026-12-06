@@ -1,6 +1,8 @@
 
 "use client";
 
+import { useShortcut } from "@/hooks/use-shortcuts";
+import { ShortcutHint } from "@/components/shell/shortcut-hint";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Pencil, Banknote, Receipt, Ban, HandCoins, CalendarClock, Wrench, ChevronLeft, Phone } from "lucide-react";
@@ -47,6 +49,7 @@ export function CustomerDetailPageClient({ initialCustomer, shopName }: { initia
   const [isCustomerSheetOpen, setIsCustomerSheetOpen] = useState(false);
   const [isPaymentSheetOpen, setIsPaymentSheetOpen] = useState(false);
   const [isWriteOffOpen, setIsWriteOffOpen] = useState(false);
+  useShortcut("customer_payment", () => setIsPaymentSheetOpen(true), !isPaymentSheetOpen);
   // Search palette "Record payment" (/customers/<id>?pay=1)
   useDeepLink("pay", () => setIsPaymentSheetOpen(true));
   const [paymentToVoid, setPaymentToVoid] = useState<{ id: string; amount: number } | null>(null);
@@ -117,6 +120,7 @@ export function CustomerDetailPageClient({ initialCustomer, shopName }: { initia
           <Button onClick={() => setIsPaymentSheetOpen(true)}>
             <Banknote className="me-2 h-4 w-4" />
             {t("customers.addPayment")}
+            <ShortcutHint id="customer_payment" tone="onPrimary" className="ms-2" />
           </Button>
         </div>
       </div>

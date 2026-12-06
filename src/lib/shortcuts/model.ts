@@ -3,7 +3,7 @@
 // ⌘ on a Mac). Pure, so it is unit-tested; `useShortcut` (hooks/use-shortcuts.ts) listens for the keys
 // and the screen at /settings/shortcuts edits them. Bindings are a property of the device (localStorage).
 
-export type ShortcutScope = "global" | "till" | "pay" | "purchase_order" | "products";
+export type ShortcutScope = "global" | "till" | "pay" | "purchase_order" | "products" | "customers" | "customer" | "suppliers" | "supplier";
 
 export interface ShortcutAction {
   id: string;
@@ -15,7 +15,7 @@ export interface ShortcutAction {
 }
 
 /** Shown in this order on the settings screen. */
-export const SHORTCUT_SCOPES: ShortcutScope[] = ["global", "till", "pay", "purchase_order", "products"];
+export const SHORTCUT_SCOPES: ShortcutScope[] = ["global", "till", "pay", "products", "customers", "customer", "suppliers", "supplier", "purchase_order"];
 
 export const SHORTCUT_ACTIONS: ShortcutAction[] = [
   { id: "search", scope: "global", labelKey: "shortcuts.action.search", combo: "Mod+K" },
@@ -30,11 +30,20 @@ export const SHORTCUT_ACTIONS: ShortcutAction[] = [
   { id: "till_focus_scan", scope: "till", labelKey: "shortcuts.action.till_focus_scan", combo: "F10" },
   { id: "till_pay", scope: "till", labelKey: "shortcuts.action.till_pay", combo: "F12" },
   { id: "till_new_cart", scope: "till", labelKey: "shortcuts.action.till_new_cart", combo: "Alt+T" },
+  { id: "till_search_products", scope: "till", labelKey: "shortcuts.action.till_search_products", combo: "Alt+F" },
   { id: "pay_confirm", scope: "pay", labelKey: "shortcuts.action.pay_confirm", combo: "Mod+Enter" },
   { id: "pay_confirm_print", scope: "pay", labelKey: "shortcuts.action.pay_confirm_print", combo: "Mod+P" },
+  { id: "pay_cash", scope: "pay", labelKey: "shortcuts.action.pay_cash", combo: "Alt+C" },
+  { id: "pay_card", scope: "pay", labelKey: "shortcuts.action.pay_card", combo: "Alt+B" },
+  { id: "pay_credit", scope: "pay", labelKey: "shortcuts.action.pay_credit", combo: "Alt+D" },
   { id: "po_focus_search", scope: "purchase_order", labelKey: "shortcuts.action.po_focus_search", combo: "F2" },
   { id: "po_save", scope: "purchase_order", labelKey: "shortcuts.action.po_save", combo: "Mod+S" },
   { id: "products_new", scope: "products", labelKey: "shortcuts.action.products_new", combo: "Alt+A" },
+  { id: "customers_new", scope: "customers", labelKey: "shortcuts.action.customers_new", combo: "Alt+A" },
+  { id: "customer_payment", scope: "customer", labelKey: "shortcuts.action.customer_payment", combo: "Alt+P" },
+  { id: "suppliers_new", scope: "suppliers", labelKey: "shortcuts.action.suppliers_new", combo: "Alt+A" },
+  { id: "supplier_payment", scope: "supplier", labelKey: "shortcuts.action.supplier_payment", combo: "Alt+P" },
+  { id: "supplier_order", scope: "supplier", labelKey: "shortcuts.action.supplier_order", combo: "Alt+O" },
 ];
 
 export type ShortcutId = (typeof SHORTCUT_ACTIONS)[number]["id"];
@@ -105,8 +114,12 @@ export function effectiveShortcuts(overrides: ShortcutOverrides): Record<string,
   return out;
 }
 
-/** Two actions clash when they can be listening at the same time: same scope, or one of them is global. */
-const overlaps = (a: ShortcutScope, b: ShortcutScope) => a === b || a === "global" || b === "global";
+/**
+ * Two actions clash when they can be listening at the same time: same scope, one of them is global, or the
+ * till and its sale dialog (the dialog opens on top of the till, which keeps listening).
+ */
+const overlaps = (a: ShortcutScope, b: ShortcutScope) =>
+  a === b || a === "global" || b === "global" || (a === "till" && b === "pay") || (a === "pay" && b === "till");
 
 /** The action that already uses `combo` where `id` listens, if any. */
 export function conflictFor(id: string, combo: string, overrides: ShortcutOverrides): ShortcutAction | null {

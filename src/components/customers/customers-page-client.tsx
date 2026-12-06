@@ -1,5 +1,7 @@
 "use client";
 
+import { useShortcut } from "@/hooks/use-shortcuts";
+import { ShortcutHint } from "@/components/shell/shortcut-hint";
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { PlusCircle, Search } from "lucide-react";
@@ -58,6 +60,9 @@ export function CustomersPageClient({ initialCustomers, totalDebt }: CustomersPa
     setIsSheetOpen(true);
   };
 
+  useShortcut("customers_new", () => {
+    if (!isSheetOpen) handleAddCustomer();
+  });
   // Search palette "New customer" (/customers?new=1)
   useDeepLink("new", () => handleAddCustomer());
 
@@ -98,6 +103,7 @@ export function CustomersPageClient({ initialCustomers, totalDebt }: CustomersPa
         <Button onClick={handleAddCustomer}>
           <PlusCircle className="me-2 h-4 w-4" />
           {t("customers.add")}
+          <ShortcutHint id="customers_new" tone="onPrimary" className="ms-2" />
         </Button>
       </div>
 

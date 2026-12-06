@@ -5,7 +5,7 @@ import { Keyboard, RotateCcw, Search, X } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { setShortcutRecording, useShortcuts } from "@/hooks/use-shortcuts";
+import { setShortcutRecording, useIsMac, useShortcuts } from "@/hooks/use-shortcuts";
 import { useToast } from "@/hooks/use-toast";
 import { useTranslation } from "@/hooks/use-translation";
 import { FIXED_SHORTCUTS, SHORTCUT_ACTIONS, SHORTCUT_SCOPES, comboLabels, comboOf, comboProblem, conflictFor, type ShortcutAction } from "@/lib/shortcuts/model";
@@ -36,16 +36,12 @@ export function ShortcutsSettingsClient() {
   const tr = t as unknown as (key: string, o?: Record<string, unknown>) => string;
   const { toast } = useToast();
   const { overrides, combos, setCombo, resetAll } = useShortcuts();
-  const [mac, setMac] = useState(false);
+  const mac = useIsMac();
   const [query, setQuery] = useState("");
   /** The action whose new keys are being recorded. */
   const [recordingId, setRecordingId] = useState<string | null>(null);
   /** Why the last keys pressed were refused. */
   const [problem, setProblem] = useState<string | null>(null);
-
-  useEffect(() => {
-    setMac(/Mac|iPhone|iPad/.test(navigator.platform));
-  }, []);
 
   // While recording: the next real key press becomes the binding. Esc cancels. Other shortcuts are paused.
   useEffect(() => {

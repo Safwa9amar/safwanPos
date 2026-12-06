@@ -1,6 +1,7 @@
 
 "use client";
 
+import { ShortcutHint, useShortcutText } from "@/components/shell/shortcut-hint";
 import { useShortcut } from "@/hooks/use-shortcuts";
 import { isWeightedUnit } from "@/lib/blink/types/catalog";
 import { useState, useRef, useCallback, useEffect, useMemo } from 'react';
@@ -317,6 +318,12 @@ export function PosPageClient() {
   useShortcut("till_new_cart", () => {
     if (cart.carts.length < 9) cart.addCart();
   });
+  const productSearchRef = useRef<HTMLInputElement>(null);
+  useShortcut("till_search_products", () => {
+    productSearchRef.current?.focus();
+    productSearchRef.current?.select();
+  });
+  const newCartKeys = useShortcutText("till_new_cart");
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -392,7 +399,7 @@ export function PosPageClient() {
         <Card>
           <CardHeader className="p-4 pb-3 sm:p-6 sm:pb-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <CardTitle>{t('pos.scanProductTitle')}</CardTitle>
+              <CardTitle className="flex flex-wrap items-center gap-2">{t('pos.scanProductTitle')} <ShortcutHint id="till_focus_scan" /></CardTitle>
               <TillSalesSheet />
             </div>
             <CardDescription className="hidden sm:block">{t('pos.scanProductDescription')}</CardDescription>
@@ -436,10 +443,12 @@ export function PosPageClient() {
                     <div className="flex min-w-0 flex-1 basis-full flex-wrap justify-end gap-2 sm:basis-auto">
                         <div className="relative min-w-[150px] flex-1 sm:max-w-xs">
                             <Search className="absolute start-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+                            <ShortcutHint id="till_search_products" className="pointer-events-none absolute end-2.5 top-1/2 -translate-y-1/2" />
                             <Input 
+                                ref={productSearchRef}
                                 type="search"
                                 placeholder={view === 'packs' ? t('pos.searchPacksPlaceholder') : t('pos.searchProductsPlaceholder')}
-                                className="ps-9"
+                                className="ps-9 lg:pe-16"
                                 value={searchTerm}
                                 onChange={(e) => setSearchTerm(e.target.value)}
                             />
@@ -512,7 +521,7 @@ export function PosPageClient() {
                           </Tooltip>
                         ))}
                         {cart.carts.length < 9 && (
-                            <Button variant="outline" size="icon" className="h-8 w-8" onClick={cart.addCart}>
+                            <Button variant="outline" size="icon" className="h-8 w-8" onClick={cart.addCart} title={newCartKeys || undefined}>
                                 <PlusCircle className="h-4 w-4" />
                             </Button>
                         )}
