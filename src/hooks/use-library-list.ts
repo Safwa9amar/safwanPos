@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import { searchLibrary } from "@/app/product-discovery/actions";
 import { useSync } from "@/context/sync-context";
 import { useCanActOnline } from "@/hooks/use-can-act-online";
+import { useConnectivityGate } from "@/hooks/use-connectivity-gate";
 import { useSnapshot } from "@/hooks/use-snapshot";
 import type { ApiLibraryList } from "@/lib/blink/types/library";
 import { ensureOk } from "@/lib/offline/snapshots";
@@ -32,6 +33,7 @@ export const fetchDefaultLibrary = async (): Promise<Data> => ensureOk(await sea
  */
 export function useLibraryList(q: string, category: string): LibraryListResult {
   const online = useCanActOnline();
+  const gate = useConnectivityGate();
   const { db } = useSync();
   // Searches saved by earlier versions: drop them once (they only take room).
   useEffect(() => {
@@ -69,9 +71,10 @@ export function useLibraryList(q: string, category: string): LibraryListResult {
   const mine = live && live.key === liveKey ? live : null;
   return {
     data: mine?.data ?? null,
-    loading: liveOn && !mine,
+    // Not known yet: still checking (never "not saved / needs internet" before the connection was checked).
+    loading: (liveOn && !mine) || (!store && gate === "pending"),
     error: mine?.error ?? null,
-    notSaved: !online,
+    notSaved: gate === "offline",
     savedAt: null,
     fromCache: false,
     refresh: refreshLive,

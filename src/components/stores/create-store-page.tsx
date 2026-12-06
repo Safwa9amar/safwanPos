@@ -3,6 +3,7 @@
 import { CreateStoreWizard } from "@/components/stores/create-store-wizard";
 import { OfflineNote } from "@/components/stores/offline-note";
 import { useCanActOnline } from "@/hooks/use-can-act-online";
+import { useIsOffline } from "@/hooks/use-is-offline";
 import { useTranslation } from "@/hooks/use-translation";
 
 /**
@@ -12,9 +13,10 @@ import { useTranslation } from "@/hooks/use-translation";
 export function CreateStorePage() {
   const { t } = useTranslation();
   const online = useCanActOnline();
+  const offline = useIsOffline(); // wording only; the controls stay disabled until Blink was reached
   return (
     <>
-      {!online && (
+      {offline && (
         <div className="mx-auto w-full max-w-3xl p-4 md:p-6 md:pb-0">
           <OfflineNote title={t("storesArea.new.title" as never)} messageKey="storesArea.new.body" />
         </div>

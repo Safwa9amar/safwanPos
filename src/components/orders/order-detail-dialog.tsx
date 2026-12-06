@@ -6,6 +6,7 @@ import { Ban, Loader2 } from "lucide-react";
 import { getOrderDetail } from "@/app/orders/actions";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useCurrency } from "@/hooks/use-currency";
+import { useIsOffline } from "@/hooks/use-is-offline";
 import { useTranslation } from "@/hooks/use-translation";
 import { toLocaleTag } from "@/lib/money";
 import type { AssignMode } from "@/lib/blink/types/orders";
@@ -43,6 +44,7 @@ export function OrderDetailDialog({
   const { t, language } = useTranslation();
   const tx = t as unknown as Tx;
   const { formatCurrency } = useCurrency();
+  const reallyOffline = useIsOffline(); // the "no internet" wording only once Blink was found unreachable (`offline` also covers "not checked yet")
   const [detail, setDetail] = useState<OrderDetailView | null>(null);
   const [failed, setFailed] = useState(false);
   const [pane, setPane] = useState<AssignMode | null>(null);
@@ -125,7 +127,7 @@ export function OrderDetailDialog({
             ) : (
             <div className="space-y-4 text-sm">
               {offline ? (
-                <p className="rounded-md border border-warning/40 bg-warning/10 px-3 py-2 text-xs">{tx("storesArea.orders.detail_offline")}</p>
+                reallyOffline && <p className="rounded-md border border-warning/40 bg-warning/10 px-3 py-2 text-xs">{tx("storesArea.orders.detail_offline")}</p>
               ) : (
                 <OrderDeliverySection
                   order={view}

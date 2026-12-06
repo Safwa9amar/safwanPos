@@ -28,7 +28,10 @@ export function AsOfNote({ savedAt, fromCache, kind = "amount", className }: { s
   const online = useServicesOnline();
   // Known offline (not merely "not checked yet"): the connection can drop AFTER a successful fetch, when `fromCache` is still false,
   // and the figure on screen is then as old as its saved time.
-  const offline = useSync().state.connectivity === "offline";
+  const connectivity = useSync().state.connectivity;
+  const offline = connectivity === "offline";
+  // Not checked yet: treated like online (no flash at start-up); the warning comes only if the stored copy is still there after a moment.
+  const checking = connectivity === "unknown";
   // Online, the stored copy is on screen only until the fresh answer lands (a moment): do not flash a warning at every page load.
   // If it is still the stored copy after a second and a half, the fetch failed and the warning is due.
   const [late, setLate] = useState(false);
@@ -41,7 +44,7 @@ export function AsOfNote({ savedAt, fromCache, kind = "amount", className }: { s
     return () => clearTimeout(id);
   }, [fromCache]);
   if (!savedAt) return null;
-  if (!offline && (!fromCache || (online && !late))) return null;
+  if (!offline && (!fromCache || ((online || checking) && !late))) return null;
   return (
     <p className={cn("flex items-start gap-2 rounded-md border border-warning/40 bg-warning/10 px-3 py-2 text-xs font-medium text-foreground", className)} role="status">
       <Clock className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />

@@ -10,6 +10,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useCanActOnline } from "@/hooks/use-can-act-online";
+import { useIsOffline } from "@/hooks/use-is-offline";
 import { useCurrency } from "@/hooks/use-currency";
 import { useSnapshot } from "@/hooks/use-snapshot";
 import { useToast } from "@/hooks/use-toast";
@@ -39,6 +40,7 @@ export function OrdersPageClient() {
   const { toast } = useToast();
   const tx = t as unknown as (k: string, p?: Record<string, unknown>) => string;
   const online = useCanActOnline();
+  const offline = useIsOffline(); // wording only: false while the first check is running (actions still key on `online`)
   const [scope, setScope] = useState<OrdersScope>("active");
   const snap = useSnapshot<OrderView[]>(ordersKey(scope), async () => ensureOk(await getOrders(scope)).orders, { minRole: "all" });
   const orders = snap.data ?? [];
@@ -127,7 +129,7 @@ export function OrdersPageClient() {
         </div>
       </div>
 
-      {!online && (
+      {offline && (
         <div className="flex items-start gap-2 rounded-md border border-warning/40 bg-warning/10 px-3 py-2 text-sm" role="status">
           <WifiOff className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
           <div>
