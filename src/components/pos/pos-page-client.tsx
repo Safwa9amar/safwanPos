@@ -4,7 +4,11 @@
 import { ShortcutHint, useShortcutText } from "@/components/shell/shortcut-hint";
 import { useShortcut } from "@/hooks/use-shortcuts";
 import { isWeightedUnit } from "@/lib/blink/types/catalog";
-import { useState, useRef, useCallback, useEffect, useMemo } from 'react';
+import { useState, useRef, useCallback, useEffect, useMemo, useDeferredValue } from 'react';
+import { useLiveQuery } from 'dexie-react-hooks';
+import { smartFind, smartMatches, type Findable } from '@/lib/smart-find';
+import { cn } from '@/lib/utils';
+import { DEFAULT_LIBRARY_KEY } from '@/lib/offline/stores-snapshots';
 import { useMultiCart } from '@/hooks/use-multi-cart';
 import type { Product } from "@/types";
 import { Input } from '@/components/ui/input';
@@ -87,6 +91,33 @@ export function PosPageClient() {
     return index;
   }, [initialProducts]);
 
+  // Other names of the same products, from the Blink Library list saved on this PC (when there is one):
+  // a product kept under its Arabic name is then also found by its French or English name, and the reverse.
+  const libraryRow = useLiveQuery(async () => (db ? ((await db.snapshots.get(DEFAULT_LIBRARY_KEY)) ?? null) : null), [db]);
+  const libraryNames = useMemo(() => {
+    const byCode = new Map<string, string[]>();
+    const list = (libraryRow?.data as { products?: { barcode?: string | null; name_en?: string; name_fr?: string; name_ar?: string; brand?: string }[] } | undefined)?.products;
+    for (const l of list ?? []) if (l.barcode) byCode.set(String(l.barcode), [l.name_en, l.name_fr, l.name_ar, l.brand].filter((v): v is string => !!v));
+    return byCode;
+  }, [libraryRow]);
+  /** What the scan box and the grid search look at for one product. */
+  const describe = useCallback(
+    (product: PosProduct): Findable => {
+      const barcodes = (product.barcodes ?? []).map((b) => b.code).filter(Boolean);
+      return {
+        name: product.name,
+        barcodes,
+        also: [product.category?.name, (product as { brand?: string | null }).brand, ...barcodes.flatMap((code) => libraryNames.get(code) ?? [])],
+      };
+    },
+    [libraryNames]
+  );
+  // The list under the scan box while a name (or part of a barcode) is typed. Deferred: a scanner's burst must not wait for it.
+  const typed = useDeferredValue(barcode);
+  const suggestions = useMemo(() => (typed.trim().length >= 2 ? smartFind(initialProducts, typed, describe, 6) : []), [initialProducts, typed, describe]);
+  const [pick, setPick] = useState(0);
+  const pickedIndex = Math.min(pick, Math.max(suggestions.length - 1, 0));
+
   const acceptProduct = useCallback((product: Product) => {
     if (isWeightedUnit(product.unit)) {
       setSelectedProductForWeight(product);
@@ -110,6 +141,14 @@ export function PosPageClient() {
     const known = productsByBarcode.get(scanned);
     if (known) {
       acceptProduct(known);
+      return;
+    }
+
+    // Not a barcode of the store: a name, a brand or part of a barcode. The highlighted result is added.
+    const found = smartFind(initialProducts, scanned, describe, 6);
+    if (found.length > 0) {
+      acceptProduct(found[Math.min(pick, found.length - 1)]);
+      setPick(0);
       return;
     }
 
@@ -139,7 +178,7 @@ export function PosPageClient() {
     } finally {
       setIsSearching(false);
     }
-  }, [barcode, user, productsByBarcode, acceptProduct, toast, t, focusBarcode, syncState.connectivity, syncNow]);
+  }, [barcode, user, productsByBarcode, acceptProduct, toast, t, focusBarcode, syncState.connectivity, syncNow, initialProducts, describe, pick]);
 
   const handleAddToCart = (product: Product) => {
     if (!isWeightedUnit(product.unit)) {
@@ -274,10 +313,10 @@ export function PosPageClient() {
   const filteredProducts = useMemo(() => {
     return initialProducts.filter(product => {
         const matchesCategory = selectedCategory === 'all' || product.categoryId === selectedCategory;
-        const matchesSearch = product.name.toLowerCase().includes(searchTerm.toLowerCase());
-        return matchesCategory && matchesSearch;
+        // Same matching as the scan box: any language, brand, category, part of a barcode, a wrong letter.
+        return matchesCategory && smartMatches(searchTerm, describe(product));
     })
-  }, [initialProducts, searchTerm, selectedCategory]);
+  }, [initialProducts, searchTerm, selectedCategory, describe]);
 
   const filteredPacks = useMemo(() => {
     const q = searchTerm.trim().toLowerCase();
@@ -406,15 +445,56 @@ export function PosPageClient() {
           </CardHeader>
           <CardContent className="p-4 pt-0 sm:p-6 sm:pt-0">
             <form onSubmit={(e) => { e.preventDefault(); handleBarcodeScan(); }}>
-              <div className="flex gap-2">
+              <div className="relative flex gap-2">
+                {suggestions.length > 0 && barcode.trim() !== '' && (
+                  <ul id="till-find-results" role="listbox" className="absolute inset-x-0 top-full z-30 mt-2 max-h-[60vh] overflow-y-auto rounded-2xl border bg-popover p-1.5 shadow-xl">
+                    {suggestions.map((product, index) => (
+                      <li key={product.id} role="option" aria-selected={index === pickedIndex}>
+                        <button
+                          type="button"
+                          // Keep the cursor in the scan box: the next scan must land there.
+                          onMouseDown={(e) => e.preventDefault()}
+                          onMouseEnter={() => setPick(index)}
+                          onClick={() => { acceptProduct(product); setBarcode(''); setPick(0); focusBarcode(); }}
+                          className={cn("flex w-full items-center gap-3 rounded-xl px-2.5 py-2 text-start", index === pickedIndex && "bg-accent")}
+                        >
+                          {product.image ? (
+                            // eslint-disable-next-line @next/next/no-img-element
+                            <img src={product.image} alt="" className="h-10 w-10 shrink-0 rounded-lg bg-muted object-cover" />
+                          ) : (
+                            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-muted text-muted-foreground"><PackageSearch className="h-5 w-5" /></span>
+                          )}
+                          <span className="min-w-0 flex-1">
+                            <span className="block truncate font-semibold">{product.name}</span>
+                            <span className="block truncate text-xs text-muted-foreground">
+                              {[product.category?.name, product.barcodes?.[0]?.code].filter(Boolean).join(' · ')} · {t('pos.inStock', { count: product.stock })}
+                            </span>
+                          </span>
+                          <span className="shrink-0 whitespace-nowrap font-bold tabular-nums">{formatCurrency(product.price)}</span>
+                          {index === pickedIndex && <kbd className="hidden shrink-0 rounded-md border bg-muted px-1.5 py-0.5 font-sans text-[10px] font-bold text-muted-foreground lg:inline">Enter</kbd>}
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
                 <Input
                   ref={barcodeInputRef}
                   placeholder={t('pos.scanPlaceholder')}
                   value={barcode}
-                  onChange={(e) => setBarcode(e.target.value)}
+                  onChange={(e) => { setBarcode(e.target.value); setPick(0); }}
+                  onKeyDown={(e) => {
+                    if (suggestions.length === 0) return;
+                    if (e.key === 'ArrowDown') { e.preventDefault(); setPick((pickedIndex + 1) % suggestions.length); }
+                    else if (e.key === 'ArrowUp') { e.preventDefault(); setPick((pickedIndex - 1 + suggestions.length) % suggestions.length); }
+                    else if (e.key === 'Escape') { e.preventDefault(); setBarcode(''); }
+                  }}
                   autoComplete="off"
                   autoFocus
                   aria-label={t('pos.scanPlaceholder')}
+                  role="combobox"
+                  aria-expanded={suggestions.length > 0}
+                  aria-controls="till-find-results"
+                  aria-autocomplete="list"
                 />
                 <Button type="submit" disabled={isSearching || !barcode} className="shrink-0 sm:min-w-[100px]">
                   {isSearching ? <Loader2 className="h-4 w-4 animate-spin"/> : <Scan className="me-2 h-4 w-4" />}
