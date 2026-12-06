@@ -89,3 +89,19 @@ export function resolveAmountPaid(
     debt: 0,
   };
 }
+
+/**
+ * Banknote amounts a cashier is likely to be handed for `total`: the next round figures above it
+ * (to the nearest 100, 200, 500, 1000 and 2000), smallest first, at most `max`. The exact amount is
+ * not included (the dialog has its own "exact" button).
+ */
+export function cashSuggestions(total: number, max = 4): number[] {
+  const t = roundMoney(total);
+  if (!(t > 0)) return [];
+  const out = new Set<number>();
+  for (const step of [100, 200, 500, 1000, 2000]) {
+    const up = Math.ceil(t / step) * step;
+    if (up > t) out.add(up);
+  }
+  return [...out].sort((a, b) => a - b).slice(0, max);
+}

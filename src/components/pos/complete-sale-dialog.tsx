@@ -4,20 +4,19 @@
 
 import { useState } from 'react';
 import { useMultiCart } from '@/hooks/use-multi-cart';
-import { clampDiscount, resolveAmountPaid } from '@/lib/cart-math';
+import { cashSuggestions, clampDiscount, resolveAmountPaid } from '@/lib/cart-math';
+import { cn } from '@/lib/utils';
 import { roundMoney } from '@/lib/money';
 import { DEFAULT_CREDIT_TERM_DAYS, defaultDueDate, toDateInputValue } from '@/lib/debt-aging';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
   DialogContent,
-  DialogDescription,
-  DialogFooter,
   DialogHeader,
   DialogTitle,
   DialogTrigger,
 } from '@/components/ui/dialog';
-import { CreditCard, Loader2, Banknote, User, Percent, AlertTriangle } from 'lucide-react';
+import { CreditCard, Loader2, Banknote, User, Percent, AlertTriangle, ChevronsUpDown } from 'lucide-react';
 import { useTranslation } from '@/hooks/use-translation';
 import { useCurrency } from '@/hooks/use-currency';
 import type { Customer } from "@/lib/blink/types/customers";
@@ -26,7 +25,6 @@ import { Label } from '../ui/label';
 import { Input } from '../ui/input';
 import { Command, CommandEmpty, CommandInput, CommandItem, CommandList, CommandGroup } from '../ui/command';
 import { Popover, PopoverContent, PopoverTrigger } from '../ui/popover';
-import { Separator } from '../ui/separator';
 
 type PaymentType = "CASH" | "CARD" | "CREDIT";
 
@@ -59,6 +57,9 @@ export function CompleteSaleDialog({ onConfirm, cart, isCompleting, customers }:
   // what is actually recorded.
   const payment = resolveAmountPaid(paymentType, amountPaid, totalAfterDiscount);
   const changeDue = paymentType === 'CASH' ? payment.change : 0;
+  // Cash typed below the total: tell the cashier how much is missing (the sale is still recorded as paid in full).
+  const tendered = Number(amountPaid);
+  const short = paymentType === 'CASH' && amountPaid !== '' && Number.isFinite(tendered) && tendered < roundMoney(totalAfterDiscount) ? roundMoney(totalAfterDiscount - tendered) : 0;
 
   const handleConfirm = (event?: React.FormEvent) => {
     event?.preventDefault();
@@ -110,143 +111,214 @@ export function CompleteSaleDialog({ onConfirm, cart, isCompleting, customers }:
           {isCompleting ? t('pos.processing') : t('pos.completeSaleButton')}
         </Button>
       </DialogTrigger>
-      <DialogContent className="sm:max-w-md">
-        <DialogHeader>
+      <DialogContent className="gap-0 p-0 sm:max-w-lg">
+        <form onSubmit={handleConfirm} className="flex max-h-[90dvh] flex-col">
+        <DialogHeader className="px-5 pb-3 pt-5 sm:px-6">
           <DialogTitle>{t('pos.confirmSaleTitle')}</DialogTitle>
-          <div className="space-y-2 pt-4">
-              <div className="flex justify-between items-center text-lg">
-                <span className="text-muted-foreground">{t('pos.subtotal')}</span>
-                <span className="font-semibold">{formatCurrency(activeCart.totalAmount)}</span>
+        </DialogHeader>
+
+        <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-5 pb-4 sm:px-6">
+          {/* What the customer owes, first and biggest. */}
+          <div className="rounded-2xl bg-primary/5 p-4">
+            <div className="flex items-end justify-between gap-3">
+              <div className="min-w-0">
+                <p className="text-sm text-muted-foreground">{t('pos.pay.toPay')}</p>
+                <p className="text-xs text-muted-foreground">{t('pos.pay.items', { count: activeCart.items.length })}</p>
               </div>
-              <div className="flex justify-between items-center text-lg">
-                <span className="text-muted-foreground flex items-center gap-2"><Percent className="h-4 w-4"/> {t('receipt.discount')}</span>
-                 <Input 
-                    id="discount" 
-                    type="number" 
-                    placeholder="0.00" 
-                    value={discount} 
-                    onChange={e => setDiscount(e.target.value)}
-                    className="h-9 max-w-[120px] text-end"
+              <p className="whitespace-nowrap text-3xl font-extrabold tabular-nums text-primary sm:text-4xl">{formatCurrency(totalAfterDiscount)}</p>
+            </div>
+            <div className="mt-3 flex items-center justify-between gap-3 border-t border-primary/10 pt-3 text-sm">
+              <Label htmlFor="discount" className="flex items-center gap-1.5 font-normal text-muted-foreground"><Percent className="h-4 w-4" /> {t('receipt.discount')}</Label>
+              <div className="flex items-center gap-2">
+                {discountValue > 0 && <span className="whitespace-nowrap text-xs text-muted-foreground tabular-nums line-through">{formatCurrency(activeCart.totalAmount)}</span>}
+                <Input
+                  id="discount"
+                  type="number"
+                  inputMode="decimal"
+                  min="0"
+                  step="0.01"
+                  placeholder="0.00"
+                  value={discount}
+                  onChange={e => setDiscount(e.target.value)}
+                  className="h-9 w-28 bg-background text-end tabular-nums"
                 />
               </div>
-              <Separator />
-              <div className="flex justify-between items-center text-3xl">
-                <span className="text-muted-foreground">{t('pos.total')}</span>
-                <span className="font-bold text-primary">{formatCurrency(totalAfterDiscount)}</span>
-              </div>
+            </div>
           </div>
-        </DialogHeader>
-        
-        <form onSubmit={handleConfirm}>
-        <Tabs value={paymentType} onValueChange={(value) => setPaymentType(value as PaymentType)} className="w-full">
-            <TabsList className="grid w-full grid-cols-3">
-                <TabsTrigger value="CASH"><Banknote className="me-2 h-4 w-4"/>{t('pos.payment.cash')}</TabsTrigger>
-                <TabsTrigger value="CARD"><CreditCard className="me-2 h-4 w-4"/>{t('pos.payment.card')}</TabsTrigger>
-                <TabsTrigger value="CREDIT"><User className="me-2 h-4 w-4"/>{t('pos.payment.credit')}</TabsTrigger>
-            </TabsList>
-            <TabsContent value="CASH" className="space-y-4 pt-4">
-                <Label htmlFor="cash-paid">{t('pos.amountTendered')}</Label>
-                <Input id="cash-paid" type="number" inputMode="decimal" min="0" step="0.01" autoFocus placeholder={formatCurrency(totalAfterDiscount)} value={amountPaid} onChange={e => setAmountPaid(e.target.value)} />
-                {changeDue > 0 && (
-                  <div className="flex justify-between items-center rounded-md bg-muted px-3 py-2 text-lg">
-                    <span className="text-muted-foreground">{t('pos.changeDue')}</span>
-                    <span className="font-bold tabular-nums">{formatCurrency(changeDue)}</span>
-                  </div>
-                )}
-            </TabsContent>
-            <TabsContent value="CARD" className="pt-4">
-                 <p className="text-sm text-muted-foreground">{t('pos.cardFullAmount')}</p>
-            </TabsContent>
-            <TabsContent value="CREDIT" className="space-y-4 pt-4">
-                 <div className="space-y-2">
-                    <Label>{t('customers.selectCustomer')}</Label>
-                     <Popover open={popoverOpen} onOpenChange={setPopoverOpen}>
-                        <PopoverTrigger asChild>
-                            <Button variant="outline" role="combobox" aria-expanded={popoverOpen} className="w-full justify-between">
-                                {selectedCustomer ? selectedCustomer.name : t('customers.selectCustomer')}
-                            </Button>
-                        </PopoverTrigger>
-                        <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
-                            <Command>
-                                <CommandInput placeholder={t('customers.searchCustomer')} />
-                                <CommandList>
-                                    <CommandEmpty>{t('customers.noCustomersFound')}</CommandEmpty>
-                                    <CommandGroup>
-                                        {customers.map((customer) => (
-                                            <CommandItem
-                                                key={customer.id}
-                                                value={customer.name}
-                                                onSelect={() => {
-                                                    setSelectedCustomer(customer);
-                                                    setPopoverOpen(false);
-                                                }}
-                                            >
-                                                {customer.name}
-                                            </CommandItem>
-                                        ))}
-                                    </CommandGroup>
-                                </CommandList>
-                            </Command>
-                        </PopoverContent>
-                    </Popover>
-                 </div>
-                 {selectedCustomer && (
-                     <>
-                        <div className="space-y-2">
-                            <Label htmlFor="credit-paid">{t('pos.depositPaid')}</Label>
-                            <Input id="credit-paid" type="number" inputMode="decimal" min="0" step="0.01" placeholder="0.00" value={amountPaid} onChange={e => setAmountPaid(e.target.value)} />
-                        </div>
-                        {debt > 0 && (
-                            <div className="space-y-2">
-                                <Label htmlFor="credit-due">{t('debts.dueDate')}</Label>
-                                <Input id="credit-due" type="date" min={toDateInputValue(new Date())} value={dueDate} onChange={e => setDueDate(e.target.value)} />
-                                <p className="text-xs text-muted-foreground">{t('debts.dueDateHint', { days: DEFAULT_CREDIT_TERM_DAYS })}</p>
-                            </div>
-                        )}
-                        <div className="text-sm space-y-1 rounded-md border p-2">
-                            <div className="flex justify-between">
-                                <span className="text-muted-foreground">{t('customers.currentBalance')}</span>
-                                <span>{formatCurrency(selectedCustomer.balance)}</span>
-                            </div>
-                            <div className="flex justify-between">
-                                <span className="text-muted-foreground">{t('customers.debtFromSale')}</span>
-                                <span className="text-destructive">+{formatCurrency(debt)}</span>
-                            </div>
-                            <div className="flex justify-between font-bold">
-                                <span>{t('customers.newBalance')}</span>
-                                <span className={exceedsCreditLimit ? 'text-destructive' : undefined}>{formatCurrency(newBalance)}</span>
-                            </div>
-                            {creditLimit !== null && (
-                                <div className="flex justify-between">
-                                    <span className="text-muted-foreground">{t('customers.creditLimit')}</span>
-                                    <span>{formatCurrency(creditLimit)}</span>
-                                </div>
-                            )}
-                        </div>
-                        {exceedsCreditLimit && creditLimit !== null && (
-                            <div className="flex gap-2 rounded-md border border-destructive/50 bg-destructive/10 p-2 text-sm text-destructive">
-                                <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" />
-                                <p>
-                                    {t('customers.creditLimitExceeded', {
-                                        name: selectedCustomer.name,
-                                        newBalance: formatCurrency(newBalance),
-                                        limit: formatCurrency(creditLimit),
-                                    })}
-                                </p>
-                            </div>
-                        )}
-                     </>
-                 )}
-            </TabsContent>
-        </Tabs>
 
-        <DialogFooter>
-          <Button type="button" variant="outline" onClick={() => handleOpenChange(false)} disabled={isCompleting}>{t('pos.cancelButton')}</Button>
-          <Button type="submit" disabled={isCompleting || (paymentType === 'CREDIT' && !selectedCustomer) || exceedsCreditLimit}>
-            {isCompleting && <Loader2 className="me-2 h-4 w-4 animate-spin" />}
-            {t('pos.confirmAndPrintButton')}
+          <Tabs value={paymentType} onValueChange={(value) => setPaymentType(value as PaymentType)} className="w-full">
+            <TabsList className="grid h-auto w-full grid-cols-3 gap-2 bg-transparent p-0">
+              {([['CASH', Banknote, 'pos.payment.cash'], ['CARD', CreditCard, 'pos.payment.card'], ['CREDIT', User, 'pos.payment.credit']] as const).map(([value, Icon, label]) => (
+                <TabsTrigger
+                  key={value}
+                  value={value}
+                  className="flex h-auto flex-col gap-1 rounded-xl border bg-card py-3 text-sm font-semibold text-muted-foreground shadow-none data-[state=active]:border-primary data-[state=active]:bg-primary/5 data-[state=active]:text-primary data-[state=active]:shadow-none"
+                >
+                  <Icon className="h-5 w-5" />
+                  {t(label)}
+                </TabsTrigger>
+              ))}
+            </TabsList>
+
+            <TabsContent value="CASH" className="space-y-3 pt-4">
+              <Label htmlFor="cash-paid">{t('pos.amountTendered')}</Label>
+              <Input
+                id="cash-paid"
+                type="number"
+                inputMode="decimal"
+                min="0"
+                step="0.01"
+                autoFocus
+                placeholder={formatCurrency(totalAfterDiscount)}
+                value={amountPaid}
+                onChange={e => setAmountPaid(e.target.value)}
+                className="h-14 text-center text-2xl font-bold tabular-nums"
+              />
+              {/* One tap for the usual banknotes. */}
+              <div className="flex flex-wrap gap-2">
+                <Button type="button" size="sm" variant={amountPaid === '' ? 'secondary' : 'outline'} className="rounded-full" onClick={() => setAmountPaid('')}>
+                  {t('pos.pay.exact')}
+                </Button>
+                {cashSuggestions(totalAfterDiscount).map((amount) => (
+                  <Button key={amount} type="button" size="sm" variant={Number(amountPaid) === amount ? 'secondary' : 'outline'} className="rounded-full tabular-nums" onClick={() => setAmountPaid(String(amount))}>
+                    {formatCurrency(amount)}
+                  </Button>
+                ))}
+              </div>
+              {short > 0 ? (
+                <div className="flex items-center gap-2 rounded-xl border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-sm font-semibold text-amber-700 dark:text-amber-400" role="status">
+                  <AlertTriangle className="h-4 w-4 shrink-0" />
+                  {t('pos.pay.short', { amount: formatCurrency(short) })}
+                </div>
+              ) : (
+                <div className={cn("flex items-center justify-between gap-3 rounded-xl px-4 py-3", changeDue > 0 ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400" : "bg-muted text-muted-foreground")} role="status">
+                  <span className="text-sm font-semibold">{changeDue > 0 ? t('pos.pay.changeTitle') : t('pos.pay.noChange')}</span>
+                  {changeDue > 0 && <span className="whitespace-nowrap text-2xl font-extrabold tabular-nums">{formatCurrency(changeDue)}</span>}
+                </div>
+              )}
+            </TabsContent>
+
+            <TabsContent value="CARD" className="pt-4">
+              <div className="flex items-center gap-3 rounded-xl bg-muted px-4 py-3 text-sm text-muted-foreground">
+                <CreditCard className="h-5 w-5 shrink-0" />
+                {t('pos.cardFullAmount')}
+              </div>
+            </TabsContent>
+
+            <TabsContent value="CREDIT" className="space-y-4 pt-4">
+              <div className="space-y-2">
+                <Label>{t('customers.selectCustomer')}</Label>
+                <Popover open={popoverOpen} onOpenChange={setPopoverOpen}>
+                  <PopoverTrigger asChild>
+                    <Button variant="outline" role="combobox" aria-expanded={popoverOpen} className={cn("h-12 w-full justify-between", !selectedCustomer && "text-muted-foreground")}>
+                      <span className="flex min-w-0 items-center gap-2">
+                        <User className="h-4 w-4 shrink-0" />
+                        <span className="truncate">{selectedCustomer ? selectedCustomer.name : t('pos.pay.pickCustomer')}</span>
+                      </span>
+                      <ChevronsUpDown className="h-4 w-4 shrink-0 opacity-50" />
+                    </Button>
+                  </PopoverTrigger>
+                  <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
+                    <Command>
+                      <CommandInput placeholder={t('customers.searchCustomer')} />
+                      <CommandList>
+                        <CommandEmpty>{t('customers.noCustomersFound')}</CommandEmpty>
+                        <CommandGroup>
+                          {customers.map((customer) => (
+                            <CommandItem
+                              key={customer.id}
+                              value={`${customer.name} ${customer.phone ?? ''}`}
+                              onSelect={() => {
+                                setSelectedCustomer(customer);
+                                setPopoverOpen(false);
+                              }}
+                              className="flex items-center justify-between gap-3"
+                            >
+                              <span className="truncate">{customer.name}</span>
+                              {customer.balance > 0 && <span className="shrink-0 text-xs text-muted-foreground tabular-nums">{t('pos.pay.owes', { amount: formatCurrency(customer.balance) })}</span>}
+                            </CommandItem>
+                          ))}
+                        </CommandGroup>
+                      </CommandList>
+                    </Command>
+                  </PopoverContent>
+                </Popover>
+              </div>
+              {selectedCustomer && (
+                <>
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <div className="space-y-2">
+                      <Label htmlFor="credit-paid">{t('pos.depositPaid')}</Label>
+                      <Input id="credit-paid" type="number" inputMode="decimal" min="0" step="0.01" placeholder="0.00" value={amountPaid} onChange={e => setAmountPaid(e.target.value)} className="h-11 tabular-nums" />
+                    </div>
+                    {debt > 0 && (
+                      <div className="space-y-2">
+                        <Label htmlFor="credit-due">{t('debts.dueDate')}</Label>
+                        <Input id="credit-due" type="date" min={toDateInputValue(new Date())} value={dueDate} onChange={e => setDueDate(e.target.value)} className="h-11" />
+                      </div>
+                    )}
+                  </div>
+                  {debt > 0 && (
+                    <div className="flex flex-wrap items-center gap-2">
+                      {[7, 15, DEFAULT_CREDIT_TERM_DAYS].map((days) => {
+                        const value = toDateInputValue(new Date(Date.now() + days * 86_400_000));
+                        return (
+                          <Button key={days} type="button" size="sm" variant={dueDate === value ? 'secondary' : 'outline'} className="rounded-full" onClick={() => setDueDate(value)}>
+                            {t('pos.pay.days', { count: days })}
+                          </Button>
+                        );
+                      })}
+                    </div>
+                  )}
+                  <div className="space-y-1.5 rounded-xl border p-3 text-sm">
+                    <div className="flex justify-between gap-3">
+                      <span className="text-muted-foreground">{t('customers.currentBalance')}</span>
+                      <span className="tabular-nums">{formatCurrency(selectedCustomer.balance)}</span>
+                    </div>
+                    <div className="flex justify-between gap-3">
+                      <span className="text-muted-foreground">{t('customers.debtFromSale')}</span>
+                      <span className="tabular-nums text-destructive">+{formatCurrency(debt)}</span>
+                    </div>
+                    <div className="flex justify-between gap-3 border-t pt-1.5 text-base font-bold">
+                      <span>{t('customers.newBalance')}</span>
+                      <span className={cn("tabular-nums", exceedsCreditLimit && 'text-destructive')}>{formatCurrency(newBalance)}</span>
+                    </div>
+                    {creditLimit !== null && (
+                      <div className="flex justify-between gap-3 text-xs">
+                        <span className="text-muted-foreground">{t('customers.creditLimit')}</span>
+                        <span className="tabular-nums">{formatCurrency(creditLimit)}</span>
+                      </div>
+                    )}
+                  </div>
+                  {exceedsCreditLimit && creditLimit !== null && (
+                    <div className="flex gap-2 rounded-xl border border-destructive/50 bg-destructive/10 p-3 text-sm text-destructive">
+                      <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+                      <p>
+                        {t('customers.creditLimitExceeded', {
+                          name: selectedCustomer.name,
+                          newBalance: formatCurrency(newBalance),
+                          limit: formatCurrency(creditLimit),
+                        })}
+                      </p>
+                    </div>
+                  )}
+                </>
+              )}
+            </TabsContent>
+          </Tabs>
+        </div>
+
+        {/* Always on screen: the one button the cashier is looking for. */}
+        <div className="flex items-center gap-2 border-t bg-card px-5 py-4 sm:px-6">
+          <Button type="button" variant="outline" size="lg" onClick={() => handleOpenChange(false)} disabled={isCompleting}>{t('pos.cancelButton')}</Button>
+          <Button type="submit" size="lg" className="min-w-0 flex-1 justify-between gap-3" disabled={isCompleting || (paymentType === 'CREDIT' && !selectedCustomer) || exceedsCreditLimit}>
+            <span className="flex min-w-0 items-center">
+              {isCompleting && <Loader2 className="me-2 h-4 w-4 shrink-0 animate-spin" />}
+              <span className="truncate">{t('pos.confirmAndPrintButton')}</span>
+            </span>
+            <span className="shrink-0 whitespace-nowrap tabular-nums opacity-90">{formatCurrency(paymentType === 'CREDIT' ? payment.amountPaid : totalAfterDiscount)}</span>
           </Button>
-        </DialogFooter>
+        </div>
         </form>
       </DialogContent>
     </Dialog>

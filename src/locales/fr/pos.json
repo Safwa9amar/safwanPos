@@ -111,5 +111,14 @@
     "pos.pricesChangedConfirm": "Vérifiez le nouveau total, puis confirmez à nouveau.",
     "pos.dbUnavailableTitle": "Ce navigateur ne peut pas stocker les données de la caisse",
     "pos.dbUnavailableBody": "La caisse garde ses produits et ses ventes sur ce PC pour fonctionner sans internet. Désactivez la navigation privée, libérez de l'espace disque ou utilisez un autre navigateur (Chrome, Edge ou Firefox), puis rechargez la page.",
-    "pos.tillSales.refusedWhy": "Refusé :"
+    "pos.tillSales.refusedWhy": "Refusé :",
+    "pos.pay.toPay": "Montant à payer",
+    "pos.pay.items": "{{count}} produits",
+    "pos.pay.exact": "Montant exact",
+    "pos.pay.short": "Il manque {{amount}}",
+    "pos.pay.noChange": "Pas de monnaie à rendre",
+    "pos.pay.changeTitle": "Monnaie à rendre",
+    "pos.pay.days": "{{count}} jours",
+    "pos.pay.owes": "Doit {{amount}}",
+    "pos.pay.pickCustomer": "Choisir le client qui paiera plus tard"
 }

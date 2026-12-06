@@ -111,5 +111,14 @@
     "pos.pricesChangedConfirm": "Check the new total, then confirm again.",
     "pos.dbUnavailableTitle": "This browser cannot store the till's data",
     "pos.dbUnavailableBody": "The till keeps its products and sales on this PC so it works without internet. Turn off private browsing, free some disk space or use another browser (Chrome, Edge or Firefox), then reload the page.",
-    "pos.tillSales.refusedWhy": "Refused:"
+    "pos.tillSales.refusedWhy": "Refused:",
+    "pos.pay.toPay": "Amount to pay",
+    "pos.pay.items": "{{count}} products",
+    "pos.pay.exact": "Exact amount",
+    "pos.pay.short": "{{amount}} still missing",
+    "pos.pay.noChange": "No change to give back",
+    "pos.pay.changeTitle": "Change to give back",
+    "pos.pay.days": "{{count}} days",
+    "pos.pay.owes": "Owes {{amount}}",
+    "pos.pay.pickCustomer": "Choose the customer who will pay later"
 }

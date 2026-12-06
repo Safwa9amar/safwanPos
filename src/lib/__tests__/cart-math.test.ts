@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { calculateCartTotals, clampDiscount, lineTotal, resolveAmountPaid } from "../cart-math";
+import { calculateCartTotals, cashSuggestions, clampDiscount, lineTotal, resolveAmountPaid } from "../cart-math";
 
 describe("calculateCartTotals", () => {
   it("totals a simple basket", () => {
@@ -145,5 +145,19 @@ describe("lineTotal (matches the server to the centime)", () => {
 
   it("totals a basket with the same per-line rule", () => {
     expect(calculateCartTotals([{ price: 148.7, quantity: 0.25 }, { price: 25, quantity: 2.529 }]).totalAmount).toBe(100.41);
+  });
+});
+
+describe("cashSuggestions", () => {
+  it("offers the next round banknote amounts above the total, smallest first", () => {
+    expect(cashSuggestions(260)).toEqual([300, 400, 500, 1000]);
+    expect(cashSuggestions(1250)).toEqual([1300, 1400, 1500, 2000]);
+  });
+  it("skips a figure equal to the total and removes duplicates", () => {
+    expect(cashSuggestions(1000)).toEqual([2000]);
+    expect(cashSuggestions(500)).toEqual([600, 1000, 2000]);
+  });
+  it("offers nothing for an empty sale", () => {
+    expect(cashSuggestions(0)).toEqual([]);
   });
 });

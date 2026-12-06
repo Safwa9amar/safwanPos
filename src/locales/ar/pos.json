@@ -111,5 +111,14 @@
     "pos.pricesChangedConfirm": "تحقّق من الإجمالي الجديد ثم أكّد مرة أخرى.",
     "pos.dbUnavailableTitle": "لا يستطيع هذا المتصفح تخزين بيانات الصندوق",
     "pos.dbUnavailableBody": "يحتفظ الصندوق بمنتجاته ومبيعاته على هذا الجهاز ليعمل بدون إنترنت. أوقف التصفح الخاص أو حرّر مساحة على القرص أو استخدم متصفحًا آخر (Chrome أو Edge أو Firefox) ثم أعد تحميل الصفحة.",
-    "pos.tillSales.refusedWhy": "مرفوض:"
+    "pos.tillSales.refusedWhy": "مرفوض:",
+    "pos.pay.toPay": "المبلغ المطلوب",
+    "pos.pay.items": "{{count}} منتجات",
+    "pos.pay.exact": "المبلغ بالضبط",
+    "pos.pay.short": "ينقص {{amount}}",
+    "pos.pay.noChange": "لا يوجد باقٍ للزبون",
+    "pos.pay.changeTitle": "الباقي للزبون",
+    "pos.pay.days": "{{count}} يوم",
+    "pos.pay.owes": "عليه {{amount}}",
+    "pos.pay.pickCustomer": "اختر الزبون الذي سيدفع لاحقا"
 }
