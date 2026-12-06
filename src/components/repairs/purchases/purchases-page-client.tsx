@@ -36,24 +36,46 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { getPartPurchases, getReceiptImage } from "@/app/repairs/purchases/actions";
+import { NotSavedYet, SavedDataNote } from "@/components/offline/saved-data-note";
+import { OnlineOnly } from "@/components/offline/online-only";
+import { useRepairWrites } from "@/hooks/use-repair-writes";
+import { useSnapshot } from "@/hooks/use-snapshot";
 import { useTranslation } from "@/hooks/use-translation";
 import { useCurrency } from "@/hooks/use-currency";
 import { useToast } from "@/hooks/use-toast";
+import { canAssignItem } from "@/lib/offline/repairs-calls";
+import { REPAIRS_MIN_ROLE, REPAIRS_PURCHASES_KEY, ticketLabel, toPurchasesWire, type PurchasesWire } from "@/lib/offline/repairs-data";
+import { ensureOk } from "@/lib/offline/snapshots";
 import { roundMoney, sumMoney } from "@/lib/money";
-import { formatTicket } from "@/lib/repairs";
 import { cn } from "@/lib/utils";
-import {
-  assignPurchaseItem,
-  deletePartPurchase,
-  getReceiptImage,
-  type PartPurchaseList,
-} from "@/app/repairs/purchases/actions";
 import { PurchaseSheet } from "./purchase-sheet";
 
+type PartPurchaseList = PurchasesWire;
 type Purchase = PartPurchaseList["purchases"][number];
 type PurchaseItem = Purchase["items"][number];
 
-export function PurchasesPageClient({ data }: { data: PartPurchaseList }) {
+/** Thin page: the purchases come from the `repairs.purchases` snapshot (the last 200, with the stores and open tickets). */
+export function PurchasesPageClient() {
+  const snap = useSnapshot<PurchasesWire>(REPAIRS_PURCHASES_KEY, async () => toPurchasesWire(ensureOk(await getPartPurchases())), { minRole: REPAIRS_MIN_ROLE });
+  if (snap.loading) {
+    return (
+      <div className="flex justify-center p-10">
+        <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" aria-hidden />
+      </div>
+    );
+  }
+  if (!snap.data) return <div className="p-4 md:p-6">{snap.error ? <p className="text-destructive">{snap.error}</p> : <NotSavedYet onRetry={() => void snap.refresh()} />}</div>;
+  return (
+    <>
+      <SavedDataNote savedAt={snap.savedAt} fromCache={snap.fromCache} className="mx-4 mt-4 md:mx-6" />
+      <PurchasesView data={snap.data} />
+    </>
+  );
+}
+
+function PurchasesView({ data }: { data: PartPurchaseList }) {
+  const writes = useRepairWrites();
   const { t } = useTranslation();
   const { formatCurrency } = useCurrency();
   const { toast } = useToast();
@@ -71,7 +93,7 @@ export function PurchasesPageClient({ data }: { data: PartPurchaseList }) {
       jobId: data.openJobs.some((j) => j.id === jobId) ? jobId : undefined,
     };
   });
-  const [assigning, setAssigning] = useState<PurchaseItem | null>(null);
+  const [assigning, setAssigning] = useState<{ purchase: Purchase; item: PurchaseItem } | null>(null);
   const [photoFor, setPhotoFor] = useState<Purchase | null>(null);
   const [deleting, setDeleting] = useState<Purchase | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
@@ -101,7 +123,7 @@ export function PurchasesPageClient({ data }: { data: PartPurchaseList }) {
         p.items.some(
           (i) =>
             i.description.toLowerCase().includes(q) ||
-            (i.repairPart && formatTicket(i.repairPart.job.ticketNumber).toLowerCase().includes(q))
+            (i.repairPart && ticketLabel(i.repairPart.job).toLowerCase().includes(q))
         )
     );
   }, [data.purchases, query]);
@@ -109,13 +131,12 @@ export function PurchasesPageClient({ data }: { data: PartPurchaseList }) {
   const handleDelete = async () => {
     if (!deleting) return;
     setIsDeleting(true);
-    const result = await deletePartPurchase(deleting.id);
+    const result = await writes.deletePurchase(deleting);
     setIsDeleting(false);
-    if ("error" in result) {
+    if (!result.success) {
       toast({ variant: "destructive", title: t("repairPurchases.deleteFailed"), description: result.error });
     } else {
-      toast({ title: t("repairPurchases.deleted") });
-      router.refresh();
+      toast(result.queued ? { title: t("repairs.offline.savedTitle"), description: t("repairs.offline.savedBody") } : { title: t("repairPurchases.deleted") });
     }
     setDeleting(null);
   };
@@ -155,10 +176,12 @@ export function PurchasesPageClient({ data }: { data: PartPurchaseList }) {
             <CardDescription>{t("repairPurchases.description")}</CardDescription>
           </div>
           <div className="grid grid-cols-2 gap-2 sm:flex">
-            <Button onClick={() => setSheet({ open: true, scan: true })}>
-              <Camera className="me-2 h-4 w-4" />
-              {t("repairPurchases.scanReceipt")}
-            </Button>
+            <OnlineOnly>
+              <Button onClick={() => setSheet({ open: true, scan: true })}>
+                <Camera className="me-2 h-4 w-4" />
+                {t("repairPurchases.scanReceipt")}
+              </Button>
+            </OnlineOnly>
             <Button variant="outline" onClick={() => setSheet({ open: true, scan: false })}>
               <Plus className="me-2 h-4 w-4" />
               {t("repairPurchases.addPurchase")}
@@ -221,15 +244,16 @@ export function PurchasesPageClient({ data }: { data: PartPurchaseList }) {
                             >
                               <Link2 className="h-3.5 w-3.5" />
                               {t("repairPurchases.fittedTo", {
-                                ticket: formatTicket(item.repairPart.job.ticketNumber),
+                                ticket: ticketLabel(item.repairPart.job),
                               })}
                             </Link>
                           ) : (
                             <Button
                               size="sm"
                               variant="outline"
-                              disabled={data.openJobs.length === 0}
-                              onClick={() => setAssigning(item)}
+                              disabled={data.openJobs.length === 0 || !canAssignItem(item.id)}
+                              title={canAssignItem(item.id) ? undefined : t("repairs.offline.assignWait")}
+                              onClick={() => setAssigning({ purchase: p, item })}
                             >
                               {t("repairPurchases.assignToJob")}
                             </Button>
@@ -247,10 +271,12 @@ export function PurchasesPageClient({ data }: { data: PartPurchaseList }) {
                       </p>
                       <div className="flex gap-2">
                         {p.receiptImage && (
-                          <Button size="sm" variant="ghost" onClick={() => setPhotoFor(p)}>
-                            <ImageIcon className="me-1 h-4 w-4" />
-                            {t("repairPurchases.viewPhoto")}
-                          </Button>
+                          <OnlineOnly inline>
+                            <Button size="sm" variant="ghost" onClick={() => setPhotoFor(p)}>
+                              <ImageIcon className="me-1 h-4 w-4" />
+                              {t("repairPurchases.viewPhoto")}
+                            </Button>
+                          </OnlineOnly>
                         )}
                         <Button
                           size="sm"
@@ -283,7 +309,8 @@ export function PurchasesPageClient({ data }: { data: PartPurchaseList }) {
 
       {assigning && (
         <AssignDialog
-          item={assigning}
+          purchase={assigning.purchase}
+          item={assigning.item}
           openJobs={data.openJobs}
           onClose={() => setAssigning(null)}
         />
@@ -311,10 +338,12 @@ export function PurchasesPageClient({ data }: { data: PartPurchaseList }) {
 }
 
 function AssignDialog({
+  purchase,
   item,
   openJobs,
   onClose,
 }: {
+  purchase: Purchase;
   item: PurchaseItem;
   openJobs: PartPurchaseList["openJobs"];
   onClose: () => void;
@@ -322,7 +351,7 @@ function AssignDialog({
   const { t } = useTranslation();
   const { toast } = useToast();
   const { formatCurrency } = useCurrency();
-  const router = useRouter();
+  const writes = useRepairWrites();
   const [jobId, setJobId] = useState("");
   const [price, setPrice] = useState(String(item.unitCost));
   const [isSaving, setIsSaving] = useState(false);
@@ -331,15 +360,14 @@ function AssignDialog({
     event.preventDefault();
     if (!jobId) return;
     setIsSaving(true);
-    const result = await assignPurchaseItem(item.id, jobId, Number(price) || 0);
+    const result = await writes.assignItem(purchase, item, jobId, Number(price) || 0);
     setIsSaving(false);
-    if ("error" in result) {
+    if (!result.success) {
       toast({ variant: "destructive", title: t("repairPurchases.assignFailed"), description: result.error });
       return;
     }
-    toast({ title: t("repairPurchases.assigned") });
+    toast(result.queued ? { title: t("repairs.offline.savedTitle"), description: t("repairs.offline.savedBody") } : { title: t("repairPurchases.assigned") });
     onClose();
-    router.refresh();
   };
 
   return (
@@ -361,7 +389,7 @@ function AssignDialog({
               <SelectContent>
                 {openJobs.map((job) => (
                   <SelectItem key={job.id} value={job.id}>
-                    {formatTicket(job.ticketNumber)} · {job.deviceModel} · {job.customerName}
+                    {ticketLabel(job)} · {job.deviceModel} · {job.customerName}
                   </SelectItem>
                 ))}
               </SelectContent>

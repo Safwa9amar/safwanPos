@@ -16,18 +16,12 @@ import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, Command
 import { useToast } from "@/hooks/use-toast";
 import { useTranslation } from "@/hooks/use-translation";
 import { useCurrency } from "@/hooks/use-currency";
+import { useRepairWrites, type WriteResult } from "@/hooks/use-repair-writes";
 import { cn } from "@/lib/utils";
 import { roundMoney } from "@/lib/money";
 import { defaultDueDate, toDateInputValue } from "@/lib/debt-aging";
-import { formatTicket } from "@/lib/repairs";
-import {
-  addRepairDeposit,
-  addRepairPart,
-  collectRepair,
-  openWarrantyJob,
-  updateRepairJob,
-  type RepairJobDetail,
-} from "@/app/repairs/actions";
+import { ticketLabel, type RepairDetailWire } from "@/lib/offline/repairs-data";
+import type { RepairJobDetail } from "@/app/repairs/actions";
 
 export interface StockProduct {
   id: string;
@@ -39,15 +33,14 @@ export interface StockProduct {
 
 type DialogProps = { open: boolean; onOpenChange: (open: boolean) => void };
 
+/** Shows the outcome of a write: its success title (or "Saved on this PC" when it is only waiting to be sent), or why it failed. */
 function useResult() {
   const { toast } = useToast();
   const { t } = useTranslation();
-  const router = useRouter();
-  return (result: { success?: boolean; error?: string }, successTitle: string, onDone?: () => void) => {
+  return (result: WriteResult<object>, successTitle: string, onDone?: () => void) => {
     if (result.success) {
-      toast({ title: successTitle });
+      toast(result.queued ? { title: t("repairs.offline.savedTitle"), description: t("repairs.offline.savedBody") } : { title: successTitle });
       onDone?.();
-      router.refresh();
       return true;
     }
     toast({ variant: "destructive", title: t("repairs.saveFailed"), description: result.error });
@@ -59,10 +52,11 @@ const num = (v: string) => (v.trim() === "" ? NaN : Number(v));
 
 // ---------------------------------------------------------------------------
 
-export function AddPartDialog({ open, onOpenChange, jobId, products }: DialogProps & { jobId: string; products: StockProduct[] }) {
+export function AddPartDialog({ open, onOpenChange, job, products }: DialogProps & { job: RepairDetailWire; products: StockProduct[] }) {
   const { t } = useTranslation();
   const { formatCurrency } = useCurrency();
   const handle = useResult();
+  const writes = useRepairWrites();
   const [tab, setTab] = useState<"inventory" | "manual">(products.length ? "inventory" : "manual");
   const [product, setProduct] = useState<StockProduct | null>(null);
   const [pickerOpen, setPickerOpen] = useState(false);
@@ -86,13 +80,16 @@ export function AddPartDialog({ open, onOpenChange, jobId, products }: DialogPro
     setIsSaving(true);
     const result =
       tab === "inventory"
-        ? await addRepairPart(jobId, {
+        ? await writes.addPart(job, {
             source: "inventory",
             productId: product?.id ?? "",
+            description: product?.name ?? "",
             quantity: num(quantity),
-            unitPrice: unitPrice === "" ? undefined : num(unitPrice),
+            unitPrice: unitPrice === "" ? (product?.price ?? 0) : num(unitPrice),
+            unitCost: product?.lastCost ?? 0,
+            localStock: product?.stock,
           })
-        : await addRepairPart(jobId, {
+        : await writes.addPart(job, {
             source: "manual",
             description,
             quantity: num(quantity),
@@ -151,7 +148,7 @@ export function AddPartDialog({ open, onOpenChange, jobId, products }: DialogPro
               </Popover>
               {product && (
                 <p className="text-xs text-muted-foreground">
-                  {t("repairs.unitCost")}: {formatCurrency(product.lastCost)} · {t("repairs.inStock", { count: product.stock })}
+                  {product.lastCost > 0 && <>{t("repairs.unitCost")}: {formatCurrency(product.lastCost)} · </>}{t("repairs.inStock", { count: product.stock })}
                 </p>
               )}
             </TabsContent>
@@ -203,9 +200,10 @@ function MethodTabs({ value, onChange }: { value: "CASH" | "CARD"; onChange: (v:
   );
 }
 
-export function DepositDialog({ open, onOpenChange, jobId }: DialogProps & { jobId: string }) {
+export function DepositDialog({ open, onOpenChange, job }: DialogProps & { job: RepairDetailWire }) {
   const { t } = useTranslation();
   const handle = useResult();
+  const writes = useRepairWrites();
   const [amount, setAmount] = useState("");
   const [method, setMethod] = useState<"CASH" | "CARD">("CASH");
   const [isSaving, setIsSaving] = useState(false);
@@ -213,7 +211,7 @@ export function DepositDialog({ open, onOpenChange, jobId }: DialogProps & { job
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
     setIsSaving(true);
-    const result = await addRepairDeposit(jobId, { amount: num(amount), method });
+    const result = await writes.addDeposit(job, num(amount), method);
     setIsSaving(false);
     handle(result, t("repairs.depositAdded"), () => {
       setAmount("");
@@ -248,11 +246,11 @@ export function DepositDialog({ open, onOpenChange, jobId }: DialogProps & { job
 
 // ---------------------------------------------------------------------------
 
-export function CollectDialog({ open, onOpenChange, job }: DialogProps & { job: RepairJobDetail }) {
+export function CollectDialog({ open, onOpenChange, job, wire }: DialogProps & { job: RepairJobDetail; wire: RepairDetailWire }) {
   const { t } = useTranslation();
   const { formatCurrency } = useCurrency();
   const { toast } = useToast();
-  const router = useRouter();
+  const writes = useRepairWrites();
   const owing = job.totals.balanceDue;
   const [amount, setAmount] = useState(owing > 0 ? String(owing) : "0");
   const [method, setMethod] = useState<"CASH" | "CARD">("CASH");
@@ -270,32 +268,32 @@ export function CollectDialog({ open, onOpenChange, job }: DialogProps & { job: 
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
     setIsSaving(true);
-    const result = await collectRepair(job.id, {
-      amountNow: paidNow,
-      method,
-      dueDate: credit > 0 ? dueDate : undefined,
-    });
+    const result = await writes.collect(wire, { amountNow: paidNow, method, dueDate: credit > 0 ? dueDate : undefined });
     setIsSaving(false);
     if (result.success) {
-      toast({
-        title: t("repairs.collected"),
-        description: result.credit > 0 ? t("repairs.collectedWithCredit", { amount: formatCurrency(result.credit) }) : undefined,
-      });
+      toast(
+        result.queued
+          ? { title: t("repairs.offline.savedTitle"), description: t("repairs.offline.savedBody") }
+          : { title: t("repairs.collected"), description: result.credit > 0 ? t("repairs.collectedWithCredit", { amount: formatCurrency(result.credit) }) : undefined }
+      );
       onOpenChange(false);
-      router.refresh();
     } else {
       toast({ variant: "destructive", title: t("repairs.saveFailed"), description: result.error });
     }
   };
+
+  // Offline, the bill must be settled now: anything left on the customer's account has to be checked by Blink (credit limit) first.
+  const creditBlocked = credit > 0 && !writes.online;
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-md">
         <form onSubmit={submit} className="space-y-4">
           <DialogHeader>
-            <DialogTitle>{t("repairs.collectTitle", { ticket: formatTicket(job.ticketNumber) })}</DialogTitle>
+            <DialogTitle>{t("repairs.collectTitle", { ticket: ticketLabel(job) })}</DialogTitle>
             <DialogDescription>{t("repairs.collectDescription")}</DialogDescription>
           </DialogHeader>
+          {!writes.online && <p className="rounded-md bg-muted p-3 text-sm text-muted-foreground">{t("repairs.offline.collectHint")}</p>}
 
           <div className="space-y-1 rounded-md border p-3 text-sm">
             <Row label={t("repairs.total")} value={formatCurrency(job.totals.total)} />
@@ -326,6 +324,12 @@ export function CollectDialog({ open, onOpenChange, job }: DialogProps & { job: 
                     <Label htmlFor="collect-due">{t("repairs.dueDate")}</Label>
                     <Input id="collect-due" type="date" min={toDateInputValue(new Date())} value={dueDate} onChange={(e) => setDueDate(e.target.value)} />
                   </div>
+                  {creditBlocked && (
+                    <p className="flex gap-2 text-sm text-destructive">
+                      <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+                      {t("repairs.offline.creditNeedsInternet")}
+                    </p>
+                  )}
                   {overLimit && customer && (
                     <p className="flex gap-2 text-sm text-destructive">
                       <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
@@ -339,7 +343,7 @@ export function CollectDialog({ open, onOpenChange, job }: DialogProps & { job: 
 
           <DialogFooter>
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)} disabled={isSaving}>{t("repairs.cancel")}</Button>
-            <Button type="submit" disabled={isSaving || overLimit || (credit > 0 && !customer)}>
+            <Button type="submit" disabled={isSaving || overLimit || creditBlocked || (credit > 0 && !customer)}>
               {isSaving && <Loader2 className="me-2 h-4 w-4 animate-spin" />}
               {t("repairs.collect")}
             </Button>
@@ -361,20 +365,21 @@ function Row({ label, value, bold }: { label: string; value: string; bold?: bool
 
 // ---------------------------------------------------------------------------
 
-export function WarrantyDialog({ open, onOpenChange, job }: DialogProps & { job: RepairJobDetail }) {
+export function WarrantyDialog({ open, onOpenChange, job, wire }: DialogProps & { job: RepairJobDetail; wire: RepairDetailWire }) {
   const { t } = useTranslation();
   const { toast } = useToast();
   const router = useRouter();
+  const writes = useRepairWrites();
   const [problem, setProblem] = useState("");
   const [isSaving, setIsSaving] = useState(false);
 
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
     setIsSaving(true);
-    const result = await openWarrantyJob(job.id, problem);
+    const result = await writes.openWarranty(wire, problem);
     setIsSaving(false);
     if (result.success) {
-      toast({ title: t("repairs.saveSuccess") });
+      toast(result.queued ? { title: t("repairs.offline.savedTitle"), description: t("repairs.offline.savedBody") } : { title: t("repairs.saveSuccess") });
       onOpenChange(false);
       router.push(`/repairs/${result.jobId}`);
     } else {
@@ -388,7 +393,7 @@ export function WarrantyDialog({ open, onOpenChange, job }: DialogProps & { job:
         <form onSubmit={submit} className="space-y-4">
           <DialogHeader>
             <DialogTitle>{t("repairs.openWarrantyTitle")}</DialogTitle>
-            <DialogDescription>{t("repairs.openWarrantyDescription", { ticket: formatTicket(job.ticketNumber) })}</DialogDescription>
+            <DialogDescription>{t("repairs.openWarrantyDescription", { ticket: ticketLabel(job) })}</DialogDescription>
           </DialogHeader>
           <div className="space-y-1.5">
             <Label htmlFor="warranty-problem">{t("repairs.reportedProblem")}</Label>
@@ -409,9 +414,10 @@ export function WarrantyDialog({ open, onOpenChange, job }: DialogProps & { job:
 
 // ---------------------------------------------------------------------------
 
-export function EditRepairSheet({ open, onOpenChange, job }: DialogProps & { job: RepairJobDetail }) {
+export function EditRepairSheet({ open, onOpenChange, job, wire }: DialogProps & { job: RepairJobDetail; wire: RepairDetailWire }) {
   const { t } = useTranslation();
   const handle = useResult();
+  const writes = useRepairWrites();
   const initial = () => ({
     deviceModel: job.deviceModel,
     imei: job.imei ?? "",
@@ -434,7 +440,7 @@ export function EditRepairSheet({ open, onOpenChange, job }: DialogProps & { job
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
     setIsSaving(true);
-    const result = await updateRepairJob(job.id, {
+    const result = await writes.editTicket(wire, {
       ...form,
       estimatedCost: form.estimatedCost === "" ? null : Number(form.estimatedCost),
       laborCost: Number(form.laborCost || 0),
@@ -458,8 +464,9 @@ export function EditRepairSheet({ open, onOpenChange, job }: DialogProps & { job
     <Sheet open={open} onOpenChange={(o) => { if (o) setForm(initial()); onOpenChange(o); }}>
       <SheetContent className="w-full overflow-y-auto sm:max-w-xl">
         <SheetHeader>
-          <SheetTitle>{t("repairs.editTitle", { ticket: formatTicket(job.ticketNumber) })}</SheetTitle>
+          <SheetTitle>{t("repairs.editTitle", { ticket: ticketLabel(job) })}</SheetTitle>
         </SheetHeader>
+        {wire.partial && <p className="rounded-md bg-muted p-3 text-sm text-muted-foreground">{t("repairs.offline.editNeedsInternet")}</p>}
         <form onSubmit={submit} className="space-y-4 py-4">
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             {text("deviceModel", t("repairs.deviceModel"), { required: true })}
@@ -487,7 +494,7 @@ export function EditRepairSheet({ open, onOpenChange, job }: DialogProps & { job
           </div>
           <div className="flex justify-end gap-2">
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)} disabled={isSaving}>{t("repairs.cancel")}</Button>
-            <Button type="submit" disabled={isSaving}>
+            <Button type="submit" disabled={isSaving || !!wire.partial}>
               {isSaving && <Loader2 className="me-2 h-4 w-4 animate-spin" />}
               {t("repairs.save")}
             </Button>

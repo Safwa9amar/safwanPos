@@ -17,14 +17,10 @@ import { useToast } from "@/hooks/use-toast";
 import { useTranslation } from "@/hooks/use-translation";
 import { useCurrency } from "@/hooks/use-currency";
 import { cn } from "@/lib/utils";
-import { createRepairJob } from "@/app/repairs/actions";
+import { useRepairWrites } from "@/hooks/use-repair-writes";
+import type { IntakeCustomer } from "@/lib/offline/repairs-calls";
 
-export interface IntakeCustomer {
-  id: string;
-  name: string;
-  phone: string | null;
-  balance: number;
-}
+export type { IntakeCustomer };
 
 const EMPTY = {
   customerName: "",
@@ -53,12 +49,16 @@ export function IntakeSheet({
   isOpen,
   onOpenChange,
   customers,
+  pendingCustomers,
 }: {
   isOpen: boolean;
   onOpenChange: (open: boolean) => void;
   customers: IntakeCustomer[];
+  /** Customers made on this till and not yet sent: the server does not know their ids, so the ticket carries their name and phone. */
+  pendingCustomers?: ReadonlySet<string>;
 }) {
   const { t } = useTranslation();
+  const writes = useRepairWrites();
   const { toast } = useToast();
   const { formatCurrency } = useCurrency();
   const router = useRouter();
@@ -86,26 +86,29 @@ export function IntakeSheet({
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
     setIsSaving(true);
-    const result = await createRepairJob({
-      ...(mode === "existing" && customer
-        ? { customerId: customer.id }
-        : { customerName: form.customerName, customerPhone: form.customerPhone }),
-      deviceModel: form.deviceModel,
-      imei: form.imei,
-      reportedProblem: form.reportedProblem,
-      deviceCondition: form.deviceCondition,
-      accessories: form.accessories,
-      passcode: form.passcode,
-      estimatedCost: num(form.estimatedCost),
-      laborCost: num(form.laborCost),
-      boxNumber: num(form.boxNumber),
-      warrantyDays: num(form.warrantyDays) ?? 0,
-      deposit: num(form.deposit) ?? 0,
-      depositMethod,
-    });
+    const unsent = mode === "existing" && customer ? pendingCustomers?.has(customer.id) : false;
+    const known = mode === "existing" && customer && !unsent ? customer : null;
+    const result = await writes.createTicket(
+      {
+        ...(known ? { customerId: known.id } : mode === "existing" && customer ? { customerName: customer.name, customerPhone: customer.phone ?? "" } : { customerName: form.customerName, customerPhone: form.customerPhone }),
+        deviceModel: form.deviceModel,
+        imei: form.imei,
+        reportedProblem: form.reportedProblem,
+        deviceCondition: form.deviceCondition,
+        accessories: form.accessories,
+        passcode: form.passcode,
+        estimatedCost: num(form.estimatedCost),
+        laborCost: num(form.laborCost),
+        boxNumber: num(form.boxNumber),
+        warrantyDays: num(form.warrantyDays) ?? 0,
+        deposit: num(form.deposit) ?? 0,
+        depositMethod,
+      },
+      known
+    );
     setIsSaving(false);
     if (result.success) {
-      toast({ title: t("repairs.saveSuccess") });
+      toast(result.queued ? { title: t("repairs.offline.savedTitle"), description: t("repairs.offline.savedBody") } : { title: t("repairs.saveSuccess") });
       reset();
       onOpenChange(false);
       router.push(`/repairs/${result.jobId}`);
@@ -121,6 +124,11 @@ export function IntakeSheet({
           <SheetTitle>{t("repairs.intakeTitle")}</SheetTitle>
           <SheetDescription>{t("repairs.intakeDescription")}</SheetDescription>
         </SheetHeader>
+        {!writes.online && (
+          <p className="mt-3 rounded-md bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-950 dark:text-amber-100" role="status">
+            {t("repairs.offline.provisionalNote")}
+          </p>
+        )}
 
         <form onSubmit={handleSubmit} className="space-y-5 py-4">
           <section className="space-y-3">

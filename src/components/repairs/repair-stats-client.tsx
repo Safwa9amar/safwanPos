@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import Link from "next/link";
 import { endOfDay, endOfMonth, endOfYear, format, startOfDay, startOfMonth, startOfYear, subDays } from "date-fns";
 import {
@@ -27,6 +27,10 @@ import { useCurrency } from "@/hooks/use-currency";
 import { cn } from "@/lib/utils";
 import type { RepairStats } from "@/lib/repair-stats";
 import { getRepairStats } from "@/app/repairs/stats/actions";
+import { useSnapshot } from "@/hooks/use-snapshot";
+import { REPAIRS_MIN_ROLE, repairStatsKey } from "@/lib/offline/repairs-data";
+import { ensureOk } from "@/lib/offline/snapshots";
+import { relativeTime } from "@/lib/offline/relative-time";
 import { RepairStatusBadge } from "./status-badge";
 
 const RANGES = ["today", "7d", "30d", "this-month", "this-year"] as const;
@@ -51,29 +55,14 @@ function dateRangeFor(key: RangeKey): { from: Date; to: Date } {
 }
 
 export function RepairStatsClient() {
-  const { t } = useTranslation();
+  const { t, language } = useTranslation();
   const { formatCurrency } = useCurrency();
   const [range, setRange] = useState<RangeKey>("30d");
-  const [stats, setStats] = useState<RepairStats | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
-
-  useEffect(() => {
-    let cancelled = false;
-    getRepairStats(dateRangeFor(range), -new Date().getTimezoneOffset()).then((result) => {
-      if (cancelled) return;
-      if ("error" in result) {
-        setError(result.error);
-      } else {
-        setError(null);
-        setStats(result);
-      }
-      setIsLoading(false);
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [range]);
+  // Server-computed figures, one snapshot per period (never recomputed here: offline they show what was last fetched for that period).
+  const snap = useSnapshot<RepairStats>(repairStatsKey(range), async () => ensureOk(await getRepairStats(dateRangeFor(range), -new Date().getTimezoneOffset())), { minRole: REPAIRS_MIN_ROLE });
+  const stats = snap.data;
+  const error = snap.error && !stats ? snap.error : null;
+  const isLoading = snap.loading;
 
   const chartConfig = {
     revenue: { label: t("repairs.statsPage.revenue"), color: "hsl(var(--chart-1))" },
@@ -98,10 +87,7 @@ export function RepairStatsClient() {
           {isLoading && stats && <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />}
           <Select
             value={range}
-            onValueChange={(v) => {
-              setIsLoading(true);
-              setRange(v as RangeKey);
-            }}
+            onValueChange={(v) => setRange(v as RangeKey)}
           >
             <SelectTrigger className="w-[180px]">
               <SelectValue />
@@ -117,10 +103,13 @@ export function RepairStatsClient() {
         </div>
       </div>
 
+      {stats && snap.fromCache && snap.savedAt && (
+        <p className="rounded-md bg-muted px-3 py-2 text-xs text-muted-foreground" role="status">{t("repairs.offline.statsNote", { when: relativeTime(snap.savedAt, language) })}</p>
+      )}
       {error ? (
         <p className="py-12 text-center text-destructive">{error}</p>
       ) : !stats ? (
-        <Loader2 className="mx-auto h-8 w-8 animate-spin text-primary" />
+        snap.notSaved ? <p className="py-12 text-center text-muted-foreground">{t("repairs.offline.statsNone")}</p> : <Loader2 className="mx-auto h-8 w-8 animate-spin text-primary" />
       ) : (
         <div className={cn("space-y-6 transition-opacity", isLoading && "opacity-60")}>
           <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">

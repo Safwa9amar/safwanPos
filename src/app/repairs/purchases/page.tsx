@@ -2,24 +2,19 @@ import { redirect } from "next/navigation";
 
 import { AuthGuard } from "@/components/auth-guard";
 import { MainLayout } from "@/components/main-layout";
+import { OfflineRoleGate } from "@/components/offline/offline-role-gate";
 import { PurchasesPageClient } from "@/components/repairs/purchases/purchases-page-client";
 import { getSession } from "@/lib/blink/session";
-import { getPartPurchases } from "./actions";
 
+/** Thin page: the client reads the `repairs.purchases` snapshot. */
 export default async function RepairPurchasesPage() {
-  const session = await getSession();
-  if (!session) redirect("/login");
-
-  const result = await getPartPurchases();
-
+  if (!(await getSession())) redirect("/login");
   return (
     <AuthGuard>
       <MainLayout>
-        {"error" in result ? (
-          <div className="p-4">Error: {result.error}</div>
-        ) : (
-          <PurchasesPageClient data={result} />
-        )}
+        <OfflineRoleGate>
+          <PurchasesPageClient />
+        </OfflineRoleGate>
       </MainLayout>
     </AuthGuard>
   );

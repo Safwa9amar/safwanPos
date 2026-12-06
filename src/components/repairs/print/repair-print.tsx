@@ -12,7 +12,7 @@ import { useCurrency } from "@/hooks/use-currency";
 import { LABEL_50x30, downloadPdf, loadPrintSettings, printDocument, rollPaperFor } from "@/lib/print";
 import { repairTicketBody, stickerBody } from "@/lib/print/templates/repair";
 import type { TFn } from "@/lib/print/templates/types";
-import { formatTicket } from "@/lib/repairs";
+import { isProvisional, ticketLabel } from "@/lib/offline/repairs-data";
 import { sumMoney } from "@/lib/money";
 import { cn } from "@/lib/utils";
 import type { RepairJobDetail } from "@/app/repairs/actions";
@@ -38,7 +38,8 @@ export function RepairPrint({ job, shop, mode }: RepairPrintProps) {
   const { formatCurrency } = useCurrency();
   const pageRef = useRef<HTMLDivElement>(null);
   const [isExporting, setIsExporting] = useState(false);
-  const ticket = formatTicket(job.ticketNumber);
+  const ticket = ticketLabel(job);
+  const provisional = isProvisional(job);
 
   /** The barcode the preview already drew, reused so print and screen match. */
   const barcodeSvg = () => pageRef.current?.querySelector<SVGElement>("[data-pd-barcode] svg")?.outerHTML ?? "";
@@ -52,7 +53,7 @@ export function RepairPrint({ job, shop, mode }: RepairPrintProps) {
           headline: ticket,
           headlineEnd: job.boxNumber !== null ? `#${job.boxNumber}` : undefined,
           barcodeSvg: barcodeSvg(),
-          lines: [job.customerName, job.customerPhone, job.deviceModel],
+          lines: [job.customerName, job.customerPhone, job.deviceModel, ...(provisional ? [t("repairs.offline.provisional").toUpperCase()] : [])],
         }),
         paper: LABEL_50x30,
         lang,
@@ -68,6 +69,7 @@ export function RepairPrint({ job, shop, mode }: RepairPrintProps) {
         showLogo: settings.showLogo,
         showFooter: settings.showFooter,
         ticket,
+        provisionalNote: provisional ? t("repairs.offline.provisionalPrint") : undefined,
         barcodeSvg: barcodeSvg(),
         receivedAt: dt(job.createdAt),
         boxNumber: job.boxNumber,
@@ -146,7 +148,7 @@ export function RepairPrint({ job, shop, mode }: RepairPrintProps) {
       {mode === "ticket" ? (
         <Ticket job={job} shop={shop} ticket={ticket} />
       ) : (
-        <Label job={job} ticket={ticket} />
+        <Label job={job} ticket={ticket} provisional={provisional} />
       )}
     </div>
   );
@@ -174,7 +176,7 @@ function Ticket({
       <div className="text-center">
         {shop?.logoUrl && (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={shop.logoUrl} alt="" className="mx-auto mb-1 h-10 w-auto" />
+          <img src={shop.logoUrl} alt="" className="mx-auto mb-1 h-10 w-auto" onError={(e) => (e.currentTarget.style.display = "none")} />
         )}
         <p className="text-sm font-bold">{shop?.name || "SafwanPOS"}</p>
         {shop?.address && <p>{shop.address}</p>}
@@ -187,6 +189,7 @@ function Ticket({
       <div className="flex justify-center" data-pd-barcode>
         <Barcode value={ticket} format="CODE128" height={36} width={1.4} fontSize={0} margin={2} displayValue={false} />
       </div>
+      {isProvisional(job) && <p className="text-center text-[10px] font-bold">{t("repairs.offline.provisionalPrint")}</p>}
       <Row label={t("repairPrint.received")} value={format(new Date(job.createdAt), "dd/MM/yyyy HH:mm")} />
       {job.boxNumber !== null && <Row label={t("repairPrint.box")} value={`#${job.boxNumber}`} />}
 
@@ -236,7 +239,8 @@ function Ticket({
   );
 }
 
-function Label({ job, ticket }: { job: RepairJobDetail; ticket: string }) {
+function Label({ job, ticket, provisional }: { job: RepairJobDetail; ticket: string; provisional: boolean }) {
+  const { t } = useTranslation();
   return (
     <div
       className="mx-auto flex flex-col overflow-hidden bg-white px-[1.5mm] py-[1mm] font-sans leading-tight text-black shadow print:shadow-none"
@@ -252,6 +256,7 @@ function Label({ job, ticket }: { job: RepairJobDetail; ticket: string }) {
       <p className="truncate text-[8px] font-semibold">{job.customerName}</p>
       <p className="truncate text-[8px]">{job.customerPhone}</p>
       <p className="truncate text-[8px]">{job.deviceModel}</p>
+      {provisional && <p className="truncate text-[7px] font-bold">{t("repairs.offline.provisional").toUpperCase()}</p>}
     </div>
   );
 }
