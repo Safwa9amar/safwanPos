@@ -1,0 +1,7 @@
+{
+    "settings.invoice.sync_label": "تم تعديل إعدادات الفاتورة",
+    "settings.invoice.savedOffline": "تم الحفظ على هذا الجهاز",
+    "settings.invoice.savedOfflineDescription": "لا يوجد انترنيت حاليا. سيتم إرسال إعدادات الفاتورة إلى Blink فور عودة الاتصال.",
+    "notifications.sync.read": "تم وضع علامة مقروء على الإشعار",
+    "notifications.sync.read_all": "تم وضع علامة مقروء على كل الإشعارات"
+}

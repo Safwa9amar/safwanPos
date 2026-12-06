@@ -1,0 +1,7 @@
+{
+    "settings.invoice.sync_label": "Invoice settings changed",
+    "settings.invoice.savedOffline": "Saved on this PC",
+    "settings.invoice.savedOfflineDescription": "No internet right now. Your invoice settings will be sent to Blink as soon as you are back online.",
+    "notifications.sync.read": "Notification marked as read",
+    "notifications.sync.read_all": "All notifications marked as read"
+}

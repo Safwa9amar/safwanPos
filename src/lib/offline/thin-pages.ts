@@ -6,21 +6,31 @@
  * item page (`/x/<id>`) must read its id with `useRouteId` (`usePathname`), never from the page's params,
  * because one cached shell answers every id.
  *
- * Adding a route later (e.g. suppliers in Stage 3): put the exact path in LIST_PAGES, or a pattern + key in
- * ITEM_PAGES, and add the path to SHELL_WARM_PATHS ("shell" stands for any id).
+ * Adding a route: put the exact path in your area's `list`, or a pattern + key in `items`, and the path in `warm`
+ * ("shell" stands for any id), in `src/lib/offline/thin/<area>.ts`.
  */
-const LIST_PAGES = new Set(["/pos", "/lock", "/customers", "/debts", "/expenses", "/income", "/inventory", "/inventory/categories", "/packs", "/suppliers", "/suppliers/new-purchase-order", "/purchases"]);
-const ITEM_PAGES: { test: RegExp; key: string }[] = [
-  { test: /^\/customers\/[^/]+$/, key: "/customers/[id]" },
-  { test: /^\/customers\/[^/]+\/statement$/, key: "/customers/[id]/statement" },
-  { test: /^\/suppliers\/[^/]+$/, key: "/suppliers/[id]" },
-];
+import { core } from "@/lib/offline/thin/core";
+import { repairs } from "@/lib/offline/thin/repairs";
+import { reports } from "@/lib/offline/thin/reports";
+import { services } from "@/lib/offline/thin/services";
+import { settings } from "@/lib/offline/thin/settings";
+import { stores } from "@/lib/offline/thin/stores";
+import type { ThinArea } from "@/lib/offline/thin/types";
+
+/**
+ * Each area registers its routes in its OWN file under `thin/` (core, reports, settings, stores, services, repairs);
+ * this file only aggregates them. Add a new area by adding one import and one entry here, nothing else.
+ */
+export const THIN_AREAS: Record<string, ThinArea> = { core, reports, settings, stores, services, repairs };
+
+const LIST_PAGES: ReadonlySet<string> = new Set(Object.values(THIN_AREAS).flatMap((a) => a.list));
+const ITEM_PAGES: { test: RegExp; key: string }[] = Object.values(THIN_AREAS).flatMap((a) => a.items);
 /**
  * Static pages that sit next to an item page (`/suppliers/new-purchase-order` beside `/suppliers/<id>`): they
  * are NOT an item, so the item pattern must not match them (a page cached under the wrong key would show the
  * wrong screen offline). Matched on the segment after the section name, whatever the section.
  */
-export const STATIC_SIBLINGS: ReadonlySet<string> = new Set(["new", "import", "export", "new-purchase-order", "purchases", "categories", "statement"]);
+export const STATIC_SIBLINGS: ReadonlySet<string> = new Set(["new", "import", "export", "new-purchase-order", "purchases", "categories", "statement", ...Object.values(THIN_AREAS).flatMap((a) => a.siblings ?? [])]);
 const itemSegment = (path: string) => path.split("/")[2] ?? "";
 
 const clean = (pathname: string) => (pathname.length > 1 ? pathname.replace(/\/+$/, "") : pathname);
@@ -47,4 +57,4 @@ export function shellCacheable(pathname: string, kind: string): boolean {
 }
 
 /** Fetched once per session, online, so each shell is in the cache before the internet goes. "shell" stands for any id. */
-export const SHELL_WARM_PATHS = ["/pos", "/customers", "/customers/shell", "/customers/shell/statement", "/debts", "/expenses", "/income", "/inventory", "/inventory/categories", "/packs", "/suppliers", "/suppliers/shell", "/suppliers/new-purchase-order", "/purchases"];
+export const SHELL_WARM_PATHS: string[] = [...new Set(Object.values(THIN_AREAS).flatMap((a) => a.warm))];

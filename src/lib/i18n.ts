@@ -41,6 +41,7 @@ import zakatEN from '@/locales/en/zakat.json';
 import invoiceScanEN from '@/locales/en/invoice-scan.json';
 import syncEN from '@/locales/en/sync.json';
 import offlineEN from '@/locales/en/offline.json';
+import { AREA_RESOURCES } from '@/locales/areas';
 
 // --- fr ---
 import authFR from '@/locales/fr/auth.json';
@@ -157,6 +158,7 @@ const resources = {
       ...invoiceScanEN,
       ...syncEN,
       ...offlineEN,
+      ...AREA_RESOURCES.en,
     },
   },
   fr: {
@@ -197,6 +199,7 @@ const resources = {
       ...invoiceScanFR,
       ...syncFR,
       ...offlineFR,
+      ...AREA_RESOURCES.fr,
     },
   },
   ar: {
@@ -237,6 +240,7 @@ const resources = {
       ...invoiceScanAR,
       ...syncAR,
       ...offlineAR,
+      ...AREA_RESOURCES.ar,
     },
   },
 };
