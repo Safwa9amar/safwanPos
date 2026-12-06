@@ -8,19 +8,24 @@ import { Card, CardContent, CardFooter, CardHeader } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge";
 import { useCurrency } from "@/hooks/use-currency";
 import { useTranslation } from "react-i18next";
-import { AlertTriangle, Package, Weight } from "lucide-react";
+import { AlertTriangle, Package, ShoppingCart, Weight } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { getStockLevel } from "@/app/inventory/stock-level";
 
 interface ProductCardProps {
     product: Product;
     onProductSelect: (product: Product) => void;
+    /** Units of this product already in the carts: the tile shows what is left on the shelf. */
+    inCart?: number;
 }
 
-function ProductCardComponent({ product, onProductSelect }: ProductCardProps) {
+function ProductCardComponent({ product, onProductSelect, inCart = 0 }: ProductCardProps) {
     const { formatCurrency } = useCurrency();
     const { t } = useTranslation("translation");
-    const stockLevel = getStockLevel(product);
+    // What is left once the carts are counted: 10 in stock with 1 in the cart reads 9, and goes back to 10
+    // when the line is removed. The badges follow the same figure.
+    const left = Math.round((product.stock - inCart) * 1000) / 1000;
+    const stockLevel = getStockLevel({ stock: left, minStock: product.minStock });
     const isOutOfStock = stockLevel === 'out';
     // Still sellable, but the shop should reorder — a different badge from
     // "out of stock", and the tile stays enabled.
@@ -78,6 +83,12 @@ function ProductCardComponent({ product, onProductSelect }: ProductCardProps) {
                             {t('pos.lowStock')}
                         </Badge>
                     )}
+                    {inCart > 0 && (
+                        <Badge className="absolute bottom-2 end-2 gap-1 whitespace-nowrap tabular-nums shadow">
+                            <ShoppingCart className="h-3 w-3" />
+                            {inCart}
+                        </Badge>
+                    )}
                     {isWeighted && !isOutOfStock && (
                         <Badge variant="secondary" className="absolute top-2 start-2 flex items-center gap-1">
                             <Weight className="h-3 w-3"/>
@@ -90,8 +101,8 @@ function ProductCardComponent({ product, onProductSelect }: ProductCardProps) {
                 </CardContent>
                 <CardFooter className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5 p-3 pt-0">
                     <span className="whitespace-nowrap text-sm font-bold tabular-nums">{formatCurrency(product.price)}</span>
-                    <span className="whitespace-nowrap text-xs text-muted-foreground">
-                        {t('pos.inStock', { count: product.stock })}
+                    <span className={cn("whitespace-nowrap text-xs tabular-nums", inCart > 0 ? "font-semibold text-primary" : "text-muted-foreground")}>
+                        {t('pos.inStock', { count: left })}
                     </span>
                 </CardFooter>
             </Card>

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { calculateCartTotals, cashSuggestions, clampDiscount, lineTotal, resolveAmountPaid } from "../cart-math";
+import { calculateCartTotals, cashSuggestions, clampDiscount, lineTotal, resolveAmountPaid, unitsInCarts } from "../cart-math";
 
 describe("calculateCartTotals", () => {
   it("totals a simple basket", () => {
@@ -159,5 +159,20 @@ describe("cashSuggestions", () => {
   });
   it("offers nothing for an empty sale", () => {
     expect(cashSuggestions(0)).toEqual([]);
+  });
+});
+
+describe("unitsInCarts", () => {
+  it("adds up a product across every open cart, including weighed quantities", () => {
+    const units = unitsInCarts([
+      { items: [{ productId: "a", quantity: 2 }, { productId: "b", quantity: 0.35 }] },
+      { items: [{ productId: "a", quantity: 1 }, { productId: "b", quantity: 0.4 }] },
+    ]);
+    expect(units.get("a")).toBe(3);
+    expect(units.get("b")).toBe(0.75);
+  });
+  it("skips pack lines and empty carts", () => {
+    const units = unitsInCarts([{ items: [{ productId: "pack:1", quantity: 2, packId: "1" }] }, { items: [] }]);
+    expect(units.size).toBe(0);
   });
 });

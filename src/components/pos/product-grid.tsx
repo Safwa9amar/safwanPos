@@ -9,9 +9,11 @@ import { ProductCard } from "./product-card";
 interface ProductGridProps {
     products: ProductWithCategory[];
     onAddToCart: (product: Product) => void;
+    /** Units of each product already in the carts. */
+    inCarts?: Map<string, number>;
 }
 
-export function ProductGrid({ products, onAddToCart }: ProductGridProps) {
+export function ProductGrid({ products, onAddToCart, inCarts }: ProductGridProps) {
     const { t } = useTranslation("translation");
 
     // Previously an empty result rendered an empty grid: searching for a
@@ -33,6 +35,7 @@ export function ProductGrid({ products, onAddToCart }: ProductGridProps) {
                     key={product.id}
                     product={product}
                     onProductSelect={onAddToCart}
+                    inCart={inCarts?.get(product.id) ?? 0}
                 />
             ))}
         </div>

@@ -6,6 +6,7 @@ import { useShortcut } from "@/hooks/use-shortcuts";
 import { isWeightedUnit } from "@/lib/blink/types/catalog";
 import { useState, useRef, useCallback, useEffect, useMemo } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
+import { unitsInCarts } from '@/lib/cart-math';
 import { smartFind, smartMatches, type Findable } from '@/lib/smart-find';
 import { cn } from '@/lib/utils';
 import { DEFAULT_LIBRARY_KEY } from '@/lib/offline/stores-snapshots';
@@ -112,6 +113,9 @@ export function PosPageClient() {
     },
     [libraryNames]
   );
+  // What the carts already hold of each product: the tiles show the stock that is left.
+  const inCarts = useMemo(() => unitsInCarts(cart.carts), [cart.carts]);
+
   // The list under the scan box while a name (or part of a barcode) is typed.
   const suggestions = useMemo(() => (barcode.trim().length >= 2 ? smartFind(initialProducts, barcode, describe, 6) : []), [initialProducts, barcode, describe]);
   const [pick, setPick] = useState(0);
@@ -466,7 +470,7 @@ export function PosPageClient() {
                           <span className="min-w-0 flex-1">
                             <span className="block truncate font-semibold">{product.name}</span>
                             <span className="block truncate text-xs text-muted-foreground">
-                              {[product.category?.name, product.barcodes?.[0]?.code].filter(Boolean).join(' · ')} · {t('pos.inStock', { count: product.stock })}
+                              {[product.category?.name, product.barcodes?.[0]?.code].filter(Boolean).join(' · ')} · {t('pos.inStock', { count: Math.round((product.stock - (inCarts.get(product.id) ?? 0)) * 1000) / 1000 })}
                             </span>
                           </span>
                           <span className="shrink-0 whitespace-nowrap font-bold tabular-nums">{formatCurrency(product.price)}</span>
@@ -552,7 +556,7 @@ export function PosPageClient() {
                 <ScrollArea className="h-[60vh] lg:h-full">
                     {view === 'packs'
                         ? <PackGrid packs={filteredPacks} onAddToCart={handleAddPack} />
-                        : <ProductGrid products={filteredProducts} onAddToCart={handleAddToCart} />}
+                        : <ProductGrid products={filteredProducts} onAddToCart={handleAddToCart} inCarts={inCarts} />}
                 </ScrollArea>
             </CardContent>
         </Card>

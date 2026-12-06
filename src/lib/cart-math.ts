@@ -105,3 +105,21 @@ export function cashSuggestions(total: number, max = 4): number[] {
   }
   return [...out].sort((a, b) => a - b).slice(0, max);
 }
+
+/**
+ * How many units of each product are sitting in the carts (every open cart, not only the one on screen:
+ * a parked cart holds its goods too). Pack lines are skipped: a pack line names its contents, it does not
+ * carry their product ids.
+ */
+export function unitsInCarts(carts: { items: { productId: string; quantity: number; packId?: string }[] }[]): Map<string, number> {
+  const out = new Map<string, number>();
+  for (const cart of carts) {
+    for (const item of cart.items) {
+      if (item.packId) continue;
+      const qty = Number(item.quantity);
+      if (!(qty > 0)) continue;
+      out.set(item.productId, roundMoney((out.get(item.productId) ?? 0) + qty));
+    }
+  }
+  return out;
+}
