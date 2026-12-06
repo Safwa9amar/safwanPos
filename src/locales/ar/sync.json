@@ -239,5 +239,11 @@
     "sync.review.reason.batch_already_used": "تم بيع جزء من هذا الشراء بالفعل",
     "sync.review.reason.create_failed": "تعذّر إنشاؤه",
     "sync.review.reason.update_failed": "تعذّر تعديله",
-    "sync.review.reason.till_unreadable": "تعذّرت على Blink قراءتها، لذلك تم استبعادها"
+    "sync.review.reason.till_unreadable": "تعذّرت على Blink قراءتها، لذلك تم استبعادها",
+    "sync.kind.api.call": "تعديل محفوظ",
+    "sync.apiCall.retry": "إعادة المحاولة",
+    "sync.apiCall.dismiss": "تجاهل",
+    "sync.apiCall.refused": "لم يقبل Blink هذا التعديل.",
+    "sync.apiCall.reason.not_allowed": "لا يمكن إرسال هذا النوع من التعديلات من الصندوق.",
+    "sync.apiCall.reason.dependency_failed": "كان يعتمد على تعديل آخر تم رفضه."
 }

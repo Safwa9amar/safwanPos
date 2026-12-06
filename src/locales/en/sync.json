@@ -239,5 +239,11 @@
     "sync.review.reason.batch_already_used": "some of this purchase was already sold",
     "sync.review.reason.create_failed": "it could not be created",
     "sync.review.reason.update_failed": "it could not be changed",
-    "sync.review.reason.till_unreadable": "Blink could not read it, so it was set aside"
+    "sync.review.reason.till_unreadable": "Blink could not read it, so it was set aside",
+    "sync.kind.api.call": "Saved change",
+    "sync.apiCall.retry": "Try again",
+    "sync.apiCall.dismiss": "Dismiss",
+    "sync.apiCall.refused": "Blink did not accept this change.",
+    "sync.apiCall.reason.not_allowed": "This kind of change cannot be sent from the till.",
+    "sync.apiCall.reason.dependency_failed": "It depended on another change that was refused."
 }

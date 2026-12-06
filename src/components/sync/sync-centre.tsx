@@ -15,7 +15,9 @@ import { Input } from "@/components/ui/input";
 import { useAuth } from "@/context/auth-context";
 import { useSync } from "@/context/sync-context";
 import { useToast } from "@/hooks/use-toast";
+import { apiCallReasonKey, dismissApiCall, labelText, retryApiCall } from "@/lib/offline/api-call";
 import { getMeta } from "@/lib/offline/db";
+import { API_CALL_KIND } from "@/lib/offline/snapshot-types";
 import type { OutboxOp, SyncDevice } from "@/lib/offline/types";
 import { RescueUploadPanel } from "@/components/sync/rescue-upload-panel";
 import { SoldTodayCard } from "@/components/sync/sold-today-card";
@@ -73,6 +75,13 @@ export function SyncCentre() {
   };
 
   const busy = state.phase !== "idle";
+
+  /** The reason shown under a refused record: a friendly line for the codes we know, else the server's own text. */
+  const reasonOf = (op: OutboxOp) => {
+    if (op.code === "till_unreadable") return t("sync.review.reason.till_unreadable");
+    const key = op.kind === API_CALL_KIND ? apiCallReasonKey(op.code) : null;
+    return key ? t(key) : op.error;
+  };
 
   return (
     <div className="mx-auto flex w-full max-w-4xl flex-col gap-4 p-4 sm:p-6">
@@ -177,10 +186,16 @@ export function SyncCentre() {
                 {ops.map((op) => (
                   <tr key={op.opId} className="border-b last:border-0">
                     <td className="px-4 py-2 tabular-nums sm:px-6">{time(op.occurredAt)}</td>
-                    <td className="px-4 py-2">{t(`sync.kind.${op.kind}`, { defaultValue: op.kind })}</td>
+                    <td className="px-4 py-2">{op.kind === API_CALL_KIND ? <bdi>{labelText(op.label, t as never, t("sync.kind.api.call"))}</bdi> : t(`sync.kind.${op.kind}`, { defaultValue: op.kind })}</td>
                     <td className={`px-4 py-2 sm:px-6 ${STATE_TONE[op.status]}`}>
                       {t(`sync.state.${op.status}`)}
-                      {op.error ? <span className="block text-xs text-muted-foreground"><bdi>{op.code === "till_unreadable" ? t("sync.review.reason.till_unreadable") : op.error}</bdi></span> : null}
+                      {op.error ? <span className="block text-xs text-muted-foreground"><bdi>{reasonOf(op)}</bdi></span> : null}
+                      {op.kind === API_CALL_KIND && op.status === "rejected" && db ? (
+                        <span className="mt-1 flex flex-wrap gap-2">
+                          <Button size="sm" onClick={() => void retryApiCall(db, op.opId).then(syncNow)}>{t("sync.apiCall.retry")}</Button>
+                          <Button size="sm" variant="outline" onClick={() => void dismissApiCall(db, op.opId)}>{t("sync.apiCall.dismiss")}</Button>
+                        </span>
+                      ) : null}
                     </td>
                   </tr>
                 ))}

@@ -1,6 +1,7 @@
 import type { Table } from "dexie";
 
 import { sendBisecting } from "@/lib/offline/bisect-send";
+import { settleApiCalls } from "@/lib/offline/api-call";
 import { aliasMap, aliasPayload, aliasPlan, aliasSaleChanges, aliasSalePayload, planAliases } from "@/lib/offline/alias-apply";
 import { customerAliases, mergeCustomers } from "@/lib/offline/customer-merge";
 import { COSTS_CURSOR_KEY, COST_TABLES, ZERO_ID, clearCosts, dropProductData } from "@/lib/offline/costs";
@@ -177,6 +178,8 @@ export class SyncEngine {
           this.set({ refusedTotal: this.state.refusedTotal + rejected.length });
         }
         if (reviewed.length) await undoReviewed(this.db, reviewed);
+        // Generic API calls (`api.call`): bake the accepted ones into the stored page snapshots, mark the touched ones stale.
+        if (applied.length || rejected.length) await settleApiCalls(this.db, applied, rejected, () => this.now()).catch((e) => console.error("[sync] api.call settle", e));
         await this.followMerges(applied);
         this.set({ done, pending: await pendingCount(this.db) });
         // Anything answered "retry" must wait for the next round, and so must everything after it.

@@ -1,5 +1,6 @@
 import type { StockBatch, StockMovement } from "@/lib/blink/types/inventory";
 import type { ApiSellablePack, Sale } from "@/lib/blink/types/sales";
+import type { ApiLabel } from "@/lib/offline/snapshot-types";
 
 /** Offline sync — shapes shared by the local DB, the engine and the `/sync-api` bridge (snake_case = wire). */
 
@@ -26,6 +27,8 @@ export interface OutboxOp {
   needs?: string[];
   /** How to take the local effect back if the server refuses the operation (catalog kinds; see effects.ts). */
   undo?: UndoPlan | null;
+  /** `api.call` only: the sentence the sync centre shows ("Repair ticket for Ahmed: status changed to Ready"). */
+  label?: ApiLabel;
 }
 
 export interface SyncDevice {

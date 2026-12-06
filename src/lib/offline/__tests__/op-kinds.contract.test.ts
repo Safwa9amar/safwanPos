@@ -23,6 +23,8 @@ const TILL_KINDS = [
   "supplier.create", "supplier.update", "supplier.delete", "supplier.payment.create", "supplier.payment.update", "supplier.payment.delete",
   "po.create", "po.receive", "po.delete", "directPurchase.create", "directPurchase.delete",
   "sync.ping",
+  // The one generic kind of the offline-pages work (api-call.ts): replays a Blink API call.
+  "api.call",
 ];
 
 describe("op kinds against the server's validator", () => {
@@ -35,7 +37,7 @@ describe("op kinds against the server's validator", () => {
   it("the list covers every kind the effects and link tables know", () => {
     const known = [...Object.keys(OP_LINKS)];
     for (const k of known) expect(TILL_KINDS).toContain(k);
-    for (const k of TILL_KINDS) if (k !== "sale.create" && k !== "sale.cancel" && k !== "sync.ping") expect(isMoneyKind(k) || isCatalogKind(k)).toBe(true);
+    for (const k of TILL_KINDS) if (k !== "sale.create" && k !== "sale.cancel" && k !== "sync.ping" && k !== "api.call") expect(isMoneyKind(k) || isCatalogKind(k)).toBe(true);
   });
 });
 

@@ -1,7 +1,8 @@
 import Dexie from "dexie";
 
 import { getMeta, setMeta, type PosLocalDb } from "@/lib/offline/db";
-import { CREATE_KINDS, computeNeeds, opRefs } from "@/lib/offline/op-links";
+import { CREATE_KINDS, capNeeds, computeNeeds, opRefs } from "@/lib/offline/op-links";
+import type { ApiLabel } from "@/lib/offline/snapshot-types";
 import type { OutboxOp, SyncLimits, UndoPlan, WireResult } from "@/lib/offline/types";
 import { assertNotBlocked } from "@/lib/offline/offline-blocked";
 import { nextClockSeen, offlineView } from "@/lib/offline/offline-state";
@@ -21,6 +22,10 @@ export interface EnqueueInput {
   staffId?: string | null;
   /** How to take the local effect back if the server refuses it (catalog kinds; run by effects.ts `undoRefused`). */
   undo?: UndoPlan;
+  /** `api.call` only: the sentence the sync centre shows. */
+  label?: ApiLabel;
+  /** Extra operations (by id) this one waits for, besides the ones found from its payload (`api.call` with `{{op:…}}` tokens). Only still-waiting ones matter. */
+  needs?: string[];
 }
 
 /** Queue a change. Returns as soon as it is safely stored; the sync engine sends it. */
@@ -37,9 +42,10 @@ export async function enqueue(db: PosLocalDb, input: EnqueueInput, now: () => Da
     const seq = ((await getMeta<number>(db, "seq")) ?? 0) + 1;
     await setMeta(db, "seq", seq);
     // Depends on whoever is still waiting to create an id this operation uses (a product made offline).
-    const needs = opRefs(input.kind, input.payload).length
+    const found = opRefs(input.kind, input.payload).length
       ? computeNeeds(await db.outbox.where("kind").anyOf(CREATE_KINDS).filter((o) => o.status === "pending").sortBy("seq"), input.kind, input.payload)
       : [];
+    const needs = input.needs?.length ? capNeeds([...new Set([...found, ...input.needs])]) : found;
     const op: OutboxOp = {
       opId: input.opId ?? crypto.randomUUID(),
       seq,
@@ -55,6 +61,7 @@ export async function enqueue(db: PosLocalDb, input: EnqueueInput, now: () => Da
       staffId: input.staffId ?? null,
       needs,
       undo: input.undo ?? null,
+      ...(input.label ? { label: input.label } : {}),
     };
     await db.outbox.add(op);
     if (input.apply) await input.apply();

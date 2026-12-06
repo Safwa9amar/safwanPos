@@ -2,6 +2,7 @@ import { NEEDS_RESYNC, type PosLocalDb } from "@/lib/offline/db";
 import { COST_TABLES } from "@/lib/offline/costs";
 import { applyPlan, type TableState } from "@/lib/offline/op-undo";
 import { fieldKind, sameValue } from "@/lib/offline/same-value";
+import type { SnapFx } from "@/lib/offline/snapshot-types";
 import type { LocalSale, OutboxOp, UndoPlan } from "@/lib/offline/types";
 import { roundMoney } from "@/lib/money";
 
@@ -230,6 +231,8 @@ export interface Fx {
   userName?: string;
   /** Catalog kinds: the local effect of the operation, as data (the undo plan is kept on the outbox row). */
   effect?: UndoPlan;
+  /** `api.call` operations: the optimistic snapshot patches, the keys to refresh and the temp ids (see api-call.ts). */
+  snap?: SnapFx;
 }
 export const fxKey = (opId: string) => `fx:${opId}`;
 export const saveFx = (db: PosLocalDb, opId: string, fx: Fx) => db.meta.put({ key: fxKey(opId), value: fx });
