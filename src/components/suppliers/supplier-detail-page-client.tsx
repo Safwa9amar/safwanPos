@@ -95,10 +95,10 @@ export function SupplierDetailPageClient({ initialSupplier, allProducts }: Suppl
         <ChevronLeft className="h-4 w-4 rtl:rotate-180" /> {t("suppliers.r.title")}
       </Link>
 
-      <div className="flex flex-wrap items-center gap-4 rounded-2xl border bg-card p-5">
+      <div className="flex flex-wrap items-center gap-3 rounded-2xl border bg-card p-4 sm:gap-4 sm:p-5">
         <SupplierAvatar id={supplier.id} name={supplier.name} logoUrl={supplier.logoUrl} className="h-16 w-16 rounded-[20px] text-2xl" />
-        <div className="min-w-[200px] flex-1">
-          <h1 className="font-headline text-2xl font-extrabold">{supplier.name}</h1>
+        <div className="min-w-0 flex-1 basis-40">
+          <h1 className="break-words font-headline text-xl font-extrabold sm:text-2xl">{supplier.name}</h1>
           <div className="mt-1 flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
             {supplier.category && <span className="rounded-full bg-muted px-2.5 py-0.5 text-xs font-semibold">{supplier.category}</span>}
             {supplier.status !== "ACTIVE" && <span className="rounded-full bg-muted px-2.5 py-0.5 text-xs font-semibold">{t("suppliers.r.inactive")}</span>}
@@ -142,8 +142,8 @@ export function SupplierDetailPageClient({ initialSupplier, allProducts }: Suppl
         </div>
       </div>
 
-      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_330px]">
-        <div className="space-y-4">
+      <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_330px]">
+        <div className="min-w-0 space-y-4">
           <div className="rounded-2xl border bg-card p-5">
             <div className="flex items-center justify-between gap-2">
               <span className="text-muted-foreground">{t("suppliers.r.youOwe")}</span>
@@ -151,20 +151,20 @@ export function SupplierDetailPageClient({ initialSupplier, allProducts }: Suppl
                 {owed > 0 ? t("suppliers.r.filter.owed") : supplier.balance < 0 ? t("suppliers.r.inCredit", { amount: formatCurrency(-supplier.balance) }) : t("suppliers.r.settled")}
               </span>
             </div>
-            <div className={cn("mt-1 text-4xl font-extrabold tabular-nums", owed > 0 ? "text-primary" : "text-emerald-600")}>{formatCurrency(owed)}</div>
+            <div className={cn("mt-1 text-3xl font-extrabold tabular-nums sm:text-4xl", owed > 0 ? "text-primary" : "text-emerald-600")}>{formatCurrency(owed)}</div>
             <div className="my-3 h-2.5 overflow-hidden rounded-full bg-primary/15" role="progressbar" aria-valuenow={paidShare} aria-valuemin={0} aria-valuemax={100} aria-label={t("suppliers.totalPaid")}>
               <div className="h-full rounded-full bg-emerald-600 transition-all" style={{ width: `${paidShare}%` }} />
             </div>
             <div className="text-xs text-muted-foreground">{t("suppliers.r.paidOf", { paid: formatCurrency(totalPayments), total: formatCurrency(totalPayments + owed) })}</div>
-            <div className="mt-4 grid grid-cols-3 gap-3">
+            <div className="mt-4 grid grid-cols-3 gap-2 sm:gap-3">
               {[
                 [t("suppliers.totalPurchaseValue"), formatCurrency(totalPurchaseValue)],
                 [t("suppliers.totalPaid"), formatCurrency(totalPayments)],
                 [t("suppliers.r.orders"), String(supplier.purchaseOrders.length)],
               ].map(([label, value]) => (
-                <div key={label} className="rounded-xl bg-muted/60 px-3.5 py-3">
+                <div key={label} className="min-w-0 rounded-xl bg-muted/60 px-2.5 py-2.5 sm:px-3.5 sm:py-3">
                   <div className="text-xs text-muted-foreground">{label}</div>
-                  <div className="truncate text-lg font-extrabold tabular-nums">{value}</div>
+                  <div className="truncate text-sm font-extrabold tabular-nums sm:text-lg">{value}</div>
                 </div>
               ))}
             </div>
@@ -190,7 +190,7 @@ export function SupplierDetailPageClient({ initialSupplier, allProducts }: Suppl
           </div>
         </div>
 
-        <div className="rounded-2xl border bg-card p-5">
+        <div className="min-w-0 rounded-2xl border bg-card p-5">
           <h2 className="mb-2 text-[15px] font-extrabold">{t("suppliers.r.info")}</h2>
           <InfoRow label={t("suppliers.contactName")} value={supplier.contactName} />
           <InfoRow label={t("suppliers.phone")} value={supplier.phone && <span dir="ltr" className="tabular-nums">{supplier.phone}</span>} />

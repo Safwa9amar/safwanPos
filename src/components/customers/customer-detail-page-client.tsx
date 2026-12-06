@@ -92,10 +92,10 @@ export function CustomerDetailPageClient({ initialCustomer, shopName }: { initia
         <ChevronLeft className="h-4 w-4 rtl:rotate-180" /> {t("customers.r.title")}
       </Link>
 
-      <div className="flex flex-wrap items-center gap-4 rounded-2xl border bg-card p-5">
+      <div className="flex flex-wrap items-center gap-3 rounded-2xl border bg-card p-4 sm:gap-4 sm:p-5">
         <SupplierAvatar id={customer.id} name={customer.name} className="h-16 w-16 rounded-full text-2xl" />
-        <div className="min-w-[200px] flex-1">
-          <h1 className="font-headline text-2xl font-extrabold">{customer.name}</h1>
+        <div className="min-w-0 flex-1 basis-40">
+          <h1 className="break-words font-headline text-xl font-extrabold sm:text-2xl">{customer.name}</h1>
           <div className="mt-1 flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
             {customer.blinkUserId && <span className="rounded-full bg-muted px-2.5 py-0.5 text-xs font-semibold">{t("customers.r.onBlink")}</span>}
             {customer.phone ? <span className="tabular-nums" dir="ltr">{customer.phone}</span> : <span>{t("customers.customerDetails")}</span>}
@@ -121,8 +121,8 @@ export function CustomerDetailPageClient({ initialCustomer, shopName }: { initia
         </div>
       </div>
 
-      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_330px]">
-        <div className="space-y-4">
+      <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_330px]">
+        <div className="min-w-0 space-y-4">
           <div className="rounded-2xl border bg-card p-5">
             <div className="flex items-center justify-between gap-2">
               <span className="text-muted-foreground">{t("customers.r.owesYouLong")}</span>
@@ -130,7 +130,7 @@ export function CustomerDetailPageClient({ initialCustomer, shopName }: { initia
                 {owes ? t("customers.amountDue") : customer.balance < 0 ? t("customers.r.inCredit", { amount: formatCurrency(-customer.balance) }) : t("customers.paidInFull")}
               </span>
             </div>
-            <div className={cn("mt-1 text-4xl font-extrabold tabular-nums", owes ? "text-primary" : "text-emerald-600")}>{formatCurrency(Math.max(customer.balance, 0))}</div>
+            <div className={cn("mt-1 text-3xl font-extrabold tabular-nums sm:text-4xl", owes ? "text-primary" : "text-emerald-600")}>{formatCurrency(Math.max(customer.balance, 0))}</div>
             {aging.overdueAmount > 0 && <p className="mt-1 text-sm font-semibold text-destructive">{t("debts.overdueAmount", { amount: formatCurrency(aging.overdueAmount) })}</p>}
             {/* A null limit means no ceiling; 0 means no credit at all, so the two must read differently. */}
             {limit !== null && (
@@ -141,15 +141,15 @@ export function CustomerDetailPageClient({ initialCustomer, shopName }: { initia
                 <div className="text-xs text-muted-foreground">{t("customers.creditRemaining", { amount: formatCurrency(Math.max(0, roundMoney(limit - customer.balance))) })}</div>
               </>
             )}
-            <div className="mt-4 grid grid-cols-3 gap-3">
+            <div className="mt-4 grid grid-cols-3 gap-2 sm:gap-3">
               {[
                 [t("customers.creditLimit"), limit === null ? t("customers.noCreditLimit") : formatCurrency(limit)],
                 [t("customers.r.salesCount"), String(customer.sales.filter((s) => !s.cancelledAt).length)],
                 [t("customers.r.paid"), formatCurrency(roundMoney(customer.payments.filter((p) => !p.voidedAt && p.kind === "PAYMENT").reduce((sum, p) => sum + p.amount, 0)))],
               ].map(([label, value]) => (
-                <div key={label} className="min-w-0 rounded-xl bg-muted/60 px-3.5 py-3">
+                <div key={label} className="min-w-0 rounded-xl bg-muted/60 px-2.5 py-2.5 sm:px-3.5 sm:py-3">
                   <div className="truncate text-xs text-muted-foreground">{label}</div>
-                  <div className="truncate text-lg font-extrabold tabular-nums">{value}</div>
+                  <div className="truncate text-sm font-extrabold tabular-nums sm:text-lg">{value}</div>
                 </div>
               ))}
             </div>
@@ -283,7 +283,7 @@ export function CustomerDetailPageClient({ initialCustomer, shopName }: { initia
           </div>
         </div>
 
-        <div className="rounded-2xl border bg-card p-5">
+        <div className="min-w-0 rounded-2xl border bg-card p-5">
           <h2 className="mb-2 text-[15px] font-extrabold">{t("customers.customerDetails")}</h2>
           <InfoRow label={t("customers.phone")} value={customer.phone && <span dir="ltr" className="tabular-nums">{customer.phone}</span>} />
           <InfoRow label={t("customers.email")} value={customer.email} />
