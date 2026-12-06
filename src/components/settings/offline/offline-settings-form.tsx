@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
@@ -14,9 +14,11 @@ import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
 import { useAuth } from "@/context/auth-context";
 import { useSync } from "@/context/sync-context";
+import { useQueueApiCall } from "@/hooks/use-queue-api-call";
 import { useToast } from "@/hooks/use-toast";
 import { useTranslation } from "@/hooks/use-translation";
 import { setMeta } from "@/lib/offline/db";
+import { OFFLINE_HOURS_SNAP_KEY, offlineHoursAfter, offlineHoursBody, offlineHoursPatch, type OfflineHoursInput } from "@/lib/offline/offline-hours-call";
 import { validateOfflineLimits, type OfflineSettings } from "@/lib/offline/offline-limits";
 import type { SyncLimits } from "@/lib/offline/types";
 
@@ -31,19 +33,21 @@ const LimitsSchema = z
 
 type FormValues = z.infer<typeof LimitsSchema>;
 
-export function OfflineSettingsForm({ initialSettings }: { initialSettings: OfflineSettings }) {
+export function OfflineSettingsForm({ settings }: { settings: OfflineSettings }) {
   const { t } = useTranslation();
   const { toast } = useToast();
   const { user } = useAuth();
   const { db, syncNow } = useSync();
-  const [current, setCurrent] = useState(initialSettings);
+  const queueApiCall = useQueueApiCall();
+  const current = settings;
   const [resetting, setResetting] = useState(false);
   const canEdit = user?.posRole === "owner" || user?.posRole === "manager";
-  const { warn_h: defWarn, block_h: defBlock } = current.defaults;
+  const defaults = current.defaults;
+  const { warn_h: defWarn, block_h: defBlock } = defaults;
 
   const form = useForm<FormValues>({
     resolver: zodResolver(LimitsSchema),
-    defaultValues: { warn_h: initialSettings.warn_h, block_h: initialSettings.block_h },
+    defaultValues: { warn_h: settings.warn_h, block_h: settings.block_h },
   });
   const { formState, register, handleSubmit, reset } = form;
   const busy = formState.isSubmitting || resetting;
@@ -59,20 +63,42 @@ export function OfflineSettingsForm({ initialSettings }: { initialSettings: Offl
     }
   };
 
-  const apply = async (input: { warn_h: number; block_h: number } | { reset: true }) => {
-    const result = await saveOfflineSettings(input);
-    if (result.settings) {
-      setCurrent(result.settings);
-      reset({ warn_h: result.settings.warn_h, block_h: result.settings.block_h });
-      await keepLocally(result.settings);
-      toast({ title: t("settings.offline.saved"), description: t("settings.offline.savedDescription") });
-    } else {
+  // A fresh answer (or the change just saved) arrives after the first render: show it unless the person is typing.
+  useEffect(() => {
+    if (!formState.isDirty) reset({ warn_h: settings.warn_h, block_h: settings.block_h });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [settings.warn_h, settings.block_h]);
+
+  /** Online: the same server action as before. Offline (or the network fails): `PUT /pos/settings/offline` is queued and the page shows the change at once. */
+  const apply = async (input: OfflineHoursInput) => {
+    const result = await queueApiCall({
+      method: "PUT",
+      path: "/pos/settings/offline",
+      body: offlineHoursBody(input),
+      label: { key: "settings.offline.sync_label" },
+      direct: () => saveOfflineSettings(input),
+      optimistic: offlineHoursPatch(input, defaults),
+      invalidates: [OFFLINE_HOURS_SNAP_KEY],
+      minRole: "admin",
+    });
+    if (result.status === "failed") {
       toast({
         variant: "destructive",
         title: t("settings.offline.saveFailed"),
         description: result.code === "forbidden" ? t("settings.offline.forbidden") : result.error || t("errors.unknown"),
       });
+      return;
     }
+    // What the till uses from now on: Blink's answer when it ran online, otherwise what was typed.
+    const saved = result.status === "done" ? (result.result as { settings?: OfflineSettings } | null)?.settings : undefined;
+    const after = saved ? { warn_h: saved.warn_h, block_h: saved.block_h } : offlineHoursAfter(input, defaults);
+    reset({ warn_h: after.warn_h, block_h: after.block_h });
+    await keepLocally({ warn_h: after.warn_h, block_h: after.block_h });
+    toast(
+      result.status === "queued"
+        ? { title: t("settings.offline.savedOffline"), description: t("settings.offline.savedOfflineDescription") }
+        : { title: t("settings.offline.saved"), description: t("settings.offline.savedDescription") }
+    );
   };
 
   const onSubmit = (data: FormValues) => apply({ warn_h: data.warn_h, block_h: data.block_h });
