@@ -277,5 +277,7 @@
     "inventory.lib.notThis": "ليس هذا المنتج",
     "inventory.lib.added": "تمت إضافة المنتج",
     "inventory.lib.addedDesc": "تمت إضافة {{name}} من مكتبة Blink.",
-    "inventory.lib.failed": "تعذرت إضافة المنتج"
+    "inventory.lib.failed": "تعذرت إضافة المنتج",
+    "inventory.scan.found": "موجود في متجرك: {{name}}",
+    "inventory.scan.hint": "امسح الباركود في أي وقت لإضافة منتج أو فتحه."
 }

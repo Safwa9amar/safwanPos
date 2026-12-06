@@ -75,9 +75,11 @@ interface ProductFormProps {
     stockOverride?: number | null;
     onAdjust?: () => void;
     onViewHistory?: () => void;
+    /** New product: a barcode scanned on the page before or while this form is open (`n` makes a repeat count). */
+    scan?: { code: string; n: number } | null;
 }
 
-export function ProductForm({ product, categories, onFinished, initialData, stockOverride, onAdjust, onViewHistory }: ProductFormProps) {
+export function ProductForm({ product, categories, onFinished, initialData, stockOverride, onAdjust, onViewHistory, scan }: ProductFormProps) {
   const { t } = useTranslation("translation");
   const { toast } = useToast();
   const { formatCurrency } = useCurrency();
@@ -236,6 +238,22 @@ export function ProductForm({ product, categories, onFinished, initialData, stoc
     // Only the price is left to type.
     setTimeout(() => form.setFocus("price"), 0);
   };
+
+  // A scan made on the page (no field focused): it becomes this new product's barcode and is looked up.
+  const scanN = scan?.n;
+  useEffect(() => {
+    if (product || !scan) return;
+    if (lookup.state === "library") {
+      setValue("name", "");
+      setValue("image", "");
+    }
+    setValue("barcodes.0.value", scan.code, { shouldValidate: true });
+    lastLooked.current = "";
+    setLookup({ state: "idle" });
+    void lookUpBarcode(scan.code);
+    // Only a new scan re-runs this.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [scanN]);
 
   /** "Not this product": back to a hand-filled product, keeping the barcode. */
   const dropLibrary = () => {

@@ -25,9 +25,11 @@ interface ProductSheetProps {
   categories: Category[];
   /** Pre-filled values from AI product discovery; `null` means "none". */
   initialData?: Partial<ProductWithCategoryAndBarcodes> | null;
+  /** A barcode scanned on the page, for a new product. */
+  scan?: { code: string; n: number } | null;
 }
 
-export function ProductSheet({ isOpen, onOpenChange, product, categories, initialData }: ProductSheetProps) {
+export function ProductSheet({ isOpen, onOpenChange, product, categories, initialData, scan }: ProductSheetProps) {
   const { t } = useTranslation();
   const title = product ? t("inventory.editTitle") : t("inventory.addProduct");
   const description = product ? t("inventory.editDescription") : t("inventory.addDescription");
@@ -81,6 +83,7 @@ export function ProductSheet({ isOpen, onOpenChange, product, categories, initia
                     categories={categories}
                     onFinished={() => onOpenChange(false)}
                     initialData={initialData}
+                    scan={scan}
                   />
                 )}
             </div>

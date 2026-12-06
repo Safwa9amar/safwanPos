@@ -273,5 +273,7 @@
     "inventory.lib.notThis": "Pas ce produit",
     "inventory.lib.added": "Produit ajouté",
     "inventory.lib.addedDesc": "{{name}} a été ajouté depuis la bibliothèque Blink.",
-    "inventory.lib.failed": "Le produit n'a pas pu être ajouté"
+    "inventory.lib.failed": "Le produit n'a pas pu être ajouté",
+    "inventory.scan.found": "Déjà dans votre magasin : {{name}}",
+    "inventory.scan.hint": "Scannez un code-barres à tout moment pour ajouter ou ouvrir un produit."
 }

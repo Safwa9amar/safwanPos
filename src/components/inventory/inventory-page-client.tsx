@@ -13,6 +13,7 @@ import { ProductSheet } from "./product-sheet";
 import { useTranslation } from "@/hooks/use-translation";
 import { useRouter } from "next/navigation";
 import { useDeepLink } from "@/hooks/use-deep-link";
+import { useScannerWedge } from "@/hooks/use-scanner-wedge";
 import { ProductWithCategoryAndBarcodes } from "@/types";
 import { Pagination, PaginationContent, PaginationItem, PaginationLink, PaginationNext, PaginationPrevious, PaginationEllipsis } from "@/components/ui/pagination";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "../ui/dropdown-menu";
@@ -75,8 +76,26 @@ export function InventoryPageClient({ initialProducts, categories }: { initialPr
 
   const handleAddProduct = () => {
     setEditingProduct(null);
+    setScan(null);
     setIsSheetOpen(true);
   };
+
+  // Like the till: scan a barcode at any time on this page. A product of the store opens for editing;
+  // an unknown barcode opens "add product" with the barcode in place (it is then looked up in the Blink Library).
+  const [scan, setScan] = useState<{ code: string; n: number } | null>(null);
+  const scanCount = useRef(0);
+  useScannerWedge((code) => {
+    const mine = initialProducts.find((p) => p.barcodes?.some((b) => b.code === code));
+    if (mine) {
+      toast({ title: t("inventory.scan.found", { name: mine.name }) });
+      setScan(null);
+      setEditingProduct(mine);
+    } else {
+      setEditingProduct(null);
+      setScan({ code, n: ++scanCount.current });
+    }
+    setIsSheetOpen(true);
+  });
 
   const handleEditProduct = (product: ProductWithCategoryAndBarcodes) => {
     setEditingProduct(product);
@@ -101,6 +120,7 @@ export function InventoryPageClient({ initialProducts, categories }: { initialPr
   }, [initialProducts]);
 
   const onSheetClose = () => {
+    setScan(null);
     setEditingProduct(null);
     setIsSheetOpen(false);
   }
@@ -284,6 +304,7 @@ export function InventoryPageClient({ initialProducts, categories }: { initialPr
           <div>
             <CardTitle>{t("inventory.title")}</CardTitle>
             <CardDescription>{t("inventory.description")}</CardDescription>
+            <p className="mt-1 hidden text-xs text-muted-foreground md:block">{t("inventory.scan.hint")}</p>
           </div>
           <div className="flex flex-col sm:flex-row gap-2 w-full md:w-auto">
             {selectedProductIds.length > 0 && (
@@ -447,6 +468,7 @@ export function InventoryPageClient({ initialProducts, categories }: { initialPr
         onOpenChange={onSheetClose}
         product={editingProduct}
         categories={categories}
+        scan={scan}
       />
       
       <DeleteProductAlert
