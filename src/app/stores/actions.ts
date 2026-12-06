@@ -38,6 +38,8 @@ export interface StoresPageData {
   /** The till's store (the "Current" one). */
   currentId: string;
   error?: string;
+  /** Machine code of `error` (`network` = Blink unreachable): lets the offline layer tell "no connection" from "refused". */
+  code?: string;
 }
 
 /** Every store of the owner, with its lifetime figures. */
@@ -49,7 +51,8 @@ export async function getStoresPageData(): Promise<StoresPageData> {
     const res = await blinkFetch<{ stores: ApiOwnedStore[] }>("/merchant/stores");
     return { stores: res.stores, currentId };
   } catch (e) {
-    return { stores: [], currentId, error: fail(e).error };
+    const f = fail(e);
+    return { stores: [], currentId, error: f.error, code: f.code };
   }
 }
 

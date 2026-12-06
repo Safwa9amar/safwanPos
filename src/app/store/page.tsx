@@ -2,32 +2,22 @@ import { redirect } from "next/navigation";
 
 import { AuthGuard } from "@/components/auth-guard";
 import { MainLayout } from "@/components/main-layout";
-import { StoreLinks } from "@/components/riders/store-links";
-import { StorePageClient } from "@/components/store/store-page-client";
+import { OfflineRoleGate } from "@/components/offline/offline-role-gate";
+import { StoreSettingsPage } from "@/components/store/store-settings-page";
 import { getPosSession } from "@/lib/blink/session";
-import { parseStoreTab } from "@/lib/store-required-actions";
-import { getStore } from "./actions";
 
 // Store settings, status, hours, delivery and documents — the Blink app's store screens for the till's store.
-export default async function StorePage({
-  searchParams,
-}: {
-  searchParams: Promise<{ tab?: string | string[] }>;
-}) {
+// Thin page: the store is the `stores.store` snapshot on the client, so it opens offline (read only).
+export default async function StorePage() {
   const session = await getPosSession();
   if (!session) redirect("/login");
-
-  const [{ tab }, result] = await Promise.all([searchParams, getStore()]);
 
   return (
     <AuthGuard>
       <MainLayout>
-        <StorePageClient
-          initialStore={"store" in result ? result.store : null}
-          initialError={"error" in result ? result.error : null}
-          initialTab={parseStoreTab(tab)}
-        />
-        <StoreLinks />
+        <OfflineRoleGate>
+          <StoreSettingsPage />
+        </OfflineRoleGate>
       </MainLayout>
     </AuthGuard>
   );

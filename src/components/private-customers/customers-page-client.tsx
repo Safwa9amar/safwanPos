@@ -20,6 +20,8 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
+import { OfflineNote } from "@/components/stores/offline-note";
+import { useCanActOnline } from "@/hooks/use-can-act-online";
 import { useToast } from "@/hooks/use-toast";
 import { useTranslation } from "@/hooks/use-translation";
 import type {
@@ -46,17 +48,32 @@ export function CustomersPageClient({
   initialVisibility,
   initialList,
   initialError,
+  onChanged,
 }: {
   storeName: string;
   initialVisibility: StoreVisibility;
   initialList: ApiStoreCustomerList | null;
   initialError: string | null;
+  /** Something changed here (visibility, a customer): the offline layer refreshes its saved copy. */
+  onChanged?: () => void;
 }) {
   const { t } = useTranslation();
   const tx = t as unknown as Tx;
   const { toast } = useToast();
+  // Every action here is customer-facing, concurrency-checked or third-party: online only.
+  const online = useCanActOnline();
   const [visibility, setVis] = useState(initialVisibility);
   const [list, setList] = useState(initialList ?? EMPTY);
+  // The saved copy was refreshed in the background (or by another change): follow it when its content differs.
+  const [seen, setSeen] = useState({ visibility: initialVisibility, list: initialList });
+  if (seen.visibility !== initialVisibility || seen.list !== initialList) {
+    const changed = seen.visibility !== initialVisibility || JSON.stringify(seen.list) !== JSON.stringify(initialList);
+    setSeen({ visibility: initialVisibility, list: initialList });
+    if (changed) {
+      setVis(initialVisibility);
+      setList(initialList ?? EMPTY);
+    }
+  }
   const [error, setError] = useState(initialError);
   const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(false);
@@ -75,6 +92,7 @@ export function CustomersPageClient({
   const isPrivate = visibility === "private";
 
   const load = useCallback(async (q: string) => {
+    if (typeof navigator !== "undefined" && navigator.onLine === false) return;
     setLoading(true);
     const res = await getCustomers(q, 1);
     setLoading(false);
@@ -94,9 +112,10 @@ export function CustomersPageClient({
       first.current = false;
       return;
     }
+    if (!online) return; // offline the saved list is filtered on this screen instead
     const id = setTimeout(() => void load(search), 350);
     return () => clearTimeout(id);
-  }, [search, load]);
+  }, [search, load, online]);
 
   const loadMore = async () => {
     setMore(true);
@@ -124,6 +143,7 @@ export function CustomersPageClient({
       return;
     }
     setVis(res.visibility);
+    onChanged?.();
     if (res.visibility === "private") void load(search);
   };
 
@@ -145,6 +165,7 @@ export function CustomersPageClient({
     }
     const done = { approve: "approved", decline: "declined", remove: "removed", block: "blocked_done", unblock: "unblocked" }[action];
     toast({ title: tx(`private_customers.${done}`) });
+    onChanged?.();
     void load(search);
   };
 
@@ -155,7 +176,11 @@ export function CustomersPageClient({
     void perform(row, action);
   };
 
-  const hasMore = list.customers.length < list.pagination.total;
+  // Offline there is no server search: filter the saved rows by name / phone instead.
+  const needle = search.trim().toLowerCase();
+  const matches = (r: ApiStoreCustomer) => !needle || (r.name ?? "").toLowerCase().includes(needle) || r.phone_masked.toLowerCase().includes(needle);
+  const shown = online ? list : { ...list, requests: list.requests.filter(matches), customers: list.customers.filter(matches) };
+  const hasMore = online && list.customers.length < list.pagination.total;
 
   return (
     <div className="mx-auto w-full max-w-3xl space-y-5 p-4 md:p-6">
@@ -180,6 +205,7 @@ export function CustomersPageClient({
           ) : (
             <Switch
               checked={isPrivate}
+              disabled={!online}
               onCheckedChange={(on) => setConfirmVis(on ? "private" : "public")}
               aria-label={tx("private_customers.private_title")}
             />
@@ -187,16 +213,18 @@ export function CustomersPageClient({
         </CardContent>
       </Card>
 
+      {!online && <OfflineNote />}
+
       {error && !isPrivate && <p className="rounded-2xl border border-destructive/40 p-3 text-sm text-destructive">{error}</p>}
 
       {isPrivate && (
         <>
           <div className="grid gap-2 sm:grid-cols-2">
-            <Button variant="outline" onClick={() => setAdding(true)}>
+            <Button variant="outline" disabled={!online} onClick={() => setAdding(true)}>
               <UserPlus className="h-4 w-4" />
               {tx("private_customers.add_by_phone")}
             </Button>
-            <Button variant="outline" onClick={() => setInviting(true)}>
+            <Button variant="outline" disabled={!online} onClick={() => setInviting(true)}>
               <Link2 className="h-4 w-4" />
               {tx("private_customers.link_qr")}
             </Button>
@@ -226,13 +254,13 @@ export function CustomersPageClient({
                   <h2 className="font-semibold">{tx("private_customers.requests")}</h2>
                   {list.counts.requests > 0 && <Badge>{list.counts.requests}</Badge>}
                 </div>
-                {list.requests.length === 0 ? (
+                {shown.requests.length === 0 ? (
                   <p className="rounded-2xl border border-dashed p-4 text-center text-sm text-muted-foreground">
                     {search ? tx("private_customers.no_results") : tx("private_customers.requests_empty")}
                   </p>
                 ) : (
-                  list.requests.map((r) => (
-                    <CustomerRow key={r.id} row={r} busy={busyId === r.id} onAction={(a) => void perform(r, a)} onConfirm={(a) => setConfirmRow({ row: r, action: a })} />
+                  shown.requests.map((r) => (
+                    <CustomerRow key={r.id} readOnly={!online} row={r} busy={busyId === r.id} onAction={(a) => void perform(r, a)} onConfirm={(a) => setConfirmRow({ row: r, action: a })} />
                   ))
                 )}
               </section>
@@ -242,14 +270,14 @@ export function CustomersPageClient({
                   <h2 className="font-semibold">{tx("private_customers.customers")}</h2>
                   <span className="text-xs text-muted-foreground">{list.counts.members + list.counts.blocked}</span>
                 </div>
-                {list.customers.length === 0 ? (
+                {shown.customers.length === 0 ? (
                   <div className="flex flex-col items-center gap-2 rounded-2xl border border-dashed p-6 text-center text-sm text-muted-foreground">
                     <Users className="h-7 w-7" />
                     {search ? tx("private_customers.no_results") : tx("private_customers.customers_empty")}
                   </div>
                 ) : (
-                  list.customers.map((c) => (
-                    <CustomerRow key={c.id} row={c} busy={busyId === c.id} onAction={(a) => void perform(c, a)} onConfirm={(a) => setConfirmRow({ row: c, action: a })} />
+                  shown.customers.map((c) => (
+                    <CustomerRow key={c.id} readOnly={!online} row={c} busy={busyId === c.id} onAction={(a) => void perform(c, a)} onConfirm={(a) => setConfirmRow({ row: c, action: a })} />
                   ))
                 )}
                 {hasMore && (
@@ -265,7 +293,10 @@ export function CustomersPageClient({
         </>
       )}
 
-      <AddCustomerDialog open={adding} onClose={() => setAdding(false)} onAdded={() => void load(search)} />
+      <AddCustomerDialog open={adding} onClose={() => setAdding(false)} onAdded={() => {
+          onChanged?.();
+          void load(search);
+        }} />
       <InviteDialog open={inviting} onClose={() => setInviting(false)} storeName={storeName} />
 
       <AlertDialog open={!!confirmVis} onOpenChange={(o) => !o && setConfirmVis(null)}>
@@ -315,10 +346,13 @@ export function CustomersPageClient({
 function CustomerRow({
   row,
   busy,
+  readOnly,
   onAction,
   onConfirm,
 }: {
   row: ApiStoreCustomer;
+  /** No internet: show the row without its actions. */
+  readOnly?: boolean;
   busy: boolean;
   onAction: (a: RowAction) => void;
   /** remove / block ask first. */
@@ -341,7 +375,7 @@ function CustomerRow({
           {row.on_blink ? ` · ${tx("private_customers.orders_count", { count: row.orders_count })}` : ` · ${tx("private_customers.not_on_blink")}`}
         </p>
       </div>
-      {busy ? (
+      {readOnly ? null : busy ? (
         <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />
       ) : (
         <div className="flex shrink-0 items-center gap-1">

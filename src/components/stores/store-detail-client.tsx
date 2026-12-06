@@ -18,6 +18,8 @@ import { cn } from "@/lib/utils";
 import { StoreReviewNote } from "./store-review-note";
 import { StoreStatusPill } from "./store-status-pill";
 import { clearLocalSession } from "@/lib/offline/session";
+import { OfflineNote } from "@/components/stores/offline-note";
+import { useCanActOnline } from "@/hooks/use-can-act-online";
 
 type Tx = (k: string, o?: Record<string, unknown>) => string;
 
@@ -47,6 +49,7 @@ export function StoreDetailClient({ store, currentId }: { store: ApiOwnedStore; 
   const { toast } = useToast();
   const router = useRouter();
   const [busy, setBusy] = useState<"switch" | "manage" | null>(null);
+  const online = useCanActOnline();
 
   const card = toStoreCard(store);
   const isCurrent = store.id === currentId;
@@ -57,6 +60,7 @@ export function StoreDetailClient({ store, currentId }: { store: ApiOwnedStore; 
 
   /** Switch the till to this store, then optionally open its settings. */
   const run = async (then: "stay" | "manage") => {
+    if (!online) return; // the session and the local database change with the store: needs internet
     setBusy(then === "manage" ? "manage" : "switch");
     const res = await switchStore(store.id);
     setBusy(null);
@@ -117,6 +121,8 @@ export function StoreDetailClient({ store, currentId }: { store: ApiOwnedStore; 
           {card.review.state === "resubmitted" && <p className="text-sm text-muted-foreground">{tx("store.review.resubmitted_body")}</p>}
           {card.review.state === "on_hold" && <p className="text-sm text-muted-foreground">{tx("store.review.on_hold_body")}</p>}
 
+          {!online && !isCurrent && card.canSwitch && <OfflineNote messageKey="storesArea.switch_offline" />}
+
           <div className="flex flex-wrap items-center gap-2">
             {isCurrent ? (
               <Button asChild>
@@ -124,11 +130,11 @@ export function StoreDetailClient({ store, currentId }: { store: ApiOwnedStore; 
               </Button>
             ) : card.canSwitch ? (
               <>
-                <Button onClick={() => void run("stay")} disabled={busy !== null}>
+                <Button onClick={() => void run("stay")} disabled={busy !== null || !online}>
                   {busy === "switch" && <Loader2 className="me-2 h-4 w-4 animate-spin" />}
                   {tx("stores.switch")}
                 </Button>
-                <Button variant="outline" onClick={() => void run("manage")} disabled={busy !== null}>
+                <Button variant="outline" onClick={() => void run("manage")} disabled={busy !== null || !online}>
                   {busy === "manage" && <Loader2 className="me-2 h-4 w-4 animate-spin" />}
                   {tx("stores.switch_and_manage")}
                 </Button>

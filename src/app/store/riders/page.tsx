@@ -2,24 +2,22 @@ import { redirect } from "next/navigation";
 
 import { AuthGuard } from "@/components/auth-guard";
 import { MainLayout } from "@/components/main-layout";
-import { RidersPageClient } from "@/components/riders/riders-page-client";
+import { OfflineRoleGate } from "@/components/offline/offline-role-gate";
+import { RidersPage } from "@/components/riders/riders-page";
 import { getPosSession } from "@/lib/blink/session";
-import { getDrivers } from "./actions";
 
 // Manage Riders (owner / manager): the store's Blink riders, invitations and in-house drivers.
-export default async function StoreRidersPage() {
+// Thin page: the data is a snapshot read on the client, so the page opens offline (read only).
+export default async function RidersPageRoute() {
   const session = await getPosSession();
   if (!session) redirect("/login");
-
-  const result = await getDrivers();
 
   return (
     <AuthGuard>
       <MainLayout>
-        <RidersPageClient
-          initialDrivers={"drivers" in result ? result.drivers : []}
-          initialError={"error" in result ? result.error : null}
-        />
+        <OfflineRoleGate>
+          <RidersPage />
+        </OfflineRoleGate>
       </MainLayout>
     </AuthGuard>
   );
