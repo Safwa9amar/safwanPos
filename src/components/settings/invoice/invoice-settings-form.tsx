@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
@@ -12,6 +13,8 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
 import { upsertCompanyProfile } from "@/app/settings/invoice/actions";
+import { useQueueApiCall } from "@/hooks/use-queue-api-call";
+import { INVOICE_SNAP_KEY, invoiceBody, invoicePatch } from "@/lib/offline/invoice-profile";
 import { Loader2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { useAuth } from "@/context/auth-context";
@@ -31,30 +34,37 @@ const ProfileSchema = z.object({
 
 type FormValues = z.infer<typeof ProfileSchema>;
 
-export function InvoiceSettingsForm({ initialProfile }: { initialProfile: CompanyProfile | null }) {
+const valuesOf = (p: CompanyProfile): FormValues => ({
+  address: p.address ?? "",
+  email: p.email ?? "",
+  website: p.website ?? "",
+  taxId1Label: p.taxId1Label ?? "",
+  taxId1Value: p.taxId1Value ?? "",
+  taxId2Label: p.taxId2Label ?? "",
+  taxId2Value: p.taxId2Value ?? "",
+  invoiceTitle: p.invoiceTitle ?? "",
+  invoiceFooter: p.invoiceFooter ?? "",
+});
+
+/** `profile` comes from the `settings.invoice` snapshot (live: it changes when a fresh answer or a waiting change lands). */
+export function InvoiceSettingsForm({ profile: initialProfile }: { profile: CompanyProfile }) {
   const { t } = useTranslation();
   const { toast } = useToast();
   const { user } = useAuth();
-  
+  const queueApiCall = useQueueApiCall();
+
   // Every column on `CompanyProfile` is nullable, but the form fields are
   // `string | undefined`. Coerce nulls to "" so react-hook-form receives
   // controlled values rather than nulls.
-  const form = useForm<FormValues>({
-    resolver: zodResolver(ProfileSchema),
-    defaultValues: {
-      address: initialProfile?.address ?? "",
-      email: initialProfile?.email ?? "",
-      website: initialProfile?.website ?? "",
-      taxId1Label: initialProfile?.taxId1Label ?? "",
-      taxId1Value: initialProfile?.taxId1Value ?? "",
-      taxId2Label: initialProfile?.taxId2Label ?? "",
-      taxId2Value: initialProfile?.taxId2Value ?? "",
-      invoiceTitle: initialProfile?.invoiceTitle ?? "",
-      invoiceFooter: initialProfile?.invoiceFooter ?? "",
-    },
-  });
+  const form = useForm<FormValues>({ resolver: zodResolver(ProfileSchema), defaultValues: valuesOf(initialProfile) });
 
-  const { formState, register, handleSubmit } = form;
+  const { formState, register, handleSubmit, reset } = form;
+
+  // A fresh answer (or the change just saved) arrives after the first render: show it unless the person is typing.
+  useEffect(() => {
+    if (!formState.isDirty) reset(valuesOf(initialProfile));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [initialProfile]);
 
   const onSubmit = async (data: FormValues) => {
     if (!user) {
@@ -68,20 +78,28 @@ export function InvoiceSettingsForm({ initialProfile }: { initialProfile: Compan
       }
     });
 
-    const result = await upsertCompanyProfile(formData);
+    // Online: the same server action as before. Offline (or the network fails): `PUT /pos/settings` is queued and the form shows the change at once.
+    const result = await queueApiCall({
+      method: "PUT",
+      path: "/pos/settings",
+      body: invoiceBody(data),
+      label: { key: "settings.invoice.sync_label" },
+      direct: () => upsertCompanyProfile(formData),
+      optimistic: invoicePatch(data),
+      invalidates: [INVOICE_SNAP_KEY],
+      minRole: "admin_repair",
+    });
 
-    if (result.success) {
-      toast({
-        title: t('settings.invoice.saved'),
-        description: t('settings.invoice.savedDescription'),
-      });
-    } else {
-      toast({
-        variant: "destructive",
-        title: t('settings.invoice.saveFailed'),
-        description: result.error || t('errors.unknown'),
-      });
+    if (result.status === "failed") {
+      toast({ variant: "destructive", title: t('settings.invoice.saveFailed'), description: result.error || t('errors.unknown') });
+      return;
     }
+    reset(data);
+    toast(
+      result.status === "queued"
+        ? { title: t('settings.invoice.savedOffline'), description: t('settings.invoice.savedOfflineDescription') }
+        : { title: t('settings.invoice.saved'), description: t('settings.invoice.savedDescription') }
+    );
   };
 
   return (

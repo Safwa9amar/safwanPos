@@ -1,33 +1,24 @@
-import { AuthGuard } from "@/components/auth-guard";
-import { MainLayout } from "@/components/main-layout";
-import { InvoiceSettingsClient } from "@/components/settings/invoice/invoice-settings-client";
-import { getCompanyProfile } from "@/app/settings/invoice/actions";
-import { getSession } from "@/lib/blink/session";
 import { redirect } from "next/navigation";
 
+import { AuthGuard } from "@/components/auth-guard";
+import { MainLayout } from "@/components/main-layout";
+import { OfflineRoleGate } from "@/components/offline/offline-role-gate";
+import { InvoiceSettingsClient } from "@/components/settings/invoice/invoice-settings-client";
+import { getSession } from "@/lib/blink/session";
+
+/**
+ * Thin page: nothing of the shop is rendered on the server (the client reads the `settings.invoice` snapshot), so the shell is
+ * cached and the page opens offline. Reference conversion, see docs/offline-page-recipe.md.
+ */
 export default async function InvoiceSettingsPage() {
-    const session = await getSession();
-    if (!session) {
-        redirect('/login');
-    }
-
-    const { profile, error } = await getCompanyProfile();
-
-    if (error) {
-        return (
-            <AuthGuard>
-                <MainLayout>
-                    <div className="p-4">Error: {error}</div>
-                </MainLayout>
-            </AuthGuard>
-        );
-    }
-
-    return (
-        <AuthGuard>
-            <MainLayout>
-                <InvoiceSettingsClient initialProfile={profile ?? null} />
-            </MainLayout>
-        </AuthGuard>
-    );
+  if (!(await getSession())) redirect("/login");
+  return (
+    <AuthGuard>
+      <MainLayout>
+        <OfflineRoleGate>
+          <InvoiceSettingsClient />
+        </OfflineRoleGate>
+      </MainLayout>
+    </AuthGuard>
+  );
 }

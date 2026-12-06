@@ -6,10 +6,14 @@ import { useMemo, useState } from "react";
 import { BellOff, CheckCheck, Loader2, RefreshCw } from "lucide-react";
 
 import { listNotificationPage, type NotificationPage } from "@/app/notifications/actions";
-import { markAllNotificationsRead, markNotificationRead } from "@/app/store/actions";
+import { NotSavedYet, SavedDataNote } from "@/components/offline/saved-data-note";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/context/auth-context";
+import { useNotificationReads } from "@/hooks/use-notification-reads";
+import { useSnapshot } from "@/hooks/use-snapshot";
 import { useTranslation } from "@/hooks/use-translation";
+import { NOTIFICATIONS_LIST_KEY, notificationKey } from "@/lib/offline/notification-reads";
+import { ensureOk } from "@/lib/offline/snapshots";
 import type { ApiNotification } from "@/lib/blink/types/store";
 import {
   NOTIFICATION_TABS,
@@ -25,79 +29,79 @@ import { ageLabel } from "./age-label";
 
 type Tx = (k: string, o?: Record<string, unknown>) => string;
 
-/** The merchant's notifications (the app's list): tabs, day groups, mark read / all read, and a detail per kind. */
-export function NotificationsPageClient({
-  initial,
-  initialError,
-}: {
-  initial: NotificationPage | null;
-  initialError: string | null;
-}) {
+/**
+ * The merchant's notifications (the app's list): tabs, day groups, mark read / all read, and a detail per kind.
+ * Reference conversion (list page): page 1 comes from the `notifications.list` snapshot (so it opens offline, and every
+ * notification is prefetched as a `notifications.item.<id>` snapshot so its detail opens offline too); "load more" is online only.
+ */
+export function NotificationsPageClient() {
   const { t, language } = useTranslation();
   const tx = t as unknown as Tx;
   const router = useRouter();
   const { user } = useAuth();
   const isOwner = user?.posRole === "owner";
   const lang = (["en", "fr", "ar"].includes(language) ? language : "en") as NotificationLang;
+  const { markRead, markAllRead } = useNotificationReads();
 
-  const [list, setList] = useState<ApiNotification[] | null>(initial?.notifications ?? null);
-  const [unread, setUnread] = useState(initial?.unread ?? 0);
-  const [page, setPage] = useState(initial?.page ?? 1);
-  const [hasMore, setHasMore] = useState(initial?.hasMore ?? false);
-  const [error, setError] = useState(initialError);
+  const snap = useSnapshot<NotificationPage>(NOTIFICATIONS_LIST_KEY, async () => ensureOk(await listNotificationPage(1)), {
+    minRole: "admin",
+    // The list rows are complete notifications: store each as its own detail snapshot, no extra requests.
+    prefetch: (page) => page.notifications.map((n) => ({ key: notificationKey(n.id), data: n })),
+  });
+  const first = snap.data;
+
+  // Pages after the first are fetched on demand, online only, and kept in this screen's state (not stored).
+  const [more, setMore] = useState<{ items: ApiNotification[]; page: number; hasMore: boolean } | null>(null);
+  const [readExtra, setReadExtra] = useState<Set<string> | "all">(new Set());
+  const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<"reload" | "more" | null>(null);
   const [tab, setTab] = useState<NotificationTab>("all");
 
-  const apply = (res: NotificationPage, append: boolean) => {
-    setList((prev) => (append && prev ? [...prev, ...res.notifications.filter((n) => !prev.some((p) => p.id === n.id))] : res.notifications));
-    setUnread(res.unread);
-    setPage(res.page);
-    setHasMore(res.hasMore);
-  };
+  const list = useMemo<ApiNotification[] | null>(() => {
+    if (!first) return null;
+    const seen = new Set(first.notifications.map((n) => n.id));
+    const extra = (more?.items ?? []).filter((n) => !seen.has(n.id)).map((n) => (readExtra === "all" || readExtra.has(n.id) ? { ...n, is_unread: false } : n));
+    return [...first.notifications, ...extra];
+  }, [first, more, readExtra]);
+  const unread = first?.unread ?? 0;
+  const page = more?.page ?? first?.page ?? 1;
+  const hasMore = more?.hasMore ?? first?.hasMore ?? false;
 
   const reload = async () => {
     setBusy("reload");
-    const res = await listNotificationPage(1);
+    setMore(null);
+    setReadExtra(new Set());
+    await snap.refresh();
     setBusy(null);
-    if ("error" in res) {
-      setError(res.error);
-      return;
-    }
-    setError(null);
-    apply(res, false);
   };
 
   const loadMore = async () => {
     setBusy("more");
-    const res = await listNotificationPage(page + 1);
-    setBusy(null);
-    if ("error" in res) {
-      setError(res.error);
-      return;
+    try {
+      const res = await listNotificationPage(page + 1);
+      if ("error" in res) setError(res.error);
+      else {
+        setError(null);
+        setMore((m) => ({ items: [...(m?.items ?? []), ...res.notifications], page: res.page, hasMore: res.hasMore }));
+      }
+    } catch {
+      setError(tx("offline.needsInternet.title"));
     }
-    apply(res, true);
-  };
-
-  const markLocally = (ids: Set<string> | "all") => {
-    setList((prev) =>
-      prev ? prev.map((n) => (n.is_unread && (ids === "all" || ids.has(n.id)) ? { ...n, is_unread: false } : n)) : prev
-    );
-    // The server count covers more than the loaded pages: "all" zeroes it, one item just lowers it.
-    setUnread((u) => (ids === "all" ? 0 : Math.max(0, u - ids.size)));
+    setBusy(null);
   };
 
   const onRead = (n: ApiNotification) => {
     if (!n.is_unread) return;
-    markLocally(new Set([n.id]));
-    void markNotificationRead(n.id).then((r) => {
-      if ("error" in r) void reload();
+    // Pages after the first are not in the snapshot: mark them here too.
+    setReadExtra((r) => (r === "all" ? r : new Set([...r, n.id])));
+    void markRead(n.id).then((ok) => {
+      if (!ok) void reload();
     });
   };
 
   const onReadAll = async () => {
-    markLocally("all");
-    const r = await markAllNotificationsRead();
-    if ("error" in r) void reload();
+    setReadExtra("all");
+    if (!(await markAllRead())) void reload();
   };
 
   const onOpen = (n: ApiNotification) => {
@@ -127,9 +131,17 @@ export function NotificationsPageClient({
         </div>
       </div>
 
-      {!list ? (
+      <SavedDataNote savedAt={snap.savedAt} fromCache={snap.fromCache} />
+
+      {snap.loading ? (
+        <div className="flex justify-center p-10">
+          <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" aria-hidden />
+        </div>
+      ) : !list && !snap.error ? (
+        <NotSavedYet onRetry={() => void reload()} />
+      ) : !list ? (
         <div className="flex flex-col items-center gap-3 rounded-2xl border p-10 text-center">
-          <p className="text-sm text-muted-foreground">{error ?? tx("store.notif.load_failed")}</p>
+          <p className="text-sm text-muted-foreground">{snap.error ?? tx("store.notif.load_failed")}</p>
           <Button variant="outline" onClick={() => void reload()} disabled={busy !== null}>
             {busy === "reload" ? <Loader2 className="animate-spin" /> : <RefreshCw />}
             {tx("account.notif.retry")}
@@ -216,6 +228,7 @@ export function NotificationsPageClient({
             ))
           )}
 
+          {error && <p className="text-center text-sm text-muted-foreground">{error}</p>}
           {hasMore && (
             <div className="flex justify-center">
               <Button variant="outline" onClick={() => void loadMore()} disabled={busy !== null}>

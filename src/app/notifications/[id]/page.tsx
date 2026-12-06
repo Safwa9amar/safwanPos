@@ -2,25 +2,22 @@ import { redirect } from "next/navigation";
 
 import { AuthGuard } from "@/components/auth-guard";
 import { MainLayout } from "@/components/main-layout";
-import { NotificationDetail } from "@/components/notifications/notification-detail";
+import { NotificationDetailPage } from "@/components/notifications/notification-detail-page";
+import { OfflineRoleGate } from "@/components/offline/offline-role-gate";
 import { getPosSession } from "@/lib/blink/session";
-import { getNotificationDetail } from "../actions";
 
-// One notification, in the layout of its kind (also the target of a push or a bell tap).
-export default async function NotificationDetailPage({ params }: { params: Promise<{ id: string }> }) {
-  const session = await getPosSession();
-  if (!session) redirect("/login");
-
-  const { id } = await params;
-  const result = await getNotificationDetail(id);
-
+/**
+ * One notification (also the target of a push or a bell tap). Thin item page: it never reads `params` (one cached shell answers
+ * every id); the client reads the id from the URL with `useRouteId`. Reference conversion, see docs/offline-page-recipe.md.
+ */
+export default async function NotificationDetailRoute() {
+  if (!(await getPosSession())) redirect("/login");
   return (
     <AuthGuard>
       <MainLayout>
-        <NotificationDetail
-          notification={"notification" in result ? result.notification : null}
-          initialError={"error" in result ? result.error : null}
-        />
+        <OfflineRoleGate>
+          <NotificationDetailPage />
+        </OfflineRoleGate>
       </MainLayout>
     </AuthGuard>
   );

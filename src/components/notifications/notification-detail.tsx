@@ -17,7 +17,7 @@ import {
 } from "lucide-react";
 
 import { listPricingProducts } from "@/app/pricing/actions";
-import { markNotificationRead } from "@/app/store/actions";
+import { useNotificationReads } from "@/hooks/use-notification-reads";
 import { useAuth } from "@/context/auth-context";
 import { useTranslation } from "@/hooks/use-translation";
 import type { PricingProduct } from "@/lib/blink/types/pricing";
@@ -124,6 +124,7 @@ export function NotificationDetail({
   const isOwner = user?.posRole === "owner";
   const lang = (["en", "fr", "ar"].includes(language) ? language : "en") as NotificationLang;
   const [products, setProducts] = useState<PricingProduct[] | null>(null);
+  const { markRead } = useNotificationReads();
 
   const variant = n ? notificationVariant(n) : "generic";
   const p = useMemo(() => (n ? payloadOf(n) : {}), [n]);
@@ -134,15 +135,19 @@ export function NotificationDetail({
   const unread = !!n?.is_unread;
   const id = n?.id;
   useEffect(() => {
-    if (unread && id) void markNotificationRead(id);
-  }, [unread, id]);
+    // Online it is the same server call as before; offline it is queued (`PATCH /notifications/{id}/read`) and shown read at once.
+    if (unread && id) void markRead(id);
+  }, [unread, id, markRead]);
 
   useEffect(() => {
     if (!needsProducts || wantedIds.size === 0) return;
     let live = true;
-    void listPricingProducts().then((res) => {
-      if (live && "products" in res) setProducts(res.products.filter((x) => wantedIds.has(x.id)));
-    });
+    // Product names need the internet: offline the page simply shows the notification without them.
+    void listPricingProducts()
+      .then((res) => {
+        if (live && "products" in res) setProducts(res.products.filter((x) => wantedIds.has(x.id)));
+      })
+      .catch(() => undefined);
     return () => {
       live = false;
     };
