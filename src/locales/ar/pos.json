@@ -113,7 +113,7 @@
     "pos.dbUnavailableBody": "يحتفظ الصندوق بمنتجاته ومبيعاته على هذا الجهاز ليعمل بدون إنترنت. أوقف التصفح الخاص أو حرّر مساحة على القرص أو استخدم متصفحًا آخر (Chrome أو Edge أو Firefox) ثم أعد تحميل الصفحة.",
     "pos.tillSales.refusedWhy": "مرفوض:",
     "pos.pay.toPay": "المبلغ المطلوب",
-    "pos.pay.items": "{{count}} منتجات",
+    "pos.pay.items": "عدد المنتجات: {{count}}",
     "pos.pay.exact": "المبلغ بالضبط",
     "pos.pay.short": "ينقص {{amount}}",
     "pos.pay.noChange": "لا يوجد باقٍ للزبون",

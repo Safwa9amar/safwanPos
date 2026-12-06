@@ -113,7 +113,7 @@
     "pos.dbUnavailableBody": "The till keeps its products and sales on this PC so it works without internet. Turn off private browsing, free some disk space or use another browser (Chrome, Edge or Firefox), then reload the page.",
     "pos.tillSales.refusedWhy": "Refused:",
     "pos.pay.toPay": "Amount to pay",
-    "pos.pay.items": "{{count}} products",
+    "pos.pay.items": "Products: {{count}}",
     "pos.pay.exact": "Exact amount",
     "pos.pay.short": "{{amount}} still missing",
     "pos.pay.noChange": "No change to give back",

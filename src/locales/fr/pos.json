@@ -113,7 +113,7 @@
     "pos.dbUnavailableBody": "La caisse garde ses produits et ses ventes sur ce PC pour fonctionner sans internet. Désactivez la navigation privée, libérez de l'espace disque ou utilisez un autre navigateur (Chrome, Edge ou Firefox), puis rechargez la page.",
     "pos.tillSales.refusedWhy": "Refusé :",
     "pos.pay.toPay": "Montant à payer",
-    "pos.pay.items": "{{count}} produits",
+    "pos.pay.items": "Produits : {{count}}",
     "pos.pay.exact": "Montant exact",
     "pos.pay.short": "Il manque {{amount}}",
     "pos.pay.noChange": "Pas de monnaie à rendre",

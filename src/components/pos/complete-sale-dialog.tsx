@@ -148,7 +148,7 @@ export function CompleteSaleDialog({ onConfirm, cart, isCompleting, customers }:
             </div>
           </div>
 
-          <Tabs value={paymentType} onValueChange={(value) => setPaymentType(value as PaymentType)} className="w-full">
+          <Tabs value={paymentType} onValueChange={(value) => { setPaymentType(value as PaymentType); setAmountPaid(''); }} className="w-full">
             <TabsList className="grid h-auto w-full grid-cols-3 gap-2 bg-transparent p-0">
               {([['CASH', Banknote, 'pos.payment.cash'], ['CARD', CreditCard, 'pos.payment.card'], ['CREDIT', User, 'pos.payment.credit']] as const).map(([value, Icon, label]) => (
                 <TabsTrigger
@@ -174,7 +174,8 @@ export function CompleteSaleDialog({ onConfirm, cart, isCompleting, customers }:
                 placeholder={formatCurrency(totalAfterDiscount)}
                 value={amountPaid}
                 onChange={e => setAmountPaid(e.target.value)}
-                className="h-14 text-center text-2xl font-bold tabular-nums"
+                dir="ltr"
+                className="h-14 !text-center text-2xl font-bold tabular-nums placeholder:text-center"
               />
               {/* One tap for the usual banknotes. */}
               <div className="flex flex-wrap gap-2">
