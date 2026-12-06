@@ -48,6 +48,8 @@ export function CompleteSaleDialog({ onConfirm, cart, isCompleting, customers }:
   const [selectedCustomer, setSelectedCustomer] = useState<Customer | null>(null);
   // Defaults to the standard credit term so the usual case needs no typing.
   const [dueDate, setDueDate] = useState(() => toDateInputValue(defaultDueDate(new Date())));
+  // One-tap due dates, worked out once when the till screen loads.
+  const [dueOptions] = useState(() => [7, 15, DEFAULT_CREDIT_TERM_DAYS].map((days) => ({ days, value: toDateInputValue(new Date(Date.now() + days * 86_400_000)) })));
 
   // Clamped so a mistyped discount cannot produce a negative total.
   const discountValue = clampDiscount(discount, activeCart.totalAmount);
@@ -260,14 +262,11 @@ export function CompleteSaleDialog({ onConfirm, cart, isCompleting, customers }:
                   </div>
                   {debt > 0 && (
                     <div className="flex flex-wrap items-center gap-2">
-                      {[7, 15, DEFAULT_CREDIT_TERM_DAYS].map((days) => {
-                        const value = toDateInputValue(new Date(Date.now() + days * 86_400_000));
-                        return (
-                          <Button key={days} type="button" size="sm" variant={dueDate === value ? 'secondary' : 'outline'} className="rounded-full" onClick={() => setDueDate(value)}>
-                            {t('pos.pay.days', { count: days })}
-                          </Button>
-                        );
-                      })}
+                      {dueOptions.map(({ days, value }) => (
+                        <Button key={days} type="button" size="sm" variant={dueDate === value ? 'secondary' : 'outline'} className="rounded-full" onClick={() => setDueDate(value)}>
+                          {t('pos.pay.days', { count: days })}
+                        </Button>
+                      ))}
                     </div>
                   )}
                   <div className="space-y-1.5 rounded-xl border p-3 text-sm">
