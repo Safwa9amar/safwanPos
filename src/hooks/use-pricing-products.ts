@@ -8,7 +8,7 @@ import { useSync } from "@/context/sync-context";
 import { useSnapshot } from "@/hooks/use-snapshot";
 import type { PricingProduct } from "@/lib/blink/types/pricing";
 import { getMeta } from "@/lib/offline/db";
-import { reviewRowsOf, withReview, type PricingReviewRow } from "@/lib/offline/pricing-local";
+import { newestFirst, reviewRowsOf, withReview, type PricingReviewRow } from "@/lib/offline/pricing-local";
 import { ensureOk } from "@/lib/offline/snapshots";
 import { PRICING_REVIEW_KEY } from "@/lib/offline/stores-snapshots";
 
@@ -23,6 +23,6 @@ export function usePricingProducts(): { products: PricingProduct[] | null; ready
   const review = useSnapshot<PricingReviewRow[]>(PRICING_REVIEW_KEY, async () => reviewRowsOf(ensureOk(await listPricingProducts()).products), { minRole: "admin" });
   const { refresh: refreshReview } = review;
   const refresh = useCallback(() => refreshReview(), [refreshReview]);
-  const products = useMemo(() => (local ? withReview(local.products, review.data, review.savedAt) : null), [local, review.data, review.savedAt]);
+  const products = useMemo(() => (local ? withReview(newestFirst(local.products), review.data, review.savedAt) : null), [local, review.data, review.savedAt]);
   return { products, ready: !!local?.synced, error: review.error, savedAt: review.savedAt, fromCache: review.fromCache, refresh };
 }

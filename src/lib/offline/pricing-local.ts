@@ -67,3 +67,22 @@ export function withReview(products: readonly LocalProduct[], rows: readonly Pri
     return { ...base, suggestedPrice: r.suggestedPrice, suggestionStatus: r.suggestionStatus, reviewStatus: r.reviewStatus, reviewNote: r.reviewNote };
   });
 }
+
+/**
+ * The server's list order: newest created first (`ORDER BY created_at DESC`). The local product row carries `created_at` (rows pulled
+ * before Stage 2 lack it: their `updated_at` is the closest stand-in). Ties keep a stable order by id.
+ */
+export function newestFirst<T extends { id: string; created_at?: string; updated_at: string }>(products: readonly T[]): T[] {
+  const at = (p: T) => p.created_at ?? p.updated_at ?? "";
+  return [...products].sort((a, b) => (at(a) < at(b) ? 1 : at(a) > at(b) ? -1 : a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+}
+
+/**
+ * Has this PC's copy of a product caught up with the product Blink returned for a price just sent (same price, same suggestion
+ * and review)? Until it has, the screen keeps showing what Blink returned instead of flipping back to the old price.
+ */
+export const pricingCaughtUp = (local: PricingProduct, sent: PricingProduct): boolean =>
+  local.finalPrice === sent.finalPrice && local.suggestedPrice === sent.suggestedPrice && local.suggestionStatus === sent.suggestionStatus && local.reviewStatus === sent.reviewStatus;
+
+/** How long a returned product is kept on screen while the local copy has not caught up (then the local copy is shown, whatever it holds). */
+export const PRICING_OVERRIDE_MS = 3 * 60_000;

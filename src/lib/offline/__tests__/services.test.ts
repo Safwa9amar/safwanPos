@@ -46,13 +46,19 @@ describe("services snapshot keys", () => {
       earningsKey({ period: "custom", from: "2026-01-01", to: "2026-03-01", scope: "all" }, day),
     ];
     expect(new Set(keys).size).toBe(keys.length);
-    expect(keys[0]).toBe("services.earnings.period=this_month");
-    expect(keys[2]).toBe("services.earnings.period=this_month&scope=store-1");
+    expect(keys[0]).toBe("services.earnings.month=2026-12&period=this_month");
+    expect(keys[2]).toBe("services.earnings.month=2026-12&period=this_month&scope=store-1");
   });
   it("today and this week carry the local day, so yesterday's copy is never today's", () => {
     expect(earningsKey({ period: "today", scope: "all" }, "2026-12-06")).not.toBe(earningsKey({ period: "today", scope: "all" }, "2026-12-07"));
     expect(earningsKey({ period: "this_week", scope: "all" }, "2026-12-06")).not.toBe(earningsKey({ period: "this_week", scope: "all" }, "2026-12-07"));
     expect(earningsKey({ period: "this_month", scope: "all" }, "2026-12-06")).toBe(earningsKey({ period: "this_month", scope: "all" }, "2026-12-07"));
+  });
+  it("M7: this month and this year carry their month / year, so January's copy is not February's 'this month'", () => {
+    expect(earningsKey({ period: "this_month", scope: "all" }, "2026-01-31")).not.toBe(earningsKey({ period: "this_month", scope: "all" }, "2026-02-01"));
+    expect(earningsKey({ period: "this_month", scope: "all" }, "2026-01-02")).toBe(earningsKey({ period: "this_month", scope: "all" }, "2026-01-30"));
+    expect(earningsKey({ period: "this_year", scope: "all" }, "2026-12-31")).not.toBe(earningsKey({ period: "this_year", scope: "all" }, "2027-01-01"));
+    expect(earningsKey({ period: "this_year", scope: "all" }, "2026-01-05")).toBe(earningsKey({ period: "this_year", scope: "all" }, "2026-12-05"));
   });
   it("localDay is the local calendar day", () => {
     expect(localDay(new Date(2026, 11, 6, 23, 59))).toBe("2026-12-06");
