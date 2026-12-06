@@ -81,5 +81,15 @@
     "debts.applyRange": "Appliquer",
     "debts.clearRange": "Effacer les dates",
     "debts.closingBalance": "Totaux et solde de clôture",
-    "debts.addPhone": "Ajouter un numéro de téléphone"
+    "debts.addPhone": "Ajouter un numéro de téléphone",
+    "debts.sms.sent": "SMS envoyé",
+    "debts.sms.sentDesc": "{{name}} recevra le rappel dans un instant.",
+    "debts.sms.failed": "Le SMS n'a pas été envoyé",
+    "debts.sms.err.no_phone": "Le numéro de ce client ne peut pas recevoir de SMS. Vérifiez le numéro.",
+    "debts.sms.err.no_debt": "Ce client ne doit rien.",
+    "debts.sms.err.reminded_recently": "Ce client a déjà été relancé il y a moins d'une heure.",
+    "debts.sms.err.daily_cap": "Les rappels SMS du jour sont épuisés. Réessayez demain.",
+    "debts.sms.err.sms_unavailable": "L'envoi de SMS n'est pas disponible pour le moment.",
+    "debts.sms.err.network": "Pas de connexion à Blink. Vérifiez Internet et réessayez.",
+    "debts.sms.err.sms_failed": "Le SMS n'a pas pu être envoyé. Réessayez dans un instant."
 }

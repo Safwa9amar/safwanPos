@@ -85,5 +85,15 @@
     "debts.applyRange": "تطبيق",
     "debts.clearRange": "مسح التواريخ",
     "debts.closingBalance": "المجاميع والرصيد الختامي",
-    "debts.addPhone": "إضافة رقم الهاتف"
+    "debts.addPhone": "إضافة رقم الهاتف",
+    "debts.sms.sent": "تم إرسال الرسالة",
+    "debts.sms.sentDesc": "سيصل التذكير إلى {{name}} بعد قليل.",
+    "debts.sms.failed": "لم تُرسل الرسالة",
+    "debts.sms.err.no_phone": "رقم هذا الزبون لا يستقبل الرسائل. تحقق من رقم الهاتف.",
+    "debts.sms.err.no_debt": "هذا الزبون ليس عليه دين.",
+    "debts.sms.err.reminded_recently": "تم تذكير هذا الزبون منذ أقل من ساعة.",
+    "debts.sms.err.daily_cap": "انتهت رسائل التذكير لهذا اليوم. حاول غدا.",
+    "debts.sms.err.sms_unavailable": "إرسال الرسائل غير متاح حاليا.",
+    "debts.sms.err.network": "لا يوجد اتصال بـ Blink. تحقق من الانترنيت وحاول مرة أخرى.",
+    "debts.sms.err.sms_failed": "تعذر إرسال الرسالة. حاول بعد قليل."
 }

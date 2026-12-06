@@ -81,5 +81,15 @@
     "debts.applyRange": "Apply",
     "debts.clearRange": "Clear dates",
     "debts.closingBalance": "Totals and closing balance",
-    "debts.addPhone": "Add phone number"
+    "debts.addPhone": "Add phone number",
+    "debts.sms.sent": "SMS sent",
+    "debts.sms.sentDesc": "{{name}} will receive the reminder shortly.",
+    "debts.sms.failed": "The SMS was not sent",
+    "debts.sms.err.no_phone": "This customer's number cannot receive an SMS. Check the phone number.",
+    "debts.sms.err.no_debt": "This customer owes nothing.",
+    "debts.sms.err.reminded_recently": "This customer was already reminded less than an hour ago.",
+    "debts.sms.err.daily_cap": "Today's SMS reminders are used up. Try again tomorrow.",
+    "debts.sms.err.sms_unavailable": "SMS sending is not available right now.",
+    "debts.sms.err.network": "No connection to Blink. Check the internet and try again.",
+    "debts.sms.err.sms_failed": "The SMS could not be sent. Try again in a moment."
 }
