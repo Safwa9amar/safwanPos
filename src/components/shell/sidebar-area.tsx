@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Fragment } from "react";
+import { Fragment, useEffect, useRef } from "react";
 import { ChevronDown } from "lucide-react";
 
 import { CounterPill } from "@/components/shell/counter-pill";
@@ -61,9 +61,20 @@ export function SidebarArea({
   const Icon = area.icon;
   // Sub-headings only when this role's pages span more than one group.
   const grouped = new Set(area.pages.map((p) => p.group)).size > 1;
+  // Opening an area near the bottom (Settings) must not leave its pages below the fold.
+  const box = useRef<HTMLDivElement>(null);
+  const wasOpen = useRef(open);
+  useEffect(() => {
+    if (open && !wasOpen.current) {
+      const id = setTimeout(() => box.current?.scrollIntoView({ block: "nearest", behavior: "smooth" }), 60);
+      wasOpen.current = open;
+      return () => clearTimeout(id);
+    }
+    wasOpen.current = open;
+  }, [open]);
 
   return (
-    <Collapsible open={open} onOpenChange={onOpenChange}>
+    <Collapsible ref={box} open={open} onOpenChange={onOpenChange}>
       <CollapsibleTrigger asChild>
         <button
           type="button"
