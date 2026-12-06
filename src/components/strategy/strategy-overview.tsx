@@ -1,7 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { AlertTriangle, ArrowRight, Bot, Check, PackagePlus, Pencil, Star, TrendingDown, TrendingUp } from "lucide-react";
 import { Bar, BarChart, CartesianGrid, Cell, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
@@ -15,6 +14,9 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Progress } from "@/components/ui/progress";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { useAuth } from "@/context/auth-context";
+import { useQueueApiCall } from "@/hooks/use-queue-api-call";
+import { weeklyGoalCall } from "@/lib/offline/reports-calls";
 import { useToast } from "@/hooks/use-toast";
 import { useTranslation } from "@/hooks/use-translation";
 import { currencyLabel, formatMoney, formatNumber } from "@/lib/money";
@@ -28,7 +30,6 @@ import {
   parseGoalInput,
   type StrategyAction,
   type StrategyData,
-  type Suggestion,
 } from "@/lib/strategy";
 import { cn } from "@/lib/utils";
 import { SuggestionCard } from "./blink-ai-chat";
@@ -68,7 +69,8 @@ export function StrategyOverview({ data, onAskAi }: { data: StrategyData; onAskA
   const { t, language } = useTranslation();
   const money = (n: number) => formatMoney(n, language, 0);
   const [goalOpen, setGoalOpen] = useState(false);
-  const [saved, setSaved] = useState<Suggestion[]>(data.suggestions);
+  // The saved suggestions are the snapshot's own (a status change is patched into it at once).
+  const saved = data.suggestions;
 
   const wg = data.weekly_goal;
   const pct = goalPercent(wg.goal, wg.current);
@@ -129,7 +131,7 @@ export function StrategyOverview({ data, onAskAi }: { data: StrategyData; onAskA
             <div className="grid gap-3 lg:grid-cols-2">
               {saved.map((s) => (
                 <div key={s.id} className="rounded-lg border p-3">
-                  <SuggestionCard suggestion={s} onChange={(n) => setSaved((l) => l.map((x) => (x.id === n.id ? n : x)))} />
+                  <SuggestionCard suggestion={s} />
                 </div>
               ))}
             </div>
@@ -520,7 +522,8 @@ function Reputation({ data }: { data: StrategyData }) {
 function GoalDialog({ open, onOpenChange, current }: { open: boolean; onOpenChange: (o: boolean) => void; current: number }) {
   const { t, language } = useTranslation();
   const { toast } = useToast();
-  const router = useRouter();
+  const { user } = useAuth();
+  const queueApiCall = useQueueApiCall();
   const [value, setValue] = useState(current > 0 ? String(current) : "");
   const [saving, setSaving] = useState(false);
   const parsed = parseGoalInput(value);
@@ -528,15 +531,19 @@ function GoalDialog({ open, onOpenChange, current }: { open: boolean; onOpenChan
   const save = async () => {
     if (parsed === null) return;
     setSaving(true);
-    const res = await saveWeeklyGoal(parsed);
-    setSaving(false);
-    if (res.ok) {
-      toast({ title: t("strategy.goal_saved") });
-      onOpenChange(false);
-      router.refresh();
-    } else {
-      toast({ variant: "destructive", title: t("strategy.goal_save_failed"), description: res.error });
+    if (!user?.storeId) {
+      setSaving(false);
+      return;
     }
+    // Online it is today's server action; offline it is saved on this PC and sent later. The page shows the new goal at once.
+    const res = await queueApiCall({ ...weeklyGoalCall(user.storeId, parsed), direct: () => saveWeeklyGoal(parsed) });
+    setSaving(false);
+    if (res.status === "failed") {
+      toast({ variant: "destructive", title: t("strategy.goal_save_failed"), description: res.error });
+      return;
+    }
+    toast(res.status === "queued" ? { title: t("reports.savedOffline"), description: t("reports.savedOfflineDescription") } : { title: t("strategy.goal_saved") });
+    onOpenChange(false);
   };
 
   return (

@@ -12,6 +12,7 @@ import { useToast } from '@/hooks/use-toast';
 import { Skeleton } from '../ui/skeleton';
 import { useTranslation } from '@/hooks/use-translation';
 import { useAuth } from '@/context/auth-context';
+import { OnlineOnly } from '@/components/offline/online-only';
 
 export function ReportsPageClient() {
     const [report, setReport] = useState<string | null>(null);
@@ -64,14 +65,17 @@ export function ReportsPageClient() {
                     </CardDescription>
                 </CardHeader>
                 <CardContent className="flex flex-wrap gap-2">
-                    <Button onClick={handleGenerateReport} disabled={isLoading}>
-                        {isLoading ? (
-                            <Loader2 className="me-2 h-4 w-4 animate-spin" />
-                        ) : (
-                            <FileText className="me-2 h-4 w-4" />
-                        )}
-                        {t('reports.generateButton')}
-                    </Button>
+                    {/* The report is written by Blink's AI (and saved to the history there): it needs the internet. */}
+                    <OnlineOnly>
+                        <Button onClick={handleGenerateReport} disabled={isLoading}>
+                            {isLoading ? (
+                                <Loader2 className="me-2 h-4 w-4 animate-spin" />
+                            ) : (
+                                <FileText className="me-2 h-4 w-4" />
+                            )}
+                            {t('reports.generateButton')}
+                        </Button>
+                    </OnlineOnly>
                     {/* Saved reports live at /reports/ai-history, which nothing
                         used to link to. */}
                     <Button variant="outline" asChild>

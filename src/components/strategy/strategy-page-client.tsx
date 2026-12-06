@@ -1,30 +1,40 @@
 "use client";
 
-import { useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
+import { useState } from "react";
 import { Bot, Lightbulb, RefreshCw } from "lucide-react";
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { getChatHistory, getStrategy } from "@/app/strategy/actions";
+import { NotSavedYet, SavedDataNote } from "@/components/offline/saved-data-note";
+import { Skeleton } from "@/components/ui/skeleton";
+import { useSnapshot } from "@/hooks/use-snapshot";
 import { useTranslation } from "@/hooks/use-translation";
+import { STRATEGY_CHAT_KEY, STRATEGY_KEY } from "@/lib/offline/reports-keys";
+import { ensureOk } from "@/lib/offline/snapshots";
 import type { AiMessage, StrategyData } from "@/lib/strategy";
 import { BlinkAiChat } from "./blink-ai-chat";
 import { StrategyOverview } from "./strategy-overview";
 
-interface Props {
-  strategy: StrategyData | null;
-  strategyError: string | null;
-  forbidden: boolean;
-  initialMessages: AiMessage[];
-  historyFailed: boolean;
-}
-
-export function StrategyPageClient({ strategy, strategyError, forbidden, initialMessages, historyFailed }: Props) {
+/** The plan and the conversation are saved copies (`reports.strategy`, `reports.strategy.chat`), so the page opens offline. */
+export function StrategyPageClient() {
   const { t } = useTranslation();
-  const router = useRouter();
   const [tab, setTab] = useState("overview");
-  const [pending, startTransition] = useTransition();
+  const [forbidden, setForbidden] = useState(false);
+
+  const strategy = useSnapshot<StrategyData>(
+    STRATEGY_KEY,
+    async () => {
+      const res = await getStrategy();
+      if (!res.ok && res.code === "403") setForbidden(true);
+      return ensureOk(res).strategy;
+    },
+    { minRole: "admin" }
+  );
+  const chat = useSnapshot<{ messages: AiMessage[] }>(STRATEGY_CHAT_KEY, async () => ({ messages: ensureOk(await getChatHistory()).messages }), { minRole: "admin" });
+  const pending = strategy.loading || chat.loading;
+  const refresh = () => void Promise.all([strategy.refresh(), chat.refresh()]);
 
   return (
     <div className="flex flex-col gap-4 p-4 md:p-6">
@@ -36,11 +46,13 @@ export function StrategyPageClient({ strategy, strategyError, forbidden, initial
           </h1>
           <p className="text-sm text-muted-foreground">{t("strategy.page_subtitle")}</p>
         </div>
-        <Button variant="outline" size="sm" disabled={pending} onClick={() => startTransition(() => router.refresh())}>
+        <Button variant="outline" size="sm" disabled={pending} onClick={refresh}>
           <RefreshCw className={`me-2 h-4 w-4 ${pending ? "animate-spin" : ""}`} />
           {t("strategy.refresh")}
         </Button>
       </div>
+
+      <SavedDataNote savedAt={strategy.savedAt} fromCache={strategy.fromCache} />
 
       <Tabs value={tab} onValueChange={setTab}>
         <TabsList>
@@ -55,15 +67,19 @@ export function StrategyPageClient({ strategy, strategyError, forbidden, initial
         </TabsList>
 
         <TabsContent value="overview" className="mt-4">
-          {strategy ? (
-            <StrategyOverview data={strategy} onAskAi={() => setTab("ai")} />
+          {strategy.data ? (
+            <StrategyOverview data={strategy.data} onAskAi={() => setTab("ai")} />
+          ) : strategy.loading ? (
+            <Skeleton className="h-72 w-full rounded-2xl" />
+          ) : strategy.notSaved && !forbidden ? (
+            <NotSavedYet onRetry={refresh} />
           ) : (
             <Alert variant="destructive">
               <AlertTitle>{forbidden ? t("strategy.role_blocked") : t("strategy.error_title")}</AlertTitle>
               <AlertDescription className="flex items-center justify-between gap-3">
-                <span>{forbidden ? "" : strategyError || t("strategy.error_sub")}</span>
+                <span>{forbidden ? "" : strategy.error || t("strategy.error_sub")}</span>
                 {!forbidden && (
-                  <Button size="sm" variant="outline" onClick={() => router.refresh()}>
+                  <Button size="sm" variant="outline" onClick={refresh}>
                     {t("strategy.retry")}
                   </Button>
                 )}
@@ -73,7 +89,7 @@ export function StrategyPageClient({ strategy, strategyError, forbidden, initial
         </TabsContent>
 
         <TabsContent value="ai" className="mt-4">
-          <BlinkAiChat initialMessages={initialMessages} historyFailed={historyFailed} />
+          <BlinkAiChat messages={chat.data?.messages ?? []} historyFailed={!chat.data && !chat.loading && !chat.notSaved} onSent={() => void chat.refresh()} />
         </TabsContent>
       </Tabs>
     </div>

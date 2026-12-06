@@ -11,6 +11,9 @@ import { getSession } from "@/lib/blink/session";
 import type { ApiReport, ApiSalesHistory, SaleCancelReason } from "@/lib/blink/types/reports";
 import { packContentsLabel, toPackContents } from "@/lib/blink/types/sales";
 
+/** The API's own error code (`network` = Blink was unreachable): lets the offline layer tell an outage from a refusal. */
+const codeOf = (error: unknown): string | undefined => (error instanceof BlinkApiError ? error.code : undefined);
+
 /** Report languages blink-server writes in. Anything else falls back to English. */
 function reportLanguage(language: string): "en" | "fr" | "ar" {
     const base = language.split("-")[0];
@@ -124,7 +127,7 @@ export async function getSalesHistory(options: { dateFrom?: Date; dateTo?: Date;
         }));
         return { sales: rows };
     } catch (error) {
-        return { error: apiMessage(error, "Failed to load sales history.") };
+        return { error: apiMessage(error, "Failed to load sales history."), code: codeOf(error) };
     }
 }
 
@@ -144,7 +147,7 @@ export async function getReportHistory() {
             })),
         };
     } catch (error) {
-        return { error: apiMessage(error, "Failed to load report history.") };
+        return { error: apiMessage(error, "Failed to load report history."), code: codeOf(error) };
     }
 }
 
@@ -158,7 +161,7 @@ export async function deleteReport(reportId: string) {
         revalidatePath('/reports/ai-history');
         return { success: true };
     } catch (error) {
-        return { error: apiMessage(error, "Failed to delete report.") };
+        return { error: apiMessage(error, "Failed to delete report."), code: codeOf(error) };
     }
 }
 

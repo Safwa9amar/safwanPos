@@ -1,32 +1,23 @@
+import { redirect } from "next/navigation";
 
 import { AuthGuard } from "@/components/auth-guard";
 import { MainLayout } from "@/components/main-layout";
+import { OfflineRoleGate } from "@/components/offline/offline-role-gate";
 import { SalesHistoryClient } from "@/components/reports/sales-history-client";
-import { getSalesHistory } from "@/app/reports/actions";
 import { getSession } from "@/lib/blink/session";
-import { redirect } from "next/navigation";
-import { subDays } from "date-fns";
 
+/**
+ * The sales history (view: owner / manager / repair). Thin page: the last 30 days (and every range opened before) are saved copies,
+ * and the sales made on this till are merged in from the local database, so the shell opens offline.
+ */
 export default async function SalesHistoryPage() {
-  const session = await getSession();
-  if (!session) {
-    redirect('/login');
-  }
-
-  // Fetch initial data for the last 30 days
-  const { sales, error } = await getSalesHistory({
-    dateFrom: subDays(new Date(), 30),
-    dateTo: new Date(),
-  });
-
+  if (!(await getSession())) redirect("/login");
   return (
     <AuthGuard>
       <MainLayout>
-        {error ? (
-          <div className="p-4 text-destructive">{error}</div>
-        ) : (
-          <SalesHistoryClient initialSales={sales || []} />
-        )}
+        <OfflineRoleGate>
+          <SalesHistoryClient />
+        </OfflineRoleGate>
       </MainLayout>
     </AuthGuard>
   );

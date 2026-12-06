@@ -3,7 +3,13 @@
 import { useEffect, useState } from "react";
 import { Ban, Loader2 } from "lucide-react";
 
+import { useLiveQuery } from "dexie-react-hooks";
+
 import { cancelSale, type CancelSaleResult } from "@/app/reports/actions";
+import { OnlineOnly } from "@/components/offline/online-only";
+import { useAuth } from "@/context/auth-context";
+import { useSync } from "@/context/sync-context";
+import { cancelSaleLocal } from "@/lib/offline/cancel-sale";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
@@ -36,6 +42,11 @@ export function CancelSaleDialog({ sale, onOpenChange, onCancelled }: CancelSale
   const [reason, setReason] = useState<SaleCancelReason>("mistake");
   const [note, setNote] = useState("");
   const [isCancelling, setIsCancelling] = useState(false);
+  const { db } = useSync();
+  const { user } = useAuth();
+  // A sale made on this till is cancelled here (stock and debt go back on this PC at once, the server is told when it can be);
+  // an older sale only the server knows needs the internet.
+  const local = useLiveQuery(async () => (db && sale ? !!(await db.sales.get(sale.id)) : false), [db, sale?.id]);
 
   // A fresh form for every sale.
   useEffect(() => {
@@ -54,6 +65,28 @@ export function CancelSaleDialog({ sale, onOpenChange, onCancelled }: CancelSale
 
   const handleConfirm = async () => {
     setIsCancelling(true);
+    if (db && user) {
+      const mine = await db.sales.get(sale.id);
+      if (mine) {
+        try {
+          await cancelSaleLocal(db, { saleId: sale.id, reason, note, by: { staffId: user.staff?.id ?? null, name: user.name ?? "Owner", role: user.posRole } });
+          setIsCancelling(false);
+          const result: CancelSaleResult = { receiptNo: sale.receiptNo, restockedItems: itemCount, refundCash: sale.amountPaid, refundCredit: debt };
+          onCancelled(sale.id, reason, note.trim(), result);
+          toast({
+            title: t("history.cancel.successTitle"),
+            description: t("history.cancel.successDescription", { receipt: `#${result.receiptNo}`, items: result.restockedItems, cash: formatCurrency(result.refundCash), credit: formatCurrency(result.refundCredit) }),
+          });
+          onOpenChange(false);
+        } catch (e) {
+          setIsCancelling(false);
+          const code = e instanceof Error ? e.message : "";
+          toast({ variant: "destructive", title: t("history.error"), description: code === "already_cancelled" ? t("history.cancel.alreadyCancelled") : code === "not_allowed" ? t("history.cancel.forbidden") : t("history.cancel.failed") });
+          if (code === "already_cancelled") onOpenChange(false);
+        }
+        return;
+      }
+    }
     const res = await cancelSale(sale.id, reason, note);
     setIsCancelling(false);
     if (res.success) {
@@ -143,10 +176,19 @@ export function CancelSaleDialog({ sale, onOpenChange, onCancelled }: CancelSale
           <Button type="button" variant="outline" disabled={isCancelling} onClick={() => onOpenChange(false)}>
             {t("history.cancel.keep")}
           </Button>
-          <Button type="button" variant="destructive" disabled={isCancelling} onClick={handleConfirm}>
-            {isCancelling ? <Loader2 className="me-2 h-4 w-4 animate-spin" /> : <Ban className="me-2 h-4 w-4" />}
-            {t("history.cancel.confirm")}
-          </Button>
+          {local ? (
+            <Button type="button" variant="destructive" disabled={isCancelling} onClick={handleConfirm}>
+              {isCancelling ? <Loader2 className="me-2 h-4 w-4 animate-spin" /> : <Ban className="me-2 h-4 w-4" />}
+              {t("history.cancel.confirm")}
+            </Button>
+          ) : (
+            <OnlineOnly>
+              <Button type="button" variant="destructive" disabled={isCancelling} onClick={handleConfirm}>
+                {isCancelling ? <Loader2 className="me-2 h-4 w-4 animate-spin" /> : <Ban className="me-2 h-4 w-4" />}
+                {t("history.cancel.confirm")}
+              </Button>
+            </OnlineOnly>
+          )}
         </DialogFooter>
       </DialogContent>
     </Dialog>

@@ -17,7 +17,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { deleteAssessment, deletePayment } from "@/app/zakat/actions";
+import { useZakatWrites } from "@/hooks/use-zakat-writes";
 import { useCurrency } from "@/hooks/use-currency";
 import { useToast } from "@/hooks/use-toast";
 import { useTranslation } from "@/hooks/use-translation";
@@ -39,6 +39,7 @@ export function ZakatHistory({ data, onGive, onChanged }: Props) {
   const { formatCurrency } = useCurrency();
   const [target, setTarget] = useState<Target>(null);
   const [busy, setBusy] = useState(false);
+  const writes = useZakatWrites();
   const tag = toLocaleTag(language);
 
   const years = [...data.assessments].sort((a, b) => b.hawl_date.localeCompare(a.hawl_date));
@@ -47,14 +48,16 @@ export function ZakatHistory({ data, onGive, onChanged }: Props) {
   const confirm = async () => {
     if (!target) return;
     setBusy(true);
-    const result = target.kind === "assessment" ? await deleteAssessment(target.id) : await deletePayment(target.id);
+    const payment = target.kind === "payment" ? data.payments.find((p) => p.id === target.id) : undefined;
+    const result =
+      target.kind === "assessment" ? await writes.deleteAssessment(target.id) : await writes.deletePayment(payment ?? { id: target.id, assessment_id: null, amount: 0 }, data);
     setBusy(false);
     setTarget(null);
-    if ("error" in result && result.error) {
+    if (result.status === "failed") {
       toast({ variant: "destructive", title: t("zakat.deleteFailed"), description: result.error });
       return;
     }
-    toast({ title: t("zakat.deleted") });
+    toast({ title: t("zakat.deleted"), description: result.status === "queued" ? t("reports.savedOfflineDescription") : undefined });
     onChanged();
   };
 

@@ -25,6 +25,8 @@ import {
 } from "lucide-react";
 import Link from 'next/link';
 import { useAuth } from '@/context/auth-context';
+import { SavedDataNote } from '@/components/offline/saved-data-note';
+import { useTodayStats } from '@/hooks/use-today-stats';
 import type { LegacyRole as UserRole } from '@/lib/blink/types/core';
 import { cn } from '@/lib/utils';
 import { motion } from 'framer-motion';
@@ -106,16 +108,7 @@ const itemVariants = {
   },
 };
 
-type TodayStats = {
-  totalRevenue: number;
-  totalSales: number;
-  totalItemsSold: number;
-  /** null for cashiers — margins are not theirs to see. */
-  totalProfit: number | null;
-}
-
 type HomePageClientProps = {
-  todayStats?: TodayStats;
   /**
    * Products at or below their low-stock alert level.
    *
@@ -127,8 +120,10 @@ type HomePageClientProps = {
   lowStockCount?: number;
 };
 
-export function HomePageClient({ todayStats, lowStockCount }: HomePageClientProps) {
+export function HomePageClient({ lowStockCount }: HomePageClientProps) {
   const { t } = useTranslation();
+  // Today's figures come from the saved copy (opens offline); the thin page carries no shop data.
+  const { stats: todayStats, savedAt, fromCache } = useTodayStats();
   const { user } = useAuth();
   const { formatCurrency } = useCurrency();
   const [searchTerm, setSearchTerm] = useState('');
@@ -181,6 +176,7 @@ export function HomePageClient({ todayStats, lowStockCount }: HomePageClientProp
 
       {todayStats && (
         <div className="space-y-3">
+          <SavedDataNote savedAt={savedAt} fromCache={fromCache} />
           <div className="flex items-center justify-between">
             <h2 className="text-xl font-bold tracking-tight">{t('home.todaySnapshot')}</h2>
             {user?.role !== 'CASHIER' && (

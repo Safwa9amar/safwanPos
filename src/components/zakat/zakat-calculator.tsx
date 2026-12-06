@@ -13,7 +13,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
 import { Textarea } from "@/components/ui/textarea";
-import { saveAssessment } from "@/app/zakat/actions";
+import { useZakatWrites } from "@/hooks/use-zakat-writes";
 import { useCurrency } from "@/hooks/use-currency";
 import { useToast } from "@/hooks/use-toast";
 import { useTranslation } from "@/hooks/use-translation";
@@ -51,6 +51,7 @@ export function ZakatCalculator({ data, current, onSaved }: Props) {
   const { toast } = useToast();
   const { formatCurrency } = useCurrency();
   const [saving, setSaving] = useState(false);
+  const writes = useZakatWrites();
 
   const { settings, defaults, figures } = data;
   const hawl = settings.hawl_date ?? data.today;
@@ -94,7 +95,7 @@ export function ZakatCalculator({ data, current, onSaved }: Props) {
 
   const onSubmit = async (values: CalcValues) => {
     setSaving(true);
-    const result = await saveAssessment({
+    const result = await writes.saveAssessment({
       hawl_date: hawl,
       calendar: settings.calendar,
       valuation: settings.valuation,
@@ -106,13 +107,13 @@ export function ZakatCalculator({ data, current, onSaved }: Props) {
       debts: roundMoney(values.supplierDebts + values.otherDebts),
       gold_price: values.goldPrice,
       ...(values.note?.trim() ? { note: values.note.trim() } : {}),
-    });
+    }, data);
     setSaving(false);
-    if ("error" in result && result.error) {
+    if (result.status === "failed") {
       toast({ variant: "destructive", title: t("zakat.saveFailed"), description: result.error });
       return;
     }
-    toast({ title: t("zakat.calculationSaved") });
+    toast({ title: t("zakat.calculationSaved"), description: result.status === "queued" ? t("reports.savedOfflineDescription") : undefined });
     onSaved();
   };
 

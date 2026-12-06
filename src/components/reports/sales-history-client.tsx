@@ -2,6 +2,7 @@
 "use client";
 
 import { useState, useMemo, useEffect } from "react";
+import { useLiveQuery } from "dexie-react-hooks";
 import { SaleHistoryRow, type SaleCancelReason } from "./sale-history-types";
 import { CancelSaleDialog } from "./cancel-sale-dialog";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -11,7 +12,7 @@ import { useTranslation } from "@/hooks/use-translation";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useCurrency } from "@/hooks/use-currency";
 import { Badge } from "@/components/ui/badge";
-import { format } from "date-fns";
+import { format, subDays } from "date-fns";
 import { Input } from "../ui/input";
 import { DateRange } from "react-day-picker";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -24,15 +25,26 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { useToast } from "@/hooks/use-toast";
 import { roundMoney } from "@/lib/money";
 import { useDeepLink } from "@/hooks/use-deep-link";
+import { NotSavedYet, SavedDataNote } from "@/components/offline/saved-data-note";
+import { useSync } from "@/context/sync-context";
+import { useSnapshot } from "@/hooks/use-snapshot";
+import { SALES_LAST30_KEY, salesKey } from "@/lib/offline/reports-keys";
+import { mergeSalesRows, rowFromJson, rowToJson, sliceSalesSnapshot, type SalesSnapshot } from "@/lib/offline/sales-history-local";
+import { ensureOk } from "@/lib/offline/snapshots";
 
 
-export function SalesHistoryClient({ initialSales }: { initialSales: SaleHistoryRow[] }) {
+/** Loads the sales of a window (`GET /pos/reports/sales`) in the saved-copy shape: dates as ISO strings, plus the window it covers. */
+async function loadSales(from: Date | undefined, to: Date | undefined): Promise<SalesSnapshot> {
+  const { sales } = ensureOk(await getSalesHistory({ dateFrom: from, dateTo: to }));
+  return { from: (from ?? new Date(0)).toISOString(), to: (to ?? new Date()).toISOString(), rows: (sales ?? []).map(rowToJson) };
+}
+
+export function SalesHistoryClient() {
   const { t } = useTranslation();
   const { user } = useAuth();
   const { toast } = useToast();
-  const [sales, setSales] = useState<SaleHistoryRow[]>(initialSales);
+  const { db } = useSync();
   const [searchTerm, setSearchTerm] = useState("");
-  const [isLoading, setIsLoading] = useState(false);
   const [date, setDate] = useState<DateRange | undefined>({
     from: new Date(new Date().setDate(new Date().getDate() - 30)),
     to: new Date(),
@@ -41,6 +53,25 @@ export function SalesHistoryClient({ initialSales }: { initialSales: SaleHistory
   const [isDetailOpen, setIsDetailOpen] = useState(false);
   const [saleToCancel, setSaleToCancel] = useState<SaleHistoryRow | null>(null);
   const [statusFilter, setStatusFilter] = useState<"all" | "completed" | "cancelled">("all");
+  // Cancellations the server confirmed in this visit (until the saved copy is refetched).
+  const [cancelled, setCancelled] = useState<Record<string, NonNullable<SaleHistoryRow["cancellation"]>>>({});
+
+  // Each date range is its own saved copy; the default window (last 30 days) has a stable key, so it is there offline every day.
+  const key = salesKey(date?.from, date?.to);
+  const snap = useSnapshot<SalesSnapshot>(key, () => loadSales(date?.from, date?.to), { minRole: "admin_repair" });
+  // A range that was never opened can still be answered from the saved last 30 days when it lies inside them.
+  const wide = useSnapshot<SalesSnapshot>(SALES_LAST30_KEY, () => loadSales(subDays(new Date(), 30), new Date()), { minRole: "admin_repair", enabled: snap.notSaved && key !== SALES_LAST30_KEY });
+  const range = useMemo(() => ({ from: date?.from ?? new Date(0), to: date?.to ?? new Date() }), [date]);
+  const saved = useMemo(() => snap.data ?? (snap.notSaved && wide.data ? sliceSalesSnapshot(wide.data, range) : null), [snap.data, snap.notSaved, wide.data, range]);
+  const fromWiderCopy = !snap.data && !!saved;
+
+  // Sales made on this till (the server may not have them yet) and the cancellations done here.
+  const local = useLiveQuery(async () => (db ? await db.sales.toArray() : []), [db]);
+  const { rows: sales, pending } = useMemo(() => {
+    const merged = mergeSalesRows((saved?.rows ?? []).map(rowFromJson), local ?? [], range);
+    return { rows: merged.rows.map((r) => (cancelled[r.id] && !r.cancellation ? { ...r, cancellation: cancelled[r.id] } : r)), pending: merged.pending };
+  }, [saved, local, range, cancelled]);
+  const isLoading = snap.loading;
 
   // /reports/history?sale=<id>: open that sale (when it is in the loaded date range)
   useDeepLink("sale", (id) => {
@@ -49,25 +80,11 @@ export function SalesHistoryClient({ initialSales }: { initialSales: SaleHistory
       setSelectedSale(s);
       setIsDetailOpen(true);
     }
-  });
+  }, !isLoading);
 
   useEffect(() => {
-    if (user) {
-      const fetchSales = async () => {
-        setIsLoading(true);
-        const { sales: fetchedSales, error } = await getSalesHistory({ 
-          dateFrom: date?.from, 
-          dateTo: date?.to 
-        });
-        if (fetchedSales) setSales(fetchedSales);
-        if (error) {
-          toast({ variant: 'destructive', title: t('history.error'), description: error });
-        }
-        setIsLoading(false);
-      };
-      fetchSales();
-    }
-  }, [date, user, toast, t]);
+    if (snap.error) toast({ variant: 'destructive', title: t('history.error'), description: snap.error });
+  }, [snap.error, toast, t]);
 
   const filteredSales = useMemo(() => {
     return sales.filter(sale => {
@@ -97,7 +114,8 @@ export function SalesHistoryClient({ initialSales }: { initialSales: SaleHistory
       refundCash: result.refundCash,
       refundCredit: result.refundCredit,
     };
-    setSales(prev => prev.map(s => (s.id === saleId ? { ...s, cancellation } : s)));
+    setCancelled(prev => ({ ...prev, [saleId]: cancellation }));
+    void snap.refresh();
     setSelectedSale(prev => (prev && prev.id === saleId ? { ...prev, cancellation } : prev));
   };
 
@@ -259,6 +277,7 @@ export function SalesHistoryClient({ initialSales }: { initialSales: SaleHistory
                 </Button>
             </div>
           </div>
+          <SavedDataNote savedAt={fromWiderCopy ? wide.savedAt : snap.savedAt} fromCache={fromWiderCopy ? true : snap.fromCache} className="mb-4" />
           <Table>
             <TableHeader>
               <TableRow>
@@ -276,6 +295,9 @@ export function SalesHistoryClient({ initialSales }: { initialSales: SaleHistory
                 <TableRow key={sale.id} className={cn(sale.cancellation && "text-muted-foreground bg-muted/30")}>
                   <TableCell className="font-mono text-xs">
                     <bdi>#{sale.receiptNo}</bdi>
+                    {pending.has(sale.id) && (
+                      <Badge variant="outline" className="ms-2">{t('reports.history.notSent')}</Badge>
+                    )}
                     {sale.cancellation && (
                       <Badge variant="outline" className="ms-2 border-destructive text-destructive">{t('history.cancelled')}</Badge>
                     )}
@@ -322,7 +344,8 @@ export function SalesHistoryClient({ initialSales }: { initialSales: SaleHistory
               ))}
             </TableBody>
           </Table>
-          {filteredSales.length === 0 && !isLoading && (
+          {snap.notSaved && !saved && <NotSavedYet onRetry={() => void snap.refresh()} />}
+          {filteredSales.length === 0 && !isLoading && !(snap.notSaved && !saved) && (
             <p className="text-center text-muted-foreground py-12">{t('history.noSales')}</p>
           )}
           {isLoading && (
