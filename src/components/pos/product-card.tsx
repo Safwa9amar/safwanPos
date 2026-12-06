@@ -65,7 +65,7 @@ function ProductCardComponent({ product, onProductSelect }: ProductCardProps) {
                         </div>
                     )}
                     {isOutOfStock && (
-                        <Badge variant="destructive" className="absolute top-2 end-2">
+                        <Badge variant="destructive" className="absolute end-2 top-2 whitespace-nowrap">
                             {t('pos.outOfStock')}
                         </Badge>
                     )}
@@ -86,11 +86,11 @@ function ProductCardComponent({ product, onProductSelect }: ProductCardProps) {
                     )}
                 </CardHeader>
                 <CardContent className="p-3 flex-grow">
-                    <p className="font-semibold text-sm leading-tight truncate">{product.name}</p>
+                    <p className="line-clamp-2 break-words text-sm font-semibold leading-tight" title={product.name}>{product.name}</p>
                 </CardContent>
-                <CardFooter className="p-3 pt-0 flex justify-between items-center">
-                    <span className="font-bold text-sm">{formatCurrency(product.price)}</span>
-                    <span className="text-xs text-muted-foreground">
+                <CardFooter className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5 p-3 pt-0">
+                    <span className="whitespace-nowrap text-sm font-bold tabular-nums">{formatCurrency(product.price)}</span>
+                    <span className="whitespace-nowrap text-xs text-muted-foreground">
                         {t('pos.inStock', { count: product.stock })}
                     </span>
                 </CardFooter>

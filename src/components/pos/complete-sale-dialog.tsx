@@ -105,7 +105,7 @@ export function CompleteSaleDialog({ onConfirm, cart, isCompleting, customers }:
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogTrigger asChild>
-        <Button className="w-full mt-4" size="lg" disabled={activeCart.items.length === 0 || isCompleting}>
+        <Button className="w-full shadow-lg lg:shadow-none" size="lg" disabled={activeCart.items.length === 0 || isCompleting}>
           <CreditCard className="me-2 h-5 w-5" />
           {isCompleting ? t('pos.processing') : t('pos.completeSaleButton')}
         </Button>

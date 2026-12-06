@@ -51,10 +51,10 @@ function PackCardComponent({ pack, onSelect }: { pack: SellablePack; onSelect: (
                     )}
                 </CardHeader>
                 <CardContent className="p-3 flex-grow space-y-1">
-                    <p className="font-semibold text-sm leading-tight truncate">{pack.name}</p>
+                    <p className="line-clamp-2 break-words text-sm font-semibold leading-tight" title={pack.name}>{pack.name}</p>
                     <p className="text-xs text-muted-foreground line-clamp-2">{contents}</p>
                 </CardContent>
-                <CardFooter className="p-3 pt-0 flex justify-between items-center">
+                <CardFooter className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5 p-3 pt-0">
                     <span className="font-bold text-sm">{formatCurrency(pack.price)}</span>
                     <span className="text-xs text-muted-foreground">{t("pos.packsAvailable", { count: pack.maxSellable })}</span>
                 </CardFooter>
@@ -79,7 +79,7 @@ export function PackGrid({ packs, onAddToCart }: { packs: SellablePack[]; onAddT
     }
 
     return (
-        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4 p-4">
+        <div className="grid grid-cols-[repeat(auto-fill,minmax(140px,1fr))] gap-3 p-3">
             {packs.map((pack) => (
                 <PackCard key={pack.id} pack={pack} onSelect={onAddToCart} />
             ))}

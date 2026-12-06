@@ -370,18 +370,20 @@ export function PosPageClient() {
     }} />;
   }
   
+  // Side by side from `lg`: the cart takes about a third (320–480px). Below that the page scrolls:
+  // products, then the cart, with the pay button kept on screen.
   return (
-    <div className="grid lg:grid-cols-[1fr_480px] gap-4 p-4 h-[calc(100vh-64px)] max-h-full overflow-hidden">
-      <div className="flex flex-col gap-4 overflow-hidden">
+    <div className="grid gap-3 p-3 sm:gap-4 sm:p-4 lg:h-[calc(100vh-64px)] lg:max-h-full lg:grid-cols-[minmax(0,1fr)_clamp(320px,34%,480px)] lg:overflow-hidden">
+      <div className="flex min-w-0 flex-col gap-3 sm:gap-4 lg:overflow-hidden">
         <Card>
-          <CardHeader>
-            <div className="flex items-center justify-between gap-2">
+          <CardHeader className="p-4 pb-3 sm:p-6 sm:pb-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <CardTitle>{t('pos.scanProductTitle')}</CardTitle>
               <TillSalesSheet />
             </div>
-            <CardDescription>{t('pos.scanProductDescription')}</CardDescription>
+            <CardDescription className="hidden sm:block">{t('pos.scanProductDescription')}</CardDescription>
           </CardHeader>
-          <CardContent>
+          <CardContent className="p-4 pt-0 sm:p-6 sm:pt-0">
             <form onSubmit={(e) => { e.preventDefault(); handleBarcodeScan(); }}>
               <div className="flex gap-2">
                 <Input
@@ -393,7 +395,7 @@ export function PosPageClient() {
                   autoFocus
                   aria-label={t('pos.scanPlaceholder')}
                 />
-                <Button type="submit" disabled={isSearching || !barcode} className="min-w-[100px]">
+                <Button type="submit" disabled={isSearching || !barcode} className="shrink-0 sm:min-w-[100px]">
                   {isSearching ? <Loader2 className="h-4 w-4 animate-spin"/> : <Scan className="me-2 h-4 w-4" />}
                   {isSearching ? '' : t('pos.addButton')}
                 </Button>
@@ -402,9 +404,9 @@ export function PosPageClient() {
           </CardContent>
         </Card>
         
-        <Card className="flex-grow overflow-hidden flex flex-col">
-            <CardHeader>
-                <div className="flex justify-between items-center">
+        <Card className="flex min-h-[420px] flex-grow flex-col overflow-hidden lg:min-h-0">
+            <CardHeader className="p-4 pb-2 sm:p-6 sm:pb-2">
+                <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
                     <CardTitle className="flex items-center gap-2">
                         <PackageSearch />
                         {view === 'packs' ? t('pos.packsTitle') : t('pos.productsTitle')}
@@ -417,8 +419,8 @@ export function PosPageClient() {
                             {t('pos.packsTitle')} ({packs.length})
                         </Button>
                     </div>
-                    <div className="flex gap-2">
-                        <div className="relative w-64">
+                    <div className="flex min-w-0 flex-1 flex-wrap justify-end gap-2">
+                        <div className="relative min-w-[150px] max-w-xs flex-1">
                             <Search className="absolute start-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
                             <Input 
                                 type="search"
@@ -430,7 +432,7 @@ export function PosPageClient() {
                         </div>
                         {view === 'products' && (
                         <Select value={selectedCategory} onValueChange={setSelectedCategory}>
-                            <SelectTrigger className="w-[180px]">
+                            <SelectTrigger className="w-auto min-w-[130px] max-w-[180px] flex-1">
                                 <SelectValue placeholder={t('pos.allCategories')} />
                             </SelectTrigger>
                             <SelectContent>
@@ -445,7 +447,7 @@ export function PosPageClient() {
                 </div>
             </CardHeader>
             <CardContent className="flex-grow overflow-hidden p-2">
-                <ScrollArea className="h-full">
+                <ScrollArea className="h-[60vh] lg:h-full">
                     {view === 'packs'
                         ? <PackGrid packs={filteredPacks} onAddToCart={handleAddPack} />
                         : <ProductGrid products={filteredProducts} onAddToCart={handleAddToCart} />}
@@ -454,8 +456,8 @@ export function PosPageClient() {
         </Card>
       </div>
 
-      <div className="flex flex-col gap-4 h-full max-h-full">
-        <div className="flex-grow min-h-0">
+      <div className="flex min-w-0 flex-col gap-3 sm:gap-4 lg:h-full lg:max-h-full">
+        <div className="h-[55vh] min-h-[320px] lg:h-auto lg:min-h-0 lg:flex-grow">
            <Card className="flex flex-col h-full shadow-lg">
                 <CardHeader>
                     <div className="flex items-center gap-2 flex-wrap">
@@ -506,7 +508,7 @@ export function PosPageClient() {
                 <CartSummary cart={cart} />
             </Card>
         </div>
-        <div>
+        <div className="sticky bottom-2 z-10 lg:static">
           <CompleteSaleDialog 
             onConfirm={handleCompleteSale} 
             cart={cart} 
