@@ -1,5 +1,6 @@
 "use server";
 
+import { codeOf } from "@/lib/blink/error-code";
 import { isRedirectError } from "next/dist/client/components/redirect-error";
 
 import { BlinkApiError, blinkFetch } from "@/lib/blink/client";
@@ -37,10 +38,10 @@ export async function isOwnerSession(): Promise<boolean> {
   return (await getPosSession())?.posRole === "owner";
 }
 
-export type MoneyResult<T> = { ok: true; data: T } | { ok: false; error: string };
+export type MoneyResult<T> = { ok: true; data: T } | { ok: false; error: string; code?: string };
 
-function fail(e: unknown): { ok: false; error: string } {
-  return { ok: false, error: actionError(e, FALLBACK) };
+function fail(e: unknown): { ok: false; error: string; code?: string } {
+  return { ok: false, error: actionError(e, FALLBACK), code: codeOf(e) };
 }
 
 export async function getDues(): Promise<MoneyResult<DuesOverview>> {

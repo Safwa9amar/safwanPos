@@ -1,5 +1,6 @@
 "use server";
 
+import { codeOf } from "@/lib/blink/error-code";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
@@ -19,7 +20,7 @@ import { type RequiredActionView, toRequiredAction } from "@/lib/store-required-
 type Failure = { error: string; code?: string };
 
 function fail(e: unknown): Failure {
-  if (e instanceof BlinkApiError) return { error: e.message, code: e.code };
+  if (e instanceof BlinkApiError) return { error: e.message, code: codeOf(e) };
   if (e instanceof AuthError) return { error: e.message, code: "forbidden" };
   return { error: e instanceof Error ? e.message : "Unexpected error" };
 }

@@ -2,6 +2,7 @@ import "server-only";
 
 import { isRedirectError } from "next/dist/client/components/redirect-error";
 
+import { codeOf } from "@/lib/blink/error-code";
 import { BlinkApiError } from "@/lib/blink/client";
 import { getSession, type SessionUser } from "@/lib/blink/session";
 
@@ -28,7 +29,9 @@ export async function repairSession(): Promise<SessionUser | { error: string }> 
 export function actionError(error: unknown, fallback: string): { error: string; code?: string } {
   if (isRedirectError(error)) throw error;
   // The server's own `code` rides along (e.g. `repair_credit_exceeded`) so the page can show a plain sentence in the shop's language.
-  if (error instanceof BlinkApiError && error.message) return { error: error.message, ...(error.code ? { code: error.code } : {}) };
+  // `code` is the API's own, or `"network"` when Blink itself could not be reached (so a read falls back to the saved copy and a write is queued).
+  const code = codeOf(error);
+  if (error instanceof BlinkApiError && error.message) return { error: error.message, ...(code ? { code } : {}) };
   console.error(fallback, error);
-  return { error: fallback };
+  return { error: fallback, ...(code ? { code } : {}) };
 }

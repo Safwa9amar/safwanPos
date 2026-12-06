@@ -6,7 +6,8 @@ import { BlinkApiError } from "@/lib/blink/client";
 import type { DuplicateRef, ScanActionError, ScanErrorCode } from "@/lib/blink/types/invoice-scan";
 
 function codeFor(e: BlinkApiError): ScanErrorCode {
-  if (e.status === 0) return "network";
+  // Blink unreachable: the fetch failed, or the gateway in front of it timed out / is down. (A bare 502 stays an AI failure: the server uses it for ocr_failed / ai_failed.)
+  if (e.status === 0 || e.status === 503 || e.status === 504) return "network";
   if (e.code === "duplicate_invoice") return "duplicate_invoice";
   if (e.code === "scan_not_ready") return "scan_not_ready";
   if (e.status === 410 || e.code === "link_expired") return "link_expired";

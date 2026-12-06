@@ -1,5 +1,6 @@
 "use server";
 
+import { codeOf } from "@/lib/blink/error-code";
 import { blinkFetch } from "@/lib/blink/client";
 import { AuthError, requireSession } from "@/lib/blink/session";
 import { actionError } from "@/lib/blink/suppliers-api";
@@ -11,7 +12,7 @@ const FALLBACK = "Something went wrong. Please try again.";
 
 export type EarningsResult =
   | { ok: true; data: ApiEarnings }
-  | { ok: false; error: string };
+  | { ok: false; error: string; code?: string };
 
 export async function getEarnings(query: EarningsQuery): Promise<EarningsResult> {
   try {
@@ -24,7 +25,7 @@ export async function getEarnings(query: EarningsQuery): Promise<EarningsResult>
     });
     return { ok: true, data };
   } catch (e) {
-    return { ok: false, error: actionError(e, FALLBACK) };
+    return { ok: false, error: actionError(e, FALLBACK), code: codeOf(e) };
   }
 }
 

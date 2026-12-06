@@ -1,5 +1,6 @@
 "use server";
 
+import { codeOf } from "@/lib/blink/error-code";
 import { BlinkApiError, blinkFetch } from "@/lib/blink/client";
 import { requirePosRole } from "@/lib/blink/session";
 import { actionError } from "@/lib/blink/suppliers-api";
@@ -23,7 +24,7 @@ export type FlexyResult<T> = { ok: true; data: T } | { ok: false; error: string;
 
 function fail(e: unknown): { ok: false; error: string; code?: string } {
   const error = actionError(e, FALLBACK);
-  return { ok: false, error, code: e instanceof BlinkApiError ? e.code : undefined };
+  return { ok: false, error, code: codeOf(e) };
 }
 
 async function till() {

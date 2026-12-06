@@ -1,5 +1,6 @@
 "use server";
 
+import { codeOf } from "@/lib/blink/error-code";
 import { revalidatePath } from "next/cache";
 
 import { getPriceHistory } from "@/app/inventory/pricing-actions";
@@ -18,7 +19,7 @@ import {
 type Failure = { error: string; code?: string };
 
 function fail(e: unknown): Failure {
-  if (e instanceof BlinkApiError) return { error: e.message, code: e.code };
+  if (e instanceof BlinkApiError) return { error: e.message, code: codeOf(e) };
   if (e instanceof AuthError) return { error: e.message, code: "forbidden" };
   // Next's login / lock redirect must propagate.
   throw e;

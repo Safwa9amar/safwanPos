@@ -1,5 +1,6 @@
 "use server";
 
+import { codeOf } from "@/lib/blink/error-code";
 import { BlinkApiError, blinkFetch } from "@/lib/blink/client";
 import { AuthError, requirePosRole, requireTenantId } from "@/lib/blink/session";
 import type { ApiRiderLookup, ApiStoreDriver, CreateDriverBody, UpdateDriverBody } from "@/lib/blink/types/riders";
@@ -10,7 +11,7 @@ import type { ApiRiderLookup, ApiStoreDriver, CreateDriverBody, UpdateDriverBody
 type Failure = { error: string; code?: string; status?: number };
 
 function fail(e: unknown): Failure {
-  if (e instanceof BlinkApiError) return { error: e.message, code: e.code, status: e.status };
+  if (e instanceof BlinkApiError) return { error: e.message, code: codeOf(e), status: e.status };
   if (e instanceof AuthError) return { error: e.message, code: "forbidden", status: e.status };
   return { error: e instanceof Error ? e.message : "Unexpected error" };
 }

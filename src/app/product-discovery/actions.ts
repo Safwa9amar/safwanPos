@@ -1,5 +1,6 @@
 "use server";
 
+import { codeOf } from "@/lib/blink/error-code";
 import { revalidatePath } from "next/cache";
 
 import { getSession } from "@/lib/auth";
@@ -15,7 +16,7 @@ import type { ApiLibraryList } from "@/lib/blink/types/library";
 export async function searchLibrary(
   query: string,
   category?: string
-): Promise<Partial<ApiLibraryList> & { error?: string }> {
+): Promise<Partial<ApiLibraryList> & { error?: string; code?: string }> {
   const session = await getSession();
   if (!session) return { error: "User not authenticated" };
   try {
@@ -26,7 +27,7 @@ export async function searchLibrary(
     return res;
   } catch (error) {
     if (error instanceof AuthError) return { error: error.message };
-    return { error: catalogError(error, "Failed to search the Blink library.") };
+    return { error: catalogError(error, "Failed to search the Blink library."), code: codeOf(error) };
   }
 }
 
@@ -66,7 +67,7 @@ export async function addLibraryProduct(input: AddLibraryInput): Promise<{ succe
   } catch (error) {
     if (error instanceof AuthError) return { error: error.message, code: "forbidden" };
     const api = asApiError(error);
-    if (api) return { error: api.message, code: api.code };
-    return { error: catalogError(error, "Could not add the product.") };
+    if (api) return { error: api.message, code: codeOf(api) };
+    return { error: catalogError(error, "Could not add the product."), code: codeOf(error) };
   }
 }

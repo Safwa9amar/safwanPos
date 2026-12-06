@@ -1,5 +1,6 @@
 "use server";
 
+import { codeOf } from "@/lib/blink/error-code";
 import { BlinkApiError, blinkFetch } from "@/lib/blink/client";
 import { requirePosRole } from "@/lib/blink/session";
 import { actionError } from "@/lib/blink/suppliers-api";
@@ -24,7 +25,7 @@ const FALLBACK = "Something went wrong. Please try again.";
 export type WalletResult<T> = { ok: true; data: T } | { ok: false; error: string; code?: string };
 
 function fail(e: unknown): { ok: false; error: string; code?: string } {
-  return { ok: false, error: actionError(e, FALLBACK), code: e instanceof BlinkApiError ? e.code : undefined };
+  return { ok: false, error: actionError(e, FALLBACK), code: codeOf(e) };
 }
 
 async function owner() {

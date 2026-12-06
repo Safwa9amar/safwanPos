@@ -1,5 +1,6 @@
 "use server";
 
+import { codeOf } from "@/lib/blink/error-code";
 import { revalidatePath } from "next/cache";
 
 import { BlinkApiError, blinkFetch } from "@/lib/blink/client";
@@ -27,7 +28,7 @@ const FALLBACK = "Something went wrong. Please try again.";
 function fail(e: unknown): Failure {
   if (e instanceof AuthError) return { error: e.message, code: "forbidden" };
   const message = actionError(e, FALLBACK);
-  return { error: message, code: e instanceof BlinkApiError ? e.code : undefined };
+  return { error: message, code: codeOf(e) };
 }
 
 /** Owner only: `requirePosRole("owner")` lets the owner through and turns every staff role away. */
