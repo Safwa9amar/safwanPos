@@ -2,15 +2,18 @@
 
 import Link from "next/link";
 import { useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { Banknote, CheckCircle2, Clock, CreditCard, Loader2, Lock } from "lucide-react";
 
 import { payDues, type MoneyResult } from "@/app/blink-cash/actions";
+import { NeedsInternet } from "@/components/offline/needs-internet";
+import { ServicesLoading } from "@/components/services/skeleton";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useCurrency } from "@/hooks/use-currency";
+import { useDues, useManualMethods, useOnlineMethods } from "@/hooks/use-services-data";
 import { useTranslation } from "@/hooks/use-translation";
 import {
   QUICK_AMOUNTS,
@@ -42,7 +45,44 @@ interface Done {
   methodLabel: string;
 }
 
-export function PayDuesClient({
+/**
+ * Pay dues: nothing but the action (owner PIN, provider checkout), so the whole page needs the internet and nothing is ever queued.
+ * Online, the form opens only on a FRESH answer (not a saved copy), so the amount it checks is the current one.
+ */
+export function PayDuesClient() {
+  const { t } = useTranslation();
+  return (
+    <NeedsInternet title={t("services.pay.offlineTitle")} body={t("services.pay.offlineBody")}>
+      <PayDuesLive />
+    </NeedsInternet>
+  );
+}
+
+function PayDuesLive() {
+  const { t } = useTranslation();
+  const dues = useDues();
+  const onlineMethods = useOnlineMethods();
+  const manualMethods = useManualMethods();
+  const storeId = useSearchParams()?.get("store") ?? null;
+  const head = <PageHeader title={t("money.pay_title")} backHref="/blink-cash" backLabel={t("money.back_to_cash")} />;
+  const frame = (child: React.ReactNode) => <div className="mx-auto w-full max-w-2xl space-y-6 p-4 md:p-6">{head}{child}</div>;
+
+  if (dues.error && !dues.data) return frame(<LoadError message={dues.error} retryLabel={t("money.retry")} onRetry={() => void dues.refresh()} />);
+  // A saved copy is not enough to pay against: wait for the current answer.
+  if (!dues.data || dues.fromCache || onlineMethods.data === null || manualMethods.data === null) {
+    if (dues.error) return frame(<LoadError message={dues.error} retryLabel={t("money.retry")} onRetry={() => void dues.refresh()} />);
+    return frame(
+      <div className="space-y-2 text-center">
+        <ServicesLoading />
+        <p className="text-sm text-muted-foreground">{t("services.pay.loading")}</p>
+      </div>
+    );
+  }
+  const manual = Array.isArray(manualMethods.data) ? manualMethods.data : null;
+  return <PayForm dues={{ ok: true, data: dues.data }} online={onlineMethods.data} manual={manual} storeId={storeId} />;
+}
+
+function PayForm({
   dues,
   online,
   manual,

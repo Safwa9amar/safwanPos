@@ -3,30 +3,47 @@
 import Link from "next/link";
 import { ArrowUpRight, Calendar, Store } from "lucide-react";
 
+import { SavedDataNote } from "@/components/offline/saved-data-note";
+import { AsOfNote } from "@/components/services/as-of-note";
+import { ServicesLoading } from "@/components/services/skeleton";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { useCurrency } from "@/hooks/use-currency";
+import { useRouteId } from "@/hooks/use-route-id";
+import { useDues } from "@/hooks/use-services-data";
 import { useTranslation } from "@/hooks/use-translation";
 import {
   duesStatusTone,
   duesPaymentRef,
   isAwaitingConfirmation,
-  type DuesTransaction,
 } from "@/lib/blink/types/money";
+import { findDuesTx } from "@/lib/offline/services";
 
 import { InfoRow, PageHeader, ToneChip, useDateFormat, useMethodLabel } from "./shared";
 
-export function DuesDetailClient({ tx }: { tx: DuesTransaction | null }) {
+/** A dues payment, read from the saved Blink Cash list on this PC (there is no per-payment endpoint). The id comes from the URL. */
+export function DuesDetailClient() {
+  const id = useRouteId("/blink-cash/dues");
+  const dues = useDues();
+  const tx = findDuesTx(dues.data, id);
   const { t } = useTranslation();
   const { formatCurrency } = useCurrency();
   const date = useDateFormat();
   const methodLabel = useMethodLabel();
 
+  if (!id || dues.loading) {
+    return (
+      <div className="mx-auto w-full max-w-2xl space-y-6 p-4 md:p-6">
+        <ServicesLoading />
+      </div>
+    );
+  }
+
   if (!tx) {
     return (
       <div className="mx-auto w-full max-w-2xl space-y-6 p-4 md:p-6">
         <PageHeader title={t("money.detail_title")} backHref="/blink-cash/transactions" backLabel={t("money.detail_back")} />
-        <p className="py-10 text-center text-sm text-muted-foreground">{t("money.detail_not_found")}</p>
+        <p className="py-10 text-center text-sm text-muted-foreground">{t(dues.fromCache || dues.notSaved ? "services.dues.notInSaved" : "money.detail_not_found")}</p>
       </div>
     );
   }
@@ -38,6 +55,7 @@ export function DuesDetailClient({ tx }: { tx: DuesTransaction | null }) {
         backHref="/blink-cash/transactions"
         backLabel={t("money.detail_back")}
       />
+      <SavedDataNote savedAt={dues.savedAt} fromCache={dues.fromCache} />
 
       <div className="flex flex-col items-center gap-3 text-center">
         <span className="flex h-16 w-16 items-center justify-center rounded-full bg-primary/10 text-primary">
@@ -45,6 +63,8 @@ export function DuesDetailClient({ tx }: { tx: DuesTransaction | null }) {
         </span>
         <p className="text-4xl font-extrabold tabular-nums">-{formatCurrency(tx.amount)}</p>
         <ToneChip tone={duesStatusTone(tx.status)}>{t(`money.status_${tx.status}` as never)}</ToneChip>
+        {/* A pending payment may have been confirmed or rejected since this copy was saved. */}
+        <AsOfNote savedAt={dues.savedAt} fromCache={dues.fromCache} kind="status" className="max-w-md text-start" />
         {isAwaitingConfirmation(tx.status) && (
           <p className="max-w-md text-sm text-muted-foreground">{t("money.awaiting_note")}</p>
         )}

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import { CalendarRange, Store } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -33,12 +33,13 @@ export function EarningsFilters({
   stores: { id: string; name: string }[];
 }) {
   const { t } = useTranslation();
-  const router = useRouter();
   const pathname = usePathname();
   const [from, setFrom] = useState(query.from ?? today());
   const [to, setTo] = useState(query.to ?? today());
 
-  const go = (next: EarningsQuery) => router.replace(`${pathname}${earningsSearchString(next)}`);
+  // The filter is the URL's query, read on the client. Changing it rewrites the URL in place (no page request), so it also works
+  // with no internet: the page reads the new period from its saved copy, or says it is not saved on this PC yet.
+  const go = (next: EarningsQuery) => window.history.replaceState(null, "", `${pathname}${earningsSearchString(next)}`);
 
   const onPeriod = (p: EarningsPeriod) => {
     if (p === "custom") go({ ...query, period: "custom", from, to });
