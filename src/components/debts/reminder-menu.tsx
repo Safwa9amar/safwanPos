@@ -2,7 +2,7 @@
 
 import { plainText } from "@/lib/i18n";
 import Link from "next/link";
-import { BellRing, FileText, MessageCircle, MessageSquare } from "lucide-react";
+import { BellRing, FileText, MessageCircle, MessageSquare, Phone } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -26,6 +26,8 @@ interface ReminderMenuProps {
   size?: "sm" | "default";
   /** Show the word "Remind" even on small screens. */
   labelAlways?: boolean;
+  /** Opens the customer's edit form right here. Without it, "Add phone number" goes to the customer's page. */
+  onAddPhone?: () => void;
 }
 
 /**
@@ -35,7 +37,7 @@ interface ReminderMenuProps {
  * message on the device, and the shop presses send. Choosing either records the
  * reminder so the debts page can show when the customer was last chased.
  */
-export function ReminderMenu({ customer, shopName, size = "sm", labelAlways }: ReminderMenuProps) {
+export function ReminderMenu({ customer, shopName, size = "sm", labelAlways, onAddPhone }: ReminderMenuProps) {
   const { t } = useTranslation();
   const { formatCurrency } = useCurrency();
   const writes = useMoneyWrites();
@@ -82,8 +84,24 @@ export function ReminderMenu({ customer, shopName, size = "sm", labelAlways }: R
           <MessageSquare className="me-2 h-4 w-4" />
           {t("debts.remindSms")}
         </DropdownMenuItem>
+        {/* No number: say why both are greyed out, and offer the fix in one click. */}
         {!customer.phone && (
-          <p className="px-2 py-1.5 text-xs text-muted-foreground">{t("debts.noPhone")}</p>
+          <>
+            <p className="px-2 py-1.5 text-xs text-muted-foreground">{t("debts.noPhone")}</p>
+            {onAddPhone ? (
+              <DropdownMenuItem className="font-semibold text-primary focus:text-primary" onSelect={onAddPhone}>
+                <Phone className="me-2 h-4 w-4" />
+                {t("debts.addPhone")}
+              </DropdownMenuItem>
+            ) : (
+              <DropdownMenuItem asChild className="font-semibold text-primary focus:text-primary">
+                <Link href={`/customers/${customer.id}`}>
+                  <Phone className="me-2 h-4 w-4" />
+                  {t("debts.addPhone")}
+                </Link>
+              </DropdownMenuItem>
+            )}
+          </>
         )}
         {!online && <NeedsInternetNote messageKey="sync.needsInternet.remind" />}
         <DropdownMenuSeparator />

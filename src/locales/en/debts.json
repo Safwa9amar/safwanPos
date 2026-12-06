@@ -80,5 +80,6 @@
     "debts.statementTo": "To",
     "debts.applyRange": "Apply",
     "debts.clearRange": "Clear dates",
-    "debts.closingBalance": "Totals and closing balance"
+    "debts.closingBalance": "Totals and closing balance",
+    "debts.addPhone": "Add phone number"
 }

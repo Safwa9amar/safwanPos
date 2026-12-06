@@ -84,5 +84,6 @@
     "debts.statementTo": "إلى",
     "debts.applyRange": "تطبيق",
     "debts.clearRange": "مسح التواريخ",
-    "debts.closingBalance": "المجاميع والرصيد الختامي"
+    "debts.closingBalance": "المجاميع والرصيد الختامي",
+    "debts.addPhone": "إضافة رقم الهاتف"
 }

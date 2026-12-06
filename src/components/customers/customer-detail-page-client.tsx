@@ -107,7 +107,7 @@ export function CustomerDetailPageClient({ initialCustomer, shopName }: { initia
               <a href={`tel:${customer.phone.replace(/\s+/g, "")}`} aria-label={t("customers.r.call")}><Phone className="h-4 w-4" /></a>
             </Button>
           )}
-          {owes && <ReminderMenu customer={customer} shopName={shopName} size="default" />}
+          {owes && <ReminderMenu customer={customer} shopName={shopName} size="default" onAddPhone={() => setIsCustomerSheetOpen(true)} />}
           {owes && isOwner && (
             <Button variant="outline" onClick={() => setIsWriteOffOpen(true)}>
               <HandCoins className="me-2 h-4 w-4" />

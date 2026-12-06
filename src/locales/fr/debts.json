@@ -80,5 +80,6 @@
     "debts.statementTo": "Au",
     "debts.applyRange": "Appliquer",
     "debts.clearRange": "Effacer les dates",
-    "debts.closingBalance": "Totaux et solde de clôture"
+    "debts.closingBalance": "Totaux et solde de clôture",
+    "debts.addPhone": "Ajouter un numéro de téléphone"
 }
