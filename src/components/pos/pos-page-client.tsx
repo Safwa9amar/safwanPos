@@ -411,7 +411,7 @@ export function PosPageClient() {
                         <PackageSearch />
                         {view === 'packs' ? t('pos.packsTitle') : t('pos.productsTitle')}
                     </CardTitle>
-                    <div className="flex gap-1" role="tablist">
+                    <div className="flex shrink-0 gap-1" role="tablist">
                         <Button size="sm" variant={view === 'products' ? 'secondary' : 'ghost'} role="tab" aria-selected={view === 'products'} onClick={() => setView('products')}>
                             {t('pos.productsTitle')}
                         </Button>
@@ -419,8 +419,8 @@ export function PosPageClient() {
                             {t('pos.packsTitle')} ({packs.length})
                         </Button>
                     </div>
-                    <div className="flex min-w-0 flex-1 flex-wrap justify-end gap-2">
-                        <div className="relative min-w-[150px] max-w-xs flex-1">
+                    <div className="flex min-w-0 flex-1 basis-full flex-wrap justify-end gap-2 sm:basis-auto">
+                        <div className="relative min-w-[150px] flex-1 sm:max-w-xs">
                             <Search className="absolute start-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
                             <Input 
                                 type="search"

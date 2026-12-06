@@ -29,7 +29,7 @@ const Stat = ({ label, value, extra, dot, hot }: { label: string; value: string;
   <div className={cn("min-w-0 rounded-2xl border bg-card p-4", hot && "border-transparent bg-gradient-to-br from-primary to-[hsl(var(--primary-hover))] text-primary-foreground")}>
     <div className={cn("flex items-center gap-2 text-sm text-muted-foreground", hot && "text-primary-foreground/85")}>
       {dot && <span className={cn("h-2 w-2 shrink-0 rounded-full", dot)} />}
-      <span className="truncate">{label}</span>
+      <span className="min-w-0 break-words">{label}</span>
     </div>
     <div className="mt-1 flex flex-wrap items-baseline gap-x-1.5 text-2xl font-extrabold tabular-nums">
       <span className="whitespace-nowrap">{value}</span>

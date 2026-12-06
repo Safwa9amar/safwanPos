@@ -88,7 +88,7 @@ export function SupplierTable({ suppliers, hasAny, last, onEdit, onView, onPay, 
               tabIndex={0}
               onClick={() => onView(supplier.id)}
               onKeyDown={(e) => e.key === "Enter" && e.target === e.currentTarget && onView(supplier.id)}
-              className="grid cursor-pointer grid-cols-[minmax(0,1fr)_auto] items-center gap-4 border-t px-4 py-3.5 first:border-t-0 hover:bg-muted/40 focus-visible:bg-muted/40 focus-visible:outline-none md:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)_minmax(0,1fr)_auto] lg:grid-cols-[minmax(0,1.6fr)_minmax(0,0.9fr)_minmax(0,1.1fr)_minmax(0,1fr)_auto]"
+              className="grid cursor-pointer grid-cols-1 items-center gap-x-4 gap-y-2 border-t sm:grid-cols-[minmax(0,1fr)_auto] px-4 py-3.5 first:border-t-0 hover:bg-muted/40 focus-visible:bg-muted/40 focus-visible:outline-none md:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)_minmax(0,1fr)_auto] lg:grid-cols-[minmax(0,1.6fr)_minmax(0,0.9fr)_minmax(0,1.1fr)_minmax(0,1fr)_auto]"
             >
               <div className="flex min-w-0 items-center gap-3">
                 <SupplierAvatar id={supplier.id} name={supplier.name} logoUrl={supplier.logoUrl} />
@@ -129,7 +129,7 @@ export function SupplierTable({ suppliers, hasAny, last, onEdit, onView, onPay, 
                 )}
               </div>
 
-              <div className="flex items-center gap-2" onClick={stop} onKeyDown={stop}>
+              <div className="flex items-center justify-end gap-2" onClick={stop} onKeyDown={stop}>
                 {owes ? (
                   <Button size="sm" onClick={() => onPay(supplier)}>
                     <span className="md:hidden tabular-nums">{formatCurrency(supplier.balance)} · </span>
