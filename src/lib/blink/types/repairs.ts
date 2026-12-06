@@ -32,7 +32,9 @@ const upper = <T extends string>(v: string) => v.toUpperCase() as T;
 
 export interface RepairJobRow {
   id: string;
+  /** 0 while the ticket exists only on this till: it then carries `ticketRef` (see lib/offline/repairs-data). */
   ticketNumber: number;
+  ticketRef?: string | null;
   customerName: string;
   customerPhone: string;
   customerId: string | null;
@@ -109,8 +111,8 @@ export type RepairJobDetail = RepairJobRow & {
   events: RepairEventRow[];
   parts: RepairPartRow[];
   payments: RepairPaymentRow[];
-  warrantyOf: { id: string; ticketNumber: number } | null;
-  warrantyReturns: { id: string; ticketNumber: number; status: string; createdAt: Date }[];
+  warrantyOf: { id: string; ticketNumber: number; ticketRef?: string | null } | null;
+  warrantyReturns: { id: string; ticketNumber: number; ticketRef?: string | null; status: string; createdAt: Date }[];
 } & RepairTotalsAndWarranty;
 
 export interface RepairFormOptions {
@@ -194,7 +196,7 @@ export interface PartPurchaseItemRow {
   description: string;
   quantity: number;
   unitCost: number;
-  repairPart: { id: string; unitPrice: number; job: { id: string; ticketNumber: number; deviceModel: string } } | null;
+  repairPart: { id: string; unitPrice: number; job: { id: string; ticketNumber: number; ticketRef?: string | null; deviceModel: string } } | null;
 }
 
 export interface PartPurchaseRow {
@@ -214,7 +216,7 @@ export interface PartPurchaseRow {
 export interface PartPurchaseListData {
   purchases: PartPurchaseRow[];
   stores: { id: string; name: string; phone: string; balance: number }[];
-  openJobs: { id: string; ticketNumber: number; deviceModel: string; customerName: string }[];
+  openJobs: { id: string; ticketNumber: number; ticketRef?: string | null; deviceModel: string; customerName: string }[];
 }
 
 export function toPurchaseList(api: Record<string, any>): PartPurchaseListData {

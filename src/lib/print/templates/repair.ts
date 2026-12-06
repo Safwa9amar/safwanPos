@@ -7,6 +7,8 @@ export interface RepairTicketModel {
   showLogo: boolean;
   showFooter: boolean;
   ticket: string;
+  /** Set while the ticket has only a provisional reference (made without internet): printed under the barcode. */
+  provisionalNote?: string;
   /** Rendered barcode (`<svg>` markup), already drawn by the on-screen preview. */
   barcodeSvg: string;
   receivedAt: string;
@@ -47,6 +49,7 @@ ${sep}
 <div class="pd-center pd-small">${esc(t("repairPrint.repairTicket"))}</div>
 <div class="pd-center" style="font-size:1.9em;font-weight:700">${ltr(m.ticket)}</div>
 <div class="pd-center" dir="ltr">${m.barcodeSvg}</div>
+${m.provisionalNote ? `<div class="pd-center pd-small pd-wrap" style="font-weight:700">${esc(m.provisionalNote)}</div>` : ""}
 ${row(t("repairPrint.received"), ltr(m.receivedAt))}
 ${m.boxNumber !== null ? row(t("repairPrint.box"), ltr("#" + m.boxNumber)) : ""}
 ${sep}
