@@ -91,6 +91,13 @@ export interface QueueApiCallInput {
   minRole?: Access;
   /** Use this op id (so the caller can build `opRef`s before queuing). */
   opId?: string;
+  /**
+   * Snapshot keys this call SEEDS itself (a temp record a create shows before it exists, e.g. `repairs.item.tmp_<uuid>`; write them with
+   * `putSnapshot`). They are stored with the op and DELETED when it is cancelled (`cancelWaitingApiCall`) or when it was refused and the
+   * refusal is dismissed. While it is refused and not dismissed they stay (`refusedCallForKey` tells the page to show "refused").
+   * A key that mentions a temp id is renamed when the create is applied (the seed becomes the real record).
+   */
+  seeds?: string[];
 }
 
 export type QueueApiCallResult =
@@ -158,7 +165,7 @@ export async function queueApiCall(env: ApiCallEnv, input: QueueApiCallInput): P
   const opId = input.opId ?? crypto.randomUUID();
   const payload: ApiCallPayload = { method: input.method, path: input.path, ...(input.body !== undefined ? { body: input.body } : {}) };
   const pending = new Set((await db.outbox.where("kind").equals(API_CALL_KIND).filter((o) => o.status === "pending").primaryKeys()) as string[]);
-  const snap: SnapFx = { patches, invalidates, minRole: input.minRole ?? "owner", ...(input.tempIds ? { tempIds: input.tempIds } : {}) };
+  const snap: SnapFx = { patches, invalidates, minRole: input.minRole ?? "owner", ...(input.tempIds ? { tempIds: input.tempIds } : {}), ...(input.seeds?.length ? { seeds: input.seeds } : {}) };
   try {
     await enqueue(
     db,
@@ -168,6 +175,7 @@ export async function queueApiCall(env: ApiCallEnv, input: QueueApiCallInput): P
       opId,
       staffId: env.staffId,
       label: input.label,
+      minRole: snap.minRole,
       needs: opIdsIn(payload).filter((id) => pending.has(id)),
       apply: async () => {
         await saveFx(db, opId, { snap } satisfies Fx);
@@ -197,24 +205,39 @@ const loadSnap = async (db: PosLocalDb, opId: string): Promise<SnapFx | undefine
 export async function settleApiCalls(db: PosLocalDb, applied: OutboxOp[], rejected: OutboxOp[], now?: () => Date): Promise<void> {
   const calls = (ops: OutboxOp[]) => ops.filter((o) => o.kind === API_CALL_KIND).sort((a, b) => a.seq - b.seq);
   for (const op of calls(applied)) {
-    const snap = await loadSnap(db, op.opId);
-    const map: Record<string, string> = {};
-    for (const [temp, field] of Object.entries(snap?.tempIds ?? {})) {
-      const real = getPath(op.result, field);
-      if (typeof real === "string" && real) map[temp] = real;
-    }
-    if (snap) {
+    // One transaction per call, and the saved `fx:` is deleted last INSIDE it: either everything for this call happened or nothing did,
+    // so `settlePendingApplied` can safely run it again after a failure (an `inc` patch is never baked twice).
+    await db.transaction("rw", db.tables, async () => {
+      const snap = await loadSnap(db, op.opId);
+      if (!snap) return;
+      const map: Record<string, string> = {};
+      for (const [temp, field] of Object.entries(snap.tempIds ?? {})) {
+        const real = getPath(op.result, field);
+        if (typeof real === "string" && real) map[temp] = real;
+      }
       await bakePatches(db, snap.patches, map);
       await replaceTempIds(db, map);
-    }
-    if (Object.keys(map).length) await rewriteWaiting(db, map);
-    await invalidateSnapshots(db, snap ? snap.invalidates.map((p) => replaceIds(p, map)) : [], now);
-    await db.meta.delete(fxKey(op.opId));
+      if (Object.keys(map).length) await rewriteWaiting(db, map);
+      await invalidateSnapshots(db, snap.invalidates.map((p) => replaceIds(p, map)), now);
+      await db.meta.delete(fxKey(op.opId));
+    });
   }
   for (const op of calls(rejected)) {
     const snap = await loadSnap(db, op.opId);
     if (snap) await invalidateSnapshots(db, snap.invalidates, now);
   }
+}
+
+/**
+ * Applied `api.call` operations whose saved effect (`fx:`) is still there were not settled (the app closed, or settling threw).
+ * Settle them now. Idempotent (see `settleApiCalls`); the engine calls it at the start of every round. Returns how many.
+ */
+export async function settlePendingApplied(db: PosLocalDb, now?: () => Date): Promise<number> {
+  const applied = await db.outbox.where("kind").equals(API_CALL_KIND).filter((o) => o.status === "applied").toArray();
+  const todo: OutboxOp[] = [];
+  for (const op of applied) if (await db.meta.get(fxKey(op.opId))) todo.push(op);
+  if (todo.length) await settleApiCalls(db, todo, [], now);
+  return todo.length;
 }
 
 /** Waiting operations that still carry a temp id (in their call or their patches) get the real one. */
@@ -233,57 +256,125 @@ async function rewriteWaiting(db: PosLocalDb, map: Record<string, string>): Prom
 
 // ─── Sync centre actions on refused calls ───
 
-/** Dismiss: forget a refused call (and its saved patches). */
+/** Dismiss: forget a refused call, its saved patches and the snapshots it seeded (a temp record that never existed on Blink). */
 export async function dismissApiCall(db: PosLocalDb, opId: string): Promise<boolean> {
-  const op = await db.outbox.get(opId);
-  if (!op || op.kind !== API_CALL_KIND || op.status !== "rejected") return false;
-  await db.transaction("rw", [db.outbox, db.meta], async () => {
+  return db.transaction("rw", [db.outbox, db.meta, db.snapshots], async () => {
+    const op = await db.outbox.get(opId);
+    if (!op || op.kind !== API_CALL_KIND || op.status !== "rejected") return false;
+    const snap = await loadSnap(db, opId);
+    if (snap?.seeds?.length) await db.snapshots.bulkDelete(snap.seeds);
     await db.outbox.delete(opId);
     await db.meta.delete(fxKey(opId));
+    return true;
   });
-  return true;
 }
+
+/** The refused (and not dismissed) call that seeded this snapshot key, if any: a page showing a temp record can say "Blink refused this". */
+export async function refusedCallForKey(db: PosLocalDb, key: string): Promise<{ opId: string; error: string | null; code: string | null; label?: ApiLabel } | null> {
+  const rejected = await db.outbox.where("kind").equals(API_CALL_KIND).filter((o) => o.status === "rejected").toArray();
+  for (const op of rejected) {
+    if ((await loadSnap(db, op.opId))?.seeds?.includes(key)) return { opId: op.opId, error: op.error, code: op.code, label: op.label };
+  }
+  return null;
+}
+
+// ─── Cancelling a waiting call ───
+
+/** Why a waiting call could not be cancelled. `sending` = it was handed to a push and may already be on Blink: try again in a moment (it settles, then it is a normal record). */
+export type CancelCallResult = { ok: true; seeds: string[] } | { ok: false; reason: "not_found" | "not_waiting" | "sending" | "has_dependents" };
+
+/**
+ * Cancel waiting `api.call` operations that have NOT been sent: their records, saved patches and seeded snapshots go, so every page
+ * stops showing them. All or nothing, in ONE transaction that also reads the engine's `sendingAt` mark (set in the transaction in
+ * which a push takes the op, see `markSending`), so a cancel and a push can never both win:
+ *  - `not_found`   no such call (or not an `api.call`)
+ *  - `not_waiting` already settled (applied / refused / reviewed): it is a normal record now
+ *  - `sending`     handed to a push: it may be on Blink already
+ *  - `has_dependents` another waiting call (not in `opIds`) uses its result (`{{op:...}}`) or waits for it
+ */
+export async function cancelWaitingApiCalls(db: PosLocalDb, opIds: string[]): Promise<CancelCallResult> {
+  return db.transaction("rw", [db.outbox, db.meta, db.snapshots], async (): Promise<CancelCallResult> => {
+    const ids = new Set(opIds);
+    for (const id of ids) {
+      const op = await db.outbox.get(id);
+      if (!op || op.kind !== API_CALL_KIND) return { ok: false, reason: "not_found" };
+      if (op.status !== "pending") return { ok: false, reason: "not_waiting" };
+      if (op.sendingAt) return { ok: false, reason: "sending" };
+    }
+    const others = await db.outbox.where("kind").equals(API_CALL_KIND).filter((o) => o.status === "pending" && !ids.has(o.opId)).toArray();
+    if (others.some((o) => opIdsIn(o.payload).some((id) => ids.has(id)) || (o.needs ?? []).some((id) => ids.has(id)))) return { ok: false, reason: "has_dependents" };
+    const seeds: string[] = [];
+    for (const id of ids) {
+      const snap = await loadSnap(db, id);
+      if (snap?.seeds?.length) seeds.push(...snap.seeds);
+      await db.outbox.delete(id);
+      await db.meta.delete(fxKey(id));
+    }
+    if (seeds.length) await db.snapshots.bulkDelete(seeds);
+    return { ok: true, seeds };
+  });
+}
+
+/** `cancelWaitingApiCalls` for one call. */
+export const cancelWaitingApiCall = (db: PosLocalDb, opId: string): Promise<CancelCallResult> => cancelWaitingApiCalls(db, [opId]);
+
+// ─── Try again ───
+
+const retrying = new Set<string>();
 
 /**
  * Try again: queue a refused call anew under a NEW op id (the server remembers the old id's answer). Calls that were refused only
  * because they used this one's result (`dependency_failed`) are queued again after it, their `{{op:…}}` tokens pointing at the new id.
- * The saved optimistic patches are re-applied. Returns the new op ids (the first is the call itself).
+ * The saved optimistic patches are re-applied. Returns the new op ids (the first is the call itself); [] when there was nothing to retry
+ * (already retried, not refused, or the till is offline past its limit). ONE transaction (all re-queued and the old ones removed, or
+ * nothing), and a second press while the first runs is ignored: a double click cannot queue it twice.
  */
 export async function retryApiCall(db: PosLocalDb, opId: string, now?: () => Date): Promise<string[]> {
-  const root = await db.outbox.get(opId);
-  if (!root || root.kind !== API_CALL_KIND || root.status !== "rejected") return [];
-  const group: OutboxOp[] = [root];
-  const ids = new Set([root.opId]);
-  const later = (await db.outbox.where("kind").equals(API_CALL_KIND).filter((o) => o.status === "rejected" && o.code === "dependency_failed" && o.seq > root.seq).sortBy("seq")) as OutboxOp[];
-  for (const o of later) {
-    if (opIdsIn(o.payload).some((id) => ids.has(id))) {
-      group.push(o);
-      ids.add(o.opId);
-    }
-  }
-  const idMap: Record<string, string> = Object.fromEntries(group.map((o) => [o.opId, crypto.randomUUID()]));
-  for (const old of group) {
-    const snap = await loadSnap(db, old.opId);
-    const payload = replaceIds(old.payload, idMap) as ApiCallPayload;
-    const pending = new Set((await db.outbox.where("kind").equals(API_CALL_KIND).filter((o) => o.status === "pending").primaryKeys()) as string[]);
-    const input: EnqueueInput = {
-      kind: API_CALL_KIND,
-      payload,
-      opId: idMap[old.opId],
-      staffId: old.staffId,
-      label: old.label,
-      needs: opIdsIn(payload).filter((id) => pending.has(id)),
-      apply: async () => {
-        if (snap) await saveFx(db, idMap[old.opId], { snap });
-      },
-    };
-    await enqueue(db, input, now);
-    await db.transaction("rw", [db.outbox, db.meta], async () => {
-      await db.outbox.delete(old.opId);
-      await db.meta.delete(fxKey(old.opId));
+  if (retrying.has(opId)) return [];
+  retrying.add(opId);
+  try {
+    return await db.transaction("rw", db.tables, async () => {
+      const root = await db.outbox.get(opId);
+      if (!root || root.kind !== API_CALL_KIND || root.status !== "rejected") return [];
+      const group: OutboxOp[] = [root];
+      const ids = new Set([root.opId]);
+      const later = (await db.outbox.where("kind").equals(API_CALL_KIND).filter((o) => o.status === "rejected" && o.code === "dependency_failed" && o.seq > root.seq).sortBy("seq")) as OutboxOp[];
+      for (const o of later) {
+        if (opIdsIn(o.payload).some((id) => ids.has(id))) {
+          group.push(o);
+          ids.add(o.opId);
+        }
+      }
+      const idMap: Record<string, string> = Object.fromEntries(group.map((o) => [o.opId, crypto.randomUUID()]));
+      for (const old of group) {
+        const snap = await loadSnap(db, old.opId);
+        const payload = replaceIds(old.payload, idMap) as ApiCallPayload;
+        const pending = new Set((await db.outbox.where("kind").equals(API_CALL_KIND).filter((o) => o.status === "pending").primaryKeys()) as string[]);
+        const input: EnqueueInput = {
+          kind: API_CALL_KIND,
+          payload,
+          opId: idMap[old.opId],
+          staffId: old.staffId,
+          label: old.label,
+          minRole: old.minRole,
+          needs: opIdsIn(payload).filter((id) => pending.has(id)),
+          apply: async () => {
+            if (snap) await saveFx(db, idMap[old.opId], { snap });
+          },
+        };
+        await enqueue(db, input, now);
+        await db.outbox.delete(old.opId);
+        await db.meta.delete(fxKey(old.opId));
+      }
+      return group.map((o) => idMap[o.opId]);
     });
+  } catch (e) {
+    // Offline past the stop-selling limit: nothing was changed (the transaction rolled back); the sync centre keeps the refused call.
+    if (isOfflineBlocked(e)) return [];
+    throw e;
+  } finally {
+    retrying.delete(opId);
   }
-  return group.map((o) => idMap[o.opId]);
 }
 
 /** The reason the sync centre shows for a refused call: a known code gets a friendly line (translation key), anything else the server's own text. */

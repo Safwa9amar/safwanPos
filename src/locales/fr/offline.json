@@ -55,5 +55,6 @@
     "offline.saved.none_body": "Cette page n'a pas encore été ouverte avec internet sur ce PC, il n'y a donc rien à afficher. Connectez-vous à internet et ouvrez-la une fois.",
     "offline.saved.retry": "Réessayer",
     "offline.needsInternet.title": "Internet est nécessaire",
-    "offline.needsInternet.body": "Cette partie de Blink ne fonctionne qu'avec internet. Tout le reste continue de fonctionner ; revenez ici une fois en ligne."
+    "offline.needsInternet.body": "Cette partie de Blink ne fonctionne qu'avec internet. Tout le reste continue de fonctionner ; revenez ici une fois en ligne.",
+    "offline.checking": "Vérification de la connexion…"
 }

@@ -1,7 +1,7 @@
 import type { Table } from "dexie";
 
 import { sendBisecting } from "@/lib/offline/bisect-send";
-import { settleApiCalls } from "@/lib/offline/api-call";
+import { settleApiCalls, settlePendingApplied } from "@/lib/offline/api-call";
 import { aliasMap, aliasPayload, aliasPlan, aliasSaleChanges, aliasSalePayload, planAliases } from "@/lib/offline/alias-apply";
 import { customerAliases, mergeCustomers } from "@/lib/offline/customer-merge";
 import { COSTS_CURSOR_KEY, COST_TABLES, ZERO_ID, clearCosts, dropProductData } from "@/lib/offline/costs";
@@ -10,7 +10,7 @@ import { EVERYTHING, fxKey, type Fx, TOUCH_TABLES, reapplyPending, undoRefused, 
 import { capNeeds } from "@/lib/offline/op-links";
 import { aliasSupplierPayload } from "@/lib/offline/supplier-op-links";
 import { clampClockSeen, nextClockSeen } from "@/lib/offline/offline-state";
-import { applyResultsDetailed, oldestPendingAt, pendingCount, pendingOps, pruneApplied } from "@/lib/offline/outbox";
+import { applyResultsDetailed, markSending, oldestPendingAt, pendingCount, pendingOps, pruneApplied } from "@/lib/offline/outbox";
 import { pruneSales } from "@/lib/offline/till-sales";
 import { TransportError, type SyncTransport, type TransportErrorKind } from "@/lib/offline/transport";
 import type { AliasRow } from "@/lib/offline/stock-types";
@@ -44,6 +44,11 @@ export const INITIAL_SYNC_STATE: SyncState = {
 };
 
 const PUSH_BATCH = 50;
+
+/** The path of the queued call that saves the offline hours (`/settings/offline`). */
+export const OFFLINE_LIMITS_PATH = "/pos/settings/offline";
+const limitsChangeWaiting = async (db: PosLocalDb): Promise<boolean> =>
+  (await db.outbox.where("kind").equals("api.call").filter((o) => o.status === "pending" && (o.payload as { path?: string } | null)?.path === OFFLINE_LIMITS_PATH).count()) > 0;
 
 /** Code and text kept on an operation the server could not read (HTTP 400 even when sent alone). */
 export const QUARANTINE_CODE = "till_unreadable";
@@ -145,14 +150,22 @@ export class SyncEngine {
         const clamped = clampClockSeen((await getMeta<string>(this.db, "clockSeenAt")) ?? null, beat.server_now);
         if (clamped) await setMeta(this.db, "clockSeenAt", clamped);
       }
-      await setMeta(this.db, "limits", beat.limits satisfies SyncLimits);
+      // The hours saved on /settings/offline apply at once on this till (the form writes `limits` itself): the heartbeat must not put the
+      // old ones back while that change is still waiting to be sent (they flipped back for one round).
+      if (!(await limitsChangeWaiting(this.db))) await setMeta(this.db, "limits", beat.limits satisfies SyncLimits);
       await setMeta(this.db, "device", beat.device);
       this.set({ connectivity: "online", problem: null, device: { code: beat.device.code, name: beat.device.name } });
 
+      // Calls the server applied in an earlier round whose page effects were never settled (the app closed, settling threw): do it now.
+      await settlePendingApplied(this.db, () => this.now()).catch((e) => console.error("[sync] api.call settle (retry)", e));
+
       let done = 0;
       for (;;) {
-        const ops = await pendingOps(this.db, PUSH_BATCH);
-        if (!ops.length) break;
+        const waiting = await pendingOps(this.db, PUSH_BATCH);
+        if (!waiting.length) break;
+        // Marked as "being sent" in one transaction (a cancel cannot slip in between); an op cancelled since is left out.
+        const ops = await markSending(this.db, waiting, () => this.now());
+        if (!ops.length) continue;
         this.set({ phase: "pushing" });
         const { results, poisoned } = await sendBisecting(
           ops,

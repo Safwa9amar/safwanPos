@@ -245,5 +245,7 @@
     "sync.apiCall.dismiss": "Dismiss",
     "sync.apiCall.refused": "Blink did not accept this change.",
     "sync.apiCall.reason.not_allowed": "This kind of change cannot be sent from the till.",
-    "sync.apiCall.reason.dependency_failed": "It depended on another change that was refused."
+    "sync.apiCall.reason.dependency_failed": "It depended on another change that was refused.",
+    "sync.apiCall.hidden": "A change made by a manager is waiting.",
+    "sync.apiCall.hiddenRefused": "A change made by a manager was not accepted. A manager can see why."
 }

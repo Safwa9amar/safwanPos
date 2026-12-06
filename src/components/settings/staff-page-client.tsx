@@ -11,7 +11,7 @@ import { useSync } from "@/context/sync-context";
 import { useSnapshot } from "@/hooks/use-snapshot";
 import { useTranslation } from "@/hooks/use-translation";
 import type { StaffMember } from "@/lib/blink/types/settings";
-import { canUseOnlineOnly } from "@/lib/offline/online-only-controls";
+import { canUseOnlineOnly, connectivityGate } from "@/lib/offline/online-only-controls";
 import { ensureOk } from "@/lib/offline/snapshots";
 import { STAFF_SNAP_KEY, staffFromStored, staffToStored, type StoredStaff } from "@/lib/offline/staff-snapshot";
 import { StaffSheet } from "./staff-sheet";
@@ -23,7 +23,10 @@ import { StaffTable } from "./staff-table";
  */
 export function StaffPageClient() {
   const { t } = useTranslation();
-  const online = canUseOnlineOnly(useSync().state.connectivity);
+  const connectivity = useSync().state.connectivity;
+  const online = canUseOnlineOnly(connectivity);
+  // The "needs internet" note only when Blink really could not be reached (not during the first check).
+  const offline = connectivityGate(connectivity) === "offline";
   const stored = useSnapshot<StoredStaff[]>(STAFF_SNAP_KEY, async () => staffToStored(ensureOk(await getStaff()).staff), { minRole: "admin" });
   const staff = useMemo(() => (stored.data ? staffFromStored(stored.data) : null), [stored.data]);
   const [isSheetOpen, setIsSheetOpen] = useState(false);
@@ -62,7 +65,7 @@ export function StaffPageClient() {
           )}
         </CardHeader>
         <CardContent className="space-y-4">
-          {!online && (
+          {offline && (
             <p className="flex items-start gap-2 rounded-md bg-muted px-3 py-2 text-xs text-muted-foreground" role="status">
               <WifiOff className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />
               <span>{t("settings.users.offlineNote")}</span>
