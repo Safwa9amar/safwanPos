@@ -1,5 +1,5 @@
 import { DEFAULT_PERIOD } from "@/lib/blink/types/dashboard";
-import { loadAiHistory, loadPeriod, loadSalesLast30, loadStats, loadStoreInfo, loadStrategy, loadStrategyChat, loadToday, loadZakat } from "@/lib/offline/reports-loaders";
+import { loadAiHistory, loadPeriod, loadSalesLast30, salesForStorage, loadStats, loadStoreInfo, loadStrategy, loadStrategyChat, loadToday, loadZakat } from "@/lib/offline/reports-loaders";
 import { AI_HISTORY_KEY, DASHBOARD_STORE_KEY, DEFAULT_STATS_RANGE, SALES_LAST30_KEY, STRATEGY_CHAT_KEY, STRATEGY_KEY, TODAY_KEY, TODAY_PROFIT_KEY, ZAKAT_KEY, dashboardKey, statsKey } from "@/lib/offline/reports-keys";
 import type { WarmerList } from "@/lib/offline/warm/types";
 
@@ -32,7 +32,7 @@ export const reportsWarmers: WarmerList = () => [
   { key: dashboardKey(DEFAULT_PERIOD), minRole: "admin", fetch: () => loadPeriod(DEFAULT_PERIOD) },
   { key: DASHBOARD_STORE_KEY, minRole: "admin", fetch: loadStoreInfo },
   { key: AI_HISTORY_KEY, minRole: "admin_repair", fetch: loadAiHistory },
-  { key: SALES_LAST30_KEY, minRole: "admin_repair", fetch: () => loadSalesLast30() },
+  { key: SALES_LAST30_KEY, minRole: "admin_repair", fetch: async () => salesForStorage(await loadSalesLast30()) },
   { key: STRATEGY_KEY, minRole: "admin", fetch: () => loadStrategy() },
   { key: STRATEGY_CHAT_KEY, minRole: "admin", fetch: loadStrategyChat },
   { key: ZAKAT_KEY, minRole: "admin", fetch: loadZakat },

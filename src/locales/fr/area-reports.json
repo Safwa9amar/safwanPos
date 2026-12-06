@@ -13,5 +13,6 @@
   "reports.sync.weekly_goal": "Objectif de la semaine : {{goal}}",
   "reports.history.notSent": "Pas encore envoyée",
   "reports.stats.error": "Impossible de charger les statistiques.",
-  "reports.zakat.error": "Erreur de chargement des données : {{error}}"
+  "reports.zakat.error": "Erreur de chargement des données : {{error}}",
+  "reports.history.truncated": "Seules les ventes depuis le {{date}} sont enregistrées sur ce PC. Les plus anciennes demandent internet."
 }

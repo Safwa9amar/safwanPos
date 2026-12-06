@@ -1,6 +1,5 @@
 import type { PosLocalDb } from "@/lib/offline/db";
-import { fxKey } from "@/lib/offline/effects";
-import { opIdsIn } from "@/lib/offline/api-call";
+import { cancelWaitingApiCall, cancelWaitingApiCalls, opIdsIn, type CancelCallResult } from "@/lib/offline/api-call";
 import { putSnapshot, getSnapshotRow } from "@/lib/offline/snapshots";
 import { API_CALL_KIND, type ApiCallPayload } from "@/lib/offline/snapshot-types";
 import { REPAIRS_MIN_ROLE, REPAIRS_REFS_KEY, repairItemKey, opIdOfTemp } from "@/lib/offline/repairs-data";
@@ -74,25 +73,20 @@ export async function dependentsOf(db: PosLocalDb, opId: string): Promise<Outbox
   return out.sort((a, b) => a.seq - b.seq);
 }
 
-const forgetOp = async (db: PosLocalDb, opId: string) => {
-  await db.outbox.delete(opId);
-  await db.meta.delete(fxKey(opId));
-};
+/** What cancelling a waiting call answers. `sending` = it was already handed to a push (it may be on Blink): try again in a moment. */
+export type CancelOutcome = "cancelled" | "not_waiting" | "has_dependents" | "sending";
+
+const outcomeOf = (r: CancelCallResult): CancelOutcome => (r.ok ? "cancelled" : r.reason === "not_found" ? "not_waiting" : r.reason);
 
 /**
  * Take back an operation that has NOT been sent (the change was made on this till and never reached Blink): its record and its
- * optimistic patches go, so every page stops showing it. Refused when it is not waiting any more or another waiting operation uses
- * its result (then removing it would leave that one pointing at nothing).
+ * optimistic patches go, so every page stops showing them. Refused when it is not waiting any more, another waiting operation uses
+ * its result (then removing it would leave that one pointing at nothing), or the engine already took it for a push (`sending`:
+ * Blink may have applied it, so deleting it here would leave a ghost ticket / a part taken from stock / a supplier debt).
+ * One transaction with the engine's "being sent" mark: see `cancelWaitingApiCall`.
  */
-export async function cancelPendingCall(db: PosLocalDb, opId: string): Promise<"cancelled" | "not_waiting" | "has_dependents"> {
-  return db.transaction("rw", [db.outbox, db.meta], async () => {
-    const op = await db.outbox.get(opId);
-    if (!op || op.kind !== API_CALL_KIND || op.status !== "pending") return "not_waiting" as const;
-    const waiting = await db.outbox.where("kind").equals(API_CALL_KIND).filter((o) => o.status === "pending" && o.opId !== opId).toArray();
-    if (waiting.some((o) => opIdsIn(o.payload).includes(opId) || (o.needs ?? []).includes(opId))) return "has_dependents" as const;
-    await forgetOp(db, opId);
-    return "cancelled" as const;
-  });
+export async function cancelPendingCall(db: PosLocalDb, opId: string): Promise<CancelOutcome> {
+  return outcomeOf(await cancelWaitingApiCall(db, opId));
 }
 
 /** What may ride along when a ticket made offline is deleted before it was ever sent: notes, status, parts, edits (no money, no purchases). */
@@ -101,20 +95,17 @@ const SAFE_FOLLOW_UP = (tempId: string) => new RegExp(`^/pos/repairs/\\{\\{op:${
 /**
  * Delete a ticket that exists only on this till: cancel the operation that creates it and the waiting follow-ups on it
  * (status changes, notes, parts, edits), then drop its seeded snapshot. Nothing is sent, so no ticket number is used up.
- * Refused when something that moves money or links elsewhere (a deposit, a collect, a warranty ticket, a purchase fitted to it) waits behind it.
+ * Refused when something that moves money or links elsewhere (a deposit, a collect, a warranty ticket, a purchase fitted to it) waits behind it,
+ * and when the creating call is already being sent (`sending`). All of it in one transaction (`cancelWaitingApiCalls`).
  */
-export async function cancelOfflineTicket(db: PosLocalDb, tempId: string): Promise<"cancelled" | "not_waiting" | "has_dependents"> {
+export async function cancelOfflineTicket(db: PosLocalDb, tempId: string): Promise<CancelOutcome> {
   const root = opIdOfTemp(tempId);
-  const result = await db.transaction("rw", [db.outbox, db.meta], async () => {
-    const op = await db.outbox.get(root);
-    if (!op || op.kind !== API_CALL_KIND || op.status !== "pending") return "not_waiting" as const;
-    const dependents = await dependentsOf(db, root);
-    const safe = SAFE_FOLLOW_UP(tempId);
-    if (dependents.some((d) => !safe.test((d.payload as ApiCallPayload).path))) return "has_dependents" as const;
-    for (const d of dependents) await forgetOp(db, d.opId);
-    await forgetOp(db, root);
-    return "cancelled" as const;
-  });
+  const op = await db.outbox.get(root);
+  if (!op || op.kind !== API_CALL_KIND || op.status !== "pending") return "not_waiting";
+  const dependents = await dependentsOf(db, root);
+  const safe = SAFE_FOLLOW_UP(tempId);
+  if (dependents.some((d) => !safe.test((d.payload as ApiCallPayload).path))) return "has_dependents";
+  const result = outcomeOf(await cancelWaitingApiCalls(db, [root, ...dependents.map((d) => d.opId)]));
   if (result === "cancelled") await db.snapshots.delete(repairItemKey(tempId));
   return result;
 }

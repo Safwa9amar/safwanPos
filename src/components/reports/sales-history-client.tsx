@@ -30,11 +30,11 @@ import { useSync } from "@/context/sync-context";
 import { useSnapshot } from "@/hooks/use-snapshot";
 import { SALES_LAST30_KEY, salesKey } from "@/lib/offline/reports-keys";
 import { mergeSalesRows, sliceSalesSnapshot, unpackSales, type SalesSnapshot } from "@/lib/offline/sales-history-local";
-import { loadSales, loadSalesLast30 } from "@/lib/offline/reports-loaders";
+import { loadSales, loadSalesLast30, salesForStorage } from "@/lib/offline/reports-loaders";
 
 
 export function SalesHistoryClient() {
-  const { t } = useTranslation();
+  const { t, language } = useTranslation();
   const { user } = useAuth();
   const { toast } = useToast();
   const { db } = useSync();
@@ -52,9 +52,9 @@ export function SalesHistoryClient() {
 
   // Each date range is its own saved copy; the default window (last 30 days) has a stable key, so it is there offline every day.
   const key = salesKey(date?.from, date?.to);
-  const snap = useSnapshot<SalesSnapshot>(key, () => loadSales(date?.from, date?.to), { minRole: "admin_repair" });
+  const snap = useSnapshot<SalesSnapshot>(key, () => loadSales(date?.from, date?.to), { minRole: "admin_repair", forStorage: salesForStorage });
   // A range that was never opened can still be answered from the saved last 30 days when it lies inside them.
-  const wide = useSnapshot<SalesSnapshot>(SALES_LAST30_KEY, () => loadSalesLast30(), { minRole: "admin_repair", enabled: snap.notSaved && key !== SALES_LAST30_KEY });
+  const wide = useSnapshot<SalesSnapshot>(SALES_LAST30_KEY, () => loadSalesLast30(), { minRole: "admin_repair", forStorage: salesForStorage, enabled: snap.notSaved && key !== SALES_LAST30_KEY });
   const range = useMemo(() => ({ from: date?.from ?? new Date(0), to: date?.to ?? new Date() }), [date]);
   const saved = useMemo(() => snap.data ?? (snap.notSaved && wide.data ? sliceSalesSnapshot(wide.data, range) : null), [snap.data, snap.notSaved, wide.data, range]);
   const fromWiderCopy = !snap.data && !!saved;
@@ -272,6 +272,11 @@ export function SalesHistoryClient() {
             </div>
           </div>
           <SavedDataNote savedAt={fromWiderCopy ? wide.savedAt : snap.savedAt} fromCache={fromWiderCopy ? true : snap.fromCache} className="mb-4" />
+          {saved?.truncated && (snap.fromCache || fromWiderCopy) && (
+            <p className="mb-4 rounded-md bg-muted px-3 py-2 text-xs text-muted-foreground" role="status">
+              {t("reports.history.truncated", { date: new Date(saved.from).toLocaleDateString(language) })}
+            </p>
+          )}
           <Table>
             <TableHeader>
               <TableRow>

@@ -18,6 +18,11 @@ export interface UseSnapshotOptions<T> {
   enabled?: boolean;
   /** After a successful fetch: item snapshots to store from this answer (see `prefetchItems`). */
   prefetch?: (data: T) => PrefetchEntry[];
+  /**
+   * What to STORE of the fetched answer, when it is not the same thing (a copy that would be too big for the 2 MB guard is cut down to its newest part).
+   * The page keeps showing the full answer while online; offline it shows what was stored.
+   */
+  forStorage?: (data: T) => unknown;
 }
 
 export interface UseSnapshotResult<T> {
@@ -77,11 +82,13 @@ export function useSnapshot<T>(key: string | null, fetcher: () => Promise<T>, op
 
   const fetcherRef = useRef(fetcher);
   const prefetchRef = useRef(opts.prefetch);
+  const forStorageRef = useRef(opts.forStorage);
   // Read at the END of a fetch, not captured when it started: the database may open, and the role may change, while it runs.
   const live = useRef({ db, role, online, access });
   useEffect(() => {
     fetcherRef.current = fetcher;
     prefetchRef.current = opts.prefetch;
+    forStorageRef.current = opts.forStorage;
     live.current = { db, role, online, access };
   });
   const accessKey = typeof access === "string" ? access : access.join(",");
@@ -132,8 +139,10 @@ export function useSnapshot<T>(key: string | null, fetcher: () => Promise<T>, op
         const now = live.current;
         if (now.db && canSee(now.role, now.access)) {
           try {
-            const res = await putSnapshot(now.db, key, data, { minRole: now.access, startedAt });
-            persisted = res.stored;
+            const toStore = forStorageRef.current ? forStorageRef.current(data) : data;
+            const res = await putSnapshot(now.db, key, toStore, { minRole: now.access, startedAt });
+            // A cut-down copy is not what the page shows while online: keep the full answer on screen.
+            persisted = res.stored && toStore === data;
             // A change was made while this ran: the stored row has it baked in and is newer than this answer. Keep it, fetch again.
             if (!res.stored && res.reason === "superseded") {
               keepMem = false;

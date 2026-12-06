@@ -1,4 +1,4 @@
-import type { SaleCancelReason, SaleHistoryCompanyProfile, SaleHistoryRow } from "@/components/reports/sale-history-types";
+import type { SaleCancelReason, SaleHistoryCompanyProfile, SaleHistoryItem, SaleHistoryRow } from "@/components/reports/sale-history-types";
 import type { CompanyProfile } from "@/lib/blink/types/settings";
 import type { LocalSale } from "@/lib/offline/types";
 
@@ -7,13 +7,18 @@ import type { LocalSale } from "@/lib/offline/types";
  * server may not have yet, and their cancellations. Pure helpers, unit-tested.
  */
 
-/** A `SaleHistoryRow` with every Date as an ISO string (what the snapshot stores). */
-export type SaleHistoryJson = Omit<SaleHistoryRow, "saleDate" | "dueDate" | "cancellation" | "user"> & {
+/** A `SaleHistoryRow` with every Date as an ISO string (what the snapshot stores). Lean rows leave out what is empty or shared (see `packSales`). */
+export type SaleHistoryJson = Omit<SaleHistoryRow, "saleDate" | "dueDate" | "cancellation" | "user" | "items" | "customerId" | "customer"> & {
   /** `companyProfile` is left out when it equals the snapshot's `profile` (the shop header is the same on every row: stored once). */
   user: { name: string; companyProfile?: SaleHistoryCompanyProfile };
   saleDate: string;
-  dueDate: string | null;
-  cancellation: (Omit<NonNullable<SaleHistoryRow["cancellation"]>, "at"> & { at: string }) | null;
+  /** Empty fields are left out of a lean row and read back as null. */
+  dueDate?: string | null;
+  customerId?: string | null;
+  customer?: SaleHistoryRow["customer"];
+  cancellation?: (Omit<NonNullable<SaleHistoryRow["cancellation"]>, "at"> & { at: string }) | null;
+  /** In a lean row an item has no `id` (only a React key; it is rebuilt) and no `product` when the snapshot's `products` table has it. */
+  items: (Omit<SaleHistoryItem, "id" | "product" | "discount"> & { id?: string; discount?: number; product?: SaleHistoryItem["product"] })[];
 };
 
 /** What `reports.sales.*` holds: the window it covers and its rows. */
@@ -22,33 +27,96 @@ export interface SalesSnapshot {
   to: string;
   /** The shop header every row's `user.companyProfile` repeats, stored ONCE (rows that differ keep their own). Older copies have none: their rows carry it. */
   profile?: SaleHistoryCompanyProfile | null;
+  /** Name and unit of each product sold, stored once (an item names its `productId`). Older copies have none: their items carry it. */
+  products?: Record<string, SaleHistoryItem["product"]>;
+  /** The copy is too big for the 2 MB guard, so only the newest sales are kept: `from` is the first day it covers. */
+  truncated?: boolean;
   rows: SaleHistoryJson[];
 }
 
 const iso = (d: Date | string): string => (d instanceof Date ? d.toISOString() : new Date(d).toISOString());
 
 const sameProfile = (a: SaleHistoryCompanyProfile | undefined | null, b: SaleHistoryCompanyProfile | undefined | null): boolean => !!a && !!b && JSON.stringify(a) === JSON.stringify(b);
+const sameProduct = (a: SaleHistoryItem["product"] | undefined, b: SaleHistoryItem["product"] | undefined): boolean => !!a && !!b && a.name === b.name && a.unit === b.unit;
 
-/** `profile` = the snapshot's shared shop header: a row whose own header is the same does not repeat it. */
-export function rowToJson(r: SaleHistoryRow, profile?: SaleHistoryCompanyProfile | null): SaleHistoryJson {
-  const user = sameProfile(r.user.companyProfile, profile) ? { name: r.user.name } : r.user;
-  return { ...r, user, saleDate: iso(r.saleDate), dueDate: r.dueDate ? iso(r.dueDate) : null, cancellation: r.cancellation ? { ...r.cancellation, at: iso(r.cancellation.at) } : null };
+type Shared = { profile?: SaleHistoryCompanyProfile | null; products?: SalesSnapshot["products"] };
+
+/**
+ * A row as JSON. With no `shared` it is the full row (dates as strings). With `shared` (what `packSales` passes) the lean form is used: the shop header
+ * and product names that equal the shared ones are left out, an item's id is dropped, and null / zero fields are omitted.
+ */
+export function rowToJson(r: SaleHistoryRow, shared?: Shared): SaleHistoryJson {
+  const base = { ...r, saleDate: iso(r.saleDate), dueDate: r.dueDate ? iso(r.dueDate) : null, cancellation: r.cancellation ? { ...r.cancellation, at: iso(r.cancellation.at) } : null };
+  if (!shared) return base;
+  const { dueDate, customerId, customer, cancellation, items, ...rest } = base;
+  return {
+    ...rest,
+    user: sameProfile(r.user.companyProfile, shared.profile) ? { name: r.user.name } : r.user,
+    ...(dueDate ? { dueDate } : {}),
+    ...(customerId ? { customerId } : {}),
+    ...(customer ? { customer } : {}),
+    ...(cancellation ? { cancellation } : {}),
+    items: items.map((i) => {
+      const { id, product, discount, ...item } = i;
+      void id;
+      return { ...item, ...(discount ? { discount } : {}), ...(i.productId && sameProduct(shared.products?.[i.productId], product) ? {} : { product }) };
+    }),
+  };
 }
 
-/** `profile` = the snapshot's shared shop header, put back on rows that do not carry their own. */
-export function rowFromJson(r: SaleHistoryJson, profile?: SaleHistoryCompanyProfile | null): SaleHistoryRow {
-  const companyProfile = r.user.companyProfile ?? profile ?? shopProfile(null, r.user.name);
-  return { ...r, user: { name: r.user.name, companyProfile }, saleDate: new Date(r.saleDate), dueDate: r.dueDate ? new Date(r.dueDate) : null, cancellation: r.cancellation ? { ...r.cancellation, at: new Date(r.cancellation.at) } : null };
+/** The saved row as the page uses it (dates revived, the shared shop header and product names put back, null fields restored). */
+export function rowFromJson(r: SaleHistoryJson, shared?: Shared): SaleHistoryRow {
+  const companyProfile = r.user.companyProfile ?? shared?.profile ?? shopProfile(null, r.user.name);
+  return {
+    ...r,
+    customerId: r.customerId ?? null,
+    customer: r.customer ?? null,
+    user: { name: r.user.name, companyProfile },
+    saleDate: new Date(r.saleDate),
+    dueDate: r.dueDate ? new Date(r.dueDate) : null,
+    cancellation: r.cancellation ? { ...r.cancellation, at: new Date(r.cancellation.at) } : null,
+    items: r.items.map((i, k) => ({ ...i, id: i.id ?? `${r.id}#${k}`, discount: i.discount ?? 0, product: i.product ?? (i.productId ? shared?.products?.[i.productId] : undefined) ?? { name: "", unit: "each" } })),
+  };
 }
 
-/** The window a server answer covers, as the lean saved copy: the shop header once, rows without it. */
+/** Largest a packed window may be before its oldest sales are dropped (the guard is `SNAPSHOT_MAX_BYTES` = 2 MB; some room is left for the sales made meanwhile). */
+export const SALES_SNAPSHOT_BUDGET_BYTES = 1_800_000;
+const sizeOfJson = (v: unknown): number => new TextEncoder().encode(JSON.stringify(v)).length;
+
+/** The window a server answer covers, as the lean copy: the shop header and each product's name stored once, rows without what is empty. */
 export function packSales(rows: SaleHistoryRow[], from: Date, to: Date): SalesSnapshot {
   const profile = rows[0]?.user.companyProfile ?? null;
-  return { from: from.toISOString(), to: to.toISOString(), profile, rows: rows.map((r) => rowToJson(r, profile)) };
+  const products: Record<string, SaleHistoryItem["product"]> = {};
+  for (const r of rows) for (const i of r.items) if (i.productId && !products[i.productId]) products[i.productId] = i.product;
+  return { from: from.toISOString(), to: to.toISOString(), profile, products, rows: rows.map((r) => rowToJson(r, { profile, products })) };
 }
 
-/** The rows of a saved copy as the page uses them (dates revived, shop header restored). */
-export const unpackSales = (snap: SalesSnapshot): SaleHistoryRow[] => snap.rows.map((r) => rowFromJson(r, snap.profile));
+/**
+ * What is SAVED of a packed window: itself when it fits `budget` bytes, otherwise only its newest whole days (`truncated`, `from` = the first day kept),
+ * so a busy shop still has its recent sales offline instead of nothing. The page keeps showing the full answer while online.
+ */
+export function trimSales(snap: SalesSnapshot, budget = SALES_SNAPSHOT_BUDGET_BYTES): SalesSnapshot {
+  if (sizeOfJson(snap) <= budget) return snap;
+  const sorted = [...snap.rows].sort((a, b) => (a.saleDate < b.saleDate ? 1 : -1));
+  let used = sizeOfJson({ ...snap, rows: [] });
+  let count = 0;
+  for (const r of sorted) {
+    used += sizeOfJson(r) + 1;
+    if (used > budget) break;
+    count++;
+  }
+  const kept = sorted.slice(0, Math.max(1, count));
+  const oldest = new Date(kept[kept.length - 1].saleDate);
+  const dayStart = new Date(oldest.getFullYear(), oldest.getMonth(), oldest.getDate());
+  // The oldest kept day may be only partly kept: start the copy the day after.
+  const firstDay = count < sorted.length ? new Date(dayStart.getFullYear(), dayStart.getMonth(), dayStart.getDate() + 1) : dayStart;
+  const from = new Date(snap.from);
+  const day = firstDay > from ? firstDay : from;
+  return { ...snap, from: day.toISOString(), truncated: true, rows: kept.filter((r) => new Date(r.saleDate).getTime() >= day.getTime()) };
+}
+
+/** The rows of a saved copy as the page uses them. */
+export const unpackSales = (snap: SalesSnapshot): SaleHistoryRow[] => snap.rows.map((r) => rowFromJson(r, snap));
 
 const shopProfile = (p: CompanyProfile | null | undefined, name: string | null) => ({
   name: p?.name ?? name,
@@ -127,5 +195,5 @@ export function mergeSalesRows(server: SaleHistoryRow[], local: LocalSale[], win
 export function sliceSalesSnapshot(snap: SalesSnapshot, w: MergeWindow): SalesSnapshot | null {
   const covers = startOfDayMs(new Date(snap.from)) <= startOfDayMs(w.from) && endOfDayMs(new Date(snap.to)) >= endOfDayMs(w.to);
   if (!covers) return null;
-  return { from: w.from.toISOString(), to: w.to.toISOString(), profile: snap.profile, rows: snap.rows.filter((r) => inWindow(new Date(r.saleDate), w)) };
+  return { from: w.from.toISOString(), to: w.to.toISOString(), profile: snap.profile, products: snap.products, ...(snap.truncated ? { truncated: true } : {}), rows: snap.rows.filter((r) => inWindow(new Date(r.saleDate), w)) };
 }

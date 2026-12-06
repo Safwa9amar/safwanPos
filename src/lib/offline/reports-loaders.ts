@@ -9,7 +9,7 @@ import { getStore } from "@/app/store/actions";
 import type { DashPeriod, StoreDashboardData } from "@/lib/blink/types/dashboard";
 import type { ApiOwnedStore } from "@/lib/blink/types/stores";
 import { toStoreCard } from "@/lib/blink/types/stores";
-import { packSales, type SalesSnapshot } from "@/lib/offline/sales-history-local";
+import { packSales, trimSales, type SalesSnapshot } from "@/lib/offline/sales-history-local";
 import type { StatsRange } from "@/lib/offline/reports-keys";
 import { SnapshotFetchError, ensureOk } from "@/lib/offline/snapshots";
 import { todayHoursLabel } from "@/lib/store-hours";
@@ -91,6 +91,9 @@ export async function loadSales(from: Date | undefined, to: Date | undefined): P
 
 /** The default window of the page: the last 30 days. */
 export const loadSalesLast30 = (now: Date = new Date()): Promise<SalesSnapshot> => loadSales(subDays(now, 30), now);
+
+/** What is saved of a window: all of it, or its newest days when it would pass the 2 MB guard (the page shows a note then). */
+export const salesForStorage = (snap: SalesSnapshot): SalesSnapshot => trimSales(snap);
 
 // ─── home: today's figures ───
 
