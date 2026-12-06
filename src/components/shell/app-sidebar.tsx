@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Fragment, useEffect, useMemo, useState } from "react";
+import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { PanelLeftClose, PanelLeftOpen } from "lucide-react";
 
 import { BlinkWordmark, Icons } from "@/components/icons";
@@ -18,6 +18,14 @@ import { useTranslation } from "@/hooks/use-translation";
 import type { NavStatus } from "@/lib/blink/types/nav";
 import { FEATURES } from "@/lib/features";
 import { activeLocation, navForRole, type NavArea, type NavAreaId } from "@/lib/nav-model";
+
+/**
+ * Every page renders its own layout, so the sidebar is rebuilt on each navigation. What the user arranged
+ * (how far the menu is scrolled, which groups are open) is kept here, in memory, and put back at once.
+ */
+const remembered: { scroll: number; open: Set<NavAreaId> | null } = { scroll: 0, open: null };
+// Layout effects do not run on the server; this keeps React quiet there.
+const useIsoLayoutEffect = typeof window === "undefined" ? useEffect : useLayoutEffect;
 
 /**
  * The Blink POS sidebar (spec: docs/superpowers/specs/2026-11-29-pos-sidebar-design.md):
@@ -37,7 +45,25 @@ export function AppSidebar({ status: statusOverride }: { /** Fixed data instead 
   const flexyOn = status?.flexy === true;
   const areas = useMemo(() => navForRole(user?.posRole, FEATURES, { flexy: flexyOn }), [user?.posRole, flexyOn]);
   const { areaId, href } = activeLocation(areas, pathname);
-  const [openAreas, setOpenAreas] = useState<Set<NavAreaId>>(() => new Set(areaId ? [areaId] : []));
+  const [openAreas, setOpenAreas] = useState<Set<NavAreaId>>(() => {
+    const open = new Set<NavAreaId>(remembered.open ?? []);
+    if (areaId) open.add(areaId);
+    return open;
+  });
+  useEffect(() => {
+    remembered.open = openAreas;
+  }, [openAreas]);
+
+  // Put the menu back where it was scrolled, before the browser paints; then make sure the current page's
+  // link is on screen (first load, or a page reached another way than the menu).
+  const scroller = useRef<HTMLDivElement>(null);
+  useIsoLayoutEffect(() => {
+    const el = scroller.current;
+    if (!el) return;
+    el.scrollTop = remembered.scroll;
+    el.querySelector<HTMLElement>('[aria-current="page"]')?.scrollIntoView({ block: "nearest" });
+    remembered.scroll = el.scrollTop;
+  }, [collapsed]);
 
   // Navigating into another area opens it (others stay as the user left them).
   useEffect(() => {
@@ -112,7 +138,13 @@ export function AppSidebar({ status: statusOverride }: { /** Fixed data instead 
         {!collapsed && <NavSearch areas={areas} onNavigate={closeMobile} />}
       </SidebarHeader>
 
-      <SidebarContent className={collapsed ? "items-center gap-1 px-2 py-2" : "gap-0.5 px-2.5 py-2"}>
+      <SidebarContent
+        ref={scroller}
+        onScroll={(e) => {
+          remembered.scroll = e.currentTarget.scrollTop;
+        }}
+        className={collapsed ? "items-center gap-1 px-2 py-2" : "gap-0.5 px-2.5 py-2"}
+      >
         {top.map((area, i) => (
           <Fragment key={area.id}>
             {!collapsed && area.flat && <p className="px-2 pb-0.5 pt-1 text-[11px] font-bold text-muted-foreground">{t(area.labelKey as never)}</p>}
