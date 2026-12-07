@@ -315,7 +315,7 @@ html[data-motion="off"] .press:active { scale: none !important; }
   .motion-pop { transform-origin: var(--motion-origin, center); }
   .motion-pop[data-side="bottom"] { --pop-y: -4px; }
   .motion-pop[data-side="top"] { --pop-y: 4px; }
-  .motion-pop[data-state="open"] { animation: pop-open var(--motion-base) var(--ease-out) both; }
+  .motion-pop[data-state="open"] { animation: pop-open var(--motion-base) var(--ease-out) backwards; }
   .motion-pop[data-state="closed"] { animation: pop-close 110ms var(--ease-in) both; }
 
   /* Skeleton: a soft highlight band sweeps across (mirrored in RTL). The only continuous animation besides the sync pulse. */
@@ -367,6 +367,22 @@ html[data-motion="off"] .press:active { scale: none !important; }
 
   /* Cross-fade for content that swaps in place (cart switch, drawer chip state). */
   .swap-in { animation: fade-in 140ms var(--ease-out) backwards; }
+}
+
+/*
+ * Icons that carry meaning nudge on hover, purely in CSS (no per-button markup): refresh turns, plus turns a quarter, an arrow /
+ * chevron slides 3px in the direction it points (the `rtl:rotate-180` mirror flips it). Only with motion on.
+ */
+@media (prefers-reduced-motion: no-preference) {
+  html:not([data-motion="off"]) :is(button, a, [role="button"]) svg:is(.lucide-refresh-cw, .lucide-rotate-cw, .lucide-plus, .lucide-circle-plus, .lucide-plus-circle, .lucide-chevron-right, .lucide-chevron-left, .lucide-arrow-right, .lucide-arrow-left) {
+    transition: translate var(--motion-base) var(--ease-out), rotate var(--motion-base) var(--ease-out);
+  }
+  html:not([data-motion="off"]) :is(button, a, [role="button"]):hover:not(:disabled) svg:is(.lucide-refresh-cw, .lucide-rotate-cw):not(.animate-spin) { rotate: 180deg; }
+  html:not([data-motion="off"]) :is(button, a, [role="button"]):hover:not(:disabled) svg:is(.lucide-plus, .lucide-circle-plus, .lucide-plus-circle) { rotate: 90deg; }
+  html:not([data-motion="off"]) :is(button, a, [role="button"]):hover:not(:disabled) svg:is(.lucide-chevron-right, .lucide-arrow-right) { translate: 3px 0; }
+  html:not([data-motion="off"]) :is(button, a, [role="button"]):hover:not(:disabled) svg:is(.lucide-chevron-left, .lucide-arrow-left) { translate: -3px 0; }
+  html[dir="rtl"]:not([data-motion="off"]) :is(button, a, [role="button"]):hover:not(:disabled) svg:is(.lucide-chevron-right, .lucide-arrow-right)[class*="rtl:rotate-180"] { translate: -3px 0; }
+  html[dir="rtl"]:not([data-motion="off"]) :is(button, a, [role="button"]):hover:not(:disabled) svg:is(.lucide-chevron-left, .lucide-arrow-left)[class*="rtl:rotate-180"] { translate: 3px 0; }
 }
 html[data-motion="off"] .skeleton::after { animation: none; display: none; }
 @media (prefers-reduced-motion: reduce) {
