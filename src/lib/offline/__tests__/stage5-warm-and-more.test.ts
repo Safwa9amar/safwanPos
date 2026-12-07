@@ -132,7 +132,7 @@ describe("warmSnapshots", () => {
 describe("the area warmer lists", () => {
   it("cover every page of the five areas, with the same keys and minRoles the pages use", async () => {
     vi.resetModules();
-    const names = ["@/app/inventory/actions", "@/app/orders/actions", "@/app/pricing/actions", "@/app/product-discovery/actions", "@/app/store/actions", "@/app/store/customers/actions", "@/app/store/riders/actions", "@/app/stores/actions", "@/app/blink-cash/actions", "@/app/earnings/actions", "@/app/flexy/actions", "@/app/flexy/wallet/actions", "@/app/repairs/actions", "@/app/repairs/purchases/actions", "@/app/repairs/stats/actions", "@/app/dashboard/actions", "@/app/reports/actions", "@/app/stats/actions", "@/app/strategy/actions", "@/app/zakat/actions", "@/app/notifications/actions", "@/app/settings/invoice/actions", "@/app/settings/offline/actions", "@/app/settings/profile/actions", "@/app/settings/sync/review/actions", "@/app/settings/users/actions"];
+    const names = ["@/app/inventory/actions", "@/app/orders/actions", "@/app/pricing/actions", "@/app/product-discovery/actions", "@/app/store/actions", "@/app/store/customers/actions", "@/app/store/riders/actions", "@/app/stores/actions", "@/app/blink-cash/actions", "@/app/earnings/actions", "@/app/flexy/actions", "@/app/flexy/wallet/actions", "@/app/repairs/actions", "@/app/repairs/purchases/actions", "@/app/repairs/stats/actions", "@/app/dashboard/actions", "@/app/reports/actions", "@/app/stats/actions", "@/app/strategy/actions", "@/app/zakat/actions", "@/app/notifications/actions", "@/app/settings/invoice/actions", "@/app/settings/offline/actions", "@/app/settings/profile/actions", "@/app/settings/sync/review/actions", "@/app/settings/till/actions", "@/app/settings/users/actions"];
     for (const m of names) vi.doMock(m, () => new Proxy({}, { get: () => async () => ({}) }));
     const { allWarmers } = await import("@/lib/offline/warm");
     const now = new Date(2026, 11, 6, 10);
@@ -165,7 +165,7 @@ describe("the area warmer lists", () => {
     const { allWarmers } = await import("@/lib/offline/warm");
     const owner = allWarmers(new Date()).filter((x) => !x.feature);
     // reports.today and reports.today.profit share ONE request
-    expect(owner.length - 1).toBe(26);
+    expect(owner.length - 1).toBe(27);
   });
 });
 

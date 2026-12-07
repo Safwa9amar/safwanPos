@@ -32,6 +32,7 @@ vi.mock("@/app/settings/invoice/actions", () => stub("@/app/settings/invoice/act
 vi.mock("@/app/settings/offline/actions", () => stub("@/app/settings/offline/actions"));
 vi.mock("@/app/settings/profile/actions", () => stub("@/app/settings/profile/actions"));
 vi.mock("@/app/settings/sync/review/actions", () => stub("@/app/settings/sync/review/actions"));
+vi.mock("@/app/settings/till/actions", () => stub("@/app/settings/till/actions"));
 vi.mock("@/app/settings/users/actions", () => stub("@/app/settings/users/actions"));
 vi.mock("@/app/stats/actions", () => stub("@/app/stats/actions"));
 vi.mock("@/app/store/actions", () => stub("@/app/store/actions"));
@@ -51,7 +52,8 @@ import { DEFAULT_REPAIR_STATS_RANGE, loadPurchases, loadRepairList, repairStatsB
 import { AI_HISTORY_KEY, DASHBOARD_STORE_KEY, DEFAULT_STATS_RANGE, SALES_LAST30_KEY, STRATEGY_CHAT_KEY, STRATEGY_KEY, TODAY_KEY, TODAY_PROFIT_KEY, ZAKAT_KEY, dashboardKey, salesKey, statsKey } from "@/lib/offline/reports-keys";
 import { DEFAULT_EARNINGS_QUERY, DUES_KEY, EARNINGS_STORES_KEY, FLEXY_OVERVIEW_KEY, FLEXY_TILL_ROLES, FLEXY_WALLET_KEY, OWNER_ONLY, earningsKey, earningsQueryFromSearch, localDay } from "@/lib/offline/services";
 import { loadDues, loadFlexyOverview, loadScopeStores, loadWalletOverview } from "@/lib/offline/services-loaders";
-import { REVIEW_ISSUES_KEY, loadInvoiceProfile, loadNotificationsPage1, loadOfflineSettings, loadOwnerProfile, loadReviewItems, loadStaff } from "@/lib/offline/settings-loaders";
+import { REVIEW_ISSUES_KEY, loadInvoiceProfile, loadNotificationsPage1, loadOfflineSettings, loadOwnerProfile, loadReviewItems, loadStaff, loadTillSettings } from "@/lib/offline/settings-loaders";
+import { TILL_SNAP_KEY } from "@/lib/offline/till-settings-call";
 import { STAFF_SNAP_KEY } from "@/lib/offline/staff-snapshot";
 import {
   loadDefaultLibrary,
@@ -139,11 +141,12 @@ describe("warm-up keys and data equal the pages' (settings)", () => {
     const w = byKey(settingsWarmers(now));
     expect(w.get(INVOICE_SNAP_KEY)).toMatchObject({ fetch: loadInvoiceProfile, minRole: "admin_repair" });
     expect(w.get(OFFLINE_HOURS_SNAP_KEY)).toMatchObject({ fetch: loadOfflineSettings, minRole: "admin" });
+    expect(w.get(TILL_SNAP_KEY)).toMatchObject({ fetch: loadTillSettings, minRole: "admin" });
     expect(w.get(STAFF_SNAP_KEY)).toMatchObject({ fetch: loadStaff, minRole: "admin" });
     expect(w.get(REVIEW_ISSUES_KEY)).toMatchObject({ fetch: loadReviewItems, minRole: "admin" });
     expect(w.get(PROFILE_SNAP_KEY)).toMatchObject({ fetch: loadOwnerProfile, minRole: "owner" });
     expect(w.get(NOTIFICATIONS_LIST_KEY)).toMatchObject({ fetch: loadNotificationsPage1, minRole: "admin" });
-    expect(w.size).toBe(6);
+    expect(w.size).toBe(7);
   });
 });
 

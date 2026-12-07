@@ -10,11 +10,13 @@ import { CartItem } from './cart-item';
 import { PackageOpen } from 'lucide-react';
 import { useTranslation } from '@/hooks/use-translation';
 import { useCurrency } from '@/hooks/use-currency';
+import { useTillSettings } from '@/hooks/use-till-settings';
 
 export function CartSummary({ cart }: { cart: ReturnType<typeof useMultiCart> }) {
   const { t } = useTranslation();
   const { formatCurrency } = useCurrency();
   const activeCart = cart.activeCart;
+  const tillSettings = useTillSettings();
   
   return (
     <>
@@ -33,7 +35,7 @@ export function CartSummary({ cart }: { cart: ReturnType<typeof useMultiCart> })
             <ScrollArea className="h-full [&_[data-radix-scroll-area-viewport]>div]:!block">
               <div className="space-y-3 p-4 sm:p-6">
                 {activeCart.items.map((item: CartItemType) => (
-                  <CartItem key={item.productId} item={item} cart={cart} />
+                  <CartItem key={item.productId} item={item} cart={cart} tillSettings={tillSettings} />
                 ))}
               </div>
             </ScrollArea>

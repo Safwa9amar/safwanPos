@@ -26,6 +26,27 @@ export function repriceCart(
       changes.push({ name: item.name, oldPrice: item.price, newPrice: null });
       continue;
     }
+    if (item.manual && !item.packId) {
+      // A price the cashier set on purpose stays what it was charged; only its list price is refreshed. A discounted line whose
+      // list price fell BELOW the charged price loses the change (the customer must not pay more than today's price).
+      const today = roundMoney(current.price);
+      const charged = roundMoney(item.price);
+      const { listPrice, manual, ...plain } = item;
+      void listPrice;
+      void manual;
+      if (item.manual === "discount" && today < charged) {
+        changes.push({ name: item.name, oldPrice: item.price, newPrice: current.price });
+        next.push({ ...plain, price: current.price });
+      } else if (today === charged) {
+        // Today's price IS the charged price: nothing left to mark.
+        next.push(plain);
+      } else if (item.listPrice !== undefined && roundMoney(item.listPrice) === today) {
+        next.push(item);
+      } else {
+        next.push({ ...item, listPrice: current.price });
+      }
+      continue;
+    }
     if (roundMoney(current.price) !== roundMoney(item.price)) {
       changes.push({ name: item.name, oldPrice: item.price, newPrice: current.price });
       next.push({ ...item, price: current.price });

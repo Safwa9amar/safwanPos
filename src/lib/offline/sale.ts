@@ -10,7 +10,7 @@ import type { CartItem } from "@/types";
 export const formatReceiptNo = (tillCode: number, counter: number) => `${tillCode}-${String(counter).padStart(6, "0")}`;
 
 type WireLine =
-  | { product_id: string; quantity: number; price: number; title: string }
+  | { product_id: string; quantity: number; price: number; title: string; manual?: "discount" | "override"; list_price?: number }
   | { pack_id: string; quantity: number; price: number; name: string; items: { product_id: string; name: string; quantity: number; free_qty: number }[] };
 
 /** The `sale.create` operation payload (server: src/lib/pos-sync-sales.ts). */
@@ -111,7 +111,9 @@ export function buildSale(input: BuildSaleInput): BuiltSale {
     take(item.productId, item.quantity);
     const after = round3(item.stock - item.quantity);
     if (after < 0) soldPastZero.push({ title: item.name, stockAfter: after });
-    return { product_id: item.productId, quantity: item.quantity, price: item.price, title: item.name };
+    // Only a line whose price was changed on purpose says so (the server then raises no price_differs for it).
+    const changed = item.manual !== undefined && item.listPrice !== undefined && round2(item.listPrice) !== item.price;
+    return { product_id: item.productId, quantity: item.quantity, price: item.price, title: item.name, ...(changed ? { manual: item.manual, list_price: round2(item.listPrice as number) } : {}) };
   });
 
   const credit = input.paymentType === "CREDIT";
@@ -140,6 +142,7 @@ export function buildSale(input: BuildSaleInput): BuiltSale {
       product: { name: item.name, unit: item.packId ? "PACK" : item.unit },
       packId: item.packId ?? null,
       packItems: item.packItems ?? null,
+      ...(!item.packId && item.manual && item.listPrice !== undefined && round2(item.listPrice) !== item.price ? { listPrice: round2(item.listPrice) } : {}),
     })),
     user: { name: input.shop.name, companyProfile: input.shop.companyProfile },
     customer: credit && input.customer ? { name: input.customer.name, phone: input.customer.phone } : null,

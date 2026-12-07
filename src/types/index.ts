@@ -13,6 +13,10 @@ export type CartItem = {
   stock: number;
   unit: ProductUnit;
   discount?: number;
+  /** The list price of a line whose price was changed at the till (`price` is what is charged). */
+  listPrice?: number;
+  /** How the cashier changed this line's price: a discount off the list price, or a typed new price. Absent = untouched. */
+  manual?: "discount" | "override";
   /** Set on pack lines (productId is `pack:<id>` then): the pack sold whole at its server price. */
   packId?: string;
   packItems?: { productId?: string; name: string; quantity: number; freeQty: number }[];

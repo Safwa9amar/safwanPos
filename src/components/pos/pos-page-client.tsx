@@ -35,6 +35,10 @@ import { useSync } from '@/context/sync-context';
 import { useTillData } from '@/hooks/use-till-data';
 import { recordSale } from '@/lib/offline/record-sale';
 import { repriceCart } from '@/lib/reprice-cart';
+import { FavoritesRow } from './favorites-row';
+import { useSaveTillSettings, useTillSettings } from '@/hooks/use-till-settings';
+import { decodeScaleBarcode, resolveScaleBarcode } from '@/lib/scale-barcode';
+import { MAX_FAVORITES, toggleFavorite } from '@/lib/till-settings';
 import { useCurrency } from '@/hooks/use-currency';
 import { TillSalesSheet } from './till-sales-sheet';
 import { OfflineBlockedScreen } from '@/components/sync/offline-blocked-screen';
@@ -55,6 +59,8 @@ export function PosPageClient() {
   const { toast } = useToast();
   const { formatCurrency } = useCurrency();
   const { t } = useTranslation("translation");
+  const tillSettings = useTillSettings();
+  const saveTillSettings = useSaveTillSettings();
   const [barcode, setBarcode] = useState('');
   const [isSearching, setIsSearching] = useState(false);
   const [isCompleting, setIsCompleting] = useState(false);
@@ -131,6 +137,24 @@ export function PosPageClient() {
     }
   }, [cart, focusBarcode]);
 
+  // Favourites: pinned by the owner / manager, shared by every till of the store (`pos_settings.till_favorites`).
+  const canPin = user?.posRole === 'owner' || user?.posRole === 'manager';
+  const favoriteIds = useMemo(() => new Set(tillSettings.favorites), [tillSettings.favorites]);
+  const favoriteProducts = useMemo(() => {
+    const byId = new Map(initialProducts.map((p) => [p.id, p]));
+    return tillSettings.favorites.flatMap((id) => { const p = byId.get(id); return p ? [p] : []; });
+  }, [initialProducts, tillSettings.favorites]);
+  const handleTogglePin = useCallback(async (product: Product) => {
+    const next = toggleFavorite(tillSettings.favorites, product.id);
+    if (next.full) {
+      toast({ variant: 'destructive', sound: 'warning', title: t('pos.favorites.full', { max: MAX_FAVORITES }) });
+      return;
+    }
+    const result = await saveTillSettings({ favorites: next.favorites });
+    if (result.status === 'failed') toast({ variant: 'destructive', title: t('pos.favorites.saveFailed'), description: result.error || t('errors.unknown') });
+    else if (result.status === 'queued') toast({ title: t('pos.favorites.savedOffline') });
+  }, [tillSettings.favorites, saveTillSettings, toast, t]);
+
   const handleBarcodeScan = useCallback(async () => {
     const scanned = barcode.trim();
     if (!scanned || !user) return;
@@ -140,6 +164,21 @@ export function PosPageClient() {
     // a keystroke burst, and disabling the field mid-burst silently swallowed
     // the leading characters of the following scan.
     setBarcode('');
+
+    // A shop scale's label (EAN-13: prefix, item code, weight or price): the product and the amount are in the code.
+    const scale = decodeScaleBarcode(scanned, tillSettings);
+    if (scale) {
+      const match = resolveScaleBarcode(scale, initialProducts);
+      if (match) {
+        cart.addItem(match.product, match.quantity, match.manual ? { price: match.price, manual: match.manual } : undefined);
+        toast({
+          title: t('pos.scale.added', { name: match.product.name }),
+          description: scale.kind === 'price' ? formatCurrency(match.lineTotal) : `${match.quantity} ${match.product.unit}`,
+        });
+        focusBarcode();
+        return;
+      }
+    }
 
     const known = productsByBarcode.get(scanned);
     if (known) {
@@ -181,7 +220,7 @@ export function PosPageClient() {
     } finally {
       setIsSearching(false);
     }
-  }, [barcode, user, productsByBarcode, acceptProduct, toast, t, focusBarcode, syncState.connectivity, syncNow, initialProducts, describe, pick]);
+  }, [barcode, user, productsByBarcode, acceptProduct, toast, t, focusBarcode, syncState.connectivity, syncNow, initialProducts, describe, pick, tillSettings, cart, formatCurrency]);
 
   const handleAddToCart = (product: Product) => {
     if (!isWeightedUnit(product.unit)) {
@@ -552,11 +591,12 @@ export function PosPageClient() {
                     </div>
                 </div>
             </CardHeader>
-            <CardContent className="flex-grow overflow-hidden p-2">
-                <ScrollArea className="h-[60vh] lg:h-full">
+            <CardContent className="flex flex-grow flex-col overflow-hidden p-2">
+                {view === 'products' && <FavoritesRow products={favoriteProducts} onAdd={handleAddToCart} />}
+                <ScrollArea className="h-[60vh] min-h-0 lg:h-auto lg:flex-1">
                     {view === 'packs'
                         ? <PackGrid packs={filteredPacks} onAddToCart={handleAddPack} />
-                        : <ProductGrid products={filteredProducts} onAddToCart={handleAddToCart} inCarts={inCarts} />}
+                        : <ProductGrid products={filteredProducts} onAddToCart={handleAddToCart} inCarts={inCarts} favoriteIds={canPin ? favoriteIds : undefined} onTogglePin={canPin ? handleTogglePin : undefined} />}
                 </ScrollArea>
             </CardContent>
         </Card>

@@ -97,4 +97,20 @@ describe("buildSale", () => {
     const r = buildSale(input({ items: [{ productId: "p1", name: "x".repeat(400), price: 10, quantity: 1, stock: 9, unit: "EACH" }] }));
     expect((r.payload.items[0] as { title: string }).title).toHaveLength(300);
   });
+
+  it("sends manual and list_price only on a line whose price was changed on purpose", () => {
+    const { payload, sale } = buildSale(input({
+      items: [
+        { productId: "p1", name: "Milk", price: 90, listPrice: 110, manual: "discount", quantity: 2, stock: 8, unit: "EACH" },
+        { productId: "p2", name: "Rice", price: 250, quantity: 1, stock: 2.5, unit: "KG" },
+        { productId: "p3", name: "Oil", price: 100, listPrice: 100, manual: "override", quantity: 1, stock: 3, unit: "EACH" },
+      ],
+    }));
+    expect(payload.items[0]).toEqual({ product_id: "p1", quantity: 2, price: 90, title: "Milk", manual: "discount", list_price: 110 });
+    expect(payload.items[1]).toEqual({ product_id: "p2", quantity: 1, price: 250, title: "Rice" });
+    expect(payload.items[2]).toEqual({ product_id: "p3", quantity: 1, price: 100, title: "Oil" });
+    expect(sale.totalAmount).toBe(530);
+    expect(sale.items[0].listPrice).toBe(110);
+    expect("listPrice" in sale.items[1]).toBe(false);
+  });
 });

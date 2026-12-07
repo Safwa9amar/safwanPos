@@ -6,7 +6,7 @@ import type { PosRole } from "@/lib/blink/types/core";
  *
  * Access groups, named after the middleware's constants (`src/middleware.ts`):
  *   owner         OWNER         owner only (/stores, /blink-cash, /flexy/wallet, /earnings, /account, /settings/backup)
- *   admin         ADMIN         owner + manager (/dashboard, /pricing, /notifications, /settings/users, /settings/offline, /store, /packs, /packs/till, /strategy, /zakat, /purchases/scan)
+ *   admin         ADMIN         owner + manager (/dashboard, /pricing, /notifications, /settings/users, /settings/offline, /settings/till, /store, /packs, /packs/till, /strategy, /zakat, /purchases/scan)
  *   admin_repair  ADMIN_REPAIR  owner + manager + repair (/reports, /stats, /repairs, /expenses, /income, /settings)
  *   all           ALL           every role (/pos, /inventory, /customers, /debts, /suppliers, /purchases, /orders, /product-discovery, /settings/sync, /settings/profile)
  * `/flexy` is the one odd gate: owner + manager + cashier (use an explicit role array).
@@ -55,6 +55,7 @@ export const ROUTE_ACCESS: { path: string; roles: PosRole[] }[] = [
   { path: "/settings/sync", roles: ["owner", "manager", "cashier", "repair"] },
   { path: "/settings/backup", roles: ["owner"] },
   { path: "/settings/offline", roles: ["owner", "manager"] },
+  { path: "/settings/till", roles: ["owner", "manager"] },
   { path: "/settings/shortcuts", roles: ["owner", "manager", "cashier", "repair"] },
   { path: "/settings/users", roles: ["owner", "manager"] },
   { path: "/inventory", roles: ["owner", "manager", "cashier", "repair"] },

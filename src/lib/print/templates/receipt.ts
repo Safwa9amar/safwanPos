@@ -3,6 +3,7 @@ import { esc, formatDateTime, isolate, ltr } from "../html";
 import { isThermal, type PaperInput } from "../paper";
 import type { ShopHeader, TFn } from "./types";
 import { lineTotal } from "@/lib/cart-math";
+import { receiptDiscountPercent } from "@/lib/line-price";
 
 /** The slice of a sale a receipt needs (both the POS `Sale` and a history row fit). */
 export interface ReceiptSale {
@@ -16,6 +17,8 @@ export interface ReceiptSale {
     price: number;
     product: { name: string; unit: string };
     packItems?: PackContent[] | null;
+    /** Set when the cashier changed this line's price: the list price, shown struck with the discount. */
+    listPrice?: number | null;
   }>;
   user?: { name: string | null; companyProfile: ShopHeader | null } | null;
   customer?: { name: string | null; phone?: string | null } | null;
@@ -41,6 +44,13 @@ export const receiptTitle = (sale: ReceiptSale, t: TFn): string =>
 const minus = (amount: string) => `<bdi dir="ltr">-</bdi>${isolate(amount)}`;
 
 const unitSuffix = (unit: string) => (unit !== "EACH" ? unit : "");
+
+/** Under a line whose price was lowered at the till: the list price struck through and the discount ("-20%"). */
+const listNote = (item: ReceiptSale["items"][number], money: (n: number) => string): string => {
+  const pct = receiptDiscountPercent(item.listPrice, item.price);
+  if (pct === null || item.listPrice === null || item.listPrice === undefined) return "";
+  return `<div class="pd-small"><s>${isolate(money(item.listPrice))}</s> <bdi dir="ltr">-${pct}%</bdi></div>`;
+};
 
 /** "CANCELLED / ANNULÉE / ملغاة" stamp for a refunded sale (empty for a normal one). */
 function cancelStamp(o: ReceiptOptions): string {
@@ -91,7 +101,7 @@ function thermalBody(o: ReceiptOptions): string {
           : "";
       const qty = `${item.quantity}${unitSuffix(item.product.unit)} x ${money(item.price)}`;
       return `<div class="pd-item"><div class="pd-item-name">${esc(item.product.name)}</div>${pack}
-<div class="pd-row"><span class="pd-small">${isolate(qty)}</span><span class="pd-bold">${isolate(money(lineTotal(item.price, item.quantity)))}</span></div></div>`;
+<div class="pd-row"><span class="pd-small">${isolate(qty)}</span><span class="pd-bold">${isolate(money(lineTotal(item.price, item.quantity)))}</span></div>${listNote(item, money)}</div>`;
     })
     .join("");
 
@@ -132,7 +142,7 @@ function sheetBody(o: ReceiptOptions): string {
         item.packItems && item.packItems.length > 0
           ? `<div class="pd-small">${esc(packContentsLabel(item.packItems, t("pos.packFree")))}</div>`
           : "";
-      return `<tr><td>${esc(item.product.name)}${pack}</td>
+      return `<tr><td>${esc(item.product.name)}${pack}${listNote(item, money)}</td>
 <td class="pd-num">${isolate(item.quantity + unitSuffix(item.product.unit))}</td>
 <td class="pd-num">${isolate(money(item.price))}</td>
 <td class="pd-num pd-bold">${isolate(money(lineTotal(item.price, item.quantity)))}</td></tr>`;

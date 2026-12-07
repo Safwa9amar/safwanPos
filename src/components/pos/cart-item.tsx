@@ -12,17 +12,27 @@ import { useTranslation } from 'react-i18next';
 import { useCurrency } from '@/hooks/use-currency';
 import { packContentsLabel } from '@/lib/blink/types/sales';
 import { lineTotal } from "@/lib/cart-math";
+import { useAuth } from "@/context/auth-context";
+import type { TillSettings } from "@/lib/till-settings";
+import { canChangeLinePrice, discountPercentOf, hasManualPrice } from "@/lib/line-price";
+import { LinePricePopover } from "./line-price-popover";
 import { SALE_LIMITS } from "@/lib/offline/sale";
 
 const MIN_QUANTITY = SALE_LIMITS.minQuantity;
 const MAX_QUANTITY = SALE_LIMITS.maxQuantity;
 
-export function CartItem({ item, cart }: { item: CartItemType, cart: ReturnType<typeof useMultiCart> }) {
+export function CartItem({ item, cart, tillSettings }: { item: CartItemType, cart: ReturnType<typeof useMultiCart>, tillSettings: TillSettings }) {
   const { toast } = useToast();
   const { t } = useTranslation("translation");
   const { formatCurrency } = useCurrency();
 
   const isWeighted = isWeightedUnit(item.unit);
+  const { user } = useAuth();
+  const role = user?.posRole ?? null;
+  // Packs keep their price; everyone else needs the store's permission (owner / manager always).
+  const canEditPrice = !item.packId && canChangeLinePrice(role, tillSettings);
+  const changed = hasManualPrice(item);
+  const percent = changed && item.listPrice !== undefined ? discountPercentOf(item.listPrice, item.price) : 0;
 
   const handleQuantityChange = (newQuantityStr: string) => {
     const newQuantity = isWeighted ? Math.round(parseFloat(newQuantityStr) * 1000) / 1000 : parseInt(newQuantityStr);
@@ -78,9 +88,18 @@ export function CartItem({ item, cart }: { item: CartItemType, cart: ReturnType<
           <p className="line-clamp-2 break-words font-medium leading-snug" title={item.name}>
             {item.name}
           </p>
-          <p className="text-sm text-muted-foreground">
-            {formatCurrency(item.price)} {isWeighted ? `/ ${item.unit}` : ''}
-          </p>
+          <div className="flex flex-wrap items-center gap-x-1.5 text-sm text-muted-foreground">
+            {changed && item.listPrice !== undefined && <s className="whitespace-nowrap tabular-nums">{formatCurrency(item.listPrice)}</s>}
+            <span className={changed ? "whitespace-nowrap font-medium tabular-nums text-foreground" : "whitespace-nowrap tabular-nums"}>
+              {formatCurrency(item.price)} {isWeighted ? `/ ${item.unit}` : ''}
+            </span>
+            {changed && (
+              <span className="rounded bg-primary/10 px-1.5 text-xs font-semibold text-primary whitespace-nowrap">
+                {percent > 0 ? `-${percent}%` : t('pos.linePrice.badgeChanged')}
+              </span>
+            )}
+            {canEditPrice && <LinePricePopover item={item} role={role} settings={tillSettings} onApply={(r) => cart.changeLinePrice(item.productId, r)} />}
+          </div>
           {item.packItems && item.packItems.length > 0 && (
             <p className="truncate text-xs text-muted-foreground" title={packContentsLabel(item.packItems, t('pos.packFree'))}>
               {packContentsLabel(item.packItems, t('pos.packFree'))}

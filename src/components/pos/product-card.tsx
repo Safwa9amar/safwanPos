@@ -8,7 +8,7 @@ import { Card, CardContent, CardFooter, CardHeader } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge";
 import { useCurrency } from "@/hooks/use-currency";
 import { useTranslation } from "react-i18next";
-import { AlertTriangle, Package, ShoppingCart, Weight } from "lucide-react";
+import { AlertTriangle, Package, ShoppingCart, Star, Weight } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { getStockLevel } from "@/app/inventory/stock-level";
 
@@ -17,9 +17,12 @@ interface ProductCardProps {
     onProductSelect: (product: Product) => void;
     /** Units of this product already in the carts: the tile shows what is left on the shelf. */
     inCart?: number;
+    /** Owner / manager only: a star on the tile pins it to the favourites row (absent = no star). */
+    onTogglePin?: (product: Product) => void;
+    pinned?: boolean;
 }
 
-function ProductCardComponent({ product, onProductSelect, inCart = 0 }: ProductCardProps) {
+function ProductCardComponent({ product, onProductSelect, inCart = 0, onTogglePin, pinned = false }: ProductCardProps) {
     const { formatCurrency } = useCurrency();
     const { t } = useTranslation("translation");
     // What is left once the carts are counted: 10 in stock with 1 in the cart reads 9, and goes back to 10
@@ -33,20 +36,21 @@ function ProductCardComponent({ product, onProductSelect, inCart = 0 }: ProductC
     const isWeighted = isWeightedUnit(product.unit);
 
     return (
-        /*
+        <div className="relative">
+        {/*
          * A real <button>, not a clickable <div>.
          *
          * This puts the tile in the tab order, gives it a focus ring and Enter
          * and Space activation for free, announces it to screen readers, and
          * lets `disabled` express out-of-stock instead of a CSS class that only
          * looks unavailable while remaining clickable. (Out-of-stock tiles stay enabled: the till can oversell.)
-         */
+         */}
         <button
             type="button"
             onClick={() => onProductSelect(product)}
             aria-label={`${product.name}, ${formatCurrency(product.price)}`}
             className={cn(
-                "text-start rounded-lg transition-all",
+                "block h-full w-full text-start rounded-lg transition-all",
                 "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
                 // Out of stock is only a hint: the till may sell past zero.
                 isOutOfStock
@@ -107,6 +111,19 @@ function ProductCardComponent({ product, onProductSelect, inCart = 0 }: ProductC
                 </CardFooter>
             </Card>
         </button>
+        {onTogglePin && (
+            <button
+                type="button"
+                onClick={() => onTogglePin(product)}
+                aria-pressed={pinned}
+                aria-label={pinned ? t('pos.favorites.unpin') : t('pos.favorites.pin')}
+                title={pinned ? t('pos.favorites.unpin') : t('pos.favorites.pin')}
+                className="absolute start-1.5 top-[5.75rem] z-10 grid h-7 w-7 place-items-center rounded-full bg-background/90 text-muted-foreground shadow hover:text-amber-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+                <Star className={cn("h-4 w-4", pinned && "fill-amber-400 text-amber-500")} />
+            </button>
+        )}
+        </div>
     );
 }
 
