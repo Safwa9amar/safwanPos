@@ -102,5 +102,6 @@
     "sidebar.online_prices": "Online prices",
     "sidebar.group.sell": "Selling",
     "sidebar.group.delivery": "Delivery",
-    "sidebar.group.blink_money": "Blink money"
+    "sidebar.group.blink_money": "Blink money",
+    "sidebar.till_settings": "Till"
 }

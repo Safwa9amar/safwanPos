@@ -102,5 +102,6 @@
     "sidebar.online_prices": "أسعار الأونلاين",
     "sidebar.group.sell": "البيع",
     "sidebar.group.delivery": "التوصيل",
-    "sidebar.group.blink_money": "أموال Blink"
+    "sidebar.group.blink_money": "أموال Blink",
+    "sidebar.till_settings": "الصندوق"
 }

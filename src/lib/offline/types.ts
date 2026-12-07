@@ -118,7 +118,7 @@ export interface LocalSettings {
   name: string;
   logo: string | null;
   phone: string | null;
-  pos_settings: Record<string, string>;
+  pos_settings: Record<string, unknown>;
 }
 
 /** A product as the till keeps it: what selling needs, no cost fields. */

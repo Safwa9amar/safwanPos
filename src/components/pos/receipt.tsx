@@ -16,6 +16,7 @@ import { usePrintReceipt } from '@/hooks/use-print-receipt';
 import { packContentsLabel } from "@/lib/blink/types/sales";
 import { lineTotal } from "@/lib/cart-math";
 import { vatFor } from "@/lib/vat";
+import { receiptDiscountPercent } from "@/lib/line-price";
 
 
 type ReceiptProps = {
@@ -132,6 +133,11 @@ export function Receipt({ sale, onDone, autoPrint = false }: ReceiptProps) {
                                 <p className="text-muted-foreground text-xs">
                                     {item.quantity}{item.product.unit !== 'EACH' ? item.product.unit : ''} x {formatCurrency(item.price)}
                                 </p>
+                                {receiptDiscountPercent(item.listPrice, item.price) !== null && item.listPrice != null && (
+                                    <p className="text-muted-foreground text-xs">
+                                        <s>{formatCurrency(item.listPrice)}</s> <bdi dir="ltr">-{receiptDiscountPercent(item.listPrice, item.price)}%</bdi>
+                                    </p>
+                                )}
                             </div>
                             <p>{formatCurrency(lineTotal(item.price, item.quantity))}</p>
                         </div>

@@ -62,6 +62,8 @@ export interface SaleItem {
   /** Pack lines: the pack's id and what ONE pack contains. */
   packId?: string | null;
   packItems?: PackContent[] | null;
+  /** The list price, when the cashier changed this line's price at the till (`price` is what was charged). */
+  listPrice?: number | null;
 }
 
 export interface PackContent {

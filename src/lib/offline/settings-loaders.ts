@@ -1,10 +1,12 @@
 import { getReviewItems, type ReviewItem } from "@/app/settings/sync/review/actions";
 import { getCompanyProfile } from "@/app/settings/invoice/actions";
 import { getOfflineSettings } from "@/app/settings/offline/actions";
+import { getTillSettings } from "@/app/settings/till/actions";
 import { getProfile } from "@/app/settings/profile/actions";
 import { getStaff } from "@/app/settings/users/actions";
 import { listNotificationPage } from "@/app/notifications/actions";
 import type { CompanyProfile } from "@/lib/blink/types/settings";
+import type { TillSettings } from "@/lib/till-settings";
 import type { OfflineSettings } from "@/lib/offline/offline-limits";
 import { staffToStored, type StoredStaff } from "@/lib/offline/staff-snapshot";
 import { SnapshotFetchError, ensureOk } from "@/lib/offline/snapshots";
@@ -18,6 +20,12 @@ import { SnapshotFetchError, ensureOk } from "@/lib/offline/snapshots";
 export const REVIEW_ISSUES_KEY = "sync.issues.open";
 
 export const loadInvoiceProfile = async (): Promise<CompanyProfile> => ensureOk(await getCompanyProfile()).profile;
+
+export async function loadTillSettings(): Promise<TillSettings> {
+  const res = await getTillSettings();
+  if (!res.settings) throw new SnapshotFetchError(res.error || "Could not load the till settings.", res.code);
+  return res.settings;
+}
 
 export async function loadOfflineSettings(): Promise<OfflineSettings> {
   const res = await getOfflineSettings();

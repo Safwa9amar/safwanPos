@@ -26,3 +26,17 @@ describe("receipt of a cancelled sale", () => {
     });
   }
 });
+
+describe("receipt line with a changed price", () => {
+  const changed: ReceiptSale = { ...sale, items: [{ quantity: 1, price: 80, listPrice: 100, product: { name: "Oil", unit: "EACH" } }] };
+  for (const paper of ["80mm", "A4"] as const) {
+    it(`shows the list price struck and the discount on ${paper}`, () => {
+      const html = receiptBody({ sale: changed, lang: "en", t, money, paper, showLogo: false, showFooter: false });
+      expect(html).toContain("<s>");
+      expect(html).toContain("-20%");
+    });
+    it(`shows nothing extra for an untouched line on ${paper}`, () => {
+      expect(receiptBody({ sale, lang: "en", t, money, paper, showLogo: false, showFooter: false })).not.toContain("<s>");
+    });
+  }
+});

@@ -3,6 +3,7 @@
 
 import { useState, useCallback, useMemo, useEffect } from 'react';
 import { calculateCartTotals } from '@/lib/cart-math';
+import { withLinePrice, type LinePriceResult } from '@/lib/line-price';
 import { CartItem } from '@/types';
 import type { Product } from "@/types";
 import type { SellablePack } from "@/lib/blink/types/sales";
@@ -101,7 +102,8 @@ export const useMultiCart = () => {
     })
   }, []);
 
-  const addItem = useCallback((product: Product, quantity = 1) => {
+  /** `price` + `manual`: a line added at a price other than the catalogue's (a scale barcode that printed a total). */
+  const addItem = useCallback((product: Product, quantity = 1, custom?: { price: number; manual: "override" }) => {
     const activeCartItems = carts[activeCartIndex].items;
     const existingItem = activeCartItems.find((item) => item.productId === product.id);
 
@@ -115,7 +117,7 @@ export const useMultiCart = () => {
           : item
       );
     } else {
-      newItems = [...activeCartItems, { productId: product.id, name: product.name, price: product.price, quantity, stock: product.stock, unit: product.unit as 'EACH' | 'KG' | 'G' | 'L' | 'ML' }];
+      newItems = [...activeCartItems, { productId: product.id, name: product.name, price: custom?.price ?? product.price, quantity, stock: product.stock, unit: product.unit as 'EACH' | 'KG' | 'G' | 'L' | 'ML', ...(custom ? { listPrice: product.price, manual: custom.manual } : {}) }];
     }
     playScanBeep();
     updateCart(activeCartIndex, newItems);
@@ -153,6 +155,17 @@ export const useMultiCart = () => {
         : activeCartItems.map((item) =>
             item.productId === productId ? { ...item, quantity } : item
           );
+      const newCarts = [...prevState.carts];
+      newCarts[index] = { ...newCarts[index], items: newItems, ...calculateCartTotals(newItems) };
+      return { ...prevState, carts: newCarts };
+    });
+  }, []);
+
+  /** Gives one line a discounted / typed price (or, with `manual: null`, takes the change back). Pack lines are never changed. */
+  const changeLinePrice = useCallback((productId: string, result: Extract<LinePriceResult, { ok: true }>) => {
+    setState(prevState => {
+      const index = prevState.activeCartIndex;
+      const newItems = prevState.carts[index].items.map((item) => (item.productId === productId && !item.packId ? withLinePrice(item, result) : item));
       const newCarts = [...prevState.carts];
       newCarts[index] = { ...newCarts[index], items: newItems, ...calculateCartTotals(newItems) };
       return { ...prevState, carts: newCarts };
@@ -249,6 +262,7 @@ export const useMultiCart = () => {
       addItem,
       addPack,
       updateQuantity,
+      changeLinePrice,
       removeItem,
       clearCart,
       clearCartAt,
@@ -265,6 +279,7 @@ export const useMultiCart = () => {
       addItem,
       addPack,
       updateQuantity,
+      changeLinePrice,
       removeItem,
       clearCart,
       clearCartAt,

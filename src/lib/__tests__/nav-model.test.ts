@@ -56,7 +56,7 @@ describe("navForRole", () => {
   it("splits settings into the store and this PC, at the bottom", () => {
     const settings = navForRole("owner").find((a) => a.id === "settings");
     expect(settings?.bottom).toBe(true);
-    expect(settings?.pages.map((p) => p.group)).toEqual(["store", "store", "store", "store", "device", "device", "device", "device", "device", "device"]);
+    expect(settings?.pages.map((p) => p.group)).toEqual(["store", "store", "store", "store", "store", "device", "device", "device", "device", "device", "device"]);
   });
   it("offers Backup & restore to the owner only", () => {
     expect(hrefs("owner", "settings")).toContain("/settings/backup");
@@ -67,7 +67,7 @@ describe("navForRole", () => {
   it("lists every page exactly once", () => {
     const all = navForRole("owner", WITH_REPAIRS, { flexy: true }).flatMap((a) => a.pages.map((p) => p.href));
     expect(new Set(all).size).toBe(all.length);
-    expect(all).toHaveLength(42);
+    expect(all).toHaveLength(43);
   });
   it("shows the Flexy area only when the server has it on, to owner / manager / cashier, right after the everyday list", () => {
     const on = { flexy: true };
