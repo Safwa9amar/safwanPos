@@ -19,19 +19,19 @@ import {
   DropdownMenuSeparator
 } from "@/components/ui/dropdown-menu";
 import { Button } from "@/components/ui/button";
-import { MoreHorizontal, Pencil, Trash2, Printer, AlertTriangle } from "lucide-react";
+import { MoreHorizontal, Pencil, Trash2, Printer, ImageOff } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { DeleteProductAlert } from "./delete-product-alert";
 import { useCatalogOps } from "@/hooks/use-catalog-ops";
 import { saveFailure } from "@/lib/offline/save-failure";
 import { getStockLevel } from "@/app/inventory/stock-level";
+import { costOf, isOnBlink, isExpiringSoon, stockBarPercent } from "@/lib/inventory-overview";
 import { useToast } from "@/hooks/use-toast";
 import { ProductWithCategoryAndBarcodes } from "@/types";
-import { Badge } from "../ui/badge";
 import Image from "next/image";
 import { useCurrency } from "@/hooks/use-currency";
 import { BarcodeLabelDialog } from "./barcode-label-dialog";
-import { format, differenceInDays } from "date-fns";
+import { differenceInDays } from "date-fns";
 import { Checkbox } from "../ui/checkbox";
 import { cn } from "@/lib/utils";
 import { useIsMobile } from "@/hooks/use-mobile";
@@ -43,10 +43,36 @@ interface ProductTableProps {
   selectedProductIds: string[];
   onSelectChange: (productId: string, checked: boolean) => void;
   onSelectAll: (checked: boolean) => void;
+  /** Owner / manager only: buy price and margin are hidden from cashiers. */
+  showCost: boolean;
+}
+
+const sameMoney = (a: number, b: number) => Math.round(a * 100) === Math.round(b * 100);
+
+const TAG = "inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2 py-0.5 text-[11.5px] font-bold";
+const TAG_RED = "bg-destructive/10 text-destructive";
+const TAG_AMBER = "bg-amber-500/15 text-amber-700 dark:text-amber-400";
+
+/** The product photo; a missing or broken one shows the placeholder icon, never the alt text. */
+function ProductPhoto({ src, size }: { src: string | null; size: number }) {
+  const [failed, setFailed] = useState(false);
+  const box = "flex shrink-0 items-center justify-center overflow-hidden rounded-xl bg-muted text-muted-foreground";
+  if (!src || failed) {
+    return (
+      <div className={box} style={{ width: size, height: size }} aria-hidden>
+        <ImageOff className="h-5 w-5" />
+      </div>
+    );
+  }
+  return (
+    <div className={box} style={{ width: size, height: size }}>
+      <Image src={src} alt="" width={size} height={size} className="h-full w-full object-cover" onError={() => setFailed(true)} />
+    </div>
+  );
 }
 
 
-export function ProductTable({ products, onEdit, lastElementRef, selectedProductIds, onSelectChange, onSelectAll }: ProductTableProps) {
+export function ProductTable({ products, onEdit, lastElementRef, selectedProductIds, onSelectChange, onSelectAll, showCost }: ProductTableProps) {
   const { t } = useTranslation("translation");
   const { toast } = useToast();
   const ops = useCatalogOps();
@@ -75,8 +101,8 @@ export function ProductTable({ products, onEdit, lastElementRef, selectedProduct
 
     if (result.success) {
       toast({
-        title: "Product Deleted",
-        description: `${selectedProduct.name} has been removed.`,
+        title: t("inventory.r.deletedOne"),
+        description: t("inventory.r.deletedOneDesc", { name: selectedProduct.name }),
       });
       setIsAlertOpen(false);
       setSelectedProduct(null);
@@ -98,49 +124,11 @@ export function ProductTable({ products, onEdit, lastElementRef, selectedProduct
     );
   }
 
-  const getExpiryBadge = (expiryDate: Date | null) => {
-    if (!expiryDate) return null;
-    const daysUntilExpiry = differenceInDays(new Date(expiryDate), new Date());
-
-    if (daysUntilExpiry < 0) {
-      return <Badge variant="destructive">Expired</Badge>;
-    }
-    if (daysUntilExpiry <= 30) {
-      return <Badge variant="destructive" className="bg-yellow-500 text-white">Expires in {daysUntilExpiry} days</Badge>;
-    }
-    return <span>{format(new Date(expiryDate), "PP")}</span>;
-  };
-  
-  /**
-   * Out of stock and low stock are deliberately not the same badge: one means
-   * the shop cannot sell the item at all, the other means it still can but
-   * should reorder. Colour alone would not carry that, so the wording differs
-   * too.
-   */
-  const getStockBadge = (product: ProductWithCategoryAndBarcodes) => {
-    const level = getStockLevel(product);
-    if (level === "out") {
-      return <Badge variant="destructive">{t("inventory.outOfStock")}</Badge>;
-    }
-    if (level === "low") {
-      return (
-        <Badge
-          variant="outline"
-          className="gap-1 border-amber-500 bg-amber-500/10 text-amber-700 dark:text-amber-400"
-        >
-          <AlertTriangle className="h-3 w-3" />
-          {t("inventory.lowStock")}
-        </Badge>
-      );
-    }
-    return null;
-  };
-
   const rowMenu = (product: ProductWithCategoryAndBarcodes) => (
     <DropdownMenu>
                   <DropdownMenuTrigger asChild>
                     <Button variant="ghost" className="h-9 w-9 p-0 md:h-8 md:w-8">
-                      <span className="sr-only">Open menu</span>
+                      <span className="sr-only">{t("inventory.r.openMenu")}</span>
                       <MoreHorizontal className="h-4 w-4" />
                     </Button>
                   </DropdownMenuTrigger>
@@ -164,214 +152,215 @@ export function ProductTable({ products, onEdit, lastElementRef, selectedProduct
 
   const areAllOnPageSelected = products.length > 0 && selectedProductIds.length === products.length;
 
+  /** The stock number, coloured by the shared stock-level rule, with the unit and the minimum. */
+  const stockText = (product: ProductWithCategoryAndBarcodes) => {
+    const level = getStockLevel(product);
+    return (
+      <span className="whitespace-nowrap">
+        <span
+          dir="ltr"
+          className={cn("inline-block font-extrabold tabular-nums", level === "out" && "text-destructive", level === "low" && "text-amber-600 dark:text-amber-400")}
+        >
+          {product.stock < 0 ? `−${Math.abs(product.stock)}` : product.stock}
+        </span>{" "}
+        <span className="text-xs text-muted-foreground">
+          {t(`units.${product.unit}`)}
+          {product.minStock > 0 && <> · {t("inventory.r.min", { count: product.minStock })}</>}
+        </span>
+      </span>
+    );
+  };
+
+  const stockBar = (product: ProductWithCategoryAndBarcodes) => {
+    const level = getStockLevel(product);
+    return (
+      <div className="mt-1 h-[5px] max-w-[110px] overflow-hidden rounded-full bg-muted" aria-hidden>
+        <div
+          className={cn("h-full rounded-full", level === "out" ? "bg-destructive" : level === "low" ? "bg-amber-500" : "bg-emerald-500")}
+          style={{ width: `${stockBarPercent(product.stock, product.minStock)}%` }}
+        />
+      </div>
+    );
+  };
+
+  /** Small tags, only when there is something to say, plus the Blink dot tag. */
+  const statusTags = (product: ProductWithCategoryAndBarcodes) => {
+    const level = getStockLevel(product);
+    const days = product.expiryDate ? differenceInDays(new Date(product.expiryDate), new Date()) : null;
+    const onBlink = isOnBlink(product);
+    return (
+      <div className="flex flex-wrap items-center gap-1">
+        {level === "out" && <span className={cn(TAG, TAG_RED)}>{t(product.stock < 0 || product.owed > 0 ? "inventory.r.tag.negative" : "inventory.r.tag.out")}</span>}
+        {level === "low" && <span className={cn(TAG, TAG_AMBER)}>{t("inventory.lowStock")}</span>}
+        {days != null && days < 0 && <span className={cn(TAG, TAG_RED)}>{t("inventory.r.tag.expired")}</span>}
+        {days != null && days >= 0 && isExpiringSoon(product) && <span className={cn(TAG, TAG_AMBER)}>{t("inventory.r.tag.expiresIn", { days })}</span>}
+        <span
+          className={cn(TAG, onBlink ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400" : "bg-muted text-muted-foreground")}
+          title={t(`inventory.online.${product.reviewStatus}` as any)}
+        >
+          <span aria-hidden>{onBlink ? "●" : "○"}</span> Blink
+        </span>
+      </div>
+    );
+  };
+
+  const salePrice = (product: ProductWithCategoryAndBarcodes) => {
+    const noOnline = product.onlinePrice <= 0 || (product.reviewStatus as string) === "unpriced";
+    return (
+      <div>
+        <div className="whitespace-nowrap font-extrabold tabular-nums">{formatCurrency(product.price)}</div>
+        {noOnline ? (
+          <div className="text-xs font-semibold text-amber-700 dark:text-amber-400">{t("inventory.r.onlineNoPrice")}</div>
+        ) : (
+          !sameMoney(product.onlinePrice, product.price) && (
+            <div className="whitespace-nowrap text-xs text-muted-foreground tabular-nums">{t("inventory.r.online", { price: formatCurrency(product.onlinePrice) })}</div>
+          )
+        )}
+      </div>
+    );
+  };
+
+  const buyPrice = (product: ProductWithCategoryAndBarcodes) => {
+    const cost = costOf(product);
+    if (cost == null) {
+      return (
+        <button type="button" onClick={() => onEdit(product)} className="text-[12.5px] font-bold text-primary hover:underline">
+          {t("inventory.r.addCost")}
+        </button>
+      );
+    }
+    return (
+      <div>
+        <div className="whitespace-nowrap tabular-nums">{formatCurrency(cost)}</div>
+        {product.marginPct != null && (
+          <div className={cn("whitespace-nowrap text-xs font-bold", product.marginPct < 0 ? "text-destructive" : "text-emerald-600 dark:text-emerald-400")}>
+            {t("inventory.r.margin", { pct: product.marginPct })}
+          </div>
+        )}
+      </div>
+    );
+  };
+
+  const barcodeText = (product: ProductWithCategoryAndBarcodes) =>
+    product.barcodes.length === 0 ? (
+      "—"
+    ) : (
+      <span dir="ltr" className="inline-block whitespace-nowrap tabular-nums">
+        {product.barcodes[0].code}
+        {product.barcodes.length > 1 && <span className="ms-1 font-bold">+{product.barcodes.length - 1}</span>}
+      </span>
+    );
+
   return (
     <>
-      <div className="hidden md:block">
-      <Table>
-        <TableHeader>
-          <TableRow>
-            <TableHead className="w-12 px-4">
-              <Checkbox
-                checked={areAllOnPageSelected}
-                onCheckedChange={(checked) => onSelectAll(!!checked)}
-                aria-label="Select all"
-              />
-            </TableHead>
-            <TableHead className="w-[80px]">Image</TableHead>
-            <TableHead>{t("inventory.productName")}</TableHead>
-            <TableHead>{t("inventory.category")}</TableHead>
-            <TableHead>{t("inventory.barcode")}</TableHead>
-            <TableHead>{t("inventory.expiryDate")}</TableHead>
-            <TableHead className="text-end">{t("inventory.columns.buyPrice")}</TableHead>
-            <TableHead className="text-end">{t("inventory.price")}</TableHead>
-            <TableHead className="text-end">{t("inventory.columns.margin")}</TableHead>
-            <TableHead className="text-end">{t("inventory.stock")}</TableHead>
-            <TableHead className="w-[80px] text-end">{t("inventory.actions")}</TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {products.map((product, index) => (
-            <TableRow 
-              key={product.id} 
-              ref={!isMobile && index === products.length - 1 ? lastElementRef : null}
-              data-state={selectedProductIds.includes(product.id) && "selected"}
-            >
-              <TableCell className="px-4">
-                <Checkbox
-                  checked={selectedProductIds.includes(product.id)}
-                  onCheckedChange={(checked) => onSelectChange(product.id, !!checked)}
-                  aria-label={`Select ${product.name}`}
-                />
-              </TableCell>
-              <TableCell>
-                {product.image ? (
-                   <Image src={product.image} alt={product.name} width={40} height={40} className="rounded-md object-cover" />
-                ) : (
-                  <div className="w-10 h-10 bg-muted rounded-md flex items-center justify-center text-muted-foreground text-xs">
-                    No Img
-                  </div>
-                )}
-              </TableCell>
-              <TableCell className="font-medium">
-                <div>{product.name}</div>
-                <Badge
-                  variant={product.reviewStatus === "approved" ? "default" : "secondary"}
-                  className="mt-1 text-[10px]"
-                  title={product.reviewNote ?? undefined}
-                >
-                  {t("inventory.online.title")} · {t(`inventory.online.${product.reviewStatus}` as any)}
-                </Badge>
-              </TableCell>
-              <TableCell>
-                {product.category ? (
-                  <Badge variant="secondary">{product.category.name}</Badge>
-                ) : (
-                  <span className="text-muted-foreground text-xs">N/A</span>
-                )}
-              </TableCell>
-              <TableCell>
-                <div className="flex flex-col gap-1">
-                  {product.barcodes.map(b => <Badge key={b.id} variant="outline">{b.code}</Badge>)}
-                </div>
-              </TableCell>
-              <TableCell>
-                {getExpiryBadge(product.expiryDate)}
-              </TableCell>
-              <TableCell className="text-end">
-                {product.avgCost ?? product.lastCost ?? null ? (
-                  formatCurrency((product.avgCost ?? product.lastCost) as number)
-                ) : (
-                  <Badge variant="outline" className="border-amber-500 text-[10px] text-amber-700 dark:text-amber-400">
-                    {t("inventory.form.noBuyPrice")}
-                  </Badge>
-                )}
-              </TableCell>
-              <TableCell className="text-end">
-                <div>{formatCurrency(product.price)}</div>
-                {Math.round(product.onlinePrice * 100) !== Math.round(product.price * 100) && (
-                  <div className="text-xs text-muted-foreground">
-                    {t("inventory.online.title")}: {formatCurrency(product.onlinePrice)}
-                  </div>
-                )}
-              </TableCell>
-              <TableCell className={cn("text-end", product.marginPct != null && product.marginPct < 0 && "text-destructive font-medium")}>
-                {product.marginPct != null ? <span dir="ltr">{product.marginPct}%</span> : "—"}
-              </TableCell>
-              <TableCell className="text-end">
-                <div className="flex items-center justify-end gap-2">
-                  {product.owed > 0 ? (
-                    <Badge variant="destructive" dir="ltr">−{product.owed}</Badge>
-                  ) : (
-                    getStockBadge(product)
-                  )}
-                  <span>{product.stock} {t(`units.${product.unit}`)}</span>
-                </div>
-              </TableCell>
-              <TableCell className="text-end">
-                {rowMenu(product)}
-              </TableCell>
+      <div className="hidden overflow-hidden rounded-2xl border bg-card md:block">
+        <Table>
+          <TableHeader>
+            <TableRow className="bg-muted/40 hover:bg-muted/40">
+              <TableHead className="w-12 px-4">
+                <Checkbox checked={areAllOnPageSelected} onCheckedChange={(checked) => onSelectAll(!!checked)} aria-label={t("inventory.r.selectAll")} />
+              </TableHead>
+              <TableHead>{t("inventory.productName")}</TableHead>
+              <TableHead>{t("inventory.barcode")}</TableHead>
+              <TableHead>{t("inventory.price")}</TableHead>
+              {showCost && <TableHead>{t("inventory.columns.buyPrice")}</TableHead>}
+              <TableHead>{t("inventory.stock")}</TableHead>
+              <TableHead>{t("inventory.r.col.status")}</TableHead>
+              <TableHead className="w-12">
+                <span className="sr-only">{t("inventory.actions")}</span>
+              </TableHead>
             </TableRow>
-          ))}
-        </TableBody>
-      </Table>
+          </TableHeader>
+          <TableBody>
+            {products.map((product, index) => (
+              <TableRow
+                key={product.id}
+                ref={!isMobile && index === products.length - 1 ? lastElementRef : null}
+                data-state={selectedProductIds.includes(product.id) && "selected"}
+              >
+                <TableCell className="px-4">
+                  <Checkbox
+                    checked={selectedProductIds.includes(product.id)}
+                    onCheckedChange={(checked) => onSelectChange(product.id, !!checked)}
+                    aria-label={t("inventory.r.selectRow", { name: product.name })}
+                  />
+                </TableCell>
+                <TableCell className="max-w-[320px]">
+                  <div className="flex items-center gap-3">
+                    <ProductPhoto key={product.image ?? "none"} src={product.image} size={44} />
+                    <div className="min-w-0">
+                      <div className="line-clamp-2 break-words font-bold leading-tight">{product.name}</div>
+                      {product.category && <div className="truncate text-xs text-muted-foreground">{product.category.name}</div>}
+                    </div>
+                  </div>
+                </TableCell>
+                <TableCell className="text-xs text-muted-foreground">{barcodeText(product)}</TableCell>
+                <TableCell>{salePrice(product)}</TableCell>
+                {showCost && <TableCell>{buyPrice(product)}</TableCell>}
+                <TableCell>
+                  {stockText(product)}
+                  {stockBar(product)}
+                </TableCell>
+                <TableCell>{statusTags(product)}</TableCell>
+                <TableCell>{rowMenu(product)}</TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
       </div>
       <ul className="space-y-3 md:hidden">
         <li className="flex items-center gap-3 px-1">
-          <Checkbox
-            checked={areAllOnPageSelected}
-            onCheckedChange={(checked) => onSelectAll(!!checked)}
-            aria-label="Select all"
-          />
+          <Checkbox checked={areAllOnPageSelected} onCheckedChange={(checked) => onSelectAll(!!checked)} aria-label={t("inventory.r.selectAll")} />
           <span className="text-sm text-muted-foreground">{t("inventory.productName")}</span>
         </li>
         {products.map((product, index) => {
-          const cost = product.avgCost ?? product.lastCost ?? null;
           const selected = selectedProductIds.includes(product.id);
+          const cost = costOf(product);
           return (
             <li
               key={product.id}
               ref={isMobile && index === products.length - 1 ? lastElementRef : null}
               data-state={selected ? "selected" : undefined}
-              className="min-w-0 space-y-3 rounded-2xl border bg-card p-3 data-[state=selected]:bg-muted/60"
+              className="min-w-0 space-y-2.5 rounded-2xl border bg-card p-3 data-[state=selected]:bg-muted/60"
             >
-              <div className="flex items-start gap-3">
-                <Checkbox
-                  className="mt-1 shrink-0"
-                  checked={selected}
-                  onCheckedChange={(checked) => onSelectChange(product.id, !!checked)}
-                  aria-label={`Select ${product.name}`}
-                />
-                {product.image ? (
-                  <Image src={product.image} alt={product.name} width={48} height={48} className="h-12 w-12 shrink-0 rounded-md object-cover" />
-                ) : (
-                  <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-md bg-muted text-xs text-muted-foreground">No Img</div>
-                )}
-                <div className="min-w-0 flex-1 space-y-1">
-                  <div className="break-words font-medium">{product.name}</div>
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    {product.category && <Badge variant="secondary">{product.category.name}</Badge>}
-                    <Badge
-                      variant={product.reviewStatus === "approved" ? "default" : "secondary"}
-                      className="text-[10px]"
-                      title={product.reviewNote ?? undefined}
-                    >
-                      {t("inventory.online.title")} · {t(`inventory.online.${product.reviewStatus}` as any)}
-                    </Badge>
-                  </div>
+              <div className="flex items-center gap-2.5">
+                <Checkbox className="shrink-0" checked={selected} onCheckedChange={(checked) => onSelectChange(product.id, !!checked)} aria-label={t("inventory.r.selectRow", { name: product.name })} />
+                <ProductPhoto key={product.image ?? "none"} src={product.image} size={44} />
+                <div className="min-w-0 flex-1">
+                  <div className="line-clamp-2 break-words font-bold leading-tight">{product.name}</div>
+                  {(product.category || product.barcodes.length > 0) && (
+                    <div className="flex min-w-0 items-center gap-1 text-xs text-muted-foreground">
+                      {product.category && <span className="truncate">{product.category.name}</span>}
+                      {product.category && product.barcodes.length > 0 && <span aria-hidden>·</span>}
+                      {product.barcodes.length > 0 && <span className="shrink-0">{barcodeText(product)}</span>}
+                    </div>
+                  )}
                 </div>
                 <div className="shrink-0">{rowMenu(product)}</div>
               </div>
-
-              <div className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
-                <div className="min-w-0">
-                  <div className="text-xs text-muted-foreground">{t("inventory.price")}</div>
-                  <div className="whitespace-nowrap font-semibold tabular-nums">{formatCurrency(product.price)}</div>
-                  {Math.round(product.onlinePrice * 100) !== Math.round(product.price * 100) && (
-                    <div className="text-xs text-muted-foreground tabular-nums">
-                      {t("inventory.online.title")}: {formatCurrency(product.onlinePrice)}
+              <div className="flex items-start justify-between gap-3">
+                {salePrice(product)}
+                <div className="min-w-0 text-end">
+                  {stockText(product)}
+                  {showCost && (
+                    <div className="mt-0.5 text-xs text-muted-foreground">
+                      {cost == null ? (
+                        <button type="button" onClick={() => onEdit(product)} className="font-bold text-primary hover:underline">
+                          {t("inventory.r.addCost")}
+                        </button>
+                      ) : (
+                        <span className="whitespace-nowrap tabular-nums">
+                          {t("inventory.columns.buyPrice")}: {formatCurrency(cost)}
+                          {product.marginPct != null && (
+                            <span className={cn("ms-1 font-bold", product.marginPct < 0 ? "text-destructive" : "text-emerald-600 dark:text-emerald-400")}>{t("inventory.r.margin", { pct: product.marginPct })}</span>
+                          )}
+                        </span>
+                      )}
                     </div>
                   )}
                 </div>
-                <div className="min-w-0">
-                  <div className="text-xs text-muted-foreground">{t("inventory.columns.buyPrice")}</div>
-                  {cost != null ? (
-                    <div className="whitespace-nowrap tabular-nums">{formatCurrency(cost)}</div>
-                  ) : (
-                    <Badge variant="outline" className="border-amber-500 text-[10px] text-amber-700 dark:text-amber-400">
-                      {t("inventory.form.noBuyPrice")}
-                    </Badge>
-                  )}
-                </div>
-                <div className="min-w-0">
-                  <div className="text-xs text-muted-foreground">{t("inventory.stock")}</div>
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    {product.owed > 0 ? <Badge variant="destructive" dir="ltr">−{product.owed}</Badge> : getStockBadge(product)}
-                    <span className="whitespace-nowrap tabular-nums">{product.stock} {t(`units.${product.unit}`)}</span>
-                  </div>
-                </div>
-                <div className="min-w-0">
-                  <div className="text-xs text-muted-foreground">{t("inventory.columns.margin")}</div>
-                  <div className={cn("tabular-nums", product.marginPct != null && product.marginPct < 0 && "font-medium text-destructive")}>
-                    {product.marginPct != null ? <span dir="ltr">{product.marginPct}%</span> : "—"}
-                  </div>
-                </div>
-                {product.expiryDate && (
-                  <div className="min-w-0">
-                    <div className="text-xs text-muted-foreground">{t("inventory.expiryDate")}</div>
-                    <div>{getExpiryBadge(product.expiryDate)}</div>
-                  </div>
-                )}
-                {product.barcodes.length > 0 && (
-                  <div className="min-w-0">
-                    <div className="text-xs text-muted-foreground">{t("inventory.barcode")}</div>
-                    <div className="flex flex-wrap gap-1">
-                      {product.barcodes.map((b) => (
-                        <Badge key={b.id} variant="outline" className="max-w-full break-all">{b.code}</Badge>
-                      ))}
-                    </div>
-                  </div>
-                )}
               </div>
+              {statusTags(product)}
             </li>
           );
         })}

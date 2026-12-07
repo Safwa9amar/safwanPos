@@ -6,10 +6,10 @@ import { useInventoryData } from "@/hooks/use-inventory-data";
 
 /** The inventory list, from this PC's copy. */
 export function InventoryPageData() {
-  const { loading, ready, products, categories } = useInventoryData();
+  const { loading, ready, products, categories, showCost } = useInventoryData();
   return (
     <DataGate loading={loading} ready={ready}>
-      <InventoryPageClient initialProducts={products} categories={categories} />
+      <InventoryPageClient initialProducts={products} categories={categories} showCost={showCost} />
     </DataGate>
   );
 }
