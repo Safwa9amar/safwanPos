@@ -3,6 +3,11 @@ import type {Config} from 'tailwindcss';
 
 export default {
   darkMode: ['class'],
+  // Every animation of the theme is ALWAYS emitted with its @keyframes. Several are used by plain CSS in globals.css
+  // (`animation: pop-close …`) and by the Web Animations API, not through an `animate-*` class; Tailwind only writes the
+  // @keyframes of utilities it sees, and a missing close keyframe makes Radix wait for ever for `animationend`
+  // (popovers, menus and selects then never close).
+  safelist: [{ pattern: /^animate-/ }],
   content: [
     './src/pages/**/*.{js,ts,jsx,tsx,mdx}',
     './src/components/**/*.{js,ts,jsx,tsx,mdx}',
