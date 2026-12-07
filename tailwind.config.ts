@@ -106,26 +106,30 @@ export default {
         'accordion-down': {
           from: {
             height: '0',
+            opacity: '0',
           },
           to: {
             height: 'var(--radix-accordion-content-height)',
+            opacity: '1',
           },
         },
         'accordion-up': {
           from: {
             height: 'var(--radix-accordion-content-height)',
+            opacity: '1',
           },
           to: {
             height: '0',
+            opacity: '0',
           },
         },
         'collapsible-down': {
-          from: { height: '0' },
-          to: { height: 'var(--radix-collapsible-content-height)' },
+          from: { height: '0', opacity: '0' },
+          to: { height: 'var(--radix-collapsible-content-height)', opacity: '1' },
         },
         'collapsible-up': {
-          from: { height: 'var(--radix-collapsible-content-height)' },
-          to: { height: '0' },
+          from: { height: 'var(--radix-collapsible-content-height)', opacity: '1' },
+          to: { height: '0', opacity: '0' },
         },
         // Pop on a number that changed (quantity, in-cart badge).
         pop: {
@@ -182,10 +186,69 @@ export default {
           '0%, 100%': { opacity: '1' },
           '50%': { opacity: '0.6' },
         },
+        // Page sections / list rows entering. Use the individual `translate` / `scale` properties so they compose with
+        // elements that already position themselves with `transform`, and so nothing is left behind after the animation.
+        'reveal-up': {
+          from: { opacity: '0', translate: '0 8px' },
+          to: { opacity: '1', translate: '0 0' },
+        },
+        'reveal-scale': {
+          from: { opacity: '0', scale: '0.96' },
+          to: { opacity: '1', scale: '1' },
+        },
+        // Dialog: fade + scale from 0.96 + a slight rise. Exit is shorter and plainer.
+        'dialog-in': {
+          from: { opacity: '0', scale: '0.96', translate: '0 8px' },
+          to: { opacity: '1', scale: '1', translate: '0 0' },
+        },
+        'dialog-out': {
+          from: { opacity: '1', scale: '1' },
+          to: { opacity: '0', scale: '0.98' },
+        },
+        // Popovers / menus / selects / tooltips: scale from the trigger side (--motion-origin) with a 4px nudge (--pop-y).
+        'pop-open': {
+          from: { opacity: '0', scale: '0.96', translate: '0 var(--pop-y, 0px)' },
+          to: { opacity: '1', scale: '1', translate: '0 0' },
+        },
+        'pop-close': {
+          from: { opacity: '1', scale: '1' },
+          to: { opacity: '0', scale: '0.97' },
+        },
+        // Skeleton shimmer: a highlight band travelling across (reversed in RTL from the stylesheet).
+        shimmer: {
+          from: { translate: '-100% 0' },
+          to: { translate: '100% 0' },
+        },
+        // Bell: one short wiggle when the unread count goes up.
+        wiggle: {
+          '0%, 100%': { rotate: '0deg' },
+          '20%': { rotate: '-14deg' },
+          '40%': { rotate: '12deg' },
+          '60%': { rotate: '-8deg' },
+          '80%': { rotate: '4deg' },
+        },
+        // A ring that blooms and fades around a tile that was just added to (till).
+        'ring-out': {
+          '0%': { boxShadow: '0 0 0 0 hsl(var(--primary) / 0.45)' },
+          '100%': { boxShadow: '0 0 0 6px hsl(var(--primary) / 0)' },
+        },
+        // Bars grow from their start edge.
+        'grow-x': {
+          from: { scale: '0 1' },
+          to: { scale: '1 1' },
+        },
+        // Check mark pop for checkbox / radio indicators.
+        'indicator-in': {
+          from: { opacity: '0', scale: '0.5' },
+          to: { opacity: '1', scale: '1' },
+        },
+        // Toast progress line (auto-dismiss countdown).
+        'drain-x': {
+          from: { scale: '1 1' },
+          to: { scale: '0 1' },
+        },
       },
       animation: {
-        'accordion-down': 'accordion-down 0.2s ease-out',
-        'accordion-up': 'accordion-up 0.2s ease-out',
         'collapsible-down': 'collapsible-down 180ms var(--ease-out)',
         'collapsible-up': 'collapsible-up 160ms var(--ease-in)',
         pop: 'pop 200ms var(--ease-out)',
@@ -199,6 +262,20 @@ export default {
         'pad-in': 'pad-in 140ms var(--ease-out) both',
         'sale-out': 'fade-out 150ms var(--ease-in) 550ms both',
         'soft-pulse': 'soft-pulse 1.4s ease-in-out infinite',
+        'reveal-up': 'reveal-up 220ms var(--ease-out) backwards',
+        'reveal-scale': 'reveal-scale 220ms var(--ease-out) backwards',
+        'dialog-in': 'dialog-in 200ms var(--ease-out) both',
+        'dialog-out': 'dialog-out 120ms var(--ease-in) both',
+        'pop-open': 'pop-open 160ms var(--ease-out) both',
+        'pop-close': 'pop-close 110ms var(--ease-in) both',
+        shimmer: 'shimmer 1.6s ease-in-out infinite',
+        wiggle: 'wiggle 450ms ease-in-out',
+        'ring-out': 'ring-out 420ms ease-out',
+        'grow-x': 'grow-x 500ms var(--ease-out) backwards',
+        'indicator-in': 'indicator-in 180ms var(--ease-out) both',
+        'drain-x': 'drain-x linear forwards',
+        'accordion-down': 'accordion-down 200ms var(--ease-out)',
+        'accordion-up': 'accordion-up 160ms var(--ease-in)',
       },
     },
   },

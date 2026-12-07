@@ -208,6 +208,177 @@ html[data-motion="off"] .press:active { scale: none !important; }
   .animate-nav-progress-done { animation: none; opacity: 0; }
 }
 
+
+/*
+ * ===== Motion pass 2 =====
+ * Everything below animates transform/opacity only, ends in the natural state (fill `backwards`, so no transform is
+ * left behind to create a containing block), and is zeroed by the off switch / reduced-motion block further down.
+ */
+
+/*
+ * Page entrance. PageEnter marks its wrapper `.page-enter`; the first level of siblings that holds more than one element
+ * (the page header, stat tiles, filter bar, main card...) rises in with a capped stagger: 35ms steps, 8 steps, 220ms each
+ * = 465ms worst case for the 9th+ section, ~400ms for a typical page. Content stays visible without JS (it is plain CSS
+ * `animation` with `backwards` fill). Opt a block out with `.no-reveal`.
+ */
+.page-enter > :not(:only-child) { animation: reveal-up 220ms var(--ease-out) backwards; }
+.page-enter > :not(:only-child):nth-child(2) { animation-delay: 35ms; }
+.page-enter > :not(:only-child):nth-child(3) { animation-delay: 70ms; }
+.page-enter > :not(:only-child):nth-child(4) { animation-delay: 105ms; }
+.page-enter > :not(:only-child):nth-child(5) { animation-delay: 140ms; }
+.page-enter > :not(:only-child):nth-child(6) { animation-delay: 175ms; }
+.page-enter > :not(:only-child):nth-child(7) { animation-delay: 210ms; }
+.page-enter > :not(:only-child):nth-child(8) { animation-delay: 245ms; }
+.page-enter > :not(:only-child):nth-child(n+9) { animation-delay: 280ms; }
+.page-enter > :only-child > :not(:only-child) { animation: reveal-up 220ms var(--ease-out) backwards; }
+.page-enter > :only-child > :not(:only-child):nth-child(2) { animation-delay: 35ms; }
+.page-enter > :only-child > :not(:only-child):nth-child(3) { animation-delay: 70ms; }
+.page-enter > :only-child > :not(:only-child):nth-child(4) { animation-delay: 105ms; }
+.page-enter > :only-child > :not(:only-child):nth-child(5) { animation-delay: 140ms; }
+.page-enter > :only-child > :not(:only-child):nth-child(6) { animation-delay: 175ms; }
+.page-enter > :only-child > :not(:only-child):nth-child(7) { animation-delay: 210ms; }
+.page-enter > :only-child > :not(:only-child):nth-child(8) { animation-delay: 245ms; }
+.page-enter > :only-child > :not(:only-child):nth-child(n+9) { animation-delay: 280ms; }
+.page-enter > :only-child > :only-child > :not(:only-child) { animation: reveal-up 220ms var(--ease-out) backwards; }
+.page-enter > :only-child > :only-child > :not(:only-child):nth-child(2) { animation-delay: 35ms; }
+.page-enter > :only-child > :only-child > :not(:only-child):nth-child(3) { animation-delay: 70ms; }
+.page-enter > :only-child > :only-child > :not(:only-child):nth-child(4) { animation-delay: 105ms; }
+.page-enter > :only-child > :only-child > :not(:only-child):nth-child(5) { animation-delay: 140ms; }
+.page-enter > :only-child > :only-child > :not(:only-child):nth-child(6) { animation-delay: 175ms; }
+.page-enter > :only-child > :only-child > :not(:only-child):nth-child(7) { animation-delay: 210ms; }
+.page-enter > :only-child > :only-child > :not(:only-child):nth-child(8) { animation-delay: 245ms; }
+.page-enter > :only-child > :only-child > :not(:only-child):nth-child(n+9) { animation-delay: 280ms; }
+.page-enter > :only-child > :only-child > :only-child > :not(:only-child) { animation: reveal-up 220ms var(--ease-out) backwards; }
+.page-enter > :only-child > :only-child > :only-child > :not(:only-child):nth-child(2) { animation-delay: 35ms; }
+.page-enter > :only-child > :only-child > :only-child > :not(:only-child):nth-child(3) { animation-delay: 70ms; }
+.page-enter > :only-child > :only-child > :only-child > :not(:only-child):nth-child(4) { animation-delay: 105ms; }
+.page-enter > :only-child > :only-child > :only-child > :not(:only-child):nth-child(5) { animation-delay: 140ms; }
+.page-enter > :only-child > :only-child > :only-child > :not(:only-child):nth-child(6) { animation-delay: 175ms; }
+.page-enter > :only-child > :only-child > :only-child > :not(:only-child):nth-child(7) { animation-delay: 210ms; }
+.page-enter > :only-child > :only-child > :only-child > :not(:only-child):nth-child(8) { animation-delay: 245ms; }
+.page-enter > :only-child > :only-child > :only-child > :not(:only-child):nth-child(n+9) { animation-delay: 280ms; }
+.no-reveal { animation: none !important; }
+
+/* Reusable staggered children: <Stagger> or class="stagger" (fade-up) / "stagger stagger-scale" (tiles, cards). */
+.stagger > * { animation: reveal-up 220ms var(--ease-out) backwards; }
+.stagger > *:nth-child(2) { animation-delay: 35ms; }
+.stagger > *:nth-child(3) { animation-delay: 70ms; }
+.stagger > *:nth-child(4) { animation-delay: 105ms; }
+.stagger > *:nth-child(5) { animation-delay: 140ms; }
+.stagger > *:nth-child(6) { animation-delay: 175ms; }
+.stagger > *:nth-child(7) { animation-delay: 210ms; }
+.stagger > *:nth-child(8) { animation-delay: 245ms; }
+.stagger > *:nth-child(n+9) { animation-delay: 280ms; }
+.stagger-scale > * { animation-name: reveal-scale; }
+
+/*
+ * First rows / tiles of a list. Applied by useEnterOnce() / TableBody only until the first rows have played, so a filter,
+ * search, sort, page change or refresh never replays it. 25ms steps over 10 rows (tiles: 20ms over 12).
+ */
+.list-enter > :nth-child(-n+10) { animation: reveal-up 220ms var(--ease-out) backwards; }
+.list-enter > :nth-child(-n+10):nth-child(2) { animation-delay: 25ms; }
+.list-enter > :nth-child(-n+10):nth-child(3) { animation-delay: 50ms; }
+.list-enter > :nth-child(-n+10):nth-child(4) { animation-delay: 75ms; }
+.list-enter > :nth-child(-n+10):nth-child(5) { animation-delay: 100ms; }
+.list-enter > :nth-child(-n+10):nth-child(6) { animation-delay: 125ms; }
+.list-enter > :nth-child(-n+10):nth-child(7) { animation-delay: 150ms; }
+.list-enter > :nth-child(-n+10):nth-child(8) { animation-delay: 175ms; }
+.list-enter > :nth-child(-n+10):nth-child(9) { animation-delay: 200ms; }
+.list-enter > :nth-child(-n+10):nth-child(10) { animation-delay: 225ms; }
+.tile-enter > :nth-child(-n+12) { animation: reveal-scale 220ms var(--ease-out) backwards; }
+.tile-enter > :nth-child(-n+12):nth-child(2) { animation-delay: 20ms; }
+.tile-enter > :nth-child(-n+12):nth-child(3) { animation-delay: 40ms; }
+.tile-enter > :nth-child(-n+12):nth-child(4) { animation-delay: 60ms; }
+.tile-enter > :nth-child(-n+12):nth-child(5) { animation-delay: 80ms; }
+.tile-enter > :nth-child(-n+12):nth-child(6) { animation-delay: 100ms; }
+.tile-enter > :nth-child(-n+12):nth-child(7) { animation-delay: 120ms; }
+.tile-enter > :nth-child(-n+12):nth-child(8) { animation-delay: 140ms; }
+.tile-enter > :nth-child(-n+12):nth-child(9) { animation-delay: 160ms; }
+.tile-enter > :nth-child(-n+12):nth-child(10) { animation-delay: 180ms; }
+.tile-enter > :nth-child(-n+12):nth-child(11) { animation-delay: 200ms; }
+.tile-enter > :nth-child(-n+12):nth-child(12) { animation-delay: 220ms; }
+
+/* Cards / tiles that act as buttons or links: lift 2px with the shadow token. Opt in with `card-hover`. */
+@layer components {
+  .card-hover {
+    transition-property: translate, box-shadow, border-color, background-color;
+    transition-duration: var(--motion-base);
+    transition-timing-function: var(--ease-out);
+  }
+  @media (hover: hover) {
+    .card-hover:hover { translate: 0 -2px; box-shadow: var(--shadow-md); }
+  }
+  .card-hover:active { translate: 0 0; transition-duration: var(--motion-fast); }
+
+  /* Popovers, menus, selects, tooltips: fade + scale 0.96 from the trigger side. The primitive's transform-origin variable
+     is handed over through --motion-origin (set per component). Usable immediately: nothing here touches pointer-events. */
+  .motion-pop { transform-origin: var(--motion-origin, center); }
+  .motion-pop[data-side="bottom"] { --pop-y: -4px; }
+  .motion-pop[data-side="top"] { --pop-y: 4px; }
+  .motion-pop[data-state="open"] { animation: pop-open var(--motion-base) var(--ease-out) both; }
+  .motion-pop[data-state="closed"] { animation: pop-close 110ms var(--ease-in) both; }
+
+  /* Skeleton: a soft highlight band sweeps across (mirrored in RTL). The only continuous animation besides the sync pulse. */
+  .skeleton { position: relative; overflow: hidden; }
+  .skeleton::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(90deg, transparent, hsl(var(--background) / 0.55), transparent);
+    animation: shimmer 1.6s ease-in-out infinite;
+  }
+  [dir="rtl"] .skeleton::after { animation-direction: reverse; }
+
+  /* A just-loaded image fades in (see FadeImage). Without JS / when already loaded it is simply visible. */
+  .img-fade { transition: opacity var(--motion-slow) var(--ease-out); }
+  .img-fade[data-loaded="false"] { opacity: 0; }
+
+  /* Empty states: the icon pops in softly, the text rises. */
+  .empty-icon { animation: pop-in 320ms var(--ease-out) backwards; }
+  .empty-text { animation: reveal-up 240ms var(--ease-out) 90ms backwards; }
+
+  /* Content that replaces a spinner / skeleton. */
+  .content-in { animation: fade-in 200ms var(--ease-out) backwards; }
+
+  /* Focus ring that eases in on form fields. */
+  .field-focus {
+    transition-property: box-shadow, border-color, background-color;
+    transition-duration: var(--motion-fast);
+    transition-timing-function: var(--ease-out);
+  }
+  /* A field whose aria-invalid just flipped to true shakes once. The animation is tied to the attribute, so it
+     plays when the attribute appears, never on re-render. */
+  .field-shake[aria-invalid="true"] { animation: shake 300ms ease-in-out; }
+
+  /* Sidebar / counters */
+  .badge-pop { animation: pop-in 220ms var(--ease-out) backwards; }
+  .bell-wiggle { animation: wiggle 450ms ease-in-out; transform-origin: 50% 0; }
+
+  /* One-off highlight on a table row that was just inserted (data-new="true"). */
+  tr[data-new="true"] { animation: flash 900ms ease-out both; }
+
+  /* Stock / progress bars: grow from the start edge (the element carries origin-left rtl:origin-right). */
+  .bar-grow { animation: grow-x 500ms var(--ease-out) backwards; }
+
+  /* Tile that was just added to the cart (till). */
+  .tile-added { animation: ring-out 420ms ease-out; }
+
+  /* Cross-fade for content that swaps in place (cart switch, drawer chip state). */
+  .swap-in { animation: fade-in 140ms var(--ease-out) backwards; }
+}
+html[data-motion="off"] .skeleton::after { animation: none; display: none; }
+@media (prefers-reduced-motion: reduce) {
+  .skeleton::after { animation: none; display: none; }
+}
+html[data-motion="off"] .img-fade[data-loaded="false"] { opacity: 1; }
+@media (prefers-reduced-motion: reduce) {
+  .img-fade[data-loaded="false"] { opacity: 1; }
+}
+html[data-motion="off"] .card-hover:hover { translate: none; }
+@media (prefers-reduced-motion: reduce) {
+  .card-hover:hover { translate: none; }
+}
+
 /*
  * Motion off: the OS asks for reduced motion, or the Animations switch in Settings is off (html[data-motion="off"]).
  * Every animation and transition collapses to ~0 so state still changes, only without movement. The nav progress

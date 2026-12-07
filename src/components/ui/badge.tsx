@@ -25,11 +25,14 @@ const badgeVariants = cva(
 
 export interface BadgeProps
   extends React.HTMLAttributes<HTMLDivElement>,
-    VariantProps<typeof badgeVariants> {}
+    VariantProps<typeof badgeVariants> {
+  /** Pop in when the badge mounts (counters, status chips that appear). Opt-in: badges in long tables stay still. */
+  pop?: boolean
+}
 
 const Badge = React.forwardRef<HTMLDivElement, BadgeProps>(
-  ({ className, variant, ...props }, ref) => (
-    <div ref={ref} className={cn(badgeVariants({ variant }), className)} {...props} />
+  ({ className, variant, pop, ...props }, ref) => (
+    <div ref={ref} className={cn(badgeVariants({ variant }), pop && "badge-pop", className)} {...props} />
   )
 )
 Badge.displayName = "Badge"

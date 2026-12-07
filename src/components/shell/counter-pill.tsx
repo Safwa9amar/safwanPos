@@ -1,3 +1,9 @@
+"use client";
+
+import { useRef } from "react";
+
+import { useValueChange } from "@/hooks/use-value-change";
+import { popEl } from "@/lib/motion-fx";
 import { formatCount, type CounterTone } from "@/lib/nav-model";
 import { cn } from "@/lib/utils";
 
@@ -7,7 +13,7 @@ export const COUNTER_TONES: Record<CounterTone, string> = {
   grey: "bg-muted text-muted-foreground",
 };
 
-/** A small live counter ("3", "99+"); renders nothing at 0 / unknown. */
+/** A small live counter ("3", "99+"); renders nothing at 0 / unknown. Pops when its number changes. */
 export function CounterPill({
   value,
   tone,
@@ -18,9 +24,11 @@ export function CounterPill({
   className?: string;
 }) {
   const text = formatCount(value);
+  const ref = useRef<HTMLSpanElement>(null);
+  useValueChange(text, () => popEl(ref.current));
   if (!text) return null;
   return (
-    <span className={cn("rounded-full px-2 text-[11px] font-bold leading-5 tabular-nums", COUNTER_TONES[tone], className)}>
+    <span ref={ref} className={cn("rounded-full px-2 text-[11px] font-bold leading-5 tabular-nums", COUNTER_TONES[tone], className)}>
       {text}
     </span>
   );
