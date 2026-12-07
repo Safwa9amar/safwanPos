@@ -161,7 +161,7 @@ export function ProductTable({ products, onEdit, lastElementRef, selectedProduct
           dir="ltr"
           className={cn("inline-block font-extrabold tabular-nums", level === "out" && "text-destructive", level === "low" && "text-amber-600 dark:text-amber-400")}
         >
-          {product.stock < 0 ? `−${Math.abs(product.stock)}` : product.stock}
+          <bdi dir="ltr">{product.stock < 0 ? `−${Math.abs(product.stock)}` : product.stock}</bdi>
         </span>{" "}
         <span className="text-xs text-muted-foreground">
           {t(`units.${product.unit}`)}

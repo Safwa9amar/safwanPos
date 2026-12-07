@@ -59,7 +59,7 @@
     "receipt.downloadPdfButton": "Télécharger le PDF",
     "pos.outOfStock": "Rupture de stock",
     "pos.lowStock": "Stock bas",
-    "pos.inStock": "{{count}} en stock",
+    "pos.inStock": "⁦{{count}}⁩ en stock",
     "pos.noProductsFound": "Aucun produit trouvé",
     "pos.noProductsFoundHint": "Essayez un autre terme de recherche ou une autre catégorie.",
     "pos.packsTitle": "Packs",

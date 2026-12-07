@@ -95,7 +95,7 @@ export function CartItem({ item, cart, tillSettings }: { item: CartItemType, car
             </span>
             {changed && (
               <span className="rounded bg-primary/10 px-1.5 text-xs font-semibold text-primary whitespace-nowrap">
-                {percent > 0 ? `-${percent}%` : t('pos.linePrice.badgeChanged')}
+                {percent > 0 ? <bdi dir="ltr">{`−${percent}%`}</bdi> : t('pos.linePrice.badgeChanged')}
               </span>
             )}
             {canEditPrice && <LinePricePopover item={item} role={role} settings={tillSettings} onApply={(r) => cart.changeLinePrice(item.productId, r)} />}
