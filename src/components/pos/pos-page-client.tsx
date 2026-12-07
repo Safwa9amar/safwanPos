@@ -426,27 +426,29 @@ export function PosPageClient() {
   });
   const newCartKeys = useShortcutText("till_new_cart");
 
+  useShortcut("till_drawer", () => {
+    if (!drawer.loaded || drawer.dialog) return;
+    drawer.setDialog(drawer.session ? "close" : "open");
+  });
+
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
-      // F1-F9 switch carts. Guarded so they do not fire while the cashier is
-      // typing: a barcode scanner's keystroke burst must reach the input
-      // untouched, and F-keys inside a text field used to hijack the cart.
-      const target = event.target as HTMLElement | null;
-      const isTyping =
-        target instanceof HTMLInputElement ||
-        target instanceof HTMLTextAreaElement ||
-        target?.isContentEditable === true;
-
+      // F1–F9 switch carts, wherever the cursor is (it is nearly always in the scan box; a scanner never sends F-keys).
+      // The browser's own use of these keys (F1 help, F3 find, F5 reload, F6 address bar, F7…) is cancelled on the till,
+      // also while a window is open over it: a reload in the middle of a payment must not happen by accident.
+      // With Ctrl / ⌘ / Alt / Shift the key is left to the browser (Ctrl+F5 still reloads).
+      if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
       const match = /^F([1-9])$/.exec(event.key);
-      if (match && !isTyping) {
-        event.preventDefault();
-        cart.switchToOrAddCart(Number(match[1]) - 1);
-      }
+      if (!match) return;
+      event.preventDefault();
+      event.stopPropagation();
+      if (event.repeat || document.querySelector('[role="dialog"],[role="alertdialog"]')) return;
+      cart.switchToOrAddCart(Number(match[1]) - 1);
     };
 
-    window.addEventListener('keydown', handleKeyDown);
+    window.addEventListener('keydown', handleKeyDown, true);
     return () => {
-      window.removeEventListener('keydown', handleKeyDown);
+      window.removeEventListener('keydown', handleKeyDown, true);
     };
   }, [cart]);
 

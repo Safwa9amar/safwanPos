@@ -18,6 +18,7 @@ import { useTranslation } from "react-i18next";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { ProductWithCategoryAndBarcodes } from "@/types";
 import { useEffect, useRef, useState } from "react";
+import { useShortcut } from "@/hooks/use-shortcuts";
 import type { FieldErrors } from "react-hook-form";
 import { PRODUCT_UNITS } from "@/lib/blink/types/catalog";
 import { ProductImagePicker } from "./product-image-picker";
@@ -258,6 +259,10 @@ export function ProductForm({ product, categories, onFinished, initialData, stoc
   const history = usePriceHistory(product?.id ?? null);
   const photoRef = useRef<HTMLElement>(null);
   const errText = (m?: string) => (m ? t(m as never, { defaultValue: m }) : "");
+
+  // Settings > Keyboard shortcuts: save the open product sheet without the mouse.
+  const formRef = useRef<HTMLFormElement | null>(null);
+  useShortcut("products_save", () => formRef.current?.requestSubmit());
 
   // Each tab opens at its top (the three panes share one scroll area).
   const paneScrollRef = useRef<HTMLDivElement | null>(null);
@@ -523,7 +528,7 @@ export function ProductForm({ product, categories, onFinished, initialData, stoc
     const card = "rounded-2xl border bg-card p-4";
     const cardTitle = "mb-3 text-sm font-extrabold";
     return (
-      <form onSubmit={handleSubmit(onSubmit, onInvalid)} className="flex min-h-0 flex-1 flex-col bg-muted/40">
+      <form ref={formRef} onSubmit={handleSubmit(onSubmit, onInvalid)} className="flex min-h-0 flex-1 flex-col bg-muted/40">
         <input type="hidden" {...register("id")} />
         <ProductEditHeader
           product={product}
@@ -621,7 +626,7 @@ export function ProductForm({ product, categories, onFinished, initialData, stoc
   }
 
   return (
-    <form onSubmit={handleSubmit(onSubmit, onInvalid)} className="space-y-4">
+    <form ref={formRef} onSubmit={handleSubmit(onSubmit, onInvalid)} className="space-y-4">
       <input type="hidden" {...register("id")} />
 
       {barcodeSection}

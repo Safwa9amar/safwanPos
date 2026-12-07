@@ -18,5 +18,9 @@ export function GlobalShortcuts() {
   useShortcut("go_customers", () => router.push("/customers"));
   useShortcut("go_suppliers", () => router.push("/suppliers"));
   useShortcut("go_history", () => router.push("/reports/history"));
+  useShortcut("go_expenses", () => router.push("/expenses"));
+  useShortcut("go_cash", () => router.push("/cash-sessions"));
+  useShortcut("go_reports", () => router.push("/reports"));
+  useShortcut("go_settings", () => router.push("/settings"));
   return null;
 }

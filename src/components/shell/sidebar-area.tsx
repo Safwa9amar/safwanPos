@@ -20,6 +20,10 @@ const GO_SHORTCUT: Record<string, string> = {
   "/customers": "go_customers",
   "/suppliers": "go_suppliers",
   "/reports/history": "go_history",
+  "/expenses": "go_expenses",
+  "/cash-sessions": "go_cash",
+  "/reports": "go_reports",
+  "/settings": "go_settings",
 };
 
 /** A page as a direct row of the expanded sidebar (the everyday list, or an area left with one page). */

@@ -15,6 +15,13 @@ describe("shortcut combos", () => {
     expect(comboOf({ key: "&", code: "Digit1", altKey: true })).toBe("Alt+1");
     expect(comboOf({ key: "˜", code: "KeyN", altKey: true })).toBe("Alt+N");
   });
+
+  it("takes a Latin letter as printed on the key: A on a French AZERTY keyboard is A, not Q", () => {
+    // AZERTY: the key marked A sits where QWERTY has Q (code KeyQ).
+    expect(comboOf({ key: "a", code: "KeyQ", altKey: true })).toBe("Alt+A");
+    expect(comboOf({ key: "A", code: "KeyQ", altKey: true, shiftKey: true })).toBe("Alt+Shift+A");
+    expect(comboOf({ key: "z", code: "KeyW", ctrlKey: true })).toBe("Mod+Z");
+  });
   it("is null while only modifier keys are held", () => {
     expect(comboOf({ key: "Control", code: "ControlLeft", ctrlKey: true })).toBeNull();
     expect(comboOf({ key: "Alt", code: "AltLeft", altKey: true })).toBeNull();

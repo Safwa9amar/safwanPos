@@ -27,10 +27,15 @@ export const SHORTCUT_ACTIONS: ShortcutAction[] = [
   { id: "go_customers", scope: "global", labelKey: "shortcuts.action.go_customers", combo: "Alt+4" },
   { id: "go_suppliers", scope: "global", labelKey: "shortcuts.action.go_suppliers", combo: "Alt+5" },
   { id: "go_history", scope: "global", labelKey: "shortcuts.action.go_history", combo: "Alt+6" },
+  { id: "go_expenses", scope: "global", labelKey: "shortcuts.action.go_expenses", combo: "Alt+7" },
+  { id: "go_cash", scope: "global", labelKey: "shortcuts.action.go_cash", combo: "Alt+8" },
+  { id: "go_reports", scope: "global", labelKey: "shortcuts.action.go_reports", combo: "Alt+9" },
+  { id: "go_settings", scope: "global", labelKey: "shortcuts.action.go_settings", combo: "Alt+0" },
   { id: "till_focus_scan", scope: "till", labelKey: "shortcuts.action.till_focus_scan", combo: "F10" },
   { id: "till_pay", scope: "till", labelKey: "shortcuts.action.till_pay", combo: "F12" },
   { id: "till_new_cart", scope: "till", labelKey: "shortcuts.action.till_new_cart", combo: "Alt+T" },
   { id: "till_search_products", scope: "till", labelKey: "shortcuts.action.till_search_products", combo: "Alt+F" },
+  { id: "till_drawer", scope: "till", labelKey: "shortcuts.action.till_drawer", combo: "Alt+R" },
   { id: "pay_confirm", scope: "pay", labelKey: "shortcuts.action.pay_confirm", combo: "Mod+Enter" },
   { id: "pay_confirm_print", scope: "pay", labelKey: "shortcuts.action.pay_confirm_print", combo: "Mod+P" },
   { id: "pay_cash", scope: "pay", labelKey: "shortcuts.action.pay_cash", combo: "Alt+C" },
@@ -39,6 +44,7 @@ export const SHORTCUT_ACTIONS: ShortcutAction[] = [
   { id: "po_focus_search", scope: "purchase_order", labelKey: "shortcuts.action.po_focus_search", combo: "F2" },
   { id: "po_save", scope: "purchase_order", labelKey: "shortcuts.action.po_save", combo: "Mod+S" },
   { id: "products_new", scope: "products", labelKey: "shortcuts.action.products_new", combo: "Alt+A" },
+  { id: "products_save", scope: "products", labelKey: "shortcuts.action.products_save", combo: "Mod+S" },
   { id: "customers_new", scope: "customers", labelKey: "shortcuts.action.customers_new", combo: "Alt+A" },
   { id: "customer_payment", scope: "customer", labelKey: "shortcuts.action.customer_payment", combo: "Alt+P" },
   { id: "suppliers_new", scope: "suppliers", labelKey: "shortcuts.action.suppliers_new", combo: "Alt+A" },
@@ -61,9 +67,14 @@ export type ShortcutOverrides = Record<string, string>;
 const MODIFIER_KEYS = new Set(["Control", "Meta", "Alt", "Shift", "AltGraph", "CapsLock", "OS"]);
 const NAMED: Record<string, string> = { " ": "Space", ArrowUp: "Up", ArrowDown: "Down", ArrowLeft: "Left", ArrowRight: "Right", Escape: "Esc" };
 
-/** The main key of a key press, independent of the keyboard layout (an Arabic layout still gives "K" for the K key). */
+/**
+ * The main key of a key press. A Latin letter is taken as PRINTED on the key (`key`), so "A" is the key marked A on a French
+ * AZERTY keyboard as on a QWERTY one. When the key gives something else (an Arabic layout, or ⌥ + letter on a Mac, which types
+ * a symbol), the key's position (`code`) is used, so an Arabic layout still gives "K" for the K key.
+ */
 export function mainKey(e: { key: string; code: string }): string | null {
   if (MODIFIER_KEYS.has(e.key)) return null;
+  if (/^[a-zA-Z]$/.test(e.key)) return e.key.toUpperCase();
   const letter = /^Key([A-Z])$/.exec(e.code);
   if (letter) return letter[1];
   const digit = /^(?:Digit|Numpad)([0-9])$/.exec(e.code);
