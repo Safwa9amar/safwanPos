@@ -1,0 +1,15 @@
+{
+    "display.open": "شاشة الزبون",
+    "display.fullscreen": "ملء الشاشة",
+    "display.welcome": "مرحبا بكم، يسعدنا خدمتكم",
+    "display.lastAdded": "أُضيف للتو",
+    "display.subtotal": "المجموع الفرعي",
+    "display.discount": "التخفيض",
+    "display.total": "المجموع",
+    "display.paidCash": "المبلغ المستلم نقدا",
+    "display.paidCard": "الدفع بالبطاقة",
+    "display.paidCredit": "المدفوع الآن",
+    "display.change": "الباقي",
+    "display.thankYou": "شكرا لكم!",
+    "display.thankYouSub": "إلى اللقاء"
+}

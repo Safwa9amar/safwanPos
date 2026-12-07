@@ -1,0 +1,15 @@
+{
+    "display.open": "Customer display",
+    "display.fullscreen": "Full screen",
+    "display.welcome": "Welcome, we are happy to serve you",
+    "display.lastAdded": "Just added",
+    "display.subtotal": "Subtotal",
+    "display.discount": "Discount",
+    "display.total": "Total",
+    "display.paidCash": "Cash received",
+    "display.paidCard": "Paid by card",
+    "display.paidCredit": "Paid now",
+    "display.change": "Change",
+    "display.thankYou": "Thank you!",
+    "display.thankYouSub": "See you soon"
+}
