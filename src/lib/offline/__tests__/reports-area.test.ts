@@ -232,7 +232,7 @@ describe("thin pages and strings of the area", () => {
   });
   it("registers the controls that need internet, once each", () => {
     const ids = ONLINE_ONLY_CONTROLS.filter((c) => c.part === "reports").map((c) => c.id);
-    expect(ids).toEqual(["reports_ai_generate", "strategy_ai_chat", "history_cancel_server_sale"]);
+    expect(ids).toEqual(["reports_ai_generate", "strategy_ai_chat", "history_cancel_server_sale", "history_return_items"]);
     expect(onlineOnlyFor("src/components/reports/reports-page-client.tsx")[0].reason).toBe("ai");
   });
   it("has the same keys in en, fr and ar", () => {

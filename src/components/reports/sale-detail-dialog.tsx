@@ -14,12 +14,13 @@ import { Button } from "../ui/button";
 import { useTranslation } from "@/hooks/use-translation";
 import { useCurrency } from "@/hooks/use-currency";
 import { roundMoney } from "@/lib/money";
+import { netAfterReturns } from "@/lib/sale-return";
 import { vatFor } from "@/lib/vat";
 import { Separator } from "../ui/separator";
 import { format } from "date-fns";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableFooter } from "../ui/table";
 import { Badge } from "../ui/badge";
-import { Ban, Download, Loader2, Printer } from "lucide-react";
+import { Ban, Download, Loader2, Printer, Undo2 } from "lucide-react";
 import { ScrollArea } from "../ui/scroll-area";
 import { useState } from "react";
 import { cn } from "@/lib/utils";
@@ -64,6 +65,8 @@ export function SaleDetailDialog({ isOpen, onOpenChange, sale }: SaleDetailDialo
   const vat = vatFor(netTotal, sale.user?.companyProfile);
 
   const cancellation = sale.cancellation;
+  const returnedAmount = sale.returnedAmount ?? 0;
+  const returns = sale.returns ?? [];
 
   const getStatusVariant = (status: string) => {
     switch (status) {
@@ -108,6 +111,35 @@ export function SaleDetailDialog({ isOpen, onOpenChange, sale }: SaleDetailDialo
                   )}
                 </div>
               )}
+              {returnedAmount > 0 && (
+                <div role="status" className="rounded-md border border-amber-500/40 bg-amber-500/5 p-3 text-sm space-y-2">
+                  <p className="flex items-center justify-between gap-2 font-semibold">
+                    <span className="flex items-center gap-2"><Undo2 className="h-4 w-4" />{t('history.return.detailTitle')}</span>
+                    <span className="whitespace-nowrap tabular-nums">{formatCurrency(returnedAmount)}</span>
+                  </p>
+                  {returns.map((r) => (
+                    <div key={r.id} className="rounded border bg-background/60 p-2 space-y-1">
+                      <p className="text-xs text-muted-foreground">
+                        {format(r.createdAt, "PPp")}{r.staffName ? ` · ${r.staffName}` : ""}{r.reason ? ` · ${t(`history.return.reasons.${r.reason}`)}` : ""}
+                      </p>
+                      <ul className="space-y-0.5">
+                        {r.lines.map((l) => (
+                          <li key={l.saleItemId} className="flex items-center justify-between gap-2">
+                            <span className="min-w-0 break-words"><bdi>{l.quantity}</bdi> × {l.title}</span>
+                            <span className="whitespace-nowrap tabular-nums">{formatCurrency(l.amount)}</span>
+                          </li>
+                        ))}
+                      </ul>
+                      {r.note && <p className="text-muted-foreground break-words">{r.note}</p>}
+                      <p className="text-xs">
+                        {r.refundCash > 0 && <span>{t('history.return.backInCash')}: <span className="whitespace-nowrap tabular-nums">{formatCurrency(r.refundCash)}</span> </span>}
+                        {r.refundCredit > 0 && <span>{t('history.return.removedFromDebt')}: <span className="whitespace-nowrap tabular-nums">{formatCurrency(r.refundCredit)}</span> </span>}
+                        {!r.restock && <span className="text-muted-foreground">{t('history.return.slip.notRestocked')}</span>}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+              )}
               <div className="flex flex-wrap items-center gap-4 text-sm">
                   <div><span className="font-semibold">{t('history.customer')}:</span> {sale.customer?.name || t('history.walkInCustomer')}</div>
                   <div><span className="font-semibold">{t('history.cashier')}:</span> {sale.cashier?.name || "—"}</div>
@@ -130,7 +162,10 @@ export function SaleDetailDialog({ isOpen, onOpenChange, sale }: SaleDetailDialo
                           {sale.items.map(item => (
                               <TableRow key={item.id}>
                                   <TableCell>{item.product.name}</TableCell>
-                                  <TableCell className="text-center">{item.quantity} {item.product.unit !== 'EACH' && `(${item.product.unit})`}</TableCell>
+                                  <TableCell className="text-center">
+                                    {item.quantity} {item.product.unit !== 'EACH' && `(${item.product.unit})`}
+                                    {(item.returnedQuantity ?? 0) > 0 && <div className="text-xs text-amber-700 dark:text-amber-400">{t('history.return.alreadyReturned', { qty: item.returnedQuantity })}</div>}
+                                  </TableCell>
                                   <TableCell className="text-end">{formatCurrency(item.price)}</TableCell>
                                   <TableCell className="text-end">{formatCurrency(item.price * item.quantity)}</TableCell>
                               </TableRow>
@@ -157,6 +192,18 @@ export function SaleDetailDialog({ isOpen, onOpenChange, sale }: SaleDetailDialo
                           <TableCell colSpan={3} className="text-end font-bold text-lg">{vat ? t('receipt.vatTotal') : t('pos.total')}</TableCell>
                           <TableCell className={cn("text-end font-bold text-lg", cancellation && "line-through text-muted-foreground")}>{formatCurrency(netTotal)}</TableCell>
                       </TableRow>
+                      {returnedAmount > 0 && (
+                          <>
+                              <TableRow>
+                                  <TableCell colSpan={3} className="text-end font-semibold">{t('history.return.valueReturned')}</TableCell>
+                                  <TableCell className="text-end font-semibold whitespace-nowrap tabular-nums"><bdi dir="ltr">-{formatCurrency(returnedAmount)}</bdi></TableCell>
+                              </TableRow>
+                              <TableRow>
+                                  <TableCell colSpan={3} className="text-end font-bold">{t('history.return.netAfter')}</TableCell>
+                                  <TableCell className="text-end font-bold whitespace-nowrap tabular-nums">{formatCurrency(netAfterReturns(sale.totalAmount, sale.discount, returnedAmount))}</TableCell>
+                              </TableRow>
+                          </>
+                      )}
                       {vat && (
                           <>
                               <TableRow>
