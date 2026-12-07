@@ -10,6 +10,7 @@ import { NavSearch } from "@/components/shell/nav-search";
 import { SidebarArea, SidebarLink } from "@/components/shell/sidebar-area";
 import { SidebarFooter } from "@/components/shell/sidebar-footer";
 import { SidebarRailArea, SidebarRailLink } from "@/components/shell/sidebar-rail-area";
+import { useSidebarPill } from "@/components/shell/use-sidebar-pill";
 import { SidebarStoreCard } from "@/components/shell/sidebar-store-card";
 import { useNavStatus } from "@/components/shell/use-nav-status";
 import { Sidebar, SidebarContent, SidebarFooter as UiSidebarFooter, SidebarHeader, useSidebar } from "@/components/ui/sidebar";
@@ -17,6 +18,7 @@ import { useAuth } from "@/context/auth-context";
 import { useTranslation } from "@/hooks/use-translation";
 import type { NavStatus } from "@/lib/blink/types/nav";
 import { FEATURES } from "@/lib/features";
+import { cn } from "@/lib/utils";
 import { activeLocation, navForRole, type NavArea, type NavAreaId } from "@/lib/nav-model";
 
 /**
@@ -66,6 +68,10 @@ export function AppSidebar({ status: statusOverride }: { /** Fixed data instead 
     el.querySelector<HTMLElement>('[aria-current="page"]')?.scrollIntoView({ block: "nearest" });
     remembered.scroll = el.scrollTop;
   }, [collapsed]);
+
+  // The highlight pill under the current page's link glides from where it was on the previous page.
+  const pill = useRef<HTMLSpanElement>(null);
+  useSidebarPill(scroller, pill, !collapsed, [href, collapsed, openAreas, user?.posRole]);
 
   // Navigating into another area opens it (others stay as the user left them).
   useEffect(() => {
@@ -145,8 +151,12 @@ export function AppSidebar({ status: statusOverride }: { /** Fixed data instead 
         onScroll={(e) => {
           remembered.scroll = e.currentTarget.scrollTop;
         }}
-        className={collapsed ? "items-center gap-1 px-2 py-2" : "gap-0.5 px-2.5 py-2"}
+        className={cn("group/side relative isolate", collapsed ? "items-center gap-1 px-2 py-2" : "gap-0.5 px-2.5 py-2")}
       >
+        {!collapsed && (
+          // Physical left: 0 on purpose: the pill is placed with a measured translate from the scroller's left edge.
+          <span ref={pill} aria-hidden style={{ left: 0 }} className="pointer-events-none absolute top-0 -z-10 rounded-xl bg-accent opacity-0 transition-[transform,width,height,opacity] duration-[220ms] ease-[var(--ease-out)]" />
+        )}
         {top.map((area, i) => (
           <Fragment key={area.id}>
             {!collapsed && area.flat && <p className="px-2 pb-0.5 pt-1 text-[11px] font-bold text-muted-foreground">{t(area.labelKey as never)}</p>}

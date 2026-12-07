@@ -1,7 +1,7 @@
 "use client";
 
 import { Check, Delete } from "lucide-react";
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
+import { cloneElement, useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactElement } from "react";
 import { createPortal } from "react-dom";
 
 import { useTranslation } from "@/hooks/use-translation";
@@ -17,6 +17,7 @@ import {
   type PadMode,
 } from "@/lib/numpad";
 import { cn } from "@/lib/utils";
+import { motionEnabledNow } from "@/lib/motion";
 
 import { fieldLabel } from "./field-label";
 import { numpadController, setPadSnapshot } from "./pad-store";
@@ -357,7 +358,40 @@ export function NumberPad() {
     node.addEventListener("touchstart", (e) => e.stopPropagation(), { passive: true });
   }, []);
 
-  if (!field || typeof document === "undefined") return null;
+  // Exit animation (visual only, no state involved): when the pad closes, the last floating panel is shown once more as an inert
+  // snapshot (pointer-events none, opacity only so it cannot become a containing block) and fades out in ~100ms, then goes.
+  // Every state transition above and below is unchanged; with motion off no snapshot is ever shown.
+  const lastPanel = useRef<ReactElement | null>(null);
+  const [ghost, setGhost] = useState(false);
+  useEffect(() => {
+    if (field) {
+      setGhost(false);
+      return;
+    }
+    if (!lastPanel.current || !motionEnabledNow()) {
+      lastPanel.current = null;
+      return;
+    }
+    setGhost(true);
+    const id = window.setTimeout(() => {
+      lastPanel.current = null;
+      setGhost(false);
+    }, 110);
+    return () => window.clearTimeout(id);
+  }, [field]);
+
+  if (typeof document === "undefined") return null;
+  /* eslint-disable react-hooks/refs -- the exit snapshot is a render-time read by design: it is the last panel that was drawn */
+  if (!field) {
+    if (!ghost || !lastPanel.current) return null;
+    return createPortal(
+      <div key="pad-exit" aria-hidden className="pointer-events-none animate-[fade-out_100ms_var(--ease-in)_both]">
+        {cloneElement(lastPanel.current, { ref: null } as never)}
+      </div>,
+      document.body
+    );
+  }
+  /* eslint-enable react-hooks/refs */
 
   const rtl = document.documentElement.dir === "rtl";
   const panel = (
@@ -420,5 +454,8 @@ export function NumberPad() {
     </div>
   );
 
+  // Only the floating pad (portalled to <body>) leaves a snapshot; the inline slot variant just goes.
+  // eslint-disable-next-line react-hooks/refs -- remember the last drawn panel for the exit snapshot
+  lastPanel.current = slot ? null : panel;
   return createPortal(panel, slot ?? document.body);
 }

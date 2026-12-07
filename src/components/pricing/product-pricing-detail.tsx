@@ -1,6 +1,6 @@
 "use client";
 
-import Image from "next/image";
+import { FadeImage as Image } from "@/components/ui/fade-image";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { ChevronDown, ChevronLeft, ImageIcon, Loader2, RefreshCw, Tag } from "lucide-react";

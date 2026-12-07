@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useChartMotion } from "@/hooks/use-chart-motion";
 import { useState } from "react";
 import { AlertTriangle, ArrowRight, Bot, Check, PackagePlus, Pencil, Star, TrendingDown, TrendingUp } from "lucide-react";
 import { Bar, BarChart, CartesianGrid, Cell, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
@@ -209,6 +210,7 @@ function ActionPlan({ actions, onGoal, className }: { actions: StrategyAction[];
 }
 
 function WeeklyGoalCard({ wg, onEdit, money }: { wg: StrategyData["weekly_goal"]; onEdit: () => void; money: (n: number) => string }) {
+  const chartAnim = useChartMotion();
   const { t } = useTranslation();
   const left = daysLeft(wg.days);
   const pct = goalPercent(wg.goal, wg.current);
@@ -245,7 +247,7 @@ function WeeklyGoalCard({ wg, onEdit, money }: { wg: StrategyData["weekly_goal"]
             <BarChart data={wg.days} margin={{ top: 4, right: 4, left: 4, bottom: 0 }}>
               <XAxis dataKey="label" tickLine={false} axisLine={false} fontSize={11} />
               <Tooltip formatter={(v: number) => money(v)} cursor={{ fill: "hsl(var(--muted))" }} />
-              <Bar dataKey="revenue" radius={[4, 4, 0, 0]}>
+              <Bar {...chartAnim} dataKey="revenue" radius={[4, 4, 0, 0]}>
                 {wg.days.map((d, i) => (
                   <Cell key={i} fill={d.is_today ? "hsl(var(--chart-1))" : "hsl(var(--chart-2))"} />
                 ))}
@@ -410,6 +412,7 @@ function Promotions({ items }: { items: StrategyData["promotions"] }) {
 }
 
 function Benchmark({ data, money }: { data: StrategyData; money: (n: number) => string }) {
+  const chartAnim = useChartMotion();
   const { t } = useTranslation();
   const b = data.benchmark;
   const empty = b.compared_stores === 0 || b.metrics.length === 0;
@@ -448,8 +451,8 @@ function Benchmark({ data, money }: { data: StrategyData; money: (n: number) => 
                     }
                   />
                   <Legend formatter={(v) => (v === "you" ? t("strategy.you") : t("strategy.area_avg"))} />
-                  <Bar dataKey="you" fill="hsl(var(--chart-1))" radius={[0, 4, 4, 0]} />
-                  <Bar dataKey="area" fill="hsl(var(--chart-2))" radius={[0, 4, 4, 0]} />
+                  <Bar {...chartAnim} dataKey="you" fill="hsl(var(--chart-1))" radius={[0, 4, 4, 0]} />
+                  <Bar {...chartAnim} dataKey="area" fill="hsl(var(--chart-2))" radius={[0, 4, 4, 0]} />
                 </BarChart>
               </ResponsiveContainer>
             </div>

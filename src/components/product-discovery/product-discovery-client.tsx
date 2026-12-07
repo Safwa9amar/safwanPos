@@ -210,7 +210,7 @@ export function ProductDiscoveryClient({ categories }: { categories: Category[] 
       ) : notSaved ? (
         <NotSavedYet onRetry={() => void snap.refresh()} />
       ) : (
-        <div className="flex flex-col items-center py-20 text-center text-muted-foreground">
+        <div className="empty-state flex flex-col items-center py-20 text-center text-muted-foreground">
           <Telescope className="mb-4 h-16 w-16" />
           <p className="font-semibold">{failed ? t('inventory.discovery.loadError') : t('inventory.discovery.noResults')}</p>
           <p className="text-sm">{failed ? '' : t('inventory.discovery.noResultsHint')}</p>

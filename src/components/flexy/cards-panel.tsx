@@ -54,7 +54,7 @@ export function CardsPanel({
 
   if (!category) {
     const cats = catalog.voucher_categories.filter((c) => c.cards.length > 0);
-    if (cats.length === 0) return <p className="py-10 text-center text-muted-foreground">{t("flexy.cards.empty")}</p>;
+    if (cats.length === 0) return <p className="empty-text py-10 text-center text-muted-foreground">{t("flexy.cards.empty")}</p>;
     return (
       <div className="grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-4">
         {cats.map((c) => (

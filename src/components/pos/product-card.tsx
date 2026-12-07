@@ -2,7 +2,7 @@
 
 import { isWeightedUnit } from "@/lib/blink/types/catalog";
 import { memo, useRef } from "react";
-import Image from "next/image";
+import { FadeImage as Image } from "@/components/ui/fade-image";
 import type { Product } from "@/types";
 import { Card, CardContent, CardFooter, CardHeader } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -12,7 +12,7 @@ import { AlertTriangle, Package, ShoppingCart, Star, Weight } from "lucide-react
 import { cn } from "@/lib/utils";
 import { getStockLevel } from "@/app/inventory/stock-level";
 import { useValueChange } from "@/hooks/use-value-change";
-import { popEl } from "@/lib/motion-fx";
+import { popEl, ringEl } from "@/lib/motion-fx";
 
 interface ProductCardProps {
     product: Product;
@@ -28,7 +28,12 @@ function ProductCardComponent({ product, onProductSelect, inCart = 0, onTogglePi
     const { formatCurrency } = useCurrency();
     // The in-cart counter pops when its number changes (the stock figure stays calm).
     const badgeRef = useRef<HTMLDivElement>(null);
-    useValueChange(inCart, () => popEl(badgeRef.current));
+    // Adding to the cart also gives the tile itself one brief ring (no flying to the cart; the till stays calm).
+    const tileRef = useRef<HTMLButtonElement>(null);
+    useValueChange(inCart, (prev, next) => {
+        popEl(badgeRef.current);
+        if (next > prev) ringEl(tileRef.current);
+    });
     const { t } = useTranslation("translation");
     // What is left once the carts are counted: 10 in stock with 1 in the cart reads 9, and goes back to 10
     // when the line is removed. The badges follow the same figure.
@@ -51,6 +56,7 @@ function ProductCardComponent({ product, onProductSelect, inCart = 0, onTogglePi
          * looks unavailable while remaining clickable. (Out-of-stock tiles stay enabled: the till can oversell.)
          */}
         <button
+            ref={tileRef}
             type="button"
             onClick={() => onProductSelect(product)}
             aria-label={`${product.name}, ${formatCurrency(product.price)}`}
@@ -93,7 +99,7 @@ function ProductCardComponent({ product, onProductSelect, inCart = 0, onTogglePi
                         </Badge>
                     )}
                     {inCart > 0 && (
-                        <Badge ref={badgeRef} className="absolute bottom-2 end-2 gap-1 whitespace-nowrap tabular-nums shadow">
+                        <Badge ref={badgeRef} pop className="absolute bottom-2 end-2 gap-1 whitespace-nowrap tabular-nums shadow">
                             <ShoppingCart className="h-3 w-3" />
                             {inCart}
                         </Badge>

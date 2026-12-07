@@ -69,7 +69,7 @@ export function ZakatHistory({ data, onGive, onChanged }: Props) {
           <CardDescription>{t("zakat.yearsDescription")}</CardDescription>
         </CardHeader>
         <CardContent className="space-y-3">
-          {years.length === 0 && <p className="py-6 text-center text-sm text-muted-foreground">{t("zakat.noYears")}</p>}
+          {years.length === 0 && <p className="empty-text py-6 text-center text-sm text-muted-foreground">{t("zakat.noYears")}</p>}
           {years.map((y) => {
             const remaining = Math.max(0, y.zakat_due - y.paid);
             const hijri = formatHijri(y.hawl_date, tag);
@@ -116,7 +116,7 @@ export function ZakatHistory({ data, onGive, onChanged }: Props) {
         </CardHeader>
         <CardContent>
           {payments.length === 0 ? (
-            <p className="py-6 text-center text-sm text-muted-foreground">{t("zakat.noPayments")}</p>
+            <p className="empty-text py-6 text-center text-sm text-muted-foreground">{t("zakat.noPayments")}</p>
           ) : (
             <>
             <ul className="space-y-2 md:hidden">

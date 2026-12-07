@@ -201,7 +201,7 @@ function PurchasesView({ data }: { data: PartPurchaseList }) {
           </div>
 
           {purchases.length === 0 ? (
-            <p className="py-12 text-center text-muted-foreground">
+            <p className="empty-text py-12 text-center text-muted-foreground">
               {data.purchases.length === 0 ? t("repairPurchases.empty") : t("repairPurchases.noMatches")}
             </p>
           ) : (

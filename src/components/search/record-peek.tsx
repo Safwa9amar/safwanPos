@@ -82,7 +82,7 @@ export function RecordPeek({
             ))}
           </div>
         ) : !data ? (
-          <p className="py-8 text-center text-sm text-muted-foreground">{tt("search.peek_unavailable")}</p>
+          <p className="empty-text py-8 text-center text-sm text-muted-foreground">{tt("search.peek_unavailable")}</p>
         ) : (
           <dl className="divide-y">
             {data.image && (

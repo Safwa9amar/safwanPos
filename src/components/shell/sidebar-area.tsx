@@ -134,7 +134,7 @@ export function SidebarArea({
                 className={cn(
                   "press ms-2 flex items-center gap-2.5 rounded-full px-2.5 py-2 text-[13.5px] transition-[color,background-color,scale] [--press-scale:0.985]",
                   on
-                    ? "bg-accent font-bold text-primary"
+                    ? "bg-accent font-bold text-primary group-data-[pill=on]/side:bg-transparent"
                     : "font-medium text-muted-foreground hover:bg-muted/70 hover:text-foreground"
                 )}
               >

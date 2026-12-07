@@ -44,10 +44,10 @@ export function SyncPill() {
       href="/settings/sync"
       aria-label={label}
       title={label}
-      className={cn("relative flex h-8 items-center gap-1.5 overflow-hidden rounded-full border px-2.5 text-xs font-medium transition-colors", tone, spin && "animate-soft-pulse")}
+      className={cn("relative flex h-8 items-center gap-1.5 overflow-hidden rounded-full border px-2.5 text-xs font-medium transition-colors duration-200", tone, spin && "animate-soft-pulse")}
     >
-      <Icon className={cn("h-4 w-4 shrink-0", spin && "animate-spin")} aria-hidden />
-      <span className="hidden whitespace-nowrap sm:inline" aria-live="polite">{label}</span>
+      <Icon key={`i-${tone}`} className={cn("swap-in h-4 w-4 shrink-0", spin && "animate-spin")} aria-hidden />
+      <span key={`l-${tone}`} className="swap-in hidden whitespace-nowrap sm:inline" aria-live="polite">{label}</span>
       {pct !== null && <span className="absolute inset-x-0 bottom-0 h-0.5 origin-left bg-current rtl:origin-right" style={{ transform: `scaleX(${pct / 100})` }} aria-hidden />}
     </Link>
   );

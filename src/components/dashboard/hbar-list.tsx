@@ -28,7 +28,7 @@ export function HorizontalBarList({ rows }: { rows: HBarRow[] }) {
             </span>
           </div>
           <div className="h-2.5 overflow-hidden rounded-full bg-primary/10" aria-hidden>
-            <div className={cn("h-full rounded-full bg-primary")} style={{ width: `${Math.max(4, (row.value / max) * 100)}%` }} />
+            <div className={cn("h-full origin-left animate-grow-x rounded-full bg-primary rtl:origin-right")} style={{ width: `${Math.max(4, (row.value / max) * 100)}%` }} />
           </div>
           <span className="text-sm font-bold tabular-nums" dir="auto">
             {row.display}

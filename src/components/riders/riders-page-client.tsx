@@ -201,7 +201,7 @@ export function RidersPageClient({
           )}
 
           {drivers.length === 0 && !loading && (
-            <div className="flex flex-col items-center gap-2 py-8 text-center text-muted-foreground">
+            <div className="empty-state flex flex-col items-center gap-2 py-8 text-center text-muted-foreground">
               <Bike className="h-9 w-9" />
               <p className="max-w-sm text-sm">{tx("riders.empty_hint")}</p>
               <Button size="sm" disabled={!online} onClick={() => setAdding(true)}>

@@ -228,12 +228,12 @@ export function CompleteSaleDialog({ onConfirm, cart, isCompleting, customers, o
           </div>
 
           <Tabs value={paymentType} onValueChange={(value) => { setPaymentType(value as PaymentType); setAmountPaid(''); }} className="w-full">
-            <TabsList className="grid h-auto w-full grid-cols-3 gap-2 bg-transparent p-0">
+            <TabsList indicatorClassName="z-20 rounded-xl border-2 border-primary bg-primary/5 shadow-none" className="grid h-auto w-full grid-cols-3 gap-2 bg-transparent p-0">
               {([['CASH', Banknote, 'pos.payment.cash', 'pay_cash'], ['CARD', CreditCard, 'pos.payment.card', 'pay_card'], ['CREDIT', User, 'pos.payment.credit', 'pay_credit']] as const).map(([value, Icon, label, shortcut]) => (
                 <TabsTrigger
                   key={value}
                   value={value}
-                  className="flex h-auto flex-col gap-1 rounded-xl border bg-card py-3 text-sm sm:flex-row sm:gap-2 sm:py-2.5 font-semibold text-muted-foreground shadow-none data-[state=active]:border-primary data-[state=active]:bg-primary/5 data-[state=active]:text-primary data-[state=active]:shadow-none"
+                  className="flex h-auto flex-col gap-1 rounded-xl border bg-card py-3 text-sm sm:flex-row sm:gap-2 sm:py-2.5 font-semibold text-muted-foreground shadow-none data-[state=active]:border-primary data-[state=active]:bg-primary/5 data-[state=active]:text-primary data-[state=active]:shadow-none group-data-[pill=on]/tabs:data-[state=active]:border-border group-data-[pill=on]/tabs:data-[state=active]:bg-card"
                 >
                   <Icon className="h-5 w-5" />
                   {t(label)}

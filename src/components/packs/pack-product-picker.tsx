@@ -59,9 +59,9 @@ export function PackProductPicker({ products, initial, onConfirm, onCancel }: Pr
 
       <div className="min-h-0 flex-1 space-y-1.5 overflow-y-auto pe-1">
         {products.length === 0 ? (
-          <p className="py-8 text-center text-sm text-muted-foreground">{t("packs.products_empty")}</p>
+          <p className="empty-text py-8 text-center text-sm text-muted-foreground">{t("packs.products_empty")}</p>
         ) : visible.length === 0 ? (
-          <p className="py-8 text-center text-sm text-muted-foreground">{t("packs.no_results")}</p>
+          <p className="empty-text py-8 text-center text-sm text-muted-foreground">{t("packs.no_results")}</p>
         ) : (
           visible.map((p) => {
             const qty = selected[p.id] ?? 0;

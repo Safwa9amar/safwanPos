@@ -50,7 +50,7 @@ const Stat = ({ label, value, dot, tone, onClick, active }: { label: string; val
   );
   const cls = "min-w-0 rounded-2xl border bg-card p-4 text-start";
   return onClick ? (
-    <button type="button" aria-pressed={active} onClick={onClick} className={cn(cls, "transition-colors hover:border-foreground/30", active && "border-foreground")}>
+    <button type="button" aria-pressed={active} onClick={onClick} className={cn(cls, "card-hover hover:border-foreground/30", active && "border-foreground")}>
       {body}
     </button>
   ) : (
@@ -391,7 +391,7 @@ export function InventoryPageClient({ initialProducts, categories, showCost }: {
         </div>
       </div>
 
-      <div className={cn("grid grid-cols-2 gap-3", showCost ? "lg:grid-cols-5" : "lg:grid-cols-3")}>
+      <div className={cn("stagger stagger-scale grid grid-cols-2 gap-3", showCost ? "lg:grid-cols-5" : "lg:grid-cols-3")}>
         <Stat dot="bg-blue-600" label={t("inventory.r.tile.all")} value={<AnimatedNumber value={counts.all} format={formatCount} duration={350} countUp />} onClick={() => setStockFilter('all')} active={stockFilter === 'all'} />
         <Stat dot="bg-amber-500" label={t("inventory.r.tile.low")} value={<AnimatedNumber value={counts.low} format={formatCount} duration={350} countUp />} tone="text-amber-600 dark:text-amber-400" onClick={() => setStockFilter('low')} active={stockFilter === 'low'} />
         <Stat dot="bg-destructive" label={t("inventory.r.tile.out")} value={<AnimatedNumber value={counts.out} format={formatCount} duration={350} countUp />} tone="text-destructive" onClick={() => setStockFilter('out')} active={stockFilter === 'out'} />

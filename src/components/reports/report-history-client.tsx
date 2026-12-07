@@ -132,10 +132,10 @@ export function ReportHistoryClient() {
           </Table>
           {snap.notSaved && <NotSavedYet onRetry={() => void snap.refresh()} />}
           {reports.length === 0 && !isLoading && !snap.notSaved && (
-            <p className="text-center text-muted-foreground py-12">{t('reports.history.noReports')}</p>
+            <p className="empty-text text-center text-muted-foreground py-12">{t('reports.history.noReports')}</p>
           )}
           {isLoading && (
-             <p className="text-center text-muted-foreground py-12">{t('inventory.saving')}</p>
+             <p className="empty-text text-center text-muted-foreground py-12">{t('inventory.saving')}</p>
           )}
         </CardContent>
       </Card>

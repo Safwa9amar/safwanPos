@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useChartMotion } from "@/hooks/use-chart-motion";
 import Link from "next/link";
 import { format } from "date-fns";
 import {
@@ -36,6 +37,7 @@ const RANGES = REPAIR_STATS_RANGES;
 type RangeKey = RepairStatsRange;
 
 export function RepairStatsClient() {
+  const chartAnim = useChartMotion();
   const { t, language } = useTranslation();
   const { formatCurrency } = useCurrency();
   const [range, setRange] = useState<RangeKey>(DEFAULT_REPAIR_STATS_RANGE);
@@ -90,10 +92,10 @@ export function RepairStatsClient() {
       {error ? (
         <p className="py-12 text-center text-destructive">{error}</p>
       ) : !stats ? (
-        snap.notSaved ? <p className="py-12 text-center text-muted-foreground">{t("repairs.offline.statsNone")}</p> : <Loader2 className="mx-auto h-8 w-8 animate-spin text-primary" />
+        snap.notSaved ? <p className="empty-text py-12 text-center text-muted-foreground">{t("repairs.offline.statsNone")}</p> : <Loader2 className="mx-auto h-8 w-8 animate-spin text-primary" />
       ) : (
         <div className={cn("space-y-6 transition-opacity", isLoading && "opacity-60")}>
-          <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+          <div className="stagger stagger-scale grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
             <StatCard
               icon={<Wallet className="h-4 w-4" />}
               title={t("repairs.statsPage.revenue")}
@@ -132,7 +134,7 @@ export function RepairStatsClient() {
               </CardHeader>
               <CardContent>
                 {stats.collected === 0 ? (
-                  <p className="py-16 text-center text-sm text-muted-foreground">{t("repairs.statsPage.noCollected")}</p>
+                  <p className="empty-text py-16 text-center text-sm text-muted-foreground">{t("repairs.statsPage.noCollected")}</p>
                 ) : (
                   <ChartContainer config={chartConfig} className="h-[280px] w-full">
                     <ResponsiveContainer width="100%" height="100%">
@@ -154,8 +156,8 @@ export function RepairStatsClient() {
                             />
                           }
                         />
-                        <Bar dataKey="revenue" fill="var(--color-revenue)" radius={4} />
-                        <Bar dataKey="profit" fill="var(--color-profit)" radius={4} />
+                        <Bar {...chartAnim} dataKey="revenue" fill="var(--color-revenue)" radius={4} />
+                        <Bar {...chartAnim} dataKey="profit" fill="var(--color-profit)" radius={4} />
                       </BarChart>
                     </ResponsiveContainer>
                   </ChartContainer>
@@ -202,7 +204,7 @@ export function RepairStatsClient() {
               </CardHeader>
               <CardContent>
                 {stats.topDevices.length === 0 ? (
-                  <p className="py-8 text-center text-sm text-muted-foreground">{t("repairs.statsPage.noJobs")}</p>
+                  <p className="empty-text py-8 text-center text-sm text-muted-foreground">{t("repairs.statsPage.noJobs")}</p>
                 ) : (
                   <ul className="space-y-3">
                     {stats.topDevices.map((device) => {
@@ -216,7 +218,7 @@ export function RepairStatsClient() {
                             </span>
                           </div>
                           <div className="h-1.5 rounded-full bg-muted">
-                            <div className="h-1.5 rounded-full bg-primary" style={{ width: `${share}%` }} />
+                            <div className="h-1.5 origin-left animate-grow-x rounded-full bg-primary rtl:origin-right" style={{ width: `${share}%` }} />
                           </div>
                         </li>
                       );
@@ -235,7 +237,7 @@ export function RepairStatsClient() {
               </CardHeader>
               <CardContent className="space-y-4">
                 {stats.openCount === 0 ? (
-                  <p className="py-8 text-center text-sm text-muted-foreground">{t("repairs.statsPage.nothingOpen")}</p>
+                  <p className="empty-text py-8 text-center text-sm text-muted-foreground">{t("repairs.statsPage.nothingOpen")}</p>
                 ) : (
                   <div className="flex flex-wrap gap-2">
                     {stats.openByStatus.map(({ status, count }) => (

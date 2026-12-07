@@ -178,7 +178,7 @@ export function NotificationsPageClient() {
           </div>
 
           {groups.length === 0 ? (
-            <div className="flex flex-col items-center gap-2 rounded-2xl border border-dashed py-14 text-center text-muted-foreground">
+            <div className="empty-state flex flex-col items-center gap-2 rounded-2xl border border-dashed py-14 text-center text-muted-foreground">
               <BellOff className="h-8 w-8" aria-hidden />
               <p className="font-medium text-foreground">
                 {tab === "efficiency" ? tx("account.notif.efficiency_empty_title") : tx("store.notif.empty")}

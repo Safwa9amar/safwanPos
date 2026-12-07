@@ -11,7 +11,7 @@ export function DataTable({
   rows: string[][];
   empty: string;
 }) {
-  if (rows.length === 0) return <p className="py-6 text-center text-sm text-muted-foreground">{empty}</p>;
+  if (rows.length === 0) return <p className="empty-text py-6 text-center text-sm text-muted-foreground">{empty}</p>;
   return (
     <Table>
       <TableHeader>

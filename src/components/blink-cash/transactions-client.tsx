@@ -62,7 +62,7 @@ export function TransactionsClient() {
           </Tabs>
           <Card className="p-2">
             {filtered.length === 0 ? (
-              <p className="py-10 text-center text-sm text-muted-foreground">{t("money.tx_empty")}</p>
+              <p className="empty-text py-10 text-center text-sm text-muted-foreground">{t("money.tx_empty")}</p>
             ) : (
               filtered.map((tx) => <DuesTxRow key={tx.id} tx={tx} />)
             )}

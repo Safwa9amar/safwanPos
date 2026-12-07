@@ -70,7 +70,7 @@ export function SupplierTable({ suppliers, hasAny, last, onEdit, onView, onPay, 
   };
 
   if (suppliers.length === 0) {
-    return <div className="rounded-2xl border bg-card py-12 text-center text-muted-foreground">{t(hasAny ? "suppliers.r.noMatch" : "suppliers.noSuppliers")}</div>;
+    return <div className="empty-text rounded-2xl border bg-card py-12 text-center text-muted-foreground">{t(hasAny ? "suppliers.r.noMatch" : "suppliers.noSuppliers")}</div>;
   }
 
   const stop = (e: React.SyntheticEvent) => e.stopPropagation();

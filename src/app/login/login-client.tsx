@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -22,6 +22,8 @@ import { selectStore, sendOtp, verifyOtp } from "@/lib/blink/auth-actions";
 import { dzPhoneToLocal, isAlgerianMobile } from "@/lib/blink/phone";
 import type { PosStoreDto } from "@/lib/blink/types/core";
 import { clearLocalSession } from "@/lib/offline/session";
+import { shakeEl } from "@/lib/motion-fx";
+import { useValueChange } from "@/hooks/use-value-change";
 
 const RESEND_SECONDS = 60;
 const OTP_LENGTH = 6;
@@ -149,6 +151,12 @@ export function LoginClient() {
   const otpError = otpForm.formState.errors.code ? "invalid_otp" : null;
   const shownError = error ?? (step === "phone" ? paramError : null) ?? (step === "phone" ? phoneError : step === "otp" ? otpError : null);
 
+  // A wrong number / wrong code shakes the field group once (the existing `shake`), whenever a new error message appears.
+  const fieldGroup = useRef<HTMLDivElement>(null);
+  useValueChange(shownError, (_prev, next) => {
+    if (next) shakeEl(fieldGroup.current);
+  });
+
   return (
     <AuthShell>
         {handoffFailed && step === "phone" && (
@@ -165,7 +173,7 @@ export function LoginClient() {
                 <CardDescription>{t("login.description")}</CardDescription>
               </CardHeader>
               <CardContent className="space-y-4">
-                <div className="space-y-2">
+                <div ref={fieldGroup} className="space-y-2">
                   <Label htmlFor="phone">{t("login.phoneLabel")}</Label>
                   <div className="flex items-center gap-2" dir="ltr">
                     <span className="flex h-10 items-center rounded-md border bg-muted px-3 text-sm text-muted-foreground">
@@ -210,7 +218,7 @@ export function LoginClient() {
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-4">
-                <div className="space-y-2">
+                <div ref={fieldGroup} className="space-y-2">
                   <Label htmlFor="code">{t("login.otpLabel")}</Label>
                   <Input
                     id="code"

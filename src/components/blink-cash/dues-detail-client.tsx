@@ -43,7 +43,7 @@ export function DuesDetailClient() {
     return (
       <div className="mx-auto w-full max-w-2xl space-y-6 p-4 md:p-6">
         <PageHeader title={t("money.detail_title")} backHref="/blink-cash/transactions" backLabel={t("money.detail_back")} />
-        <p className="py-10 text-center text-sm text-muted-foreground">{t(dues.fromCache || dues.notSaved ? "services.dues.notInSaved" : "money.detail_not_found")}</p>
+        <p className="empty-text py-10 text-center text-sm text-muted-foreground">{t(dues.fromCache || dues.notSaved ? "services.dues.notInSaved" : "money.detail_not_found")}</p>
       </div>
     );
   }

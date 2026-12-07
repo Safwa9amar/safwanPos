@@ -107,7 +107,7 @@ export function DirectPurchaseForm({ products, items, setItems }: DirectPurchase
             </Popover>
 
             {items.length === 0 ? (
-                <div className="text-center text-muted-foreground py-12 border-dashed border-2 rounded-lg">
+                <div className="empty-text text-center text-muted-foreground py-12 border-dashed border-2 rounded-lg">
                     <p>{t('po.noProducts')}</p>
                 </div>
             ) : (

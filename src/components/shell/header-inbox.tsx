@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { AlertCircle, Bell, ChevronRight, Clock, ListChecks, Smartphone, XCircle } from "lucide-react";
 
 import { markAllNotificationsRead, markNotificationRead } from "@/app/store/actions";
@@ -18,6 +18,9 @@ import type { ApiNotification } from "@/lib/blink/types/store";
 import { badgeLabel, notificationCopy, type NotificationLang } from "@/lib/store-notifications";
 import { groupBySeverity, requiredActionTarget, type RequiredActionView } from "@/lib/store-required-actions";
 import { cn } from "@/lib/utils";
+import { useValueChange } from "@/hooks/use-value-change";
+import { increased } from "@/lib/motion-math";
+import { popEl, wiggleEl } from "@/lib/motion-fx";
 
 type Tab = "notifications" | "todo";
 type Tx = (k: string, o?: Record<string, unknown>) => string;
@@ -87,6 +90,17 @@ function Inbox() {
   const blocking = todos.data?.blocking ?? 0;
   const actions = groupBySeverity(todos.data?.actions ?? []).flatMap((g) => g.actions);
   const badge = unread + total;
+  // The bell wiggles once when the unread count goes up (never on first load, never when it goes down).
+  const bellRef = useRef<SVGSVGElement>(null);
+  // `null` until the first poll has answered, so the count appearing after a page load is not an "increase".
+  const unreadKnown = notif.data ? unread : null;
+  useValueChange(unreadKnown, (prev, next) => {
+    if (next !== null && increased(prev, next)) wiggleEl(bellRef.current);
+  });
+  const badgeRef = useRef<HTMLSpanElement>(null);
+  useValueChange(todos.data || notif.data ? badge : null, (prev, next) => {
+    if (next !== null && increased(prev, next)) popEl(badgeRef.current);
+  });
 
   const go = (href: string) => {
     setOpen(false);
@@ -148,9 +162,10 @@ function Inbox() {
           className="relative"
           aria-label={tx("store.notif.unread_aria", { count: unread })}
         >
-          <Bell className={cn("h-5 w-5", badge > 0 && "text-primary")} />
+          <Bell ref={bellRef} className={cn("h-5 w-5 origin-top", badge > 0 && "text-primary")} />
           {badge > 0 && (
             <span
+              ref={badgeRef}
               className={cn(
                 "absolute -end-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[10px] font-bold leading-none",
                 blocking > 0 ? "bg-destructive text-destructive-foreground" : "bg-primary text-primary-foreground"
@@ -187,9 +202,9 @@ function Inbox() {
           <>
             <div className="max-h-[60vh] overflow-y-auto">
               {notif.loaded && !notif.data ? (
-                <p className="p-6 text-center text-sm text-muted-foreground">{tx("store.notif.load_failed")}</p>
+                <p className="empty-text p-6 text-center text-sm text-muted-foreground">{tx("store.notif.load_failed")}</p>
               ) : list.length === 0 ? (
-                <p className="p-6 text-center text-sm text-muted-foreground">{tx("store.notif.empty")}</p>
+                <p className="empty-text p-6 text-center text-sm text-muted-foreground">{tx("store.notif.empty")}</p>
               ) : (
                 <ul className="divide-y">
                   {list.slice(0, PREVIEW).map((n) => {
@@ -240,7 +255,7 @@ function Inbox() {
           <>
             <div className="max-h-[60vh] overflow-y-auto">
               {todos.loaded && !todos.data ? (
-                <p className="p-6 text-center text-sm text-muted-foreground">{tx("store.ra.load_failed")}</p>
+                <p className="empty-text p-6 text-center text-sm text-muted-foreground">{tx("store.ra.load_failed")}</p>
               ) : actions.length === 0 ? (
                 <div className="p-6 text-center">
                   <p className="text-sm font-semibold">{tx("store.ra.all_set_title")}</p>

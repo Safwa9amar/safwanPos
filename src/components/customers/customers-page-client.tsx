@@ -108,7 +108,7 @@ export function CustomersPageClient({ initialCustomers, totalDebt }: CustomersPa
         </Button>
       </div>
 
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className="stagger stagger-scale grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Stat hot label={t("customers.r.totalOwed")} value={<AnimatedNumber value={totalDebt} format={formatCurrency} duration={350} countUp />} />
         <Stat dot="bg-primary" label={t("customers.r.owing")} value={<AnimatedNumber value={summary.counts.owes} format={formatCount} duration={350} countUp />} extra={t("customers.r.ofCount", { count: summary.counts.all })} />
         <Stat dot="bg-amber-500" label={t("customers.r.limitReached")} value={<AnimatedNumber value={summary.counts.limit} format={formatCount} duration={350} countUp />} />

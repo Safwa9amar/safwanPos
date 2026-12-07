@@ -1,7 +1,7 @@
 "use client";
 
 import { Library, Loader2 } from "lucide-react";
-import Image from "next/image";
+import { FadeImage as Image } from "@/components/ui/fade-image";
 import { useState } from "react";
 
 import { Button } from "@/components/ui/button";

@@ -139,7 +139,7 @@ export function ExpenseCategoryManager({ initialCategories }: { initialCategorie
                         </TableBody>
                     </Table>
                      {initialCategories.length === 0 && (
-                        <p className="text-center text-muted-foreground py-12">{t('expenses.noCategories')}</p>
+                        <p className="empty-text text-center text-muted-foreground py-12">{t('expenses.noCategories')}</p>
                      )}
                 </CardContent>
             </Card>

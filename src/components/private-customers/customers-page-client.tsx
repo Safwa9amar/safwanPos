@@ -271,7 +271,7 @@ export function CustomersPageClient({
                   <span className="text-xs text-muted-foreground">{list.counts.members + list.counts.blocked}</span>
                 </div>
                 {shown.customers.length === 0 ? (
-                  <div className="flex flex-col items-center gap-2 rounded-2xl border border-dashed p-6 text-center text-sm text-muted-foreground">
+                  <div className="empty-state flex flex-col items-center gap-2 rounded-2xl border border-dashed p-6 text-center text-sm text-muted-foreground">
                     <Users className="h-7 w-7" />
                     {search ? tx("private_customers.no_results") : tx("private_customers.customers_empty")}
                   </div>

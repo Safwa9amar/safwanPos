@@ -14,6 +14,9 @@ import { useTillSettings } from '@/hooks/use-till-settings';
 import { AnimatePresence, motion } from 'framer-motion';
 import { AnimatedNumber } from '@/components/ui/animated-number';
 import { useMotionEnabled } from '@/hooks/use-motion-enabled';
+import { useValueChange } from '@/hooks/use-value-change';
+import { fadeSwapEl } from '@/lib/motion-fx';
+import { useRef } from 'react';
 
 export function CartSummary({ cart }: { cart: ReturnType<typeof useMultiCart> }) {
   const { t } = useTranslation();
@@ -21,6 +24,9 @@ export function CartSummary({ cart }: { cart: ReturnType<typeof useMultiCart> })
   const activeCart = cart.activeCart;
   const tillSettings = useTillSettings();
   const motionOn = useMotionEnabled();
+  // Picking another cart tab (F1-F9) cross-fades the cart content (~130ms) without remounting it.
+  const bodyRef = useRef<HTMLDivElement>(null);
+  useValueChange(cart.activeCartIndex, () => fadeSwapEl(bodyRef.current));
   // A line fades and grows in, and collapses out: vertical only, so it reads the same in Arabic.
   const enter = motionOn ? { duration: 0.18, ease: [0.22, 1, 0.36, 1] as const } : { duration: 0 };
   const leave = motionOn ? { duration: 0.16, ease: [0.4, 0, 1, 1] as const } : { duration: 0 };
@@ -28,9 +34,9 @@ export function CartSummary({ cart }: { cart: ReturnType<typeof useMultiCart> })
   return (
     <>
       <CardContent className="flex-grow p-0 relative">
-        <div className="absolute top-0 start-0 end-0 bottom-0">
+        <div ref={bodyRef} className="absolute top-0 start-0 end-0 bottom-0">
           {activeCart.items.length === 0 ? (
-            <div className="flex h-full animate-fade-in flex-col items-center justify-center p-6 text-center text-muted-foreground">
+            <div className="empty-state flex h-full flex-col items-center justify-center p-6 text-center text-muted-foreground">
               <PackageOpen className="h-16 w-16 mb-4" />
               <p className="font-semibold">{t('pos.cartEmpty')}</p>
               <p className="text-sm">{t('pos.scanToBegin')}</p>

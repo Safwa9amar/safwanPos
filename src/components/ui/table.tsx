@@ -1,5 +1,8 @@
+"use client"
+
 import * as React from "react"
 
+import { useEnterOnce } from "@/hooks/use-enter-once"
 import { cn } from "@/lib/utils"
 
 const Table = React.forwardRef<
@@ -27,13 +30,20 @@ TableHeader.displayName = "TableHeader"
 const TableBody = React.forwardRef<
   HTMLTableSectionElement,
   React.HTMLAttributes<HTMLTableSectionElement>
->(({ className, ...props }, ref) => (
-  <tbody
-    ref={ref}
-    className={cn("[&_tr:last-child]:border-0", className)}
-    {...props}
-  />
-))
+>(({ className, children, ...props }, ref) => {
+  // The first 10 rows rise in once (`list-enter`); the class is gone after the first rows have settled, so a sort,
+  // filter, search, page change or refresh never replays it.
+  const entering = useEnterOnce(React.Children.count(children))
+  return (
+    <tbody
+      ref={ref}
+      className={cn("[&_tr:last-child]:border-0", entering && "list-enter", className)}
+      {...props}
+    >
+      {children}
+    </tbody>
+  )
+})
 TableBody.displayName = "TableBody"
 
 const TableFooter = React.forwardRef<
@@ -58,7 +68,7 @@ const TableRow = React.forwardRef<
   <tr
     ref={ref}
     className={cn(
-      "border-b transition-colors hover:bg-muted/50 data-[state=selected]:bg-muted",
+      "border-b transition-colors duration-150 hover:bg-muted/50 data-[state=selected]:bg-muted",
       className
     )}
     {...props}

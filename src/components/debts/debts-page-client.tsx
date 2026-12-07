@@ -89,7 +89,7 @@ export function DebtsPageClient({ overview }: { overview: DebtsOverview }) {
                 overview.buckets[bucket] > 0 ? (
                   <div
                     key={bucket}
-                    className={BUCKET_STYLES[bucket]}
+                    className={cn("origin-left animate-grow-x rtl:origin-right", BUCKET_STYLES[bucket])}
                     style={{ width: `${(overview.buckets[bucket] / overview.receivable) * 100}%` }}
                     title={`${t(`debts.bucket.${bucket}`)}: ${formatCurrency(overview.buckets[bucket])}`}
                   />
@@ -146,7 +146,7 @@ export function DebtsPageClient({ overview }: { overview: DebtsOverview }) {
             </CardHeader>
             <CardContent>
               {customers.length === 0 ? (
-                <p className="py-12 text-center text-muted-foreground">
+                <p className="empty-text py-12 text-center text-muted-foreground">
                   {overview.customers.length === 0 ? t("debts.noCustomerDebts") : t("debts.noMatches")}
                 </p>
               ) : (
@@ -273,7 +273,7 @@ export function DebtsPageClient({ overview }: { overview: DebtsOverview }) {
             </CardHeader>
             <CardContent>
               {suppliers.length === 0 ? (
-                <p className="py-12 text-center text-muted-foreground">
+                <p className="empty-text py-12 text-center text-muted-foreground">
                   {overview.suppliers.length === 0 ? t("debts.noSupplierDebts") : t("debts.noMatches")}
                 </p>
               ) : (

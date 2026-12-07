@@ -183,7 +183,7 @@ export function BlinkCashPageClient() {
           </span>
         </div>
         {stores.length === 0 ? (
-          <p className="py-6 text-center text-sm text-muted-foreground">{t("money.no_stores")}</p>
+          <p className="empty-text py-6 text-center text-sm text-muted-foreground">{t("money.no_stores")}</p>
         ) : (
           <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
             {stores.map((s) => (
@@ -208,7 +208,7 @@ export function BlinkCashPageClient() {
         </div>
         <Card className="p-2">
           {transactions.length === 0 ? (
-            <p className="py-6 text-center text-sm text-muted-foreground">
+            <p className="empty-text py-6 text-center text-sm text-muted-foreground">
               {t("money.no_transactions")}
             </p>
           ) : (

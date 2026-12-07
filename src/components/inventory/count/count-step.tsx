@@ -1,7 +1,7 @@
 "use client";
 
 import { memo, useEffect, useMemo, useRef, useState } from "react";
-import Image from "next/image";
+import { FadeImage as Image } from "@/components/ui/fade-image";
 import { Search } from "lucide-react";
 
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
@@ -157,7 +157,7 @@ export function CountStep({ session, products, update, onReview, onCancel }: Pro
       </div>
 
       {list.length === 0 ? (
-        <p className="py-8 text-center text-sm text-muted-foreground">{t("stockCount.noMatch")}</p>
+        <p className="empty-text py-8 text-center text-sm text-muted-foreground">{t("stockCount.noMatch")}</p>
       ) : (
         <ul className="space-y-2">
           {shown.map(({ item, p }) => (
