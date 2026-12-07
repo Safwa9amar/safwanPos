@@ -22,7 +22,7 @@
     "sidebar.financial_management": "Financial Management",
     "sidebar.purchases_management": "Purchasing",
     "sidebar.payment_center": "Payment Center",
-    "sidebar.categories": "Categories",
+    "sidebar.categories": "Catégories",
     "sidebar.core": "Core",
     "sidebar.management": "Management",
     "sidebar.analytics": "Analytics & Reports",
@@ -93,5 +93,12 @@
     "sidebar.group.store": "Le magasin",
     "sidebar.group.device": "Ce PC",
     "sidebar.general_settings": "Paramètres généraux",
-    "sidebar.shortcuts": "Raccourcis clavier"
+    "sidebar.shortcuts": "Raccourcis clavier",
+    "sidebar.area.blink": "Vente sur Blink",
+    "sidebar.online_home": "Accueil en ligne",
+    "sidebar.orders_short": "Commandes",
+    "sidebar.online_prices": "Prix en ligne",
+    "sidebar.group.sell": "Vente",
+    "sidebar.group.delivery": "Livraison",
+    "sidebar.group.blink_money": "Argent Blink"
 }

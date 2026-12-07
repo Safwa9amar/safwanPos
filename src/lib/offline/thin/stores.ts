@@ -6,11 +6,11 @@ import type { ThinArea } from "@/lib/offline/thin/types";
  * which is matched before any item pattern, so it never takes the item shell.
  */
 export const stores: ThinArea = {
-  list: ["/stores", "/stores/new", "/store", "/store/customers", "/store/riders", "/orders", "/pricing", "/product-discovery"],
+  list: ["/stores", "/stores/new", "/store", "/store/customers", "/store/riders", "/orders", "/online", "/pricing", "/product-discovery"],
   items: [
     { test: /^\/stores\/[^/]+$/, key: "/stores/[id]" },
     { test: /^\/pricing\/[^/]+$/, key: "/pricing/[id]" },
     { test: /^\/purchases\/scan\/[^/]+$/, key: "/purchases/scan/[id]" },
   ],
-  warm: ["/stores", "/stores/new", "/stores/shell", "/store", "/store/customers", "/store/riders", "/orders", "/pricing", "/pricing/shell", "/product-discovery", "/purchases/scan/shell"],
+  warm: ["/stores", "/stores/new", "/stores/shell", "/store", "/store/customers", "/store/riders", "/orders", "/online", "/pricing", "/pricing/shell", "/product-discovery", "/purchases/scan/shell"],
 };

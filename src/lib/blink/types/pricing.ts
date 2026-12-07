@@ -43,6 +43,8 @@ export interface PricingProduct {
   image: string | null;
   /** What customers pay now. */
   finalPrice: number;
+  /** What the shop's till charges (only known from this PC's products). */
+  tillPrice?: number;
   /** Blink's reference price; 0 = none. */
   blinkPrice: number;
   suggestedPrice: number | null;

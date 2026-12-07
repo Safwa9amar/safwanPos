@@ -46,7 +46,9 @@ export function AppSidebar({ status: statusOverride }: { /** Fixed data instead 
   const areas = useMemo(() => navForRole(user?.posRole, FEATURES, { flexy: flexyOn }), [user?.posRole, flexyOn]);
   const { areaId, href } = activeLocation(areas, pathname);
   const [openAreas, setOpenAreas] = useState<Set<NavAreaId>>(() => {
-    const open = new Set<NavAreaId>(remembered.open ?? []);
+    // The Blink area starts open (its counter and pages are what an online shop watches); after that the
+    // user's own choice is kept.
+    const open = new Set<NavAreaId>(remembered.open ?? ["online"]);
     if (areaId) open.add(areaId);
     return open;
   });

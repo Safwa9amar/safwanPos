@@ -9,19 +9,21 @@ const hrefs = (role: Parameters<typeof navForRole>[0], area: string) =>
 
 describe("navForRole", () => {
   it("gives the owner the everyday list, the management areas and settings last", () => {
-    expect(ids("owner")).toEqual(["daily", "repairs", "overview", "money", "catalog", "delivery", "settings"]);
+    expect(ids("owner")).toEqual(["daily", "repairs", "online", "overview", "money", "catalog", "settings"]);
   });
   it("keeps the everyday pages one click away for every role", () => {
-    expect(hrefs("owner", "daily")).toEqual(["/pos", "/orders", "/inventory", "/customers", "/suppliers", "/reports/history"]);
-    expect(hrefs("cashier", "daily")).toEqual(["/pos", "/orders", "/inventory", "/customers", "/suppliers"]);
+    expect(hrefs("owner", "daily")).toEqual(["/pos", "/inventory", "/customers", "/suppliers", "/reports/history"]);
+    expect(hrefs("cashier", "daily")).toEqual(["/pos", "/inventory", "/customers", "/suppliers"]);
     expect(navForRole("owner").find((a) => a.id === "daily")?.flat).toBe(true);
   });
   it("hides owner-only pages and empty areas from a cashier", () => {
-    expect(ids("cashier")).toEqual(["daily", "overview", "money", "catalog", "settings"]);
+    expect(ids("cashier")).toEqual(["daily", "online", "overview", "money", "catalog", "settings"]);
+    // A cashier's Blink area is the orders alone (shown as a direct link).
+    expect(hrefs("cashier", "online")).toEqual(["/orders"]);
     // One page each: the sidebar shows these as direct links.
     expect(hrefs("cashier", "overview")).toEqual(["/home"]);
     expect(hrefs("cashier", "money")).toEqual(["/debts"]);
-    expect(hrefs("cashier", "catalog")).toEqual(["/product-discovery"]);
+    expect(hrefs("cashier", "catalog")).toEqual(["/product-discovery", "/inventory/categories"]);
     expect(hrefs("cashier", "settings")).toEqual(["/settings/sync", "/settings/shortcuts"]);
   });
   it("gives repair staff repairs, money and the settings pages but not store settings", () => {
@@ -37,17 +39,19 @@ describe("navForRole", () => {
   });
   it("keeps account pages (stores, Blink Cash, earnings) for the owner only", () => {
     expect(hrefs("manager", "settings")).not.toContain("/stores");
-    expect(hrefs("manager", "money")).not.toContain("/blink-cash");
+    expect(hrefs("manager", "online")).not.toContain("/blink-cash");
     expect(hrefs("owner", "settings")).toContain("/stores");
-    expect(hrefs("owner", "money")).toEqual(expect.arrayContaining(["/blink-cash", "/earnings"]));
+    expect(hrefs("owner", "online")).toEqual(expect.arrayContaining(["/blink-cash", "/earnings"]));
+    expect(hrefs("owner", "money")).toEqual(["/income", "/expenses", "/debts", "/zakat"]);
   });
   it("hides switched-off features (repairs) by default", () => {
     expect(navForRole("owner").map((a) => a.id)).not.toContain("repairs");
     expect(navForRole("repair").map((a) => a.id)).not.toContain("repairs");
   });
-  it("puts who delivers online orders in one area, for the owner and managers", () => {
-    expect(hrefs("owner", "delivery")).toEqual(["/store/riders", "/store?tab=delivery", "/store/customers"]);
-    expect(ids("cashier")).not.toContain("delivery");
+  it("puts everything about selling on Blink in one area: selling, delivery, Blink money", () => {
+    expect(hrefs("owner", "online")).toEqual(["/online", "/orders", "/pricing", "/packs", "/store/riders", "/store?tab=delivery", "/store/customers", "/blink-cash", "/earnings"]);
+    expect(navForRole("owner").find((a) => a.id === "online")?.pages.map((p) => p.group)).toEqual(["sell", "sell", "sell", "sell", "delivery", "delivery", "delivery", "blink_money", "blink_money"]);
+    expect(hrefs("manager", "online")).toEqual(["/online", "/orders", "/pricing", "/packs", "/store/riders", "/store?tab=delivery", "/store/customers"]);
   });
   it("splits settings into the store and this PC, at the bottom", () => {
     const settings = navForRole("owner").find((a) => a.id === "settings");
@@ -63,7 +67,7 @@ describe("navForRole", () => {
   it("lists every page exactly once", () => {
     const all = navForRole("owner", WITH_REPAIRS, { flexy: true }).flatMap((a) => a.pages.map((p) => p.href));
     expect(new Set(all).size).toBe(all.length);
-    expect(all).toHaveLength(39);
+    expect(all).toHaveLength(41);
   });
   it("shows the Flexy area only when the server has it on, to owner / manager / cashier, right after the everyday list", () => {
     const on = { flexy: true };
@@ -88,7 +92,11 @@ describe("activeLocation", () => {
   const areas = navForRole("owner", WITH_REPAIRS);
   it.each([
     ["/pos", "daily", "/pos"],
-    ["/orders/123", "daily", "/orders"],
+    ["/orders/123", "online", "/orders"],
+    ["/online", "online", "/online"],
+    ["/packs", "online", "/packs"],
+    ["/inventory", "daily", "/inventory"],
+    ["/inventory/categories", "catalog", "/inventory/categories"],
     ["/purchases", "daily", "/suppliers"],
     ["/suppliers/new-purchase-order", "daily", "/suppliers"],
     ["/customers/7", "daily", "/customers"],
@@ -104,10 +112,10 @@ describe("activeLocation", () => {
     ["/stores", "settings", "/stores"],
     ["/stores/new", "settings", "/stores"],
     ["/store", "settings", "/store"],
-    ["/store/riders/abc", "delivery", "/store/riders"],
-    ["/store/customers", "delivery", "/store/customers"],
-    ["/blink-cash/pay", "money", "/blink-cash"],
-    ["/pricing/p1", "catalog", "/pricing"],
+    ["/store/riders/abc", "online", "/store/riders"],
+    ["/store/customers", "online", "/store/customers"],
+    ["/blink-cash/pay", "online", "/blink-cash"],
+    ["/pricing/p1", "online", "/pricing"],
   ])("%s -> %s %s", (path, area, href) => {
     expect(activeLocation(areas, path)).toEqual({ areaId: area, href });
   });

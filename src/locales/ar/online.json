@@ -1,0 +1,14 @@
+{
+    "online.subtitle": "كل ما يخص متجرك على تطبيق Blink، في مكان واحد.",
+    "online.stat.orders": "طلبات جديدة",
+    "online.stat.listed": "منتجات معروضة",
+    "online.stat.need_price": "تحتاج سعرا",
+    "online.stat.review": "قيد مراجعة Blink",
+    "online.of": "من {{count}}",
+    "online.door.orders": "بانتظارك: {{count}}",
+    "online.door.prices": "بدون سعر: {{need}} · قيد المراجعة: {{review}}",
+    "online.door.packs": "قيد المراجعة: {{count}}",
+    "online.door.delivery": "السائقون، إعدادات التوصيل، الزبائن الخاصون",
+    "online.door.blink_cash": "رصيدك وما عليك لـ Blink",
+    "online.door.earnings": "مداخيل بيعك على Blink"
+}

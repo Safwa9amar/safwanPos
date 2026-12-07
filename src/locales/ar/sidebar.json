@@ -93,5 +93,12 @@
     "sidebar.group.store": "المتجر",
     "sidebar.group.device": "هذا الجهاز",
     "sidebar.general_settings": "الإعدادات العامة",
-    "sidebar.shortcuts": "اختصارات لوحة المفاتيح"
+    "sidebar.shortcuts": "اختصارات لوحة المفاتيح",
+    "sidebar.area.blink": "البيع على Blink",
+    "sidebar.online_home": "الرئيسية",
+    "sidebar.orders_short": "الطلبات",
+    "sidebar.online_prices": "أسعار الأونلاين",
+    "sidebar.group.sell": "البيع",
+    "sidebar.group.delivery": "التوصيل",
+    "sidebar.group.blink_money": "أموال Blink"
 }

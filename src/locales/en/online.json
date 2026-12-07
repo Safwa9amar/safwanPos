@@ -1,0 +1,14 @@
+{
+    "online.subtitle": "Everything about your store on the Blink app, in one place.",
+    "online.stat.orders": "New orders",
+    "online.stat.listed": "Products on Blink",
+    "online.stat.need_price": "Need an online price",
+    "online.stat.review": "Under Blink's review",
+    "online.of": "of {{count}}",
+    "online.door.orders": "Waiting for you: {{count}}",
+    "online.door.prices": "Without a price: {{need}} · under review: {{review}}",
+    "online.door.packs": "Under review: {{count}}",
+    "online.door.delivery": "Riders, delivery settings, private customers",
+    "online.door.blink_cash": "Your balance and what you owe Blink",
+    "online.door.earnings": "What your sales on Blink bring in"
+}

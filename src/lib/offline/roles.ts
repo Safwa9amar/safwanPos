@@ -48,6 +48,7 @@ export const ROUTE_ACCESS: { path: string; roles: PosRole[] }[] = [
   { path: "/account", roles: ["owner"] },
   { path: "/dashboard", roles: ["owner", "manager"] },
   { path: "/pricing", roles: ["owner", "manager"] },
+  { path: "/online", roles: ["owner", "manager"] },
   { path: "/notifications", roles: ["owner", "manager"] },
   { path: "/settings/profile", roles: ["owner", "manager", "cashier", "repair"] },
   { path: "/settings/sync/review", roles: ["owner", "manager"] },

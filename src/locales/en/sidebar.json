@@ -93,5 +93,12 @@
     "sidebar.group.store": "The store",
     "sidebar.group.device": "This PC",
     "sidebar.general_settings": "General settings",
-    "sidebar.shortcuts": "Keyboard shortcuts"
+    "sidebar.shortcuts": "Keyboard shortcuts",
+    "sidebar.area.blink": "Selling on Blink",
+    "sidebar.online_home": "Online home",
+    "sidebar.orders_short": "Orders",
+    "sidebar.online_prices": "Online prices",
+    "sidebar.group.sell": "Selling",
+    "sidebar.group.delivery": "Delivery",
+    "sidebar.group.blink_money": "Blink money"
 }

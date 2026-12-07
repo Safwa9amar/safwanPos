@@ -72,7 +72,16 @@ export function PricingPageClient({ initialStatus }: { initialStatus: PriceStatu
   };
 
   const categories = useMemo(() => distinctCategories(products ?? []), [products]);
-  const visible = useMemo(() => applyPricingFilters(products ?? [], filters, search), [products, filters, search]);
+  // What needs the merchant, one tap each.
+  const QUICK = {
+    all: () => true,
+    needs_price: (x: PricingProduct) => !(x.finalPrice > 0),
+    review: (x: PricingProduct) => x.suggestionStatus === "pending" || x.reviewStatus === "pending",
+    differs: (x: PricingProduct) => x.tillPrice !== undefined && x.finalPrice > 0 && x.tillPrice > 0 && x.finalPrice !== x.tillPrice,
+  } as const;
+  const [quick, setQuick] = useState<keyof typeof QUICK>("all");
+  const filtered = useMemo(() => applyPricingFilters(products ?? [], filters, search), [products, filters, search]);
+  const visible = useMemo(() => filtered.filter(QUICK[quick]), [filtered, quick]); // eslint-disable-line react-hooks/exhaustive-deps
   const filterCount = activeFilterCount(filters);
 
   return (
@@ -153,6 +162,23 @@ export function PricingPageClient({ initialStatus }: { initialStatus: PriceStatu
             </div>
           )}
 
+          <div className="flex flex-wrap gap-2">
+            {(Object.keys(QUICK) as (keyof typeof QUICK)[]).map((k) => (
+              <button
+                key={k}
+                type="button"
+                aria-pressed={quick === k}
+                onClick={() => setQuick(k)}
+                className={cn(
+                  "rounded-full border px-3.5 py-1.5 text-sm font-semibold text-muted-foreground transition-colors hover:bg-muted",
+                  quick === k && "border-foreground bg-foreground text-background hover:bg-foreground"
+                )}
+              >
+                {tx(`pricing.quick.${k}`)} <span className="ms-1 tabular-nums opacity-70">{filtered.filter(QUICK[k]).length}</span>
+              </button>
+            ))}
+          </div>
+
           {filters.statuses.length > 0 && (
             <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
               <span>{tx("pricing.filter_status")}:</span>
@@ -192,7 +218,16 @@ export function PricingPageClient({ initialStatus }: { initialStatus: PriceStatu
                           <ReviewBadge product={p} />
                         </div>
                         <div className="flex flex-wrap items-baseline gap-x-3">
-                          <span className="font-bold text-primary">{formatMoney(p.finalPrice, language)}</span>
+                          {p.finalPrice > 0 ? (
+                            <span className="font-bold text-primary tabular-nums">{formatMoney(p.finalPrice, language)}</span>
+                          ) : (
+                            <span className="font-bold text-amber-600">{tx("pricing.set_price")}</span>
+                          )}
+                          {p.tillPrice !== undefined && p.tillPrice > 0 && (
+                            <span className={cn("text-xs tabular-nums", p.finalPrice > 0 && p.finalPrice !== p.tillPrice ? "font-semibold text-foreground" : "text-muted-foreground")}>
+                              {tx("pricing.till_price", { price: formatMoney(p.tillPrice, language) })}
+                            </span>
+                          )}
                           {p.isFromLibrary && p.blinkPrice > 0 && (
                             <span className="text-xs text-muted-foreground">
                               {tx("pricing.blink_ref", { price: formatMoney(p.blinkPrice, language) })}

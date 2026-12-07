@@ -34,6 +34,7 @@ export function localToPricingProduct(p: LocalProduct): PricingProduct {
     unit: p.sale_unit?.trim() ?? "",
     image: p.image || p.photos?.[0] || null,
     finalPrice: num(p.online_price ?? p.price),
+    tillPrice: num(p.pos_price ?? p.price),
     blinkPrice: num(p.blink_price),
     suggestedPrice: sug,
     suggestionStatus: (p.suggestion_status ?? null) as SuggestionStatus | null,
