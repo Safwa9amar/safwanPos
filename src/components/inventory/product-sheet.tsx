@@ -14,9 +14,8 @@ import { ProductForm } from "./product-form";
 import { useTranslation } from "@/hooks/use-translation";
 import { ProductWithCategoryAndBarcodes } from "@/types";
 import { ScrollArea } from "../ui/scroll-area";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "../ui/tabs";
 import { AdjustStockDialog } from "./adjust-stock-dialog";
-import { ProductStockTab } from "./product-stock-tab";
+import type { EditTab } from "@/lib/product-edit";
 
 interface ProductSheetProps {
   isOpen: boolean;
@@ -33,7 +32,7 @@ export function ProductSheet({ isOpen, onOpenChange, product, categories, initia
   const { t } = useTranslation();
   const title = product ? t("inventory.editTitle") : t("inventory.addProduct");
   const description = product ? t("inventory.editDescription") : t("inventory.addDescription");
-  const [tab, setTab] = useState("details");
+  const [tab, setTab] = useState<EditTab>("details");
   const [adjustOpen, setAdjustOpen] = useState(false);
   const [stockVersion, setStockVersion] = useState(0);
   // Live stock after an adjustment (the product prop is a snapshot until the list refreshes).
@@ -49,46 +48,44 @@ export function ProductSheet({ isOpen, onOpenChange, product, categories, initia
   
   return (
     <Sheet open={isOpen} onOpenChange={onOpenChange}>
-      <SheetContent className="w-full sm:max-w-lg">
-        <SheetHeader>
-          <SheetTitle>{title}</SheetTitle>
-          <SheetDescription>{description}</SheetDescription>
-        </SheetHeader>
-        <ScrollArea className="h-[calc(100dvh-80px)] [&>[data-radix-scroll-area-viewport]>div]:!block">
+      {product ? (
+        // The form owns the layout: sticky header + tabs, a scrolling body, a sticky footer.
+        <SheetContent className="flex w-full flex-col gap-0 overflow-hidden p-0 sm:max-w-lg">
+          <SheetHeader className="sr-only">
+            <SheetTitle>{title}</SheetTitle>
+            <SheetDescription>{description}</SheetDescription>
+          </SheetHeader>
+          <ProductForm
+            product={product}
+            categories={categories}
+            onFinished={() => onOpenChange(false)}
+            initialData={initialData}
+            stockOverride={stockNow}
+            onAdjust={() => setAdjustOpen(true)}
+            tab={tab}
+            onTabChange={setTab}
+            stockVersion={stockVersion}
+          />
+        </SheetContent>
+      ) : (
+        <SheetContent className="w-full sm:max-w-lg">
+          <SheetHeader>
+            <SheetTitle>{title}</SheetTitle>
+            <SheetDescription>{description}</SheetDescription>
+          </SheetHeader>
+          <ScrollArea className="h-[calc(100dvh-80px)] [&>[data-radix-scroll-area-viewport]>div]:!block">
             <div className="py-4 pe-6">
-                {product ? (
-                  <Tabs value={tab} onValueChange={setTab}>
-                    <TabsList className="mb-4 grid w-full grid-cols-2">
-                      <TabsTrigger value="details">{t("inventory.stock.tabDetails")}</TabsTrigger>
-                      <TabsTrigger value="stock">{t("inventory.stock.tab")}</TabsTrigger>
-                    </TabsList>
-                    <TabsContent value="details" forceMount hidden={tab !== "details"}>
-                      <ProductForm
-                        product={product}
-                        categories={categories}
-                        onFinished={() => onOpenChange(false)}
-                        initialData={initialData}
-                        stockOverride={stockNow}
-                        onAdjust={() => setAdjustOpen(true)}
-                        onViewHistory={() => setTab("stock")}
-                      />
-                    </TabsContent>
-                    <TabsContent value="stock">
-                      <ProductStockTab productId={product.id} version={stockVersion} onAdjust={() => setAdjustOpen(true)} />
-                    </TabsContent>
-                  </Tabs>
-                ) : (
-                  <ProductForm
-                    product={product}
-                    categories={categories}
-                    onFinished={() => onOpenChange(false)}
-                    initialData={initialData}
-                    scan={scan}
-                  />
-                )}
+              <ProductForm
+                product={product}
+                categories={categories}
+                onFinished={() => onOpenChange(false)}
+                initialData={initialData}
+                scan={scan}
+              />
             </div>
-        </ScrollArea>
-      </SheetContent>
+          </ScrollArea>
+        </SheetContent>
+      )}
       {product && (
         <AdjustStockDialog
           open={adjustOpen}
