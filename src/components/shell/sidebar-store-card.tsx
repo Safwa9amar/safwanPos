@@ -4,7 +4,7 @@ import { startNavigationProgress } from "@/components/shell/navigation-progress"
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
-import { Check, ChevronsUpDown } from "lucide-react";
+import { Building2, Check, ChevronsUpDown, PlusCircle, Settings } from "lucide-react";
 
 import { StoreAvatar } from "@/components/shell/store-avatar";
 import {
@@ -26,8 +26,9 @@ import { clearLocalSession } from "@/lib/offline/session";
 
 /**
  * The store at the top of the sidebar: logo, name, a live open/closed dot (from
- * its hours, via GET /pos/nav) and the city. Owners with several stores get the
- * switcher; owners/managers otherwise land on the store page.
+ * its hours, via GET /pos/nav) and the city. The owner always gets the store menu (like the
+ * Blink app): the stores of the account to switch between, "create a store", all the stores and
+ * this store's settings. A manager lands on the store page.
  */
 export function SidebarStoreCard({
   user,
@@ -45,7 +46,9 @@ export function SidebarStoreCard({
   const [pending, startTransition] = useTransition();
   const [busyId, setBusyId] = useState<string | null>(null);
 
-  const canSwitch = user.posRole === "owner" && user.stores.length > 1;
+  // The owner's menu is always there, even with one store: it is also where a second store is created.
+  const canSwitch = user.posRole === "owner";
+  const stores = user.stores.length > 0 ? user.stores : [{ ...user.store, id: user.storeId }];
   const canManage = user.posRole === "owner" || user.posRole === "manager";
   const open = status?.store.open;
 
@@ -110,20 +113,42 @@ export function SidebarStoreCard({
           </button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="start" side={collapsed ? (dir === "rtl" ? "left" : "right") : "bottom"} className="w-64">
-          <DropdownMenuLabel>{t("user.switchStore")}</DropdownMenuLabel>
+          <DropdownMenuLabel>{t(stores.length > 1 ? "user.switchStore" : "sidebar.my_stores")}</DropdownMenuLabel>
           <DropdownMenuSeparator />
-          {user.stores.map((s) => (
-            <DropdownMenuItem
-              key={s.id}
-              onClick={() => onPick(s.id)}
-              disabled={busyId === s.id}
-              className="flex items-center gap-2"
-            >
-              <StoreAvatar logo={s.logo} name={s.name} className="h-7 w-7 rounded-lg" />
-              <span className="flex-1 truncate">{s.name}</span>
-              {s.id === user.storeId && <Check className="h-4 w-4 text-primary" />}
-            </DropdownMenuItem>
-          ))}
+          {stores.map((s) => {
+            const usable = !s.status || s.status === "active";
+            return (
+              <DropdownMenuItem
+                key={s.id}
+                onClick={() => onPick(s.id)}
+                disabled={busyId === s.id || (!usable && s.id !== user.storeId)}
+                className="flex items-center gap-2"
+              >
+                <StoreAvatar logo={s.logo} name={s.name} className="h-7 w-7 rounded-lg" />
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate">{s.name}</span>
+                  {!usable && <span className="block truncate text-xs text-muted-foreground">{t("stores.switcher.not_ready")}</span>}
+                </span>
+                {s.id === user.storeId && <Check className="h-4 w-4 shrink-0 text-primary" />}
+              </DropdownMenuItem>
+            );
+          })}
+          <DropdownMenuSeparator />
+          <DropdownMenuItem asChild>
+            <Link href="/stores/new" className="flex items-center gap-2 font-semibold text-primary focus:text-primary">
+              <PlusCircle className="h-4 w-4" /> {t("stores.create")}
+            </Link>
+          </DropdownMenuItem>
+          <DropdownMenuItem asChild>
+            <Link href="/stores" className="flex items-center gap-2">
+              <Building2 className="h-4 w-4" /> {t("sidebar.my_stores")}
+            </Link>
+          </DropdownMenuItem>
+          <DropdownMenuItem asChild>
+            <Link href="/store" className="flex items-center gap-2">
+              <Settings className="h-4 w-4" /> {t("sidebar.store_settings")}
+            </Link>
+          </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
     );

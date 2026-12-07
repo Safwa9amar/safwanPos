@@ -146,5 +146,6 @@
   "stores.wizard.success.view_store": "Voir ce magasin",
   "stores.wizard.success.your_store": "Votre magasin",
   "stores.wizard.title": "Nouveau magasin",
-  "stores.wizard.upload_failed": "Échec de l'envoi d'un fichier. Rien n'a été créé ; réessayez."
+  "stores.wizard.upload_failed": "Échec de l'envoi d'un fichier. Rien n'a été créé ; réessayez.",
+  "stores.switcher.not_ready": "Pas encore prêt (en cours de vérification)"
 }

@@ -146,5 +146,6 @@
   "stores.wizard.success.view_store": "عرض هذا المتجر",
   "stores.wizard.success.your_store": "متجرك",
   "stores.wizard.title": "متجر جديد",
-  "stores.wizard.upload_failed": "تعذّر رفع ملف. لم يتم إنشاء شيء؛ حاول مجددًا."
+  "stores.wizard.upload_failed": "تعذّر رفع ملف. لم يتم إنشاء شيء؛ حاول مجددًا.",
+  "stores.switcher.not_ready": "غير جاهز بعد (قيد المراجعة)"
 }

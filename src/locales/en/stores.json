@@ -146,5 +146,6 @@
   "stores.wizard.success.view_store": "View this store",
   "stores.wizard.success.your_store": "Your store",
   "stores.wizard.title": "New Store",
-  "stores.wizard.upload_failed": "Couldn't upload a file. Nothing was created; try again."
+  "stores.wizard.upload_failed": "Couldn't upload a file. Nothing was created; try again.",
+  "stores.switcher.not_ready": "Not ready yet (under review)"
 }
