@@ -5,10 +5,9 @@ import { ShortcutHint } from "@/components/shell/shortcut-hint";
 import { useState, useMemo, useRef, useEffect, useCallback } from "react";
 import type { Product, Category } from "@/types";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { PlusCircle, Folder, Search, Upload, Download, Trash2, AlertTriangle } from "lucide-react";
+import { PlusCircle, Folder, Search, Upload, Download, Trash2, MoreHorizontal } from "lucide-react";
 import { ProductTable } from "./product-table";
 import { ProductSheet } from "./product-sheet";
 import { useTranslation } from "@/hooks/use-translation";
@@ -19,7 +18,7 @@ import { useScannerWedge } from "@/hooks/use-scanner-wedge";
 import { useShortcut } from "@/hooks/use-shortcuts";
 import { ProductWithCategoryAndBarcodes } from "@/types";
 import { Pagination, PaginationContent, PaginationItem, PaginationLink, PaginationNext, PaginationPrevious, PaginationEllipsis } from "@/components/ui/pagination";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "../ui/dropdown-menu";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "../ui/dropdown-menu";
 import { ImportDialog } from "./import-dialog";
 import { DeleteProductAlert } from "./delete-product-alert";
 import { getProductsForExport } from "@/app/inventory/actions";
@@ -27,22 +26,43 @@ import { OnlineOnly } from "@/components/offline/online-only";
 import { useCatalogOps } from "@/hooks/use-catalog-ops";
 import { saveFailure } from "@/lib/offline/save-failure";
 import { exportRowsToCsv } from "@/app/inventory/product-csv";
-import { countLowStock, getStockLevel } from "@/app/inventory/stock-level";
 import { useToast } from "@/hooks/use-toast";
+import { useCurrency } from "@/hooks/use-currency";
+import { cn } from "@/lib/utils";
+import { smartMatches } from "@/lib/smart-find";
+import { matchesFilter, overviewCounts, type ProductFilter } from "@/lib/inventory-overview";
 
 type SortOption = 'name-asc' | 'name-desc' | 'price-asc' | 'price-desc' | 'stock-asc' | 'stock-desc';
 
-/** Narrows the table to products that need attention. */
-type StockFilter = 'all' | 'low' | 'out' | 'no_cost' | 'negative';
+/** Narrows the table to products that need attention (the tiles and the chips share it). */
+type StockFilter = ProductFilter;
 
-/** No usable buy price: none known, or some units on the shelf have none. */
-const hasNoCost = (p: ProductWithCategoryAndBarcodes) => (p.avgCost == null && p.lastCost == null) || p.unknownCostQty > 0;
+const Stat = ({ label, value, dot, tone, onClick, active }: { label: string; value: string; dot: string; tone?: string; onClick?: () => void; active?: boolean }) => {
+  const body = (
+    <>
+      <div className="flex items-center gap-2 text-sm text-muted-foreground">
+        <span className={cn("h-2 w-2 shrink-0 rounded-full", dot)} />
+        {label}
+      </div>
+      <div className={cn("mt-1 whitespace-nowrap text-2xl font-extrabold tabular-nums", tone)}>{value}</div>
+    </>
+  );
+  const cls = "min-w-0 rounded-2xl border bg-card p-4 text-start";
+  return onClick ? (
+    <button type="button" aria-pressed={active} onClick={onClick} className={cn(cls, "transition-colors hover:border-foreground/30", active && "border-foreground")}>
+      {body}
+    </button>
+  ) : (
+    <div className={cls}>{body}</div>
+  );
+};
 
 const INITIAL_INFINITE_LOAD = 50;
 const SUBSEQUENT_INFINITE_LOAD = 25;
 
-export function InventoryPageClient({ initialProducts, categories }: { initialProducts: ProductWithCategoryAndBarcodes[], categories: Category[] }) {
+export function InventoryPageClient({ initialProducts, categories, showCost }: { initialProducts: ProductWithCategoryAndBarcodes[], categories: Category[], showCost: boolean }) {
   const { t } = useTranslation();
+  const { formatCurrency } = useCurrency();
   const router = useRouter();
   const { toast } = useToast();
   const ops = useCatalogOps();  const [isSheetOpen, setIsSheetOpen] = useState(false);
@@ -114,9 +134,11 @@ export function InventoryPageClient({ initialProducts, categories }: { initialPr
   
   // Search palette "Add product" (/inventory?new=1)
   useDeepLink("new", () => handleAddProduct());
-  // /inventory?filter=no_cost|negative (e.g. from the stats "profit incomplete" notice)
+  // /inventory?filter=no_cost|negative (e.g. from the stats "profit incomplete" notice): "negative" is the
+  // "out or negative" chip; "no_cost" needs the cost roles (a cashier has no costs on this PC).
   useDeepLink("filter", (v) => {
-    if (v === 'no_cost' || v === 'negative') setStockFilter(v);
+    if (v === 'no_cost' && showCost) setStockFilter('no_cost');
+    else if (v === 'negative') setStockFilter('out');
   });
   // /inventory?product=<id>: open that product's edit sheet
   useDeepLink("product", (id) => {
@@ -136,15 +158,12 @@ export function InventoryPageClient({ initialProducts, categories }: { initialPr
   }
 
   const filteredAndSortedProducts = useMemo(() => {
+    const now = new Date();
     const filtered = initialProducts.filter(product => {
         const matchesCategory = filterCategory === 'all' || product.categoryId === filterCategory;
-        const lowerCaseSearchTerm = searchTerm.toLowerCase();
-        const matchesSearch = product.name.toLowerCase().includes(lowerCaseSearchTerm) || product.barcodes.some(b => b.code.toLowerCase().includes(lowerCaseSearchTerm));
-        const matchesStock =
-          stockFilter === 'all' ||
-          (stockFilter === 'no_cost' ? hasNoCost(product) :
-           stockFilter === 'negative' ? (product.owed > 0 || product.stock < 0) :
-           getStockLevel(product) === stockFilter);
+        // Like the till: any word order, accents and Arabic letter variants ignored, one typo forgiven.
+        const matchesSearch = smartMatches(searchTerm, { name: product.name, barcodes: product.barcodes.map(b => b.code), also: [product.category?.name] });
+        const matchesStock = matchesFilter(product, stockFilter, now);
         return matchesCategory && matchesSearch && matchesStock;
     });
 
@@ -171,10 +190,19 @@ export function InventoryPageClient({ initialProducts, categories }: { initialPr
 
   /**
    * Counted over the whole catalogue, not the current page or filter: the point
-   * of the badge is to tell a shop what it has run low on before it is asked
+   * of the tiles is to tell a shop what it has run low on before it is asked
    * for the item at the till.
    */
-  const lowStockCount = useMemo(() => countLowStock(initialProducts), [initialProducts]);
+  const counts = useMemo(() => overviewCounts(initialProducts), [initialProducts]);
+
+  const chips: { id: StockFilter; label: string }[] = [
+    { id: 'all', label: t('inventory.r.chip.all') },
+    { id: 'low', label: t('inventory.r.chip.low') },
+    { id: 'out', label: t('inventory.r.chip.out') },
+    ...(showCost ? [{ id: 'no_cost' as const, label: t('inventory.r.chip.noCost') }] : []),
+    { id: 'expiring', label: t('inventory.r.chip.expiring') },
+    { id: 'off_blink', label: t('inventory.r.chip.offBlink') },
+  ];
 
   // Reset to first page whenever filters change
   useEffect(() => {
@@ -293,8 +321,8 @@ export function InventoryPageClient({ initialProducts, categories }: { initialPr
 
     if (result.success) {
       toast({
-        title: `Deleted ${result.count} products`,
-        description: `Successfully removed selected products.`,
+        title: t("inventory.r.deletedMany", { count: result.count }),
+        description: t("inventory.r.deletedManyDesc"),
       });
       setSelectedProductIds([]);
     } else {
@@ -308,116 +336,123 @@ export function InventoryPageClient({ initialProducts, categories }: { initialPr
   }
 
   return (
-    <div className="p-4 md:p-6 space-y-6">
-      <Card className="shadow-lg">
-        <CardHeader className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
-          <div>
-            <CardTitle>{t("inventory.title")}</CardTitle>
-            <CardDescription>{t("inventory.description")}</CardDescription>
-            <p className="mt-1 hidden text-xs text-muted-foreground md:block">{t("inventory.scan.hint")}</p>
-          </div>
-          <div className="flex flex-col sm:flex-row gap-2 w-full md:w-auto">
-            {selectedProductIds.length > 0 && (
-              <Button variant="destructive" onClick={() => setIsMultiDeleteAlertOpen(true)}>
-                <Trash2 className="me-2 h-4 w-4" />
-                Delete ({selectedProductIds.length})
-              </Button>
-            )}
-            <OnlineOnly inline>
-            <Button variant="outline" onClick={() => setIsImportOpen(true)} className="justify-center">
-              <Upload className="me-2 h-4 w-4" />
-              Import
+    <div className="space-y-5 p-4 md:p-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="min-w-0">
+          <h1 className="font-headline text-2xl font-extrabold">{t("inventory.title")}</h1>
+          <p className="text-muted-foreground">
+            {t("inventory.r.count", { count: initialProducts.length })}
+            <span className="hidden md:inline"> · {t("inventory.scan.hint")}</span>
+          </p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          {selectedProductIds.length > 0 && (
+            <Button variant="destructive" onClick={() => setIsMultiDeleteAlertOpen(true)}>
+              <Trash2 className="me-2 h-4 w-4" />
+              {t("inventory.r.deleteSelected", { count: selectedProductIds.length })}
             </Button>
-             <DropdownMenu>
+          )}
+          <OnlineOnly inline>
+            <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button variant="outline" className="justify-center">
-                    <Download className="me-2 h-4 w-4" />
-                    Export
+                <Button variant="outline">
+                  <MoreHorizontal className="me-2 h-4 w-4" />
+                  {t("inventory.r.more")}
                 </Button>
               </DropdownMenuTrigger>
-              <DropdownMenuContent>
-                <DropdownMenuItem onClick={handleExportJSON}>Export as JSON</DropdownMenuItem>
-                <DropdownMenuItem onClick={handleExportCSV}>Export as CSV</DropdownMenuItem>
+              <DropdownMenuContent align="end">
+                <DropdownMenuItem onClick={() => setIsImportOpen(true)}>
+                  <Upload className="me-2 h-4 w-4" />
+                  {t("inventory.r.import")}
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem disabled={isExporting} onClick={handleExportJSON}>
+                  <Download className="me-2 h-4 w-4" />
+                  {t("inventory.r.exportJson")}
+                </DropdownMenuItem>
+                <DropdownMenuItem disabled={isExporting} onClick={handleExportCSV}>
+                  <Download className="me-2 h-4 w-4" />
+                  {t("inventory.r.exportCsv")}
+                </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
-            </OnlineOnly>
-            <Button variant="outline" onClick={() => router.push('/inventory/categories')} className="justify-center">
-                <Folder className="me-2 h-4 w-4" />
-                {t('inventory.manageCategories')}
-            </Button>
-            <CountStockButton />
-            <Button onClick={handleAddProduct} className="justify-center">
-              <PlusCircle className="me-2 h-4 w-4" />
-              {t("inventory.addProduct")}
-              <ShortcutHint id="products_new" tone="onPrimary" className="ms-2" />
-            </Button>
-          </div>
-        </CardHeader>
-        <CardContent>
-            {lowStockCount > 0 && (
-              /*
-               * Doubles as the shortcut into the filter: the count is only
-               * useful if it is one click away from the list it describes.
-               */
-              <button
-                type="button"
-                onClick={() => setStockFilter('low')}
-                className="mb-4 flex w-full items-center gap-2 rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-start text-sm font-medium text-amber-700 transition-colors hover:bg-amber-500/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:text-amber-400 md:w-auto"
-              >
-                <AlertTriangle className="h-4 w-4 shrink-0" />
-                <span>{t('inventory.lowStockCount', { count: lowStockCount })}</span>
-              </button>
+          </OnlineOnly>
+          <Button variant="outline" onClick={() => router.push('/inventory/categories')}>
+            <Folder className="me-2 h-4 w-4" />
+            {t('inventory.manageCategories')}
+          </Button>
+          <CountStockButton />
+          <Button onClick={handleAddProduct}>
+            <PlusCircle className="me-2 h-4 w-4" />
+            {t("inventory.addProduct")}
+            <ShortcutHint id="products_new" tone="onPrimary" className="ms-2" />
+          </Button>
+        </div>
+      </div>
+
+      <div className={cn("grid grid-cols-2 gap-3", showCost ? "lg:grid-cols-5" : "lg:grid-cols-3")}>
+        <Stat dot="bg-blue-600" label={t("inventory.r.tile.all")} value={String(counts.all)} onClick={() => setStockFilter('all')} active={stockFilter === 'all'} />
+        <Stat dot="bg-amber-500" label={t("inventory.r.tile.low")} value={String(counts.low)} tone="text-amber-600 dark:text-amber-400" onClick={() => setStockFilter('low')} active={stockFilter === 'low'} />
+        <Stat dot="bg-destructive" label={t("inventory.r.tile.out")} value={String(counts.out)} tone="text-destructive" onClick={() => setStockFilter('out')} active={stockFilter === 'out'} />
+        {showCost && <Stat dot="bg-muted-foreground" label={t("inventory.r.tile.noCost")} value={String(counts.no_cost)} onClick={() => setStockFilter('no_cost')} active={stockFilter === 'no_cost'} />}
+        {showCost && <Stat dot="bg-emerald-600" label={t("inventory.r.tile.value")} value={formatCurrency(counts.stockValue)} />}
+      </div>
+
+      <div className="flex flex-wrap items-center gap-2 rounded-2xl border bg-card p-3">
+        <div className="relative min-w-[220px] flex-1">
+          <Search className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+          <Input
+            placeholder={t('inventory.searchPlaceholder')}
+            className="border-transparent bg-muted/60 ps-9"
+            value={searchTerm}
+            onChange={(e) => setSearchTerm(e.target.value)}
+          />
+        </div>
+        <Select value={filterCategory} onValueChange={setFilterCategory}>
+          <SelectTrigger className="w-full sm:w-[180px]">
+            <SelectValue placeholder={t('inventory.filterByCategory')} />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">{t('inventory.allCategories')}</SelectItem>
+            <SelectItem value="__none__">{t('inventory.noCategory')}</SelectItem>
+            {categories.map(cat => (
+              <SelectItem key={cat.id} value={cat.id}>{cat.name}</SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        <Select value={sortBy} onValueChange={(value) => setSortBy(value as SortOption)}>
+          <SelectTrigger className="w-full sm:w-[200px]">
+            <SelectValue placeholder={t('inventory.sortBy')} />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="name-asc">{t('inventory.sort.nameAsc')}</SelectItem>
+            <SelectItem value="name-desc">{t('inventory.sort.nameDesc')}</SelectItem>
+            <SelectItem value="price-asc">{t('inventory.sort.priceAsc')}</SelectItem>
+            <SelectItem value="price-desc">{t('inventory.sort.priceDesc')}</SelectItem>
+            <SelectItem value="stock-asc">{t('inventory.sort.stockAsc')}</SelectItem>
+            <SelectItem value="stock-desc">{t('inventory.sort.stockDesc')}</SelectItem>
+          </SelectContent>
+        </Select>
+      </div>
+
+      <div className="flex flex-wrap gap-2">
+        {chips.map((chip) => (
+          <button
+            key={chip.id}
+            type="button"
+            aria-pressed={stockFilter === chip.id}
+            onClick={() => setStockFilter(chip.id)}
+            className={cn(
+              "rounded-full border px-3.5 py-1.5 text-sm font-semibold text-muted-foreground transition-colors hover:bg-muted",
+              stockFilter === chip.id && "border-foreground bg-foreground text-background hover:bg-foreground"
             )}
-            <div className="flex flex-col md:flex-row gap-4 mb-4">
-                <div className="relative flex-grow">
-                    <Search className="absolute start-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-                    <Input 
-                        placeholder={t('inventory.searchPlaceholder')}
-                        className="ps-9 w-full"
-                        value={searchTerm}
-                        onChange={(e) => setSearchTerm(e.target.value)}
-                    />
-                </div>
-                <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:gap-4">
-                    <Select value={filterCategory} onValueChange={setFilterCategory}>
-                        <SelectTrigger className="w-full sm:w-[180px]">
-                            <SelectValue placeholder={t('inventory.filterByCategory')} />
-                        </SelectTrigger>
-                        <SelectContent>
-                            <SelectItem value="all">{t('inventory.allCategories')}</SelectItem>
-                            <SelectItem value="__none__">{t('inventory.noCategory')}</SelectItem>
-                            {categories.map(cat => (
-                                <SelectItem key={cat.id} value={cat.id}>{cat.name}</SelectItem>
-                            ))}
-                        </SelectContent>
-                    </Select>
-                    <Select value={stockFilter} onValueChange={(value) => setStockFilter(value as StockFilter)}>
-                        <SelectTrigger className="w-full sm:w-[190px]" aria-label={t('inventory.stockStatus')}>
-                            <SelectValue placeholder={t('inventory.stockStatus')} />
-                        </SelectTrigger>
-                        <SelectContent>
-                            <SelectItem value="all">{t('inventory.stockLevel.all')}</SelectItem>
-                            <SelectItem value="low">{t('inventory.stockLevel.low')}</SelectItem>
-                            <SelectItem value="out">{t('inventory.stockLevel.out')}</SelectItem>
-                            <SelectItem value="no_cost">{t('inventory.filters.noCost')}</SelectItem>
-                            <SelectItem value="negative">{t('inventory.filters.oversold')}</SelectItem>
-                        </SelectContent>
-                    </Select>
-                    <Select value={sortBy} onValueChange={(value) => setSortBy(value as SortOption)}>
-                        <SelectTrigger className="w-full sm:w-[200px]">
-                            <SelectValue placeholder={t('inventory.sortBy')} />
-                        </SelectTrigger>
-                        <SelectContent>
-                            <SelectItem value="name-asc">{t('inventory.sort.nameAsc')}</SelectItem>
-                            <SelectItem value="name-desc">{t('inventory.sort.nameDesc')}</SelectItem>
-                            <SelectItem value="price-asc">{t('inventory.sort.priceAsc')}</SelectItem>
-                            <SelectItem value="price-desc">{t('inventory.sort.priceDesc')}</SelectItem>
-                            <SelectItem value="stock-asc">{t('inventory.sort.stockAsc')}</SelectItem>
-                            <SelectItem value="stock-desc">{t('inventory.sort.stockDesc')}</SelectItem>
-                        </SelectContent>
-                    </Select>
-                </div>
-            </div>
+          >
+            {chip.label} <span className="ms-1 tabular-nums opacity-70">{counts[chip.id]}</span>
+          </button>
+        ))}
+      </div>
+
+      <div>
           <ProductTable 
             products={paginatedProducts} 
             onEdit={handleEditProduct} 
@@ -425,15 +460,16 @@ export function InventoryPageClient({ initialProducts, categories }: { initialPr
             selectedProductIds={selectedProductIds}
             onSelectChange={handleSelectProduct}
             onSelectAll={handleSelectAll}
+            showCost={showCost}
           />
           
            <div className="flex items-center justify-between mt-4 flex-wrap gap-4">
                 <div className="text-sm text-muted-foreground">
-                    Showing {paginatedProducts.length} of {filteredAndSortedProducts.length} products.
+                    {t("inventory.r.showing", { shown: paginatedProducts.length, total: filteredAndSortedProducts.length })}
                 </div>
                 <div className="flex items-center gap-4">
                     <div className="flex items-center gap-2">
-                        <span className="text-sm">Rows per page:</span>
+                        <span className="text-sm">{t("inventory.r.rowsPerPage")}</span>
                         <Select value={String(itemsPerPage)} onValueChange={handleItemsPerPageChange}>
                             <SelectTrigger className="w-[80px]">
                                 <SelectValue />
@@ -442,7 +478,7 @@ export function InventoryPageClient({ initialProducts, categories }: { initialPr
                                 <SelectItem value="10">10</SelectItem>
                                 <SelectItem value="25">25</SelectItem>
                                 <SelectItem value="50">50</SelectItem>
-                                <SelectItem value="all">All</SelectItem>
+                                <SelectItem value="all">{t("inventory.r.all")}</SelectItem>
                             </SelectContent>
                         </Select>
                     </div>
@@ -470,8 +506,7 @@ export function InventoryPageClient({ initialProducts, categories }: { initialPr
                     )}
                 </div>
            </div>
-        </CardContent>
-      </Card>
+      </div>
       
       <ImportDialog isOpen={isImportOpen} onOpenChange={setIsImportOpen} />
 
