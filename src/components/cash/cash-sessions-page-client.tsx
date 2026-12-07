@@ -1,7 +1,6 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { useLiveQuery } from "dexie-react-hooks";
 import { ChevronRight, Loader2, Wallet } from "lucide-react";
 
 import { CashSessionDetailDialog } from "@/components/cash/cash-session-detail";
@@ -14,8 +13,8 @@ import { useSnapshot } from "@/hooks/use-snapshot";
 import { useTranslation } from "@/hooks/use-translation";
 import { differenceTone, type CashSessionRow } from "@/lib/cash-session";
 import { CASH_SESSIONS_KEY, cashSessionKey, loadCashSession, loadCashSessions } from "@/lib/offline/cash-loaders";
-import { getDeviceId } from "@/lib/offline/db";
 import { cn } from "@/lib/utils";
+import { useDeviceId } from "@/hooks/use-device-id";
 
 type Filter = "all" | "difference" | "open";
 const FILTERS: Filter[] = ["all", "difference", "open"];
@@ -28,7 +27,7 @@ export function CashSessionsPageClient() {
   const { db } = useSync();
   const [filter, setFilter] = useState<Filter>("all");
   const [selected, setSelected] = useState<CashSessionRow | null>(null);
-  const myDevice = useLiveQuery(async () => (db ? await getDeviceId(db) : null), [db]);
+  const myDevice = useDeviceId(db);
 
   const sessions = useSnapshot<CashSessionRow[]>(CASH_SESSIONS_KEY, loadCashSessions, {
     minRole: "admin",

@@ -10,8 +10,8 @@ import { useQueueApiCall } from "@/hooks/use-queue-api-call";
 import { useTranslation } from "@/hooks/use-translation";
 import { cashDifference, type CashMovement, type CashMovementKind, type CashReason, type CashSession, type CashSummary } from "@/lib/cash-session";
 import { clearDrawerState, drawerKey, getDrawerState, setDrawerState, summaryFromDb, tillLabel, type DrawerState } from "@/lib/offline/cash-drawer";
-import { getDeviceId } from "@/lib/offline/db";
 import { roundMoney } from "@/lib/money";
+import { useDeviceId } from "@/hooks/use-device-id";
 
 export type DrawerDialog = null | "open" | "in" | "out" | "close";
 
@@ -38,7 +38,7 @@ export function useCashDrawer() {
   const [dialog, setDialog] = useState<DrawerDialog>(null);
   const online = syncState.connectivity !== "offline" && !(typeof navigator !== "undefined" && navigator.onLine === false);
 
-  const deviceId = useLiveQuery(async () => (db ? await getDeviceId(db) : null), [db]);
+  const deviceId = useDeviceId(db);
   // `undefined` while reading; `null` = no open drawer on this till.
   const state = useLiveQuery(async () => (db && deviceId ? await getDrawerState(db, deviceId) : null), [db, deviceId]);
   const loaded = !!db && !!deviceId && state !== undefined;
