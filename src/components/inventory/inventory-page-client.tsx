@@ -14,6 +14,7 @@ import { ProductSheet } from "./product-sheet";
 import { useTranslation } from "@/hooks/use-translation";
 import { useRouter } from "next/navigation";
 import { useDeepLink } from "@/hooks/use-deep-link";
+import { CountStockButton } from "@/components/inventory/count/count-stock-button";
 import { useScannerWedge } from "@/hooks/use-scanner-wedge";
 import { useShortcut } from "@/hooks/use-shortcuts";
 import { ProductWithCategoryAndBarcodes } from "@/types";
@@ -344,6 +345,7 @@ export function InventoryPageClient({ initialProducts, categories }: { initialPr
                 <Folder className="me-2 h-4 w-4" />
                 {t('inventory.manageCategories')}
             </Button>
+            <CountStockButton />
             <Button onClick={handleAddProduct} className="justify-center">
               <PlusCircle className="me-2 h-4 w-4" />
               {t("inventory.addProduct")}
