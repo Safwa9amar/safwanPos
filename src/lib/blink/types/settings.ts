@@ -17,6 +17,9 @@ export interface CompanyProfile {
   taxId2Value: string | null;
   invoiceTitle: string | null;
   invoiceFooter: string | null;
+  /** "included" = shelf prices already contain VAT and documents show the VAT part. */
+  vatMode?: "none" | "included";
+  vatRate?: number | null;
 }
 
 export interface ApiSettings {
@@ -31,6 +34,8 @@ export interface ApiSettings {
     address: string;
     email: string;
     website: string;
+    vat_mode: "none" | "included";
+    vat_rate: number;
   }>;
 }
 

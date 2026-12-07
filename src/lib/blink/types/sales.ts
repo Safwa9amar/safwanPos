@@ -1,5 +1,6 @@
 /** Sales view models + the wire shapes of blink-server `/pos/sales`. */
 import type { CompanyProfile } from "@/lib/blink/types/settings";
+import { parseVatSettings } from "@/lib/vat";
 
 export type PaymentType = "CASH" | "CARD" | "CREDIT";
 
@@ -168,6 +169,7 @@ export function toCompanyProfile(store: ApiSaleStore): CompanyProfile {
     taxId2Value: str(s.tax_id2_value),
     invoiceTitle: str(s.invoice_title),
     invoiceFooter: str(s.invoice_footer),
+    ...parseVatSettings(s),
   };
 }
 

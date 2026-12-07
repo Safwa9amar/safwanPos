@@ -8,6 +8,7 @@ import { blinkFetch } from "@/lib/blink/client";
 import { apiMessage } from "@/lib/blink/finance";
 import { getSession } from "@/lib/blink/session";
 import type { ApiSettings, CompanyProfile } from "@/lib/blink/types/settings";
+import { DEFAULT_VAT_RATE, parseVatSettings } from "@/lib/vat";
 
 /**
  * `GET /pos/settings` → the view model the invoice form and print templates use.
@@ -27,6 +28,7 @@ function toCompanyProfile({ store, settings }: ApiSettings): CompanyProfile {
         taxId2Value: settings.tax_id2_value ?? null,
         invoiceTitle: settings.invoice_title ?? null,
         invoiceFooter: settings.invoice_footer ?? null,
+        ...parseVatSettings(settings),
     };
 }
 
@@ -59,6 +61,8 @@ const ProfileSchema = z.object({
     taxId2Value: z.string().optional(),
     invoiceTitle: z.string().optional(),
     invoiceFooter: z.string().optional(),
+    vatIncluded: z.string().optional(),
+    vatRate: z.coerce.number().min(0).max(100).optional(),
 });
 
 export async function upsertCompanyProfile(formData: FormData) {
@@ -88,6 +92,11 @@ export async function upsertCompanyProfile(formData: FormData) {
                 tax_id2_value: v.taxId2Value ?? "",
                 invoice_title: v.invoiceTitle ?? "",
                 invoice_footer: v.invoiceFooter ?? "",
+                ...(v.vatIncluded === undefined
+                    ? {}
+                    : v.vatIncluded === "true"
+                        ? { vat_mode: "included", vat_rate: v.vatRate ?? DEFAULT_VAT_RATE }
+                        : { vat_mode: "none" }),
             },
         });
         revalidatePath('/settings/invoice');

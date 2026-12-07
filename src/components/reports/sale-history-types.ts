@@ -20,6 +20,8 @@ export interface SaleHistoryCompanyProfile {
   taxId2Value: string | null;
   invoiceTitle: string | null;
   invoiceFooter: string | null;
+  vatMode?: "none" | "included";
+  vatRate?: number | null;
 }
 
 export interface SaleHistoryItem {

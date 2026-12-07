@@ -3,6 +3,7 @@ import { esc, formatDateTime, isolate, ltr } from "../html";
 import { isThermal, type PaperInput } from "../paper";
 import type { ShopHeader, TFn } from "./types";
 import { lineTotal } from "@/lib/cart-math";
+import { vatFor } from "@/lib/vat";
 
 /** The slice of a sale a receipt needs (both the POS `Sale` and a history row fit). */
 export interface ReceiptSale {
@@ -74,6 +75,19 @@ function header(o: ReceiptOptions, sheet: boolean): string {
 <div>${esc(o.t("receipt.date"))}: ${ltr(date)}</div></div></div>`;
 }
 
+/**
+ * The VAT part of the totals block (empty when the shop does not show VAT). Prices already include VAT, so the
+ * main total is unchanged: "Total incl. VAT" is that total, then the net and the VAT.
+ */
+function vatRows(o: ReceiptOptions, net: number, row: (label: string, value: string, cls?: string) => string): { total: string; extra: string } | null {
+  const v = vatFor(net, o.sale.user?.companyProfile);
+  if (!v) return null;
+  return {
+    total: o.t("receipt.vatTotal"),
+    extra: row(o.t("receipt.vatNet"), isolate(o.money(v.net))) + row(o.t("receipt.vatLine", { rate: v.rate }), isolate(o.money(v.vat))),
+  };
+}
+
 function thermalBody(o: ReceiptOptions): string {
   const { sale, t, money } = o;
   const net = sale.totalAmount - sale.discount;
@@ -82,6 +96,7 @@ function thermalBody(o: ReceiptOptions): string {
   const date = formatDateTime(sale.saleDate);
   const row = (label: string, value: string, cls = "") =>
     `<div class="pd-row ${cls}"><span>${esc(label)}</span><span>${value}</span></div>`;
+  const vat = vatRows(o, net, row);
 
   const items = sale.items
     .map((item) => {
@@ -111,7 +126,7 @@ ${items}
 <div class="pd-sep"></div>
 ${row(t("pos.subtotal"), isolate(money(sale.totalAmount)))}
 ${sale.discount > 0 ? row(t("receipt.discount"), minus(money(sale.discount))) : ""}
-${row(t("pos.total"), isolate(money(net)), "pd-total")}
+${row(vat?.total ?? t("pos.total"), isolate(money(net)), "pd-total")}${vat ? "\n" + vat.extra : ""}
 <div class="pd-sep"></div>
 ${row(t("pos.amountPaid"), isolate(money(sale.amountPaid)))}
 ${Math.abs(balance) >= 0.01 ? row(t("customers.balance"), isolate(money(balance)), "pd-bold") : ""}
@@ -125,6 +140,7 @@ function sheetBody(o: ReceiptOptions): string {
   const soldBy = sale.cashier?.name || sale.user?.name || "";
   const row = (label: string, value: string, cls = "") =>
     `<div class="pd-row ${cls}"><span>${esc(label)}</span><span>${value}</span></div>`;
+  const vat = vatRows(o, net, row);
 
   const rows = sale.items
     .map((item) => {
@@ -156,7 +172,7 @@ function sheetBody(o: ReceiptOptions): string {
 <div class="pd-totals pd-avoid">
 ${row(t("pos.subtotal"), isolate(money(sale.totalAmount)))}
 ${sale.discount > 0 ? row(t("receipt.discount"), minus(money(sale.discount))) : ""}
-${row(t("pos.total"), isolate(money(net)), "pd-total")}
+${row(vat?.total ?? t("pos.total"), isolate(money(net)), "pd-total")}${vat ? "\n" + vat.extra : ""}
 ${row(t("pos.amountPaid"), isolate(money(sale.amountPaid)))}
 ${Math.abs(balance) >= 0.01 ? row(t("customers.balance"), isolate(money(balance)), "pd-bold") : ""}
 </div>${footer}`;

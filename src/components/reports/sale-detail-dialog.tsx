@@ -14,6 +14,7 @@ import { Button } from "../ui/button";
 import { useTranslation } from "@/hooks/use-translation";
 import { useCurrency } from "@/hooks/use-currency";
 import { roundMoney } from "@/lib/money";
+import { vatFor } from "@/lib/vat";
 import { Separator } from "../ui/separator";
 import { format } from "date-fns";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableFooter } from "../ui/table";
@@ -60,6 +61,7 @@ export function SaleDetailDialog({ isOpen, onOpenChange, sale }: SaleDetailDialo
 
   const netTotal = roundMoney(sale.totalAmount - sale.discount);
   const balanceDue = roundMoney(netTotal - sale.amountPaid);
+  const vat = vatFor(netTotal, sale.user?.companyProfile);
 
   const cancellation = sale.cancellation;
 
@@ -152,9 +154,21 @@ export function SaleDetailDialog({ isOpen, onOpenChange, sale }: SaleDetailDialo
                           </>
                       )}
                       <TableRow>
-                          <TableCell colSpan={3} className="text-end font-bold text-lg">{t('pos.total')}</TableCell>
+                          <TableCell colSpan={3} className="text-end font-bold text-lg">{vat ? t('receipt.vatTotal') : t('pos.total')}</TableCell>
                           <TableCell className={cn("text-end font-bold text-lg", cancellation && "line-through text-muted-foreground")}>{formatCurrency(netTotal)}</TableCell>
                       </TableRow>
+                      {vat && (
+                          <>
+                              <TableRow>
+                                  <TableCell colSpan={3} className="text-end font-semibold">{t('receipt.vatNet')}</TableCell>
+                                  <TableCell className="text-end font-semibold">{formatCurrency(vat.net)}</TableCell>
+                              </TableRow>
+                              <TableRow>
+                                  <TableCell colSpan={3} className="text-end font-semibold">{t('receipt.vatLine', { rate: vat.rate })}</TableCell>
+                                  <TableCell className="text-end font-semibold">{formatCurrency(vat.vat)}</TableCell>
+                              </TableRow>
+                          </>
+                      )}
                           <TableRow>
                           <TableCell colSpan={3} className="text-end font-semibold">{t('pos.amountPaid')}</TableCell>
                           <TableCell className="text-end font-semibold">{formatCurrency(sale.amountPaid)}</TableCell>

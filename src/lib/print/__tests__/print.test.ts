@@ -99,6 +99,40 @@ describe("receiptBody", () => {
     expect(off).not.toContain("<img");
     expect(off).not.toContain("receipt.thankYou");
   });
+  describe("VAT", () => {
+    const vatSale = (profile: Record<string, unknown>, discount = 0) => ({
+      ...sale,
+      totalAmount: 119 + discount,
+      discount,
+      user: { name: "Shop", companyProfile: { ...sale.user.companyProfile, ...profile } },
+    });
+    const t = (k: string, o?: Record<string, unknown>) => (o?.rate !== undefined ? `${k}:${o.rate}` : k);
+    it("is untouched when VAT is off", () => {
+      for (const paper of ["80mm", "A4"] as const) {
+        const off = receiptBody({ ...base, paper });
+        expect(receiptBody({ ...base, paper, sale: vatSale({ vatMode: "none", vatRate: 19 }, 0) })).not.toContain("receipt.vat");
+        expect(off).not.toContain("receipt.vat");
+        expect(off).toContain("pos.total");
+      }
+    });
+    it("adds net and VAT after the total on thermal and A4", () => {
+      for (const paper of ["58mm", "80mm", "A4"] as const) {
+        const html = receiptBody({ ...base, t, paper, sale: vatSale({ vatMode: "included", vatRate: 19 }) });
+        expect(html).toContain("receipt.vatTotal");
+        expect(html).toContain("receipt.vatNet");
+        expect(html).toContain("receipt.vatLine:19");
+        expect(html).toContain("100 Da");
+        expect(html).toContain("19 Da");
+        expect(html.indexOf("receipt.vatTotal")).toBeLessThan(html.indexOf("receipt.vatNet"));
+        expect(html.indexOf("receipt.vatNet")).toBeLessThan(html.indexOf("receipt.vatLine"));
+      }
+    });
+    it("computes the VAT on the amount after the discount", () => {
+      const html = receiptBody({ ...base, t, paper: "80mm", sale: vatSale({ vatMode: "included", vatRate: 19 }, 100) });
+      expect(html).toContain("100 Da"); // net of the 119 paid, not of the 219 subtotal
+      expect(html).not.toContain("184.03 Da");
+    });
+  });
   it("uses a table with a header on A4", () => {
     expect(receiptBody({ ...base, paper: "A4" })).toContain("<thead>");
     expect(receiptBody({ ...base, paper: "80mm" })).not.toContain("<table");

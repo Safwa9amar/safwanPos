@@ -15,6 +15,7 @@ import type { ReceiptSale } from '@/lib/print/templates/receipt';
 import { usePrintReceipt } from '@/hooks/use-print-receipt';
 import { packContentsLabel } from "@/lib/blink/types/sales";
 import { lineTotal } from "@/lib/cart-math";
+import { vatFor } from "@/lib/vat";
 
 
 type ReceiptProps = {
@@ -42,6 +43,7 @@ export function Receipt({ sale, onDone, autoPrint = false }: ReceiptProps) {
   const soldBy = sale.cashier?.name || sale.user?.name || 'N/A';
   const finalTotal = sale.totalAmount - sale.discount;
   const balance = finalTotal - sale.amountPaid;
+  const vat = vatFor(finalTotal, companyProfile);
 
   const { print, savePdf } = usePrintReceipt();
   const { settings } = usePrintSettings();
@@ -148,9 +150,21 @@ export function Receipt({ sale, onDone, autoPrint = false }: ReceiptProps) {
                       </div>
                      )}
                      <div className="flex justify-between font-bold text-lg">
-                        <span>{t('pos.total')}</span>
+                        <span>{vat ? t('receipt.vatTotal') : t('pos.total')}</span>
                         <span>{formatCurrency(finalTotal)}</span>
                     </div>
+                     {vat && (
+                       <>
+                         <div className="flex justify-between">
+                            <span>{t('receipt.vatNet')}</span>
+                            <span>{formatCurrency(vat.net)}</span>
+                         </div>
+                         <div className="flex justify-between">
+                            <span>{t('receipt.vatLine', { rate: vat.rate })}</span>
+                            <span>{formatCurrency(vat.vat)}</span>
+                         </div>
+                       </>
+                     )}
                      <Separator className="my-2"/>
                      <div className="flex justify-between">
                         <span>{t('pos.amountPaid')}</span>
