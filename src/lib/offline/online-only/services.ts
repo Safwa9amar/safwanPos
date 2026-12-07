@@ -18,4 +18,5 @@ export const servicesControls: readonly OnlineOnlyControl[] = [
   { id: "flexy_wallet_topup", label: "Add money to the Flexy wallet", component: "src/components/flexy/wallet-client.tsx", calls: "quoteWalletTopup / startWalletTopup", reason: "payment", part: "services" },
   { id: "flexy_wallet_more", label: "More wallet ledger entries", component: "src/components/flexy/wallet-client.tsx", calls: "getWalletEntries", reason: "server_service", part: "services" },
   { id: "earnings_refresh", label: "Refresh earnings", component: "src/components/earnings/earnings-page-client.tsx", calls: "getEarnings", reason: "server_service", part: "services" },
+  { id: "support_chat", label: "Support chat (message to Blink support)", component: "src/components/support/support-composer.tsx", calls: "sendSupportMessage", reason: "server_service", part: "services" },
 ];

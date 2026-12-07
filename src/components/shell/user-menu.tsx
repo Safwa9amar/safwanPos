@@ -2,7 +2,7 @@
 
 import { startNavigationProgress } from "@/components/shell/navigation-progress";
 import { useRouter } from "next/navigation";
-import { Contact, FileText, LogOut, Lock, Settings, User, UserCog, WifiOff } from "lucide-react";
+import { Contact, FileText, Headset, LogOut, Lock, Settings, User, UserCog, WifiOff } from "lucide-react";
 
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
@@ -16,6 +16,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { useAuth } from "@/context/auth-context";
+import { useSupportChatPanel } from "@/context/support-chat-context";
 import { useTranslation } from "@/hooks/use-translation";
 import { useLockTill } from "@/hooks/use-lock-till";
 import type { AuthUser } from "@/lib/blink/types/core";
@@ -62,6 +63,7 @@ export function UserMenu({
   const { logout } = useAuth();
   const router = useRouter();
   const { lock, pending } = useLockTill();
+  const support = useSupportChatPanel();
   const isAdmin = user.posRole === "owner" || user.posRole === "manager";
   const go = (href: string) => {
     startNavigationProgress();
@@ -120,6 +122,13 @@ export function UserMenu({
               <span>{t("user.offlineSettings")}</span>
             </DropdownMenuItem>
           </>
+        )}
+        {support && user.posRole === "owner" && (
+          <DropdownMenuItem onClick={support.openPanel}>
+            <Headset className="me-2 h-4 w-4" />
+            <span>{t("support.open")}</span>
+            {support.chat.unread && <span className="ms-auto h-2 w-2 rounded-full bg-destructive" aria-label={t("support.unread")} />}
+          </DropdownMenuItem>
         )}
         <DropdownMenuSeparator />
         <DropdownMenuItem disabled={pending} onClick={lock}>

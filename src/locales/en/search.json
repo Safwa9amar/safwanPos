@@ -58,6 +58,7 @@
     "search.actions.add_expense": "Add expense",
     "search.actions.create_store": "Create store",
     "search.actions.lock_till": "Lock till",
+    "search.actions.support": "Help / Support",
     "search.secondary.add_to_till": "Add to till",
     "search.secondary.record_payment": "Record payment",
     "search.secondary.reprint": "Reprint",

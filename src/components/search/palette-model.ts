@@ -45,7 +45,7 @@ export interface PaletteItem {
   /** Primary navigation (Enter). */
   href?: string;
   /** Non-navigating primary (lock the till, switch store). */
-  run?: { type: "lock" } | { type: "switch_store"; storeId: string };
+  run?: { type: "lock" } | { type: "support" } | { type: "switch_store"; storeId: string };
   /** Peekable record. */
   record?: { kind: SearchKind; id: string };
   /** Secondary action (Cmd/Ctrl+Enter). */

@@ -58,6 +58,7 @@
     "search.actions.add_expense": "إضافة مصروف",
     "search.actions.create_store": "إنشاء متجر",
     "search.actions.lock_till": "قفل الصندوق",
+    "search.actions.support": "المساعدة / الدعم",
     "search.secondary.add_to_till": "أضف إلى الصندوق",
     "search.secondary.record_payment": "تسجيل دفعة",
     "search.secondary.reprint": "إعادة الطباعة",

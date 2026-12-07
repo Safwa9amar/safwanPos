@@ -3,6 +3,8 @@
 import { Breadcrumbs } from "@/components/breadcrumbs";
 import { SearchPaletteProvider } from "@/components/search/search-palette-provider";
 import { SearchTrigger } from "@/components/search/search-trigger";
+import { SupportChatProvider } from "@/context/support-chat-context";
+import { SupportHeaderButton } from "@/components/support/support-header-button";
 import { HeaderInbox } from "@/components/shell/header-inbox";
 import { LanguageSwitcher } from "@/components/shell/language-switcher";
 import { SyncPill } from "@/components/sync/sync-pill";
@@ -25,6 +27,7 @@ export function MainLayout({ children }: { children: React.ReactNode }) {
   const { user } = useAuth();
 
   return (
+    <SupportChatProvider>
     <SearchPaletteProvider>
     <SidebarProvider style={SIDEBAR_WIDTHS}>
       <AppSidebar />
@@ -40,6 +43,8 @@ export function MainLayout({ children }: { children: React.ReactNode }) {
             {user && <SearchTrigger />}
             {user && <OrdersHeaderLink />}
             {user && <HeaderInbox />}
+            {/* Owner only; below sm it lives in the user menu and the search palette to keep the header inside a 360px screen. */}
+            <div className="hidden sm:block"><SupportHeaderButton /></div>
             {/* Below sm these two hide to keep the header inside a 360px screen; both live in /settings. */}
             <div className="hidden sm:block"><LanguageSwitcher /></div>
             <div className="hidden sm:block"><ThemeToggle /></div>
@@ -53,5 +58,6 @@ export function MainLayout({ children }: { children: React.ReactNode }) {
       </SidebarInset>
     </SidebarProvider>
     </SearchPaletteProvider>
+    </SupportChatProvider>
   );
 }

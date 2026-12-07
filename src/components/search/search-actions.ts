@@ -6,6 +6,7 @@ import {
   Boxes,
   Building2,
   HandCoins,
+  Headset,
   Landmark,
   Lock,
   Package,
@@ -39,7 +40,7 @@ export interface SearchActionDef {
   /** Navigates here… */
   href?: string;
   /** …or runs this. */
-  run?: "lock";
+  run?: "lock" | "support";
   /** Section in the header "Create" menu; actions without one (lock) stay palette-only. */
   group?: QuickCreateGroup;
 }
@@ -79,6 +80,7 @@ export const SEARCH_ACTIONS: SearchActionDef[] = [
   { id: "add_income", labelKey: "search.actions.add_income", icon: HandCoins, roles: ADMIN_REPAIR, href: "/income?new=1", group: "money" },
   { id: "new_repair", labelKey: "search.actions.new_repair", icon: Wrench, roles: ADMIN_REPAIR, href: "/repairs?new=1", group: "more" },
   { id: "create_store", labelKey: "search.actions.create_store", icon: Building2, roles: OWNER, href: "/stores/new", group: "more" },
+  { id: "support", labelKey: "search.actions.support", icon: Headset, roles: OWNER, run: "support" },
   { id: "lock_till", labelKey: "search.actions.lock_till", icon: Lock, roles: ALL, run: "lock" },
 ];
 

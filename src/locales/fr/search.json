@@ -58,6 +58,7 @@
     "search.actions.add_expense": "Ajouter une dépense",
     "search.actions.create_store": "Créer un magasin",
     "search.actions.lock_till": "Verrouiller la caisse",
+    "search.actions.support": "Aide / Support",
     "search.secondary.add_to_till": "Ajouter à la caisse",
     "search.secondary.record_payment": "Enregistrer un paiement",
     "search.secondary.reprint": "Réimprimer",

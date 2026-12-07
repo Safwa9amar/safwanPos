@@ -46,6 +46,7 @@ import displayEN from '@/locales/en/display.json';
 import invoiceScanEN from '@/locales/en/invoice-scan.json';
 import syncEN from '@/locales/en/sync.json';
 import offlineEN from '@/locales/en/offline.json';
+import supportEN from '@/locales/en/support.json';
 import { AREA_RESOURCES } from '@/locales/areas';
 
 // --- fr ---
@@ -90,6 +91,7 @@ import displayFR from '@/locales/fr/display.json';
 import invoiceScanFR from '@/locales/fr/invoice-scan.json';
 import syncFR from '@/locales/fr/sync.json';
 import offlineFR from '@/locales/fr/offline.json';
+import supportFR from '@/locales/fr/support.json';
 
 // --- ar ---
 import authAR from '@/locales/ar/auth.json';
@@ -133,6 +135,7 @@ import displayAR from '@/locales/ar/display.json';
 import invoiceScanAR from '@/locales/ar/invoice-scan.json';
 import syncAR from '@/locales/ar/sync.json';
 import offlineAR from '@/locales/ar/offline.json';
+import supportAR from '@/locales/ar/support.json';
 
 const resources = {
   en: {
@@ -178,6 +181,7 @@ const resources = {
       ...invoiceScanEN,
       ...syncEN,
       ...offlineEN,
+      ...supportEN,
       ...AREA_RESOURCES.en,
     },
   },
@@ -224,6 +228,7 @@ const resources = {
       ...invoiceScanFR,
       ...syncFR,
       ...offlineFR,
+      ...supportFR,
       ...AREA_RESOURCES.fr,
     },
   },
@@ -270,6 +275,7 @@ const resources = {
       ...invoiceScanAR,
       ...syncAR,
       ...offlineAR,
+      ...supportAR,
       ...AREA_RESOURCES.ar,
     },
   },

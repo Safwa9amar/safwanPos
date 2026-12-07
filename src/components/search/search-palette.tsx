@@ -26,6 +26,7 @@ import { useLanguage } from "@/context/language-context";
 import { useToast } from "@/hooks/use-toast";
 import { useTranslation } from "@/hooks/use-translation";
 import { switchStore } from "@/lib/blink/auth-actions";
+import { useSupportChatPanel } from "@/context/support-chat-context";
 import { useLockTill } from "@/hooks/use-lock-till";
 import type { SearchResponse } from "@/lib/blink/types/search";
 import { navForRole } from "@/lib/nav-model";
@@ -54,6 +55,7 @@ export function SearchPaletteDialog({ close }: { close: () => void }) {
   const { toast } = useToast();
   const { user } = useAuth();
   const { lock } = useLockTill();
+  const support = useSupportChatPanel();
   const inputRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLUListElement>(null);
 
@@ -89,7 +91,7 @@ export function SearchPaletteDialog({ close }: { close: () => void }) {
         icon: a.icon,
         title: label,
         href: a.href,
-        run: a.run === "lock" ? { type: "lock" } : undefined,
+        run: a.run === "lock" ? { type: "lock" } : a.run === "support" ? { type: "support" } : undefined,
         haystack: normalizeSearch(`${label} ${enT(a.labelKey as never)}`),
       };
     });
@@ -219,6 +221,11 @@ export function SearchPaletteDialog({ close }: { close: () => void }) {
         if (item.secondary) go(item, item.secondary.href);
         return;
       }
+      if (item.run?.type === "support") {
+        close();
+        support?.openPanel();
+        return;
+      }
       if (item.run?.type === "lock") {
         close();
         lock();
@@ -241,7 +248,7 @@ export function SearchPaletteDialog({ close }: { close: () => void }) {
       }
       if (item.href) go(item, item.href);
     },
-    [go, close, lock, router, toast, tt]
+    [go, close, lock, support, router, toast, tt]
   );
 
   /* ------------------------------- keyboard ----------------------------- */
