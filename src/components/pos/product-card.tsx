@@ -1,7 +1,7 @@
 "use client";
 
 import { isWeightedUnit } from "@/lib/blink/types/catalog";
-import { memo } from "react";
+import { memo, useRef } from "react";
 import Image from "next/image";
 import type { Product } from "@/types";
 import { Card, CardContent, CardFooter, CardHeader } from "@/components/ui/card";
@@ -11,6 +11,8 @@ import { useTranslation } from "react-i18next";
 import { AlertTriangle, Package, ShoppingCart, Star, Weight } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { getStockLevel } from "@/app/inventory/stock-level";
+import { useValueChange } from "@/hooks/use-value-change";
+import { popEl } from "@/lib/motion-fx";
 
 interface ProductCardProps {
     product: Product;
@@ -24,6 +26,9 @@ interface ProductCardProps {
 
 function ProductCardComponent({ product, onProductSelect, inCart = 0, onTogglePin, pinned = false }: ProductCardProps) {
     const { formatCurrency } = useCurrency();
+    // The in-cart counter pops when its number changes (the stock figure stays calm).
+    const badgeRef = useRef<HTMLDivElement>(null);
+    useValueChange(inCart, () => popEl(badgeRef.current));
     const { t } = useTranslation("translation");
     // What is left once the carts are counted: 10 in stock with 1 in the cart reads 9, and goes back to 10
     // when the line is removed. The badges follow the same figure.
@@ -50,7 +55,7 @@ function ProductCardComponent({ product, onProductSelect, inCart = 0, onTogglePi
             onClick={() => onProductSelect(product)}
             aria-label={`${product.name}, ${formatCurrency(product.price)}`}
             className={cn(
-                "block h-full w-full text-start rounded-lg transition-all",
+                "press block h-full w-full text-start rounded-lg transition-all [--press-scale:0.98]",
                 "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
                 // Out of stock is only a hint: the till may sell past zero.
                 isOutOfStock
@@ -88,7 +93,7 @@ function ProductCardComponent({ product, onProductSelect, inCart = 0, onTogglePi
                         </Badge>
                     )}
                     {inCart > 0 && (
-                        <Badge className="absolute bottom-2 end-2 gap-1 whitespace-nowrap tabular-nums shadow">
+                        <Badge ref={badgeRef} className="absolute bottom-2 end-2 gap-1 whitespace-nowrap tabular-nums shadow">
                             <ShoppingCart className="h-3 w-3" />
                             {inCart}
                         </Badge>

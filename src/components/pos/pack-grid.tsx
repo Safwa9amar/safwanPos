@@ -23,7 +23,7 @@ function PackCardComponent({ pack, onSelect }: { pack: SellablePack; onSelect: (
             onClick={() => onSelect(pack)}
             aria-label={`${pack.name}, ${formatCurrency(pack.price)}`}
             className={cn(
-                "text-start rounded-lg transition-all",
+                "press text-start rounded-lg transition-all [--press-scale:0.98]",
                 "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
                 out ? "opacity-50 cursor-not-allowed" : "cursor-pointer hover:shadow-lg hover:-translate-y-1"
             )}

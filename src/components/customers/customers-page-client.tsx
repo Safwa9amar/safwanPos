@@ -16,6 +16,7 @@ import { cn } from "@/lib/utils";
 import { CustomerSheet } from "./customer-sheet";
 import { CustomerTable } from "./customer-table";
 import { PaymentSheet } from "./payment-sheet";
+import { AnimatedNumber, formatCount } from "@/components/ui/animated-number";
 
 interface CustomersPageClientProps {
   initialCustomers: Customer[];
@@ -27,7 +28,7 @@ type Filter = "all" | "owes" | "settled" | "limit";
 /** Owes money and has used up the credit allowed (a limit of 0 means no credit at all). */
 export const atLimit = (c: Pick<Customer, "balance" | "creditLimit">) => c.creditLimit !== null && c.balance > 0 && c.balance >= c.creditLimit;
 
-const Stat = ({ label, value, extra, dot, hot }: { label: string; value: string; extra?: string; dot?: string; hot?: boolean }) => (
+const Stat = ({ label, value, extra, dot, hot }: { label: string; value: React.ReactNode; extra?: string; dot?: string; hot?: boolean }) => (
   <div className={cn("min-w-0 rounded-2xl border bg-card p-4", hot && "border-transparent bg-gradient-to-br from-primary to-[hsl(var(--primary-hover))] text-primary-foreground")}>
     <div className={cn("flex items-center gap-2 text-sm text-muted-foreground", hot && "text-primary-foreground/85")}>
       {dot && <span className={cn("h-2 w-2 shrink-0 rounded-full", dot)} />}
@@ -108,9 +109,9 @@ export function CustomersPageClient({ initialCustomers, totalDebt }: CustomersPa
       </div>
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Stat hot label={t("customers.r.totalOwed")} value={formatCurrency(totalDebt)} />
-        <Stat dot="bg-primary" label={t("customers.r.owing")} value={String(summary.counts.owes)} extra={t("customers.r.ofCount", { count: summary.counts.all })} />
-        <Stat dot="bg-amber-500" label={t("customers.r.limitReached")} value={String(summary.counts.limit)} />
+        <Stat hot label={t("customers.r.totalOwed")} value={<AnimatedNumber value={totalDebt} format={formatCurrency} duration={350} countUp />} />
+        <Stat dot="bg-primary" label={t("customers.r.owing")} value={<AnimatedNumber value={summary.counts.owes} format={formatCount} duration={350} countUp />} extra={t("customers.r.ofCount", { count: summary.counts.all })} />
+        <Stat dot="bg-amber-500" label={t("customers.r.limitReached")} value={<AnimatedNumber value={summary.counts.limit} format={formatCount} duration={350} countUp />} />
         <Stat dot="bg-blue-600" label={t("customers.r.largest")} value={summary.top ? formatCurrency(summary.top.balance) : "—"} extra={summary.top?.name} />
       </div>
 

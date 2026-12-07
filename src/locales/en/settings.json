@@ -16,6 +16,8 @@
     "settings.sound": "Sound Effects",
     "settings.soundDescription": "Play a sound when a scan, sale or other operation completes.",
     "settings.soundVolume": "Volume",
+    "settings.motion": "Animations",
+    "settings.motionDescription": "Short movements and transitions that show what just happened. Turn off on a slow PC.",
     "settings.selectLanguage": "Select language",
     "settings.selectCurrency": "Select currency",
     "settings.navSidebar": "Sidebar",

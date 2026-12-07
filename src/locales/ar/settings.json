@@ -16,6 +16,8 @@
     "settings.sound": "المؤثرات الصوتية",
     "settings.soundDescription": "تشغيل صوت عند إتمام المسح أو البيع أو أي عملية أخرى.",
     "settings.soundVolume": "مستوى الصوت",
+    "settings.motion": "الحركات والانتقالات",
+    "settings.motionDescription": "حركات قصيرة وانتقالات توضح ما حدث للتو. أوقفها على الأجهزة البطيئة.",
     "settings.selectLanguage": "اختر اللغة",
     "settings.selectCurrency": "اختر العملة",
     "settings.navSidebar": "الشريط الجانبي",

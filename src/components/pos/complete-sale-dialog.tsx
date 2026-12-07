@@ -29,6 +29,7 @@ import { Input } from '../ui/input';
 import { Command, CommandEmpty, CommandInput, CommandItem, CommandList, CommandGroup } from '../ui/command';
 import { numpadController, useMobileOs, useNumpadSnapshot } from '@/components/numpad';
 import { Popover, PopoverContent, PopoverTrigger } from '../ui/popover';
+import { AnimatedNumber } from '@/components/ui/animated-number';
 
 type PaymentType = "CASH" | "CARD" | "CREDIT";
 
@@ -38,9 +39,11 @@ interface CompleteSaleDialogProps {
     cart: ReturnType<typeof useMultiCart>;
     isCompleting: boolean;
     customers: Customer[];
+    /** Called once the sale is saved (not before), with the change to hand back: it drives the brief "done" moment. */
+    onSaleRecorded?: (change: number) => void;
 }
 
-export function CompleteSaleDialog({ onConfirm, cart, isCompleting, customers }: CompleteSaleDialogProps) {
+export function CompleteSaleDialog({ onConfirm, cart, isCompleting, customers, onSaleRecorded }: CompleteSaleDialogProps) {
   const { t } = useTranslation();
   const { formatCurrency } = useCurrency();
   const activeCart = cart.activeCart;
@@ -77,6 +80,7 @@ export function CompleteSaleDialog({ onConfirm, cart, isCompleting, customers }:
   const printByDefault = printSettings.autoPrint;
 
   const confirm = async (print: boolean) => {
+    const changeGiven = changeDue;
     const saved = await onConfirm(
       paymentType,
       selectedCustomer?.id,
@@ -86,7 +90,10 @@ export function CompleteSaleDialog({ onConfirm, cart, isCompleting, customers }:
       print
     );
     // Without a receipt the till stays on screen, so the dialog must close itself.
-    if (saved === true) handleOpenChange(false);
+    if (saved === true) {
+      handleOpenChange(false);
+      onSaleRecorded?.(changeGiven);
+    }
   };
 
   const togglePad = () => {
@@ -267,9 +274,9 @@ export function CompleteSaleDialog({ onConfirm, cart, isCompleting, customers }:
                   {t('pos.pay.short', { amount: formatCurrency(short) })}
                 </div>
               ) : (
-                <div className={cn("flex items-center justify-between gap-3 rounded-xl px-4 py-3", changeDue > 0 ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400" : "bg-muted text-muted-foreground")} role="status">
+                <div className={cn("flex items-center justify-between gap-3 rounded-xl px-4 py-3 transition-colors duration-200", changeDue > 0 ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400" : "bg-muted text-muted-foreground")} role="status">
                   <span className="text-sm font-semibold">{changeDue > 0 ? t('pos.pay.changeTitle') : t('pos.pay.noChange')}</span>
-                  {changeDue > 0 && <span className="whitespace-nowrap text-2xl font-extrabold tabular-nums">{formatCurrency(changeDue)}</span>}
+                  {changeDue > 0 && <AnimatedNumber className="whitespace-nowrap text-2xl font-extrabold" value={changeDue} format={formatCurrency} />}
                 </div>
               )}
             </TabsContent>

@@ -44,7 +44,7 @@ export function SyncPill() {
       href="/settings/sync"
       aria-label={label}
       title={label}
-      className={cn("relative flex h-8 items-center gap-1.5 overflow-hidden rounded-full border px-2.5 text-xs font-medium transition-colors", tone)}
+      className={cn("relative flex h-8 items-center gap-1.5 overflow-hidden rounded-full border px-2.5 text-xs font-medium transition-colors", tone, spin && "animate-soft-pulse")}
     >
       <Icon className={cn("h-4 w-4 shrink-0", spin && "animate-spin")} aria-hidden />
       <span className="hidden whitespace-nowrap sm:inline" aria-live="polite">{label}</span>

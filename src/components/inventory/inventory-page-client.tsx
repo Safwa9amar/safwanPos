@@ -31,13 +31,14 @@ import { useCurrency } from "@/hooks/use-currency";
 import { cn } from "@/lib/utils";
 import { smartMatches } from "@/lib/smart-find";
 import { matchesFilter, overviewCounts, type ProductFilter } from "@/lib/inventory-overview";
+import { AnimatedNumber, formatCount } from "@/components/ui/animated-number";
 
 type SortOption = 'name-asc' | 'name-desc' | 'price-asc' | 'price-desc' | 'stock-asc' | 'stock-desc';
 
 /** Narrows the table to products that need attention (the tiles and the chips share it). */
 type StockFilter = ProductFilter;
 
-const Stat = ({ label, value, dot, tone, onClick, active }: { label: string; value: string; dot: string; tone?: string; onClick?: () => void; active?: boolean }) => {
+const Stat = ({ label, value, dot, tone, onClick, active }: { label: string; value: React.ReactNode; dot: string; tone?: string; onClick?: () => void; active?: boolean }) => {
   const body = (
     <>
       <div className="flex items-center gap-2 text-sm text-muted-foreground">
@@ -391,11 +392,11 @@ export function InventoryPageClient({ initialProducts, categories, showCost }: {
       </div>
 
       <div className={cn("grid grid-cols-2 gap-3", showCost ? "lg:grid-cols-5" : "lg:grid-cols-3")}>
-        <Stat dot="bg-blue-600" label={t("inventory.r.tile.all")} value={String(counts.all)} onClick={() => setStockFilter('all')} active={stockFilter === 'all'} />
-        <Stat dot="bg-amber-500" label={t("inventory.r.tile.low")} value={String(counts.low)} tone="text-amber-600 dark:text-amber-400" onClick={() => setStockFilter('low')} active={stockFilter === 'low'} />
-        <Stat dot="bg-destructive" label={t("inventory.r.tile.out")} value={String(counts.out)} tone="text-destructive" onClick={() => setStockFilter('out')} active={stockFilter === 'out'} />
-        {showCost && <Stat dot="bg-muted-foreground" label={t("inventory.r.tile.noCost")} value={String(counts.no_cost)} onClick={() => setStockFilter('no_cost')} active={stockFilter === 'no_cost'} />}
-        {showCost && <Stat dot="bg-emerald-600" label={t("inventory.r.tile.value")} value={formatCurrency(counts.stockValue)} />}
+        <Stat dot="bg-blue-600" label={t("inventory.r.tile.all")} value={<AnimatedNumber value={counts.all} format={formatCount} duration={350} countUp />} onClick={() => setStockFilter('all')} active={stockFilter === 'all'} />
+        <Stat dot="bg-amber-500" label={t("inventory.r.tile.low")} value={<AnimatedNumber value={counts.low} format={formatCount} duration={350} countUp />} tone="text-amber-600 dark:text-amber-400" onClick={() => setStockFilter('low')} active={stockFilter === 'low'} />
+        <Stat dot="bg-destructive" label={t("inventory.r.tile.out")} value={<AnimatedNumber value={counts.out} format={formatCount} duration={350} countUp />} tone="text-destructive" onClick={() => setStockFilter('out')} active={stockFilter === 'out'} />
+        {showCost && <Stat dot="bg-muted-foreground" label={t("inventory.r.tile.noCost")} value={<AnimatedNumber value={counts.no_cost} format={formatCount} duration={350} countUp />} onClick={() => setStockFilter('no_cost')} active={stockFilter === 'no_cost'} />}
+        {showCost && <Stat dot="bg-emerald-600" label={t("inventory.r.tile.value")} value={<AnimatedNumber value={counts.stockValue} format={formatCurrency} duration={350} countUp />} />}
       </div>
 
       <div className="flex flex-wrap items-center gap-2 rounded-2xl border bg-card p-3">

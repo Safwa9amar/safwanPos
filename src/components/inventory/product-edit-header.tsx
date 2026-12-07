@@ -1,5 +1,6 @@
 "use client";
 
+import { useLayoutEffect, useRef } from "react";
 import { ImageIcon, Pencil } from "lucide-react";
 
 import { useTranslation } from "@/hooks/use-translation";
@@ -30,6 +31,28 @@ export function ProductEditHeader({ product, name, image, stock, minStock, categ
   const low = stockIsLow(stock, minStock);
   const noBuy = lacksBuyPrice(product.avgCost, product.lastCost, product.unknownCostQty);
   const tag = "whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-bold";
+
+  // The underline is one element that slides to the active tab (transform only: a 1px bar scaled to the tab's width).
+  // Positioned with the tabs' physical offsets, so it is right in RTL too. The first placement does not animate.
+  const listRef = useRef<HTMLDivElement>(null);
+  const barRef = useRef<HTMLSpanElement>(null);
+  const placed = useRef(false);
+  useLayoutEffect(() => {
+    const list = listRef.current;
+    const bar = barRef.current;
+    if (!list || !bar) return;
+    const place = () => {
+      const el = list.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]');
+      if (!el) return;
+      bar.style.transition = placed.current ? "" : "none";
+      bar.style.transform = `translateX(${el.offsetLeft}px) scaleX(${el.offsetWidth})`;
+      placed.current = true;
+    };
+    place();
+    const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(() => { placed.current = false; place(); }) : null;
+    ro?.observe(list);
+    return () => ro?.disconnect();
+  }, [tab, historyCount]);
 
   return (
     <header className="shrink-0 border-b bg-card px-4 pt-4">
@@ -67,7 +90,7 @@ export function ProductEditHeader({ product, name, image, stock, minStock, categ
           </div>
         </div>
       </div>
-      <div role="tablist" className="-mx-1 mt-3 flex gap-1 overflow-x-auto">
+      <div ref={listRef} role="tablist" className="relative -mx-1 mt-3 flex gap-1 overflow-x-auto">
         {TABS.map((id) => (
           <button
             key={id}
@@ -78,8 +101,8 @@ export function ProductEditHeader({ product, name, image, stock, minStock, categ
             aria-controls={`product-pane-${id}`}
             onClick={() => onTabChange(id)}
             className={cn(
-              "whitespace-nowrap border-b-[3px] px-3.5 py-2.5 text-sm font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-              tab === id ? "border-primary text-primary" : "border-transparent text-muted-foreground hover:text-foreground"
+              "press whitespace-nowrap border-b-[3px] border-transparent px-3.5 py-2.5 text-sm font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+              tab === id ? "text-primary" : "text-muted-foreground hover:text-foreground"
             )}
           >
             {t(`inventory.edit.tab.${id}` as any)}
@@ -88,6 +111,7 @@ export function ProductEditHeader({ product, name, image, stock, minStock, categ
             )}
           </button>
         ))}
+        <span ref={barRef} aria-hidden style={{ left: 0, transformOrigin: "0 50%" }} className="pointer-events-none absolute bottom-0 h-[3px] w-px bg-primary transition-transform duration-200 ease-out" />
       </div>
     </header>
   );

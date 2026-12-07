@@ -9,6 +9,7 @@ import { Cairo, Inter, Poppins } from "next/font/google";
 import { Providers } from "@/components/root-layout-client";
 import { authMarker } from "@/lib/blink/auth-state";
 import { loadAuthUser } from "@/lib/blink/auth-user";
+import { MOTION_BOOT_SCRIPT } from "@/lib/motion";
 import { isSupportedLanguage, type AppLanguage } from "@/lib/languages";
 
 const poppins = Poppins({
@@ -86,6 +87,10 @@ export default async function RootLayout({
     // <html> on mount, and AppWithDirection may correct lang/dir if the user
     // changed language in a tab that never wrote the cookie.
     <html lang={lang} dir={dir} data-auth={authMarker(auth)} suppressHydrationWarning>
+      <head>
+        {/* Applies the per-device Animations switch before first paint. */}
+        <script dangerouslySetInnerHTML={{ __html: MOTION_BOOT_SCRIPT }} />
+      </head>
       <body
         className={`h-full ${fontClass} ${poppins.variable} ${inter.variable} ${cairo.variable}`}
         suppressHydrationWarning

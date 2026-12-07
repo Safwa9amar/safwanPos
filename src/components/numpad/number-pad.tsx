@@ -372,7 +372,9 @@ export function NumberPad() {
         "pointer-events-auto select-none space-y-2 bg-slate-900 p-2.5 text-white shadow-2xl [touch-action:manipulation]",
         floating ? "fixed z-[200]" : "rounded-2xl",
         floating && (pos?.docked ? "inset-x-0 bottom-0 rounded-t-2xl pb-[max(0.625rem,env(safe-area-inset-bottom))]" : "rounded-2xl"),
-        floating && !pos && "invisible"
+        floating && !pos && "invisible",
+        // Fades/scales in from the field (140ms); the inline slot variant only fades.
+        floating ? (pos?.docked ? "origin-bottom animate-pad-in" : "origin-top animate-pad-in") : "animate-fade-in"
       )}
     >
       <div className="flex items-end justify-between gap-3 px-1" dir={rtl ? "rtl" : "ltr"}>
@@ -397,7 +399,7 @@ export function NumberPad() {
               aria-label={key === "back" ? t("numpad.backspace") : key === "clear" ? t("numpad.clear") : undefined}
               onClick={() => press(key)}
               className={cn(
-                "grid min-h-[56px] place-items-center rounded-xl text-2xl font-bold transition-transform [touch-action:manipulation] active:scale-95 disabled:opacity-30",
+                "grid min-h-[56px] place-items-center rounded-xl text-2xl font-bold press [--press-scale:0.95] [touch-action:manipulation] disabled:opacity-30",
                 fn ? "bg-slate-800 text-lg text-slate-200 active:bg-slate-700" : "bg-slate-700 text-white active:bg-slate-600"
               )}
             >

@@ -6,6 +6,7 @@ import { CartItem as CartItemType } from '@/types';
 import { useMultiCart } from '@/hooks/use-multi-cart';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { useRef } from "react";
 import { Minus, Plus, X } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { useTranslation } from 'react-i18next';
@@ -17,12 +18,21 @@ import type { TillSettings } from "@/lib/till-settings";
 import { canChangeLinePrice, discountPercentOf, hasManualPrice } from "@/lib/line-price";
 import { LinePricePopover } from "./line-price-popover";
 import { SALE_LIMITS } from "@/lib/offline/sale";
+import { useValueChange } from "@/hooks/use-value-change";
+import { flashEl, popEl } from "@/lib/motion-fx";
 
 const MIN_QUANTITY = SALE_LIMITS.minQuantity;
 const MAX_QUANTITY = SALE_LIMITS.maxQuantity;
 
 export function CartItem({ item, cart, tillSettings }: { item: CartItemType, cart: ReturnType<typeof useMultiCart>, tillSettings: TillSettings }) {
   const { toast } = useToast();
+  const rowRef = useRef<HTMLDivElement>(null);
+  const qtyRef = useRef<HTMLInputElement>(null);
+  // Quantity changed: the number pops; it grew: the line flashes (a repeat scan restarts both).
+  useValueChange(item.quantity, (before, after) => {
+    popEl(qtyRef.current);
+    if (after > before) flashEl(rowRef.current);
+  });
   const { t } = useTranslation("translation");
   const { formatCurrency } = useCurrency();
 
@@ -82,7 +92,7 @@ export function CartItem({ item, cart, tillSettings }: { item: CartItemType, car
   return (
     // Two rows so the controls always fit: name + remove on top, then
     // quantity stepper and line total. Long names wrap to two lines.
-    <div className="min-w-0 space-y-2 border-b pb-3 last:border-b-0 last:pb-0">
+    <div ref={rowRef} className="-mx-2 min-w-0 space-y-2 rounded-lg px-2">
       <div className="flex min-w-0 items-start gap-2">
         <div className="min-w-0 flex-1">
           <p className="line-clamp-2 break-words font-medium leading-snug" title={item.name}>
@@ -123,6 +133,7 @@ export function CartItem({ item, cart, tillSettings }: { item: CartItemType, car
             <Minus className="h-4 w-4" />
           </Button>
           <Input
+            ref={qtyRef}
             type="number"
             step={isWeighted ? "0.01" : "1"}
             className="h-8 w-16 text-center"

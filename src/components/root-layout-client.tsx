@@ -12,6 +12,7 @@ import { SyncProvider } from "@/context/sync-context";
 import { ThemeProvider } from "@/context/theme-context";
 import { ProductExpirationNotifier } from "@/components/product-expiration-notifier";
 import { NavigationProgress } from "@/components/shell/navigation-progress";
+import { MotionInit } from "@/components/shell/motion-init";
 import { Toaster } from "@/components/ui/toaster";
 import type { AuthReason } from "@/lib/blink/auth-state";
 import type { AuthUser } from "@/lib/blink/types/core";
@@ -111,6 +112,7 @@ export function Providers({
         <AppWithDirection>
           <Suspense fallback={null}>
             <NavigationProgress />
+            <MotionInit />
           </Suspense>
           <NavigationProvider>
             <CurrencyProvider>

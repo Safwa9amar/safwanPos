@@ -119,10 +119,86 @@ export default {
             height: '0',
           },
         },
+        'collapsible-down': {
+          from: { height: '0' },
+          to: { height: 'var(--radix-collapsible-content-height)' },
+        },
+        'collapsible-up': {
+          from: { height: 'var(--radix-collapsible-content-height)' },
+          to: { height: '0' },
+        },
+        // Pop on a number that changed (quantity, in-cart badge).
+        pop: {
+          '0%': { transform: 'scale(1)' },
+          '40%': { transform: 'scale(1.15)' },
+          '100%': { transform: 'scale(1)' },
+        },
+        // Tint that fades out: a cart line that was just added or grew.
+        flash: {
+          from: { backgroundColor: 'hsl(var(--primary) / 0.14)' },
+          to: { backgroundColor: 'hsl(var(--primary) / 0)' },
+        },
+        // Enters from the start edge (mirrors in RTL through the --slide-from variable set by the rtl: variant).
+        'slide-in': {
+          from: { opacity: '0', transform: 'translateX(calc(var(--slide-dir, 1) * -10px))' },
+          to: { opacity: '1', transform: 'translateX(0)' },
+        },
+        'fade-up': {
+          from: { opacity: '0', transform: 'translateY(4px)' },
+          to: { opacity: '1', transform: 'translateY(0)' },
+        },
+        'fade-in': {
+          from: { opacity: '0' },
+          to: { opacity: '1' },
+        },
+        // Scan found nothing. Symmetric, so the same in RTL.
+        shake: {
+          '0%, 100%': { transform: 'translateX(0)' },
+          '20%': { transform: 'translateX(-6px)' },
+          '40%': { transform: 'translateX(6px)' },
+          '60%': { transform: 'translateX(-4px)' },
+          '80%': { transform: 'translateX(3px)' },
+        },
+        // SVG check mark drawn on (needs pathLength="1" and stroke-dasharray 1).
+        check: {
+          from: { strokeDashoffset: '1' },
+          to: { strokeDashoffset: '0' },
+        },
+        // The sale-done circle.
+        'pop-in': {
+          '0%': { opacity: '0', transform: 'scale(0.6)' },
+          '60%': { opacity: '1', transform: 'scale(1.06)' },
+          '100%': { opacity: '1', transform: 'scale(1)' },
+        },
+        'pad-in': {
+          from: { opacity: '0', transform: 'scale(0.96) translateY(6px)' },
+          to: { opacity: '1', transform: 'scale(1) translateY(0)' },
+        },
+        'fade-out': {
+          from: { opacity: '1' },
+          to: { opacity: '0' },
+        },
+        'soft-pulse': {
+          '0%, 100%': { opacity: '1' },
+          '50%': { opacity: '0.6' },
+        },
       },
       animation: {
         'accordion-down': 'accordion-down 0.2s ease-out',
         'accordion-up': 'accordion-up 0.2s ease-out',
+        'collapsible-down': 'collapsible-down 180ms var(--ease-out)',
+        'collapsible-up': 'collapsible-up 160ms var(--ease-in)',
+        pop: 'pop 200ms var(--ease-out)',
+        flash: 'flash 500ms ease-out both',
+        'slide-in': 'slide-in 180ms var(--ease-out) both',
+        'fade-up': 'fade-up 160ms var(--ease-out) both',
+        'fade-in': 'fade-in 160ms var(--ease-out) both',
+        shake: 'shake 300ms ease-in-out',
+        check: 'check 320ms var(--ease-out) 140ms both',
+        'pop-in': 'pop-in 260ms var(--ease-out) both',
+        'pad-in': 'pad-in 140ms var(--ease-out) both',
+        'sale-out': 'fade-out 150ms var(--ease-in) 550ms both',
+        'soft-pulse': 'soft-pulse 1.4s ease-in-out infinite',
       },
     },
   },

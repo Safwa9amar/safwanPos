@@ -14,10 +14,12 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { useTranslation } from '@/hooks/use-translation';
-import { Languages, Milestone, Users, Palette, LayoutGrid, Sidebar, CheckCircle, Volume2, VolumeX, WifiOff } from 'lucide-react';
+import { Languages, Milestone, Users, Palette, LayoutGrid, Sidebar, CheckCircle, Volume2, VolumeX, WifiOff, Sparkles } from 'lucide-react';
 import Link from 'next/link';
 import { useNavigation, type NavigationStyle } from '@/context/navigation-context';
 import { useSound } from '@/context/sound-context';
+import { useMotionPref } from '@/hooks/use-motion-enabled';
+import { setMotionPref } from '@/lib/motion';
 import { Switch } from '@/components/ui/switch';
 import { Slider } from '@/components/ui/slider';
 import { cn } from '@/lib/utils';
@@ -67,6 +69,7 @@ export function SettingsPageClient() {
     const { theme, setTheme } = useTheme();
     const { currency, setCurrency } = useCurrency();
     const { soundEnabled, setSoundEnabled, volume, setVolume } = useSound();
+    const motionOn = useMotionPref();
     const { navigationStyle, setNavigationStyle } = useNavigation();
     const { t } = useTranslation();
     const { user } = useAuth();
@@ -172,6 +175,24 @@ export function SettingsPageClient() {
                             <SelectItem value="DZD">DZD (DA)</SelectItem>
                           </SelectContent>
                         </Select>
+                    </div>
+                    <div className="rounded-lg border p-4">
+                        <div className="flex items-center justify-between">
+                            <div className="space-y-0.5">
+                                <Label htmlFor="motion-enabled" className="text-base flex items-center">
+                                    <Sparkles className="me-2 h-5 w-5" />
+                                    {t('settings.motion')}
+                                </Label>
+                                <p className="text-sm text-muted-foreground">
+                                    {t('settings.motionDescription')}
+                                </p>
+                            </div>
+                            <Switch
+                                id="motion-enabled"
+                                checked={motionOn}
+                                onCheckedChange={setMotionPref}
+                            />
+                        </div>
                     </div>
                     <div className="rounded-lg border p-4 space-y-4">
                         <div className="flex items-center justify-between">

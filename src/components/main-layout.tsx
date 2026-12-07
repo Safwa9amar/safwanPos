@@ -16,6 +16,7 @@ import { LockButton } from "@/components/shell/user-menu";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { SidebarInset, SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import { useAuth } from "@/context/auth-context";
+import { PageEnter } from "@/components/shell/page-enter";
 
 // Sidebar widths from the approved design: 264px expanded, 84px rail.
 const SIDEBAR_WIDTHS = { "--sidebar-width": "16.5rem", "--sidebar-width-icon": "5.25rem" } as React.CSSProperties;
@@ -48,7 +49,7 @@ export function MainLayout({ children }: { children: React.ReactNode }) {
         {user && <GlobalShortcuts />}
         <NumpadRoot />
         {user && <OfflineBannersBar />}
-        {children}
+        <PageEnter>{children}</PageEnter>
       </SidebarInset>
     </SidebarProvider>
     </SearchPaletteProvider>

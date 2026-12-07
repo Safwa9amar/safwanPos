@@ -19,6 +19,8 @@ import { useToast } from '@/hooks/use-toast';
 import { CartSummary } from './cart-summary';
 import { CompleteSaleDialog } from './complete-sale-dialog';
 import { Receipt } from './receipt';
+import { SaleDoneFlash } from './sale-done-flash';
+import { shakeEl } from '@/lib/motion-fx';
 import { DatabaseZap, Loader2, Scan, PackageSearch, Search, X, PlusCircle } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Sale, ProductWithCategory } from '@/types';
@@ -78,6 +80,12 @@ export function PosPageClient() {
   const [lastSale, setLastSale] = useState<Sale | null>(null);
   const [showReceipt, setShowReceipt] = useState(false);
   const barcodeInputRef = useRef<HTMLInputElement>(null);
+  // The "sale recorded" moment: set by the pay dialog after the sale is saved, cleared when it has played.
+  const [saleDone, setSaleDone] = useState<{ id: number; change: number } | null>(null);
+  const clearSaleDone = useCallback(() => setSaleDone(null), []);
+  const handleSaleRecorded = useCallback((change: number) => setSaleDone((prev) => ({ id: (prev?.id ?? 0) + 1, change })), []);
+  // Nothing found for a scan or a search: the box shakes.
+  const shakeScan = useCallback(() => shakeEl(barcodeInputRef.current), []);
   
   const [isWeightModalOpen, setIsWeightModalOpen] = useState(false);
   const [selectedProductForWeight, setSelectedProductForWeight] = useState<Product | null>(null);
@@ -207,6 +215,7 @@ export function PosPageClient() {
 
     if (syncState.connectivity !== 'online') {
       toast({ variant: "destructive", sound: "warning", title: t('pos.scanError'), description: t('pos.productNotFoundOffline') });
+      shakeScan();
       focusBarcode();
       return;
     }
@@ -227,11 +236,12 @@ export function PosPageClient() {
         title: t('pos.scanError'),
         description: t('pos.productNotFound'),
       });
+      shakeScan();
       focusBarcode();
     } finally {
       setIsSearching(false);
     }
-  }, [barcode, user, productsByBarcode, acceptProduct, toast, t, focusBarcode, syncState.connectivity, syncNow, initialProducts, describe, pick, tillSettings, cart, formatCurrency]);
+  }, [barcode, user, productsByBarcode, acceptProduct, toast, t, focusBarcode, shakeScan, syncState.connectivity, syncNow, initialProducts, describe, pick, tillSettings, cart, formatCurrency]);
 
   const handleAddToCart = (product: Product) => {
     if (!isWeightedUnit(product.unit)) {
@@ -401,7 +411,10 @@ export function PosPageClient() {
   useDeepLink('add', (id) => {
     const product = initialProducts.find((p) => p.id === id);
     if (product) acceptProduct(product);
-    else toast({ variant: 'destructive', sound: 'warning', title: t('pos.scanError'), description: t('pos.productNotFound') });
+    else {
+      toast({ variant: 'destructive', sound: 'warning', title: t('pos.scanError'), description: t('pos.productNotFound') });
+      shakeScan();
+    }
   });
   useDeepLink('pack', (id) => {
     const pack = packs.find((p) => p.id === id);
@@ -487,12 +500,17 @@ export function PosPageClient() {
   }
 
   if (showReceipt && lastSale) {
-    return <Receipt sale={lastSale} autoPrint onDone={() => {
-        setShowReceipt(false);
-        display.announceIdle();
-        setLastSale(null);
-        focusBarcode();
-    }} />;
+    return (
+      <>
+        <Receipt sale={lastSale} autoPrint onDone={() => {
+            setShowReceipt(false);
+            display.announceIdle();
+            setLastSale(null);
+            focusBarcode();
+        }} />
+        {saleDone && <SaleDoneFlash key={saleDone.id} change={saleDone.change} onDone={clearSaleDone} />}
+      </>
+    );
   }
   
   // Side by side from `lg`: the cart takes about a third (320–480px). Below that the page scrolls:
@@ -683,6 +701,7 @@ export function PosPageClient() {
             cart={cart} 
             isCompleting={isCompleting}
             customers={customers}
+            onSaleRecorded={handleSaleRecorded}
             />
         </div>
       </div>
@@ -692,6 +711,7 @@ export function PosPageClient() {
         product={selectedProductForWeight}
         onConfirm={handleWeightSubmit}
       />
+      {saleDone && <SaleDoneFlash key={saleDone.id} change={saleDone.change} onDone={clearSaleDone} />}
     </div>
   );
 }

@@ -23,7 +23,7 @@ export function SidebarRailLink({ page, active, counts }: { page: NavPage; activ
       title={label}
       aria-current={active ? "page" : undefined}
       className={cn(
-        "relative flex w-16 flex-col items-center gap-1 rounded-2xl py-2 text-[10.5px] font-semibold transition-colors",
+        "press relative flex w-16 flex-col items-center gap-1 rounded-2xl py-2 text-[10.5px] font-semibold transition-[color,background-color,scale] [--press-scale:0.97]",
         active ? "bg-accent text-primary" : "text-muted-foreground hover:bg-muted/70"
       )}
     >
@@ -64,7 +64,7 @@ export function SidebarRailArea({
           type="button"
           title={label}
           className={cn(
-            "relative flex w-16 flex-col items-center gap-1 rounded-2xl py-2 text-[10.5px] font-semibold transition-colors",
+            "press relative flex w-16 flex-col items-center gap-1 rounded-2xl py-2 text-[10.5px] font-semibold transition-[color,background-color,scale] [--press-scale:0.97]",
             active || open ? "bg-accent text-primary" : "text-muted-foreground hover:bg-muted/70"
           )}
         >
@@ -97,7 +97,7 @@ export function SidebarRailArea({
                 onClick={() => setOpen(false)}
                 aria-current={on ? "page" : undefined}
                 className={cn(
-                  "flex items-center gap-2.5 rounded-xl px-2.5 py-2 text-[13.5px] transition-colors",
+                  "press flex items-center gap-2.5 rounded-xl px-2.5 py-2 text-[13.5px] transition-[color,background-color,scale] [--press-scale:0.985]",
                   on ? "bg-accent font-bold text-primary" : "font-medium text-foreground/80 hover:bg-muted"
                 )}
               >

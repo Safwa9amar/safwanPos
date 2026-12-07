@@ -39,7 +39,7 @@ export function SidebarLink({ page, active, counts, onNavigate }: { page: NavPag
       aria-current={active ? "page" : undefined}
       title={keys ? `${t(page.labelKey as never)} (${keys})` : undefined}
       className={cn(
-        "flex w-full items-center gap-2.5 rounded-xl px-2 py-1.5 text-sm font-semibold transition-colors hover:bg-muted/70",
+        "press flex w-full items-center gap-2.5 rounded-xl px-2 py-1.5 text-sm font-semibold transition-[color,background-color,scale] [--press-scale:0.985] hover:bg-muted/70",
         active ? "text-primary" : "text-foreground/80"
       )}
     >
@@ -97,7 +97,7 @@ export function SidebarArea({
         <button
           type="button"
           className={cn(
-            "flex w-full items-center gap-2.5 rounded-xl px-2 py-1.5 text-sm font-semibold transition-colors hover:bg-muted/70",
+            "press flex w-full items-center gap-2.5 rounded-xl px-2 py-1.5 text-sm font-semibold transition-[color,background-color,scale] [--press-scale:0.985] hover:bg-muted/70",
             active ? "text-primary" : "text-foreground/80"
           )}
         >
@@ -114,7 +114,7 @@ export function SidebarArea({
           <span className="flex-1 truncate text-start">{t(area.labelKey as never)}</span>
           {area.counter && !open && <CounterPill value={counts?.[area.counter.key]} tone={area.counter.tone} />}
           <ChevronDown
-            className={cn("h-4 w-4 shrink-0 text-muted-foreground/70 transition-transform", open && "rotate-180")}
+            className={cn("h-4 w-4 shrink-0 text-muted-foreground/70 transition-transform duration-[180ms]", open && "rotate-180")}
           />
         </button>
       </CollapsibleTrigger>
@@ -132,7 +132,7 @@ export function SidebarArea({
                 onClick={onNavigate}
                 aria-current={on ? "page" : undefined}
                 className={cn(
-                  "ms-2 flex items-center gap-2.5 rounded-full px-2.5 py-2 text-[13.5px] transition-colors",
+                  "press ms-2 flex items-center gap-2.5 rounded-full px-2.5 py-2 text-[13.5px] transition-[color,background-color,scale] [--press-scale:0.985]",
                   on
                     ? "bg-accent font-bold text-primary"
                     : "font-medium text-muted-foreground hover:bg-muted/70 hover:text-foreground"

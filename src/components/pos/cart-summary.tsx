@@ -11,19 +11,26 @@ import { PackageOpen } from 'lucide-react';
 import { useTranslation } from '@/hooks/use-translation';
 import { useCurrency } from '@/hooks/use-currency';
 import { useTillSettings } from '@/hooks/use-till-settings';
+import { AnimatePresence, motion } from 'framer-motion';
+import { AnimatedNumber } from '@/components/ui/animated-number';
+import { useMotionEnabled } from '@/hooks/use-motion-enabled';
 
 export function CartSummary({ cart }: { cart: ReturnType<typeof useMultiCart> }) {
   const { t } = useTranslation();
   const { formatCurrency } = useCurrency();
   const activeCart = cart.activeCart;
   const tillSettings = useTillSettings();
+  const motionOn = useMotionEnabled();
+  // A line fades and grows in, and collapses out: vertical only, so it reads the same in Arabic.
+  const enter = motionOn ? { duration: 0.18, ease: [0.22, 1, 0.36, 1] as const } : { duration: 0 };
+  const leave = motionOn ? { duration: 0.16, ease: [0.4, 0, 1, 1] as const } : { duration: 0 };
   
   return (
     <>
       <CardContent className="flex-grow p-0 relative">
         <div className="absolute top-0 start-0 end-0 bottom-0">
           {activeCart.items.length === 0 ? (
-            <div className="flex flex-col items-center justify-center h-full text-muted-foreground p-6 text-center">
+            <div className="flex h-full animate-fade-in flex-col items-center justify-center p-6 text-center text-muted-foreground">
               <PackageOpen className="h-16 w-16 mb-4" />
               <p className="font-semibold">{t('pos.cartEmpty')}</p>
               <p className="text-sm">{t('pos.scanToBegin')}</p>
@@ -33,10 +40,23 @@ export function CartSummary({ cart }: { cart: ReturnType<typeof useMultiCart> })
             // widest line; force it to block so a long product name wraps instead of
             // pushing the quantity controls out of the cart.
             <ScrollArea className="h-full [&_[data-radix-scroll-area-viewport]>div]:!block">
-              <div className="space-y-3 p-4 sm:p-6">
-                {activeCart.items.map((item: CartItemType) => (
-                  <CartItem key={item.productId} item={item} cart={cart} tillSettings={tillSettings} />
-                ))}
+              {/* Every line carries the same padding + bottom rule (the last one's rule is transparent), so a line collapsing
+                  in or out changes only its own height. The container padding is the old padding minus that 13px. */}
+              <div className="px-4 pb-[3px] pt-1 sm:px-6 sm:pb-[11px] sm:pt-3">
+                {/* Keyed on the cart: switching carts swaps the lines at once instead of animating one list into another. */}
+                <AnimatePresence key={cart.activeCartIndex} initial={false}>
+                  {activeCart.items.map((item: CartItemType) => (
+                    <motion.div
+                      key={item.productId}
+                      className="border-b pb-3 pt-3 [&:last-child]:border-transparent"
+                      initial={{ height: 0, opacity: 0, paddingTop: 0, paddingBottom: 0, borderBottomWidth: 0, overflow: 'hidden' }}
+                      animate={{ height: 'auto', opacity: 1, paddingTop: 12, paddingBottom: 12, borderBottomWidth: 1, transition: enter, transitionEnd: { overflow: 'visible' } }}
+                      exit={{ height: 0, opacity: 0, paddingTop: 0, paddingBottom: 0, borderBottomWidth: 0, overflow: 'hidden', transition: leave }}
+                    >
+                      <CartItem item={item} cart={cart} tillSettings={tillSettings} />
+                    </motion.div>
+                  ))}
+                </AnimatePresence>
               </div>
             </ScrollArea>
           )}
@@ -51,7 +71,7 @@ export function CartSummary({ cart }: { cart: ReturnType<typeof useMultiCart> })
             <Separator />
             <div className="flex w-full flex-wrap items-center justify-between gap-x-3 text-2xl font-bold tabular-nums sm:text-3xl">
               <span className="text-lg font-medium">{t('pos.total')}</span>
-              <span className="text-primary">{formatCurrency(activeCart.totalAmount)}</span>
+              <AnimatedNumber className="text-primary" value={activeCart.totalAmount} format={formatCurrency} />
             </div>
         </CardFooter>
       )}

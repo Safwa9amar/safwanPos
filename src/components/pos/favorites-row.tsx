@@ -26,7 +26,7 @@ export function FavoritesRow({ products, onAdd }: { products: Product[]; onAdd: 
             type="button"
             onClick={() => onAdd(product)}
             aria-label={`${product.name}, ${formatCurrency(product.price)}`}
-            className="flex w-24 shrink-0 flex-col overflow-hidden rounded-lg border bg-card text-start transition-shadow hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="press flex w-24 shrink-0 flex-col overflow-hidden rounded-lg border bg-card text-start transition-[box-shadow,scale] [--press-scale:0.96] hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             <span className="relative block h-14 w-full bg-muted">
               {product.image ? (

@@ -44,6 +44,11 @@
     --chart-3: 142 76% 36%;
     --chart-4: 38 92% 50%;
     --chart-5: 262 83% 58%;
+    --motion-fast: 120ms;
+    --motion-base: 180ms;
+    --motion-slow: 250ms;
+    --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+    --ease-in: cubic-bezier(0.4, 0, 1, 1);
     --radius: 1rem; /* Blink: sm 8 / md 12 / lg 16 / xl 24 */
     --shadow-sm: 0 1px 2px rgb(15 23 42 / 0.05);
     --shadow-md: 0 4px 11px rgb(209 213 219 / 0.6);
@@ -163,6 +168,25 @@
   }
 }
 
+/*
+ * Press feedback: a pressed control shrinks a touch. Uses the `scale` property (not `transform`) so it composes with
+ * hover lifts and translate utilities; --press-scale tunes the depth per control. Off with motion off.
+ */
+@layer components {
+  .press {
+    transition-property: color, background-color, border-color, opacity, scale;
+    transition-duration: var(--motion-fast);
+    transition-timing-function: var(--ease-out);
+  }
+  .press:active:not(:disabled):not([aria-disabled="true"]) {
+    scale: var(--press-scale, 0.97);
+  }
+}
+html[data-motion="off"] .press:active { scale: none !important; }
+@media (prefers-reduced-motion: reduce) {
+  .press:active { scale: none !important; }
+}
+
 /* Navigation progress bar (src/components/shell/navigation-progress.tsx) — same as the Blink dashboard */
 @keyframes nav-progress-loading {
   0%   { transform: scaleX(0); }
@@ -182,6 +206,37 @@
 @media (prefers-reduced-motion: reduce) {
   .animate-nav-progress-loading { animation: none; transform: scaleX(0.6); }
   .animate-nav-progress-done { animation: none; opacity: 0; }
+}
+
+/*
+ * Motion off: the OS asks for reduced motion, or the Animations switch in Settings is off (html[data-motion="off"]).
+ * Every animation and transition collapses to ~0 so state still changes, only without movement. The nav progress
+ * bar keeps its own overrides above (it must not sit mid-way forever).
+ */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    animation-delay: 0ms !important;
+    transition-duration: 0.01ms !important;
+    transition-delay: 0ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+html[data-motion="off"] *,
+html[data-motion="off"] *::before,
+html[data-motion="off"] *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  animation-delay: 0ms !important;
+  transition-duration: 0.01ms !important;
+  transition-delay: 0ms !important;
+  scroll-behavior: auto !important;
+}
+/* Skeletons and spinners are state, not decoration, but a pulse is not needed with motion off. */
+html[data-motion="off"] .animate-pulse { animation: none; }
+@media (prefers-reduced-motion: reduce) {
+  .animate-pulse { animation: none; }
 }
 
 /* Numbers/amounts inside Arabic text keep their own LTR order. */

@@ -19,6 +19,7 @@ import { cn } from "@/lib/utils";
 import { SupplierPaymentSheet } from "./supplier-payment-sheet";
 import { SupplierSheet } from "./supplier-sheet";
 import { SupplierTable } from "./supplier-table";
+import { AnimatedNumber, formatCount } from "@/components/ui/animated-number";
 
 interface SuppliersPageClientProps {
   initialSuppliers: Supplier[];
@@ -27,7 +28,7 @@ interface SuppliersPageClientProps {
 
 type Filter = "all" | "owed" | "settled" | "inactive";
 
-const Stat = ({ label, value, extra, dot, hot }: { label: string; value: string; extra?: string; dot?: string; hot?: boolean }) => (
+const Stat = ({ label, value, extra, dot, hot }: { label: string; value: React.ReactNode; extra?: string; dot?: string; hot?: boolean }) => (
   <div className={cn("rounded-2xl border bg-card p-4", hot && "border-transparent bg-gradient-to-br from-primary to-[hsl(var(--primary-hover))] text-primary-foreground")}>
     <div className={cn("flex items-center gap-2 text-sm text-muted-foreground", hot && "text-primary-foreground/85")}>
       {dot && <span className={cn("h-2 w-2 rounded-full", dot)} />}
@@ -112,10 +113,10 @@ export function SuppliersPageClient({ initialSuppliers, overview }: SuppliersPag
       </div>
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Stat hot label={t("suppliers.r.totalOwed")} value={formatCurrency(overview.totalOwed)} />
-        <Stat dot="bg-primary" label={t("suppliers.r.owedSuppliers")} value={String(overview.owedCount)} extra={t("suppliers.r.ofCount", { count: initialSuppliers.length })} />
-        <Stat dot="bg-blue-600" label={t("suppliers.r.monthPurchases")} value={formatCurrency(overview.monthPurchases)} />
-        <Stat dot="bg-emerald-600" label={t("suppliers.r.monthPaid")} value={formatCurrency(overview.monthPaid)} />
+        <Stat hot label={t("suppliers.r.totalOwed")} value={<AnimatedNumber value={overview.totalOwed} format={formatCurrency} duration={350} countUp />} />
+        <Stat dot="bg-primary" label={t("suppliers.r.owedSuppliers")} value={<AnimatedNumber value={overview.owedCount} format={formatCount} duration={350} countUp />} extra={t("suppliers.r.ofCount", { count: initialSuppliers.length })} />
+        <Stat dot="bg-blue-600" label={t("suppliers.r.monthPurchases")} value={<AnimatedNumber value={overview.monthPurchases} format={formatCurrency} duration={350} countUp />} />
+        <Stat dot="bg-emerald-600" label={t("suppliers.r.monthPaid")} value={<AnimatedNumber value={overview.monthPaid} format={formatCurrency} duration={350} countUp />} />
       </div>
 
       <div className="flex flex-wrap items-center gap-2 rounded-2xl border bg-card p-3">

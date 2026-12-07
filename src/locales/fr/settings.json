@@ -16,6 +16,8 @@
     "settings.sound": "Effets sonores",
     "settings.soundDescription": "Émet un son lorsqu'un scan, une vente ou une autre opération est terminé.",
     "settings.soundVolume": "Volume",
+    "settings.motion": "Animations",
+    "settings.motionDescription": "Courts mouvements et transitions qui montrent ce qui vient de se passer. À désactiver sur un PC lent.",
     "settings.selectLanguage": "Choisir la langue",
     "settings.selectCurrency": "Choisir la devise",
     "settings.navSidebar": "Barre latérale",
