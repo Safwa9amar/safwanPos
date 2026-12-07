@@ -191,3 +191,20 @@
 [dir="rtl"] .tabular-nums {
   unicode-bidi: isolate;
 }
+
+/* Stock count summary (src/components/inventory/count/summary-step.tsx): only the summary prints. */
+@media print {
+  body.printing-count * {
+    visibility: hidden;
+  }
+  body.printing-count .count-print,
+  body.printing-count .count-print * {
+    visibility: visible;
+  }
+  body.printing-count .count-print {
+    position: absolute;
+    inset-inline-start: 0;
+    top: 0;
+    width: 100%;
+  }
+}
