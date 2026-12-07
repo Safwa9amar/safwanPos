@@ -2,7 +2,6 @@
 
 import { useState } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
-import { format } from "date-fns";
 import { AlertTriangle, ArrowUpDown, Bell, Package, Receipt } from "lucide-react";
 import type { FieldError, UseFormRegisterReturn } from "react-hook-form";
 
@@ -13,6 +12,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useCurrency } from "@/hooks/use-currency";
 import { useTranslation } from "@/hooks/use-translation";
+import { toLocaleTag } from "@/lib/money";
 import type { ProductWithCategoryAndBarcodes } from "@/lib/blink/types/catalog";
 import { canHoldCosts } from "@/lib/offline/costs";
 import { loadProductStock } from "@/lib/offline/inventory-data";
@@ -37,7 +37,7 @@ interface Props {
 
 /** The Stock tab: current stock, the low-stock alert, buy cost and the latest movements. */
 export function ProductStockPanel({ product, stock, version, onAdjust, minStockReg, minStockStep, minStockError }: Props) {
-  const { t } = useTranslation();
+  const { t, language } = useTranslation();
   const { formatCurrency } = useCurrency();
   const { db } = useSync();
   const { user } = useAuth();
@@ -126,7 +126,7 @@ export function ProductStockPanel({ product, stock, version, onAdjust, minStockR
               <li key={m.id} className="relative">
                 <span className="absolute -start-[25px] top-1.5 h-3 w-3 rounded-full border-2 border-card bg-primary" aria-hidden />
                 <time className="block text-xs text-muted-foreground">
-                  <bdi dir="ltr" className="whitespace-nowrap tabular-nums">{format(new Date(m.created_at), "PP p")}</bdi> · {t(movementLabelKey(m.reason, m.sub_reason) as any)}
+                  <bdi dir="ltr" className="whitespace-nowrap tabular-nums">{new Date(m.created_at).toLocaleString(toLocaleTag(language), { dateStyle: "medium", timeStyle: "short" })}</bdi> · {t(movementLabelKey(m.reason, m.sub_reason) as any)}
                 </time>
                 <bdi dir="ltr" className={cn("text-base font-extrabold tabular-nums whitespace-nowrap", m.qty_change > 0 ? "text-success" : "text-destructive")}>
                   {m.qty_change > 0 ? "+" : ""}

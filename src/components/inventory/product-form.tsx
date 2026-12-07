@@ -103,7 +103,7 @@ export function ProductForm({ product, categories, onFinished, initialData, stoc
         return {
             id: product.id,
             name: product.name || "",
-            barcodes: product.barcodes?.map(b => ({ value: b.code })) || [{ value: "" }],
+            barcodes: product.barcodes?.length ? product.barcodes.map(b => ({ value: b.code })) : [{ value: "" }],
             price: product.posPrice ?? product.onlinePrice ?? product.price,
             onlinePrice: product.onlinePrice,
             stock: product.stock || 0,
@@ -258,6 +258,12 @@ export function ProductForm({ product, categories, onFinished, initialData, stoc
   const history = usePriceHistory(product?.id ?? null);
   const photoRef = useRef<HTMLElement>(null);
   const errText = (m?: string) => (m ? t(m as never, { defaultValue: m }) : "");
+
+  // Each tab opens at its top (the three panes share one scroll area).
+  const paneScrollRef = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    paneScrollRef.current?.scrollTo({ top: 0 });
+  }, [tab]);
 
   /** A field with an error may sit in a hidden tab: show that tab, then focus the field. */
   const revealField = (name: string) => {
@@ -533,7 +539,7 @@ export function ProductForm({ product, categories, onFinished, initialData, stoc
         />
 
         {/* Every pane stays mounted (hidden with CSS) so a field in another tab keeps its value and is still saved. */}
-        <div className="min-h-0 flex-1 overflow-y-auto px-4 py-3">
+        <div ref={paneScrollRef} className="min-h-0 flex-1 overflow-y-auto px-4 py-3">
           <div id="product-pane-details" role="tabpanel" aria-labelledby="product-tab-details" hidden={tab !== "details"} className="space-y-3">
             <ProductPricesCard
               product={product}
