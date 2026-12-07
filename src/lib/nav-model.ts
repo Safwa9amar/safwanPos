@@ -140,7 +140,7 @@ export const NAV_AREAS: NavArea[] = [
       { href: "/online", labelKey: "sidebar.online_home", icon: LayoutGrid, roles: ADMIN, exact: true, group: "sell" },
       { href: "/orders", labelKey: "sidebar.orders_short", icon: PackageCheck, roles: ALL, counter: { key: "orders_pending", tone: "red" }, group: "sell" },
       { href: "/pricing", labelKey: "sidebar.online_prices", icon: Tags, roles: ADMIN, group: "sell" },
-      { href: "/packs", labelKey: "sidebar.packs", icon: Boxes, roles: ADMIN, counter: { key: "packs_in_review", tone: "grey" }, group: "sell" },
+      { href: "/packs", labelKey: "sidebar.online_packs", icon: Boxes, roles: ADMIN, counter: { key: "packs_in_review", tone: "grey" }, group: "sell" },
       { href: "/store/riders", labelKey: "sidebar.riders", icon: Bike, roles: ADMIN, group: "delivery" },
       { href: "/store?tab=delivery", labelKey: "sidebar.delivery_settings", icon: Timer, roles: ADMIN, group: "delivery" },
       { href: "/store/customers", labelKey: "sidebar.private_customers", icon: UserCheck, roles: ADMIN, group: "delivery" },
@@ -178,6 +178,7 @@ export const NAV_AREAS: NavArea[] = [
     labelKey: "sidebar.area.catalog",
     icon: Library,
     pages: [
+      { href: "/packs/till", labelKey: "sidebar.till_packs", icon: Boxes, roles: ADMIN },
       { href: "/product-discovery", labelKey: "sidebar.library", icon: Library, roles: ALL },
       { href: "/inventory/categories", labelKey: "sidebar.categories", icon: Tags, roles: ALL },
     ],

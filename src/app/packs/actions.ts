@@ -30,15 +30,16 @@ import {
 
 export type PackActionResult<T = undefined> =
   | ({ ok: true } & (T extends undefined ? { data?: undefined } : { data: T }))
-  | { ok: false; error: string; code?: "stale" | "forbidden" };
+  | { ok: false; error: string; code?: "stale" | "forbidden" | "channel" };
 
 const FALLBACK = "Something went wrong. Please try again.";
 
-function fail(error: unknown): { ok: false; error: string; code?: "stale" | "forbidden" } {
+function fail(error: unknown): { ok: false; error: string; code?: "stale" | "forbidden" | "channel" } {
   const status = (error as { status?: number })?.status;
   const code = (error as { code?: string })?.code;
   const message = actionError(error, FALLBACK);
   if (status === 409 && code === "stale") return { ok: false, error: message, code: "stale" };
+  if (code === "pack_channel_required") return { ok: false, error: message, code: "channel" };
   if (status === 403 || (error as { name?: string })?.name === "AuthError") {
     return { ok: false, error: message, code: "forbidden" };
   }
@@ -108,6 +109,7 @@ export async function uploadPackImage(dataUrl: string): Promise<PackActionResult
 export async function createPack(draft: PackDraft): Promise<PackActionResult<Pack>> {
   try {
     await requirePosRole("manager");
+    if (!draft.sellOnline && !draft.sellPos) return { ok: false, code: "channel", error: "A pack must be sold somewhere." };
     if (!isDraftValid(draft)) return { ok: false, error: "Name and at least one item are required." };
     const storeId = await requireTenantId();
     const { pack } = await blinkFetch<{ pack: ApiPack }>(`/merchant/stores/${storeId}/packs`, {
@@ -134,6 +136,7 @@ export async function updatePack(
 ): Promise<PackActionResult<Pack>> {
   try {
     await requirePosRole("manager");
+    if (!draft.sellOnline && !draft.sellPos) return { ok: false, code: "channel", error: "A pack must be sold somewhere." };
     if (!isDraftValid(draft)) return { ok: false, error: "Name and at least one item are required." };
     const storeId = await requireTenantId();
     const { packs } = await blinkFetch<{ packs: ApiPack[] }>(`/merchant/stores/${storeId}/packs`);

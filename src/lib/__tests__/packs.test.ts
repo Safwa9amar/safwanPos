@@ -4,6 +4,9 @@ import {
   filterPacks,
   freeUnits,
   isPackRejected,
+  isDraftValid,
+  matchesChannelFilter,
+  packChannels,
   packPricing,
   packReviewBanner,
   packSentForReview,
@@ -105,5 +108,50 @@ describe("mapping", () => {
     const ideas = toPackIdeas([s("1", "starter"), s("2", "starter"), s("3", "top_sellers")]);
     expect(ideas.map((i) => [i.nth, i.sameKind])).toEqual([[1, 2], [2, 2], [1, 1]]);
     expect(ideas[0].discountEnabled).toBe(true);
+  });
+});
+
+describe("channels", () => {
+  const items = [{ productId: "a", quantity: 2, qtyPromoEnabled: false, buyQty: 0, getQty: 0 }];
+  const base = { items, discountEnabled: true, discountPercent: 10, sellOnline: true, sellPos: true, posDiscountPercent: null };
+  it("defaults absent API fields to sold both places, same discount", () => {
+    const p = toPack(api());
+    expect([p.sellOnline, p.sellPos, p.posDiscountPercent]).toEqual([true, true, null]);
+  });
+  it("round-trips the three fields in the body", () => {
+    const body = toApiPackBody({ ...emptyDraft(), name: "X", sellOnline: false, sellPos: true, posDiscountPercent: 15 });
+    expect([body.sell_online, body.sell_pos, body.pos_discount_percent]).toEqual([false, true, 15]);
+    expect(toApiPackBody({ ...emptyDraft(), name: "X" }).pos_discount_percent).toBeNull();
+  });
+  it("prices each channel with its own prices; the till follows the online discount when unset", () => {
+    const c = packChannels(base, { a: 100 }, { a: 120 });
+    expect(c.online).toMatchObject({ original: 240, percent: 10, discount: 24, price: 216, sold: true });
+    expect(c.pos).toMatchObject({ original: 200, percent: 10, discount: 20, price: 180, sold: true });
+  });
+  it("uses the till discount when set, 0 meaning none", () => {
+    expect(packChannels({ ...base, posDiscountPercent: 25 }, { a: 100 }, { a: 120 }).pos.price).toBe(150);
+    expect(packChannels({ ...base, posDiscountPercent: 0 }, { a: 100 }, { a: 120 }).pos.price).toBe(200);
+  });
+  it("till discount applies even when the online discount is off; reports sold flags", () => {
+    const c = packChannels({ ...base, discountEnabled: false, posDiscountPercent: 10, sellOnline: false }, { a: 100 }, { a: 100 });
+    expect(c.pos.price).toBe(180);
+    expect(c.online.price).toBe(200);
+    expect(c.online.sold).toBe(false);
+  });
+  it("rounds the discount to a whole unit like the server", () => {
+    expect(packChannels({ ...base, discountPercent: 15 }, { a: 33 }, { a: 33 }).pos.discount).toBe(Math.round((66 * 15) / 100));
+  });
+  it("refuses a draft sold nowhere", () => {
+    const d = { ...emptyDraft(), name: "X", items };
+    expect(isDraftValid(d)).toBe(true);
+    expect(isDraftValid({ ...d, sellOnline: false, sellPos: false })).toBe(false);
+  });
+  it("filters by channel", () => {
+    const p = (status: "active" | "under_review" | "inactive", sellOnline: boolean, sellPos: boolean) => ({ status, sellOnline, sellPos });
+    expect(matchesChannelFilter(p("active", false, true), "pos")).toBe(true);
+    expect(matchesChannelFilter(p("active", false, true), "online")).toBe(false);
+    expect(matchesChannelFilter(p("inactive", true, false), "pos")).toBe(false);
+    expect(matchesChannelFilter(p("under_review", true, true), "review")).toBe(true);
+    expect(matchesChannelFilter(p("inactive", true, true), "all")).toBe(true);
   });
 });

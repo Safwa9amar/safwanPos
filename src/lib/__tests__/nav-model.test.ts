@@ -67,7 +67,7 @@ describe("navForRole", () => {
   it("lists every page exactly once", () => {
     const all = navForRole("owner", WITH_REPAIRS, { flexy: true }).flatMap((a) => a.pages.map((p) => p.href));
     expect(new Set(all).size).toBe(all.length);
-    expect(all).toHaveLength(41);
+    expect(all).toHaveLength(42);
   });
   it("shows the Flexy area only when the server has it on, to owner / manager / cashier, right after the everyday list", () => {
     const on = { flexy: true };
@@ -95,6 +95,7 @@ describe("activeLocation", () => {
     ["/orders/123", "online", "/orders"],
     ["/online", "online", "/online"],
     ["/packs", "online", "/packs"],
+    ["/packs/till", "catalog", "/packs/till"],
     ["/inventory", "daily", "/inventory"],
     ["/inventory/categories", "catalog", "/inventory/categories"],
     ["/purchases", "daily", "/suppliers"],

@@ -21,7 +21,7 @@ describe("pack lines at the till", () => {
       items: [{ product_id: "m", name: "Milk", image: null, unit_price: 100, quantity: 2, free_qty: 1, stock: 20 }],
     });
     expect(pack.maxSellable).toBe(4);
-    expect(pack.items).toEqual([{ name: "Milk", quantity: 2, freeQty: 1 }]);
+    expect(pack.items).toEqual([{ productId: "m", name: "Milk", quantity: 2, freeQty: 1 }]);
 
     const sale = toSale({
       id: "s", receipt_no: "R", sale_date: "2026-11-29T10:00:00Z", total_amount: 440, discount: 0, final_amount: 440,

@@ -171,8 +171,19 @@ describe("unitsInCarts", () => {
     expect(units.get("a")).toBe(3);
     expect(units.get("b")).toBe(0.75);
   });
-  it("skips pack lines and empty carts", () => {
-    const units = unitsInCarts([{ items: [{ productId: "pack:1", quantity: 2, packId: "1" }] }, { items: [] }]);
+  it("skips empty carts and pack lines saved without product ids", () => {
+    const units = unitsInCarts([
+      { items: [{ productId: "pack:1", quantity: 2, packId: "1" }] },
+      { items: [{ productId: "pack:1", quantity: 2, packId: "1", packItems: [{ quantity: 1, freeQty: 0 }] }] },
+      { items: [] },
+    ]);
     expect(units.size).toBe(0);
+  });
+  it("counts a pack's contents (quantity + free units) x the packs in the cart, on top of loose units", () => {
+    const units = unitsInCarts([
+      { items: [{ productId: "m", quantity: 1 }, { productId: "pack:1", quantity: 2, packId: "1", packItems: [{ productId: "m", quantity: 2, freeQty: 1 }, { productId: "b", quantity: 1, freeQty: 0 }] }] },
+    ]);
+    expect(units.get("m")).toBe(7);
+    expect(units.get("b")).toBe(2);
   });
 });

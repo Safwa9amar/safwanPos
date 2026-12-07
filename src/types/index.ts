@@ -15,7 +15,7 @@ export type CartItem = {
   discount?: number;
   /** Set on pack lines (productId is `pack:<id>` then): the pack sold whole at its server price. */
   packId?: string;
-  packItems?: { name: string; quantity: number; freeQty: number }[];
+  packItems?: { productId?: string; name: string; quantity: number; freeQty: number }[];
 };
 
 export type { SaleItem, Sale } from '@/lib/blink/types/sales';

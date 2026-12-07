@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState, useTransition } from "react";
+import { useLiveQuery } from "dexie-react-hooks";
 import { useRouter } from "next/navigation";
 import { useDeepLink } from "@/hooks/use-deep-link";
 import { Plus, Search } from "lucide-react";
@@ -16,6 +17,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { useSync } from "@/context/sync-context";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -25,11 +27,13 @@ import { useTranslation } from "@/hooks/use-translation";
 import {
   filterPacks,
   ideaToDraft,
+  matchesChannelFilter,
   packListTab,
   packSentForReview,
   type Pack,
   type PackDraft,
   type PackIdea,
+  type PacksChannelFilter,
   type PacksHistoryFilter,
   type PriceMap,
 } from "@/lib/blink/types/packs";
@@ -41,14 +45,28 @@ import { PackIdeas } from "./pack-ideas";
 
 type Tab = "active" | "review" | "history" | "suggested";
 
-export function PacksPageClient({ data }: { data: PacksPageData }) {
+export function PacksPageClient({
+  data,
+  initialFilter = "online",
+}: {
+  data: PacksPageData;
+  /** The quick filter the page opens with (`/packs` = sold on Blink, `/packs/till` = sold at the till). */
+  initialFilter?: PacksChannelFilter;
+}) {
   const { t } = useTranslation();
   const { toast } = useToast();
   const router = useRouter();
   const [, startTransition] = useTransition();
 
-  const [tab, setTab] = useState<Tab>("active");
+  // A filter chosen in the link (`?filter=pos|online|all|review`) wins over the page's own default.
+  const fromUrl = useMemo(() => {
+    if (typeof window === "undefined") return null;
+    const f = new URLSearchParams(window.location.search).get("filter");
+    return f === "pos" || f === "online" || f === "all" || f === "review" ? (f as PacksChannelFilter) : null;
+  }, []);
+  const [tab, setTab] = useState<Tab>(fromUrl === "review" ? "review" : "active");
   const [history, setHistory] = useState<PacksHistoryFilter>("all");
+  const [channel, setChannel] = useState<PacksChannelFilter>(fromUrl && fromUrl !== "review" ? fromUrl : initialFilter);
   const [query, setQuery] = useState("");
   const [busyId, setBusyId] = useState<string | null>(null);
   const [formOpen, setFormOpen] = useState(false);
@@ -61,13 +79,32 @@ export function PacksPageClient({ data }: { data: PacksPageData }) {
     [data.products]
   );
 
+  // Till prices (and the Blink price kept on this PC) come from the local products; the server's price is the fallback.
+  const { db } = useSync();
+  const local = useLiveQuery(async () => (db ? await db.products.toArray() : undefined), [db]);
+  const tillPrices = useMemo<PriceMap>(() => {
+    const m: PriceMap = { ...prices };
+    for (const p of local ?? []) m[p.id] = Number(p.pos_price ?? p.price) || 0;
+    return m;
+  }, [prices, local]);
+  const onlinePrices = useMemo<PriceMap>(() => {
+    const m: PriceMap = { ...prices };
+    for (const p of local ?? []) {
+      const v = Number(p.online_price ?? p.price);
+      if (v > 0) m[p.id] = v;
+    }
+    return m;
+  }, [prices, local]);
+
   const refresh = () => startTransition(() => router.refresh());
 
   const visible = useMemo(() => {
     if (tab === "suggested") return [];
     const q = query.trim().toLowerCase();
-    return filterPacks(data.packs, tab, history).filter((p) => !q || p.name.toLowerCase().includes(q));
-  }, [data.packs, tab, history, query]);
+    return filterPacks(data.packs, tab, history).filter(
+      (p) => matchesChannelFilter(p, channel) && (!q || p.name.toLowerCase().includes(q))
+    );
+  }, [data.packs, tab, history, query, channel]);
 
   const counts = useMemo(
     () => ({
@@ -77,6 +114,29 @@ export function PacksPageClient({ data }: { data: PacksPageData }) {
     }),
     [data.packs]
   );
+
+  const channelCounts = useMemo(() => {
+    const inTab = tab === "suggested" ? [] : filterPacks(data.packs, tab, history);
+    return {
+      all: inTab.length,
+      pos: inTab.filter((p) => matchesChannelFilter(p, "pos")).length,
+      online: inTab.filter((p) => matchesChannelFilter(p, "online")).length,
+      review: counts.review,
+    };
+  }, [data.packs, tab, history, counts.review]);
+  // "Under review" is a status, so it is also the Under Review tab.
+  const pickChannel = (c: PacksChannelFilter) => {
+    setChannel(c === "review" ? "all" : c);
+    if (c === "review") setTab("review");
+    else if (tab === "review") setTab("active");
+  };
+  const chipOn = (k: PacksChannelFilter) => (k === "review" ? tab === "review" : tab !== "review" && channel === k);
+  const channelChips: { key: PacksChannelFilter; label: string }[] = [
+    { key: "all", label: t("packs.quick_all") },
+    { key: "pos", label: t("packs.quick_pos") },
+    { key: "online", label: t("packs.quick_online") },
+    { key: "review", label: t("packs.quick_review") },
+  ];
 
   const openCreate = (draft: PackDraft | null = null) => {
     setEditing(null);
@@ -91,6 +151,7 @@ export function PacksPageClient({ data }: { data: PacksPageData }) {
     const p = data.packs.find((x) => x.id === id);
     if (!p) return;
     setTab(packListTab(p.status));
+    setChannel("all");
     setEditing(p);
     setInitial(null);
     setFormOpen(true);
@@ -104,6 +165,7 @@ export function PacksPageClient({ data }: { data: PacksPageData }) {
       toast({ title: created ? t("packs.created_title") : t("packs.saved_title") });
       setTab(packListTab(saved.status));
     }
+    setChannel("all");
     refresh();
   };
 
@@ -115,6 +177,7 @@ export function PacksPageClient({ data }: { data: PacksPageData }) {
         if (status === "active" && packSentForReview(pack.status, res.data.status)) {
           toast({ title: t("packs.sent_for_review_title"), description: t("packs.sent_for_review_msg") });
           setTab("review");
+          setChannel("all");
         } else {
           toast({ title: t("packs.status_updated") });
         }
@@ -224,6 +287,26 @@ export function PacksPageClient({ data }: { data: PacksPageData }) {
                 />
               ) : (
                 <>
+                  <div className="flex flex-wrap gap-1.5" role="group">
+                    {channelChips.map((c) => (
+                      <button
+                        key={c.key}
+                        type="button"
+                        aria-pressed={chipOn(c.key)}
+                        onClick={() => pickChannel(c.key)}
+                        className={cn(
+                          "rounded-full border px-3 py-1 text-xs font-medium transition-colors",
+                          chipOn(c.key)
+                            ? "border-primary bg-accent text-primary"
+                            : "text-muted-foreground hover:bg-muted"
+                        )}
+                      >
+                        {c.label}
+                        <span className="ms-1.5 tabular-nums">{channelCounts[c.key]}</span>
+                      </button>
+                    ))}
+                  </div>
+
                   <div className="flex flex-wrap items-center gap-3">
                     <div className="relative min-w-48 flex-1 md:max-w-xs">
                       <Search
@@ -270,7 +353,7 @@ export function PacksPageClient({ data }: { data: PacksPageData }) {
                   ) : (
                     <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
                       {visible.map((p) => (
-                        <PackCard key={p.id} pack={p} prices={prices} busy={busyId === p.id} onAction={onAction} />
+                        <PackCard key={p.id} pack={p} prices={onlinePrices} tillPrices={tillPrices} busy={busyId === p.id} onAction={onAction} />
                       ))}
                     </div>
                   )}
@@ -287,7 +370,8 @@ export function PacksPageClient({ data }: { data: PacksPageData }) {
         pack={editing}
         initial={initial}
         products={data.products}
-        prices={prices}
+        prices={onlinePrices}
+        tillPrices={tillPrices}
         deliveryFee={data.deliveryFee}
         onSaved={(saved, before) => notifySaved(saved, before, !before)}
         onStale={refresh}

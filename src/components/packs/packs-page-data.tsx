@@ -7,6 +7,7 @@ import { Loader2 } from "lucide-react";
 import { getPacksPageData, type PacksPageData as Data } from "@/app/packs/actions";
 import { PacksPageClient } from "@/components/packs/packs-page-client";
 import { PacksReadOnly } from "@/components/packs/packs-read-only";
+import type { PacksChannelFilter } from "@/lib/blink/types/packs";
 import { useAuth } from "@/context/auth-context";
 import { useIsOffline } from "@/hooks/use-is-offline";
 
@@ -14,7 +15,7 @@ import { useIsOffline } from "@/hooks/use-is-offline";
  * Online: the page as it always was. Offline (or Blink cannot be reached): the packs this till sells, read
  * only. Packs are managed through blink-server's merchant endpoints, which have no offline queue.
  */
-export function PacksPageData() {
+export function PacksPageData({ initialFilter = "online" }: { initialFilter?: PacksChannelFilter } = {}) {
   const router = useRouter();
   const { user } = useAuth();
   const offline = useIsOffline();
@@ -50,5 +51,5 @@ export function PacksPageData() {
       </div>
     );
   }
-  return <PacksPageClient data={data} />;
+  return <PacksPageClient data={data} initialFilter={initialFilter} />;
 }

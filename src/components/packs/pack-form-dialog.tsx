@@ -24,6 +24,7 @@ import {
   clampDiscount,
   emptyDraft,
   isDraftValid,
+  packChannels,
   packPricing,
   packToDraft,
   type Pack,
@@ -45,7 +46,10 @@ interface Props {
   /** Prefill for a new pack (a suggested idea). */
   initial?: PackDraft | null;
   products: PackProduct[];
+  /** Blink (online) selling prices. */
   prices: PriceMap;
+  /** Till selling prices. */
+  tillPrices: PriceMap;
   deliveryFee: number;
   /** After a successful save, with the status the server gave and the one before. */
   onSaved: (saved: Pack, before: Pack["status"] | undefined) => void;
@@ -62,7 +66,7 @@ export function PackFormDialog(props: Props) {
   );
 }
 
-function PackFormBody({ onOpenChange, pack, initial, products, prices, deliveryFee, onSaved, onStale }: Props) {
+function PackFormBody({ onOpenChange, pack, initial, products, prices, tillPrices, deliveryFee, onSaved, onStale }: Props) {
   const { t } = useTranslation();
   const { toast } = useToast();
   const { formatCurrency } = useCurrency();
@@ -72,6 +76,8 @@ function PackFormBody({ onOpenChange, pack, initial, products, prices, deliveryF
   const [uploading, setUploading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [discountText, setDiscountText] = useState(String(draft.discountPercent || 10));
+  const [posDiscountText, setPosDiscountText] = useState(draft.posDiscountPercent == null ? "" : String(draft.posDiscountPercent));
+  const [channelError, setChannelError] = useState(false);
   const productMap = new Map(products.map((p) => [p.id, p]));
 
   const patch = (p: Partial<PackDraft>) => setDraft((d) => ({ ...d, ...p }));
@@ -80,7 +86,9 @@ function PackFormBody({ onOpenChange, pack, initial, products, prices, deliveryF
 
   const pricing = packPricing(draft.items, draft.discountEnabled, draft.discountPercent, prices);
   const delivery = draft.freeDelivery ? 0 : deliveryFee;
-  const valid = isDraftValid(draft);
+  const channels = packChannels(draft, tillPrices, prices);
+  const noChannel = !draft.sellOnline && !draft.sellPos;
+  const valid = isDraftValid({ ...draft, sellOnline: true });
 
   const onPick = (selection: ItemSelection) => {
     patch({
@@ -112,6 +120,10 @@ function PackFormBody({ onOpenChange, pack, initial, products, prices, deliveryF
 
   const submit = async () => {
     if (!valid || saving) return;
+    if (noChannel) {
+      setChannelError(true);
+      return;
+    }
     setSaving(true);
     try {
       const res = pack ? await updatePack(pack.id, draft, pack.updatedAt) : await createPack(draft);
@@ -122,6 +134,8 @@ function PackFormBody({ onOpenChange, pack, initial, products, prices, deliveryF
         toast({ variant: "destructive", title: t("packs.stale_title"), description: t("packs.stale_msg") });
         onStale();
         onOpenChange(false);
+      } else if (res.code === "channel") {
+        setChannelError(true);
       } else {
         toast({
           variant: "destructive",
@@ -296,6 +310,109 @@ function PackFormBody({ onOpenChange, pack, initial, products, prices, deliveryF
             </div>
 
             <div className="space-y-3 rounded-lg border p-3">
+              <p className="text-sm font-semibold">{t("packs.channels_title")}</p>
+
+              <div className="space-y-2">
+                <div className="flex items-start justify-between gap-3">
+                  <div>
+                    <Label htmlFor="pack-sell-pos">{t("packs.channel_pos")}</Label>
+                    <p className="text-xs text-muted-foreground">{t("packs.channel_pos_sub")}</p>
+                  </div>
+                  <Switch
+                    id="pack-sell-pos"
+                    checked={draft.sellPos}
+                    onCheckedChange={(v) => {
+                      setChannelError(false);
+                      patch({ sellPos: v });
+                    }}
+                  />
+                </div>
+                {draft.sellPos && (
+                  <div className="grid grid-cols-1 items-start gap-3 sm:grid-cols-2">
+                    <div className="space-y-1">
+                      <Label htmlFor="pack-pos-discount" className="text-xs">
+                        {t("packs.pos_discount_label")}
+                      </Label>
+                      <Input
+                        id="pack-pos-discount"
+                        type="number"
+                        min={0}
+                        max={MAX_DISCOUNT_PERCENT}
+                        inputMode="numeric"
+                        dir="ltr"
+                        className="h-8 w-24 text-center"
+                        value={posDiscountText}
+                        onChange={(e) => {
+                          setPosDiscountText(e.target.value);
+                          const n = parseInt(e.target.value, 10);
+                          patch({ posDiscountPercent: e.target.value.trim() === "" || Number.isNaN(n) ? null : clampDiscount(n) });
+                        }}
+                        onBlur={() => setPosDiscountText(draft.posDiscountPercent == null ? "" : String(draft.posDiscountPercent))}
+                      />
+                      <p className="text-xs text-muted-foreground">
+                        {pricing.percent > 0
+                          ? t("packs.pos_discount_same", { percent: pricing.percent })
+                          : t("packs.pos_discount_same_none")}
+                      </p>
+                    </div>
+                    <div className="text-sm sm:text-end">
+                      <p className="text-xs text-muted-foreground">{t("packs.till_price_live")}</p>
+                      <p className="font-semibold tabular-nums whitespace-nowrap">{formatCurrency(channels.pos.price)}</p>
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              <div className="space-y-2 border-t pt-3">
+                <div className="flex items-start justify-between gap-3">
+                  <div>
+                    <Label htmlFor="pack-sell-online">{t("packs.channel_online")}</Label>
+                    <p className="text-xs text-muted-foreground">{t("packs.channel_online_sub")}</p>
+                  </div>
+                  <Switch
+                    id="pack-sell-online"
+                    checked={draft.sellOnline}
+                    onCheckedChange={(v) => {
+                      setChannelError(false);
+                      patch(v ? { sellOnline: true } : { sellOnline: false, freeDelivery: false });
+                    }}
+                  />
+                </div>
+                {draft.sellOnline && (
+                  <>
+                    <div className="text-sm">
+                      <p className="text-xs text-muted-foreground">{t("packs.online_price_live")}</p>
+                      <p className="font-semibold tabular-nums whitespace-nowrap">{formatCurrency(channels.online.price)}</p>
+                    </div>
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <Label htmlFor="pack-free-delivery" className="flex items-center gap-1.5">
+                    <Truck className="h-4 w-4" aria-hidden />
+                    {t("packs.free_delivery")}
+                  </Label>
+                  <p className="text-xs text-muted-foreground">{t("packs.free_delivery_sub")}</p>
+                </div>
+                <Switch
+                  id="pack-free-delivery"
+                  checked={draft.freeDelivery}
+                  onCheckedChange={(v) => patch({ freeDelivery: v })}
+                />
+              </div>
+              {draft.freeDelivery && (
+                <p className="rounded-md bg-warning/15 px-3 py-2 text-xs">{t("packs.review_notice")}</p>
+              )}
+                  </>
+                )}
+              </div>
+
+              {(channelError || noChannel) && (
+                <p role="alert" className="rounded-md bg-destructive/10 px-3 py-2 text-xs text-destructive">
+                  {t("packs.channel_required")}
+                </p>
+              )}
+            </div>
+
+            <div className="space-y-3 rounded-lg border p-3">
               <p className="text-sm font-semibold">{t("packs.pack_promotion")}</p>
               <div className="flex items-center justify-between gap-3">
                 <div>
@@ -331,23 +448,6 @@ function PackFormBody({ onOpenChange, pack, initial, products, prices, deliveryF
               {draft.items.length === 0 && (
                 <p className="text-xs text-muted-foreground">{t("packs.add_items_first")}</p>
               )}
-              <div className="flex items-start justify-between gap-3">
-                <div>
-                  <Label htmlFor="pack-free-delivery" className="flex items-center gap-1.5">
-                    <Truck className="h-4 w-4" aria-hidden />
-                    {t("packs.free_delivery")}
-                  </Label>
-                  <p className="text-xs text-muted-foreground">{t("packs.free_delivery_sub")}</p>
-                </div>
-                <Switch
-                  id="pack-free-delivery"
-                  checked={draft.freeDelivery}
-                  onCheckedChange={(v) => patch({ freeDelivery: v })}
-                />
-              </div>
-              {draft.freeDelivery && (
-                <p className="rounded-md bg-warning/15 px-3 py-2 text-xs">{t("packs.review_notice")}</p>
-              )}
             </div>
 
             <div className="space-y-1.5 rounded-lg bg-muted p-3 text-sm">
@@ -378,7 +478,7 @@ function PackFormBody({ onOpenChange, pack, initial, products, prices, deliveryF
             <Button variant="ghost" onClick={() => onOpenChange(false)} disabled={saving}>
               {t("packs.cancel")}
             </Button>
-            <Button onClick={submit} disabled={!valid || saving || uploading}>
+            <Button onClick={submit} disabled={!valid || noChannel || saving || uploading}>
               {saving && <Loader2 className="me-1.5 h-4 w-4 animate-spin" aria-hidden />}
               {pack ? t("packs.save_changes") : t("packs.submit")}
             </Button>

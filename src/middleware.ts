@@ -50,6 +50,7 @@ const protectedRoutes: { path: string; roles: PosRole[] }[] = [
   { path: "/flexy", roles: ["owner", "manager", "cashier"] },
   { path: "/orders", roles: ALL },
   { path: "/store", roles: ADMIN },
+  { path: "/packs/till", roles: ADMIN },
   { path: "/packs", roles: ADMIN },
   { path: "/strategy", roles: ADMIN },
   { path: "/reports", roles: ADMIN_REPAIR },

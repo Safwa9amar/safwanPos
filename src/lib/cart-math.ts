@@ -108,16 +108,33 @@ export function cashSuggestions(total: number, max = 4): number[] {
 
 /**
  * How many units of each product are sitting in the carts (every open cart, not only the one on screen:
- * a parked cart holds its goods too). Pack lines are skipped: a pack line names its contents, it does not
- * carry their product ids.
+ * a parked cart holds its goods too). A pack line counts (quantity + free units) x its quantity for each of
+ * its contents that names a product; contents without a product id (carts saved before it was carried) are
+ * not counted.
  */
-export function unitsInCarts(carts: { items: { productId: string; quantity: number; packId?: string }[] }[]): Map<string, number> {
+export function unitsInCarts(
+  carts: {
+    items: {
+      productId: string;
+      quantity: number;
+      packId?: string;
+      packItems?: { productId?: string; quantity: number; freeQty: number }[] | null;
+    }[];
+  }[]
+): Map<string, number> {
   const out = new Map<string, number>();
   for (const cart of carts) {
     for (const item of cart.items) {
-      if (item.packId) continue;
       const qty = Number(item.quantity);
       if (!(qty > 0)) continue;
+      if (item.packId) {
+        for (const content of item.packItems ?? []) {
+          if (!content?.productId) continue;
+          const units = (Number(content.quantity) || 0) + (Number(content.freeQty) || 0);
+          if (units > 0) out.set(content.productId, roundMoney((out.get(content.productId) ?? 0) + units * qty));
+        }
+        continue;
+      }
       out.set(item.productId, roundMoney((out.get(item.productId) ?? 0) + qty));
     }
   }

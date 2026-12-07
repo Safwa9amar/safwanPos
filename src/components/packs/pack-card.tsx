@@ -1,6 +1,7 @@
 "use client";
 
-import { Archive, Eye, EyeOff, Pencil, RotateCcw, Trash2, Truck, XCircle } from "lucide-react";
+import type { ReactNode } from "react";
+import { Archive, EyeOff, Pencil, RotateCcw, Trash2, Truck, XCircle } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -9,8 +10,10 @@ import { useCurrency } from "@/hooks/use-currency";
 import { useTranslation } from "@/hooks/use-translation";
 import {
   isPackRejected,
+  packChannels,
   packPricing,
   packReviewBanner,
+  type ChannelPricing,
   type Pack,
   type PriceMap,
 } from "@/lib/blink/types/packs";
@@ -22,17 +25,19 @@ export type PackAction = "edit" | "archive" | "deactivate" | "reactivate" | "can
 
 interface PackCardProps {
   pack: Pack;
+  /** Blink (online) selling prices. */
   prices: PriceMap;
+  /** Till selling prices. */
+  tillPrices: PriceMap;
   busy: boolean;
   onAction: (action: PackAction, pack: Pack) => void;
 }
 
-export function PackCard({ pack, prices, busy, onAction }: PackCardProps) {
+export function PackCard({ pack, prices, tillPrices, busy, onAction }: PackCardProps) {
   const { t } = useTranslation();
-  const { formatCurrency } = useCurrency();
   const pricing = packPricing(pack.items, pack.discountEnabled, pack.discountPercent, prices);
   const banner = packReviewBanner(pack);
-  const visible = pack.status === "active";
+  const channels = packChannels(pack, tillPrices, prices);
   const rejected = isPackRejected(pack);
 
   return (
@@ -42,7 +47,6 @@ export function PackCard({ pack, prices, busy, onAction }: PackCardProps) {
         <div className="min-w-0 flex-1 space-y-1">
           <div className="flex flex-wrap items-center gap-2">
             <h3 className="truncate text-sm font-semibold">{pack.name}</h3>
-            <PackStatusChip pack={pack} />
           </div>
           <div className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
             <span>{t("packs.items_count", { count: pricing.totalItems })}</span>
@@ -58,29 +62,13 @@ export function PackCard({ pack, prices, busy, onAction }: PackCardProps) {
               </Badge>
             )}
           </div>
-          <div className="flex items-baseline gap-2">
-            <span className="text-base font-bold text-primary">{formatCurrency(pricing.packPrice)}</span>
-            {pricing.discount > 0 && (
-              <span className="text-xs text-muted-foreground line-through">
-                {formatCurrency(pricing.original)}
-              </span>
-            )}
-          </div>
         </div>
       </div>
 
-      <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
-        {visible ? (
-          <Eye className="h-3.5 w-3.5 text-success" aria-hidden />
-        ) : (
-          <EyeOff className="h-3.5 w-3.5" aria-hidden />
-        )}
-        {visible
-          ? t("packs.visible")
-          : pack.status === "under_review"
-            ? t("packs.in_review_hint")
-            : t("packs.hidden")}
-      </p>
+      <div className="space-y-1.5 rounded-md bg-muted/50 p-2.5 text-sm">
+        <ChannelLine label={t("packs.line_pos")} channel={channels.pos} />
+        <ChannelLine label={t("packs.line_online")} channel={channels.online} chip={<PackStatusChip pack={pack} />} />
+      </div>
 
       {rejected && pack.reviewNote && (
         <p className="rounded-md bg-destructive/10 px-3 py-2 text-xs text-destructive">
@@ -138,5 +126,28 @@ export function PackCard({ pack, prices, busy, onAction }: PackCardProps) {
         </Button>
       </div>
     </Card>
+  );
+}
+
+function ChannelLine({ label, channel, chip }: { label: string; channel: ChannelPricing; chip?: ReactNode }) {
+  const { t } = useTranslation();
+  const { formatCurrency } = useCurrency();
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+      <div className="flex items-center gap-2">
+        <span className="w-14 shrink-0 text-xs font-medium text-muted-foreground">{label}</span>
+        {chip}
+      </div>
+      {channel.sold ? (
+        <div className="flex items-baseline gap-2 tabular-nums whitespace-nowrap">
+          <span className="font-bold text-primary">{formatCurrency(channel.price)}</span>
+          {channel.discount > 0 && (
+            <span className="text-xs text-muted-foreground line-through">{formatCurrency(channel.original)}</span>
+          )}
+        </div>
+      ) : (
+        <span className="text-xs text-muted-foreground">{t("packs.not_sold")}</span>
+      )}
+    </div>
   );
 }

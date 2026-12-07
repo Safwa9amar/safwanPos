@@ -30,6 +30,12 @@ export interface ApiPack {
   discount_enabled: boolean;
   discount_percent: number;
   free_delivery: boolean;
+  /** Absent on servers older than the channels change: treated as true. */
+  sell_online?: boolean;
+  /** Absent on older servers: treated as true. */
+  sell_pos?: boolean;
+  /** Till discount %; null / absent = the online discount. */
+  pos_discount_percent?: number | null;
   status: PackStatus;
   review_note: string | null;
   reviewed_at: string | null;
@@ -88,6 +94,12 @@ export interface Pack {
   discountEnabled: boolean;
   discountPercent: number;
   freeDelivery: boolean;
+  /** Sold on the Blink app. */
+  sellOnline: boolean;
+  /** Sold at the till. */
+  sellPos: boolean;
+  /** Till discount %; null = same as the online discount. */
+  posDiscountPercent: number | null;
   status: PackStatus;
   /** Staff note when Blink rejected / turned off the pack. */
   reviewNote: string | null;
@@ -116,6 +128,9 @@ export interface PackDraft {
   discountEnabled: boolean;
   discountPercent: number;
   freeDelivery: boolean;
+  sellOnline: boolean;
+  sellPos: boolean;
+  posDiscountPercent: number | null;
 }
 
 export interface PackIdea {
@@ -157,6 +172,9 @@ export function toPack(p: ApiPack): Pack {
     discountEnabled: p.discount_enabled,
     discountPercent: p.discount_percent,
     freeDelivery: p.free_delivery,
+    sellOnline: p.sell_online !== false,
+    sellPos: p.sell_pos !== false,
+    posDiscountPercent: typeof p.pos_discount_percent === "number" ? p.pos_discount_percent : null,
     status: p.status,
     reviewNote: p.review_note?.trim() || null,
     reviewedAt: p.reviewed_at ?? null,
@@ -199,6 +217,9 @@ export function toApiPackBody(d: PackDraft) {
     discount_enabled: d.discountEnabled,
     discount_percent: d.discountEnabled ? clampDiscount(d.discountPercent) : 0,
     free_delivery: d.freeDelivery,
+    sell_online: d.sellOnline,
+    sell_pos: d.sellPos,
+    pos_discount_percent: d.posDiscountPercent == null ? null : clampDiscount(d.posDiscountPercent),
   };
 }
 
@@ -211,6 +232,9 @@ export function packToDraft(p: Pack): PackDraft {
     discountEnabled: p.discountEnabled,
     discountPercent: p.discountPercent,
     freeDelivery: p.freeDelivery,
+    sellOnline: p.sellOnline,
+    sellPos: p.sellPos,
+    posDiscountPercent: p.posDiscountPercent,
   };
 }
 
@@ -222,6 +246,9 @@ export const emptyDraft = (): PackDraft => ({
   discountEnabled: false,
   discountPercent: 10,
   freeDelivery: false,
+  sellOnline: true,
+  sellPos: true,
+  posDiscountPercent: null,
 });
 
 /** Server ideas → view models (numbered per kind, like the app's `toPackIdeas`). */
@@ -312,6 +339,46 @@ export function packPricing(
   };
 }
 
+export interface ChannelPricing {
+  /** Is the pack sold on this channel. */
+  sold: boolean;
+  original: number;
+  /** Discount percent in effect (0 when none). */
+  percent: number;
+  discount: number;
+  price: number;
+}
+
+export interface PackChannels {
+  pos: ChannelPricing;
+  online: ChannelPricing;
+}
+
+/**
+ * Price of a pack on each channel (mirrors blink-server `pack-pricing`): the till uses till prices and
+ * `posDiscountPercent ?? the online discount in effect`; Blink uses online prices and the pack discount.
+ */
+export function packChannels(
+  pack: Pick<
+    Pack,
+    "items" | "discountEnabled" | "discountPercent" | "sellOnline" | "sellPos" | "posDiscountPercent"
+  >,
+  tillPrices: PriceMap,
+  onlinePrices: PriceMap
+): PackChannels {
+  const online = packPricing(pack.items, pack.discountEnabled, pack.discountPercent, onlinePrices);
+  const posPercent = pack.posDiscountPercent ?? online.percent;
+  const pos = packPricing(pack.items, posPercent > 0, posPercent, tillPrices);
+  const of = (p: PackPricing, sold: boolean): ChannelPricing => ({
+    sold,
+    original: p.original,
+    percent: p.percent,
+    discount: p.discount,
+    price: p.packPrice,
+  });
+  return { pos: of(pos, pack.sellPos), online: of(online, pack.sellOnline) };
+}
+
 /** Free units a buy-X-get-Y line gives on top of its quantity. */
 export function freeUnits(i: PackItem): number {
   if (!i.qtyPromoEnabled || !(i.buyQty > 0) || !(i.getQty > 0)) return 0;
@@ -340,6 +407,19 @@ export function packSentForReview(before: PackStatus | undefined, after: PackSta
   return after === "under_review" && before !== "under_review";
 }
 
+/** Quick filters of the packs page. */
+export type PacksChannelFilter = "all" | "pos" | "online" | "review";
+
+export function matchesChannelFilter(
+  p: Pick<Pack, "status" | "sellOnline" | "sellPos">,
+  f: PacksChannelFilter
+): boolean {
+  if (f === "review") return p.status === "under_review";
+  if (f === "pos") return p.sellPos;
+  if (f === "online") return p.sellOnline;
+  return true;
+}
+
 export type PacksListTab = "active" | "review" | "history";
 
 export function packListTab(status: PackStatus): PacksListTab {
@@ -364,4 +444,4 @@ export function filterPacks(
 
 /** Draft is submittable: a name and at least one item. */
 export const isDraftValid = (d: PackDraft): boolean =>
-  d.name.trim().length > 0 && d.items.length > 0;
+  d.name.trim().length > 0 && d.items.length > 0 && (d.sellOnline || d.sellPos);

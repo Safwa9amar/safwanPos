@@ -64,6 +64,8 @@ export interface SaleItem {
 }
 
 export interface PackContent {
+  /** The product behind the line (absent on old carts and on sale history): lets the tiles count a pack's stock. */
+  productId?: string;
   name: string;
   quantity: number;
   freeQty: number;
@@ -117,7 +119,7 @@ export function toSellablePack(p: ApiSellablePack): SellablePack {
     savings: p.savings,
     discountPercent: p.discount_percent,
     maxSellable: p.max_sellable,
-    items: p.items.map((i) => ({ name: i.name, quantity: i.quantity, freeQty: i.free_qty })),
+    items: p.items.map((i) => ({ productId: i.product_id, name: i.name, quantity: i.quantity, freeQty: i.free_qty })),
   };
 }
 

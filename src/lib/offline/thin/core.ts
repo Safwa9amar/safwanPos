@@ -2,11 +2,11 @@ import type { ThinArea } from "@/lib/offline/thin/types";
 
 /** The first 15 offline pages (POS, customers, debts, money, inventory, packs, suppliers, purchases). Moved here unchanged. */
 export const core: ThinArea = {
-  list: ["/pos", "/lock", "/customers", "/debts", "/expenses", "/income", "/inventory", "/inventory/categories", "/packs", "/suppliers", "/suppliers/new-purchase-order", "/purchases"],
+  list: ["/pos", "/lock", "/customers", "/debts", "/expenses", "/income", "/inventory", "/inventory/categories", "/packs", "/packs/till", "/suppliers", "/suppliers/new-purchase-order", "/purchases"],
   items: [
     { test: /^\/customers\/[^/]+$/, key: "/customers/[id]" },
     { test: /^\/customers\/[^/]+\/statement$/, key: "/customers/[id]/statement" },
     { test: /^\/suppliers\/[^/]+$/, key: "/suppliers/[id]" },
   ],
-  warm: ["/pos", "/customers", "/customers/shell", "/customers/shell/statement", "/debts", "/expenses", "/income", "/inventory", "/inventory/categories", "/packs", "/suppliers", "/suppliers/shell", "/suppliers/new-purchase-order", "/purchases"],
+  warm: ["/pos", "/customers", "/customers/shell", "/customers/shell/statement", "/debts", "/expenses", "/income", "/inventory", "/inventory/categories", "/packs", "/packs/till", "/suppliers", "/suppliers/shell", "/suppliers/new-purchase-order", "/purchases"],
 };
