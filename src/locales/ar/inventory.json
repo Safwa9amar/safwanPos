@@ -324,7 +324,7 @@
     "inventory.r.all": "الكل",
     "inventory.edit.pricesTitle": "الأسعار",
     "inventory.edit.marginAuto": "الهامش يُحسب تلقائياً",
-    "inventory.edit.buyHintEmpty": "أضفه لمعرفة ربحك",
+    "inventory.edit.buyHintEmpty": "سجّل عملية شراء لمعرفة ربحك",
     "inventory.edit.buyHintMargin": "الربح بسعر الصندوق",
     "inventory.edit.tillHint": "داخل المتجر",
     "inventory.edit.tillHintSame": "داخل المتجر، مثل سعر Blink",

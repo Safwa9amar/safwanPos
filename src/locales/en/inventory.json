@@ -316,7 +316,7 @@
     "inventory.r.all": "All",
     "inventory.edit.pricesTitle": "Prices",
     "inventory.edit.marginAuto": "Profit is worked out automatically",
-    "inventory.edit.buyHintEmpty": "Add it to know your profit",
+    "inventory.edit.buyHintEmpty": "Record a purchase to know your profit",
     "inventory.edit.buyHintMargin": "Profit at the till price",
     "inventory.edit.tillHint": "In the shop",
     "inventory.edit.tillHintSame": "In the shop, same as the Blink price",

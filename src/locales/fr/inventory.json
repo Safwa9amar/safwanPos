@@ -316,7 +316,7 @@
     "inventory.r.all": "Tout",
     "inventory.edit.pricesTitle": "Prix",
     "inventory.edit.marginAuto": "La marge se calcule automatiquement",
-    "inventory.edit.buyHintEmpty": "Ajoutez-le pour connaître votre profit",
+    "inventory.edit.buyHintEmpty": "Enregistrez un achat pour connaître votre profit",
     "inventory.edit.buyHintMargin": "Profit au prix caisse",
     "inventory.edit.tillHint": "En magasin",
     "inventory.edit.tillHintSame": "En magasin, comme le prix Blink",
