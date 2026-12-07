@@ -41,6 +41,9 @@ import { decodeScaleBarcode, resolveScaleBarcode } from '@/lib/scale-barcode';
 import { MAX_FAVORITES, toggleFavorite } from '@/lib/till-settings';
 import { useCurrency } from '@/hooks/use-currency';
 import { TillSalesSheet } from './till-sales-sheet';
+import { useCustomerDisplayPublisher } from '@/hooks/use-customer-display';
+import { OpenDisplayButton } from '@/components/display/open-display-button';
+import { paidMessageOf } from '@/lib/customer-display';
 import { OfflineBlockedScreen } from '@/components/sync/offline-blocked-screen';
 import { useRescue } from '@/hooks/use-rescue';
 import { isOfflineBlocked } from '@/lib/offline/offline-blocked';
@@ -56,6 +59,11 @@ export function PosPageClient() {
   const { categories, customers, packs } = till;
   const { user } = useAuth();
   const cart = useMultiCart();
+  // The customer display (a second window facing the customer) follows the cart on screen.
+  const display = useCustomerDisplayPublisher({
+    storeId: user?.storeId ?? "", storeName: user?.store.name ?? "", logo: user?.store.logo ?? null,
+    cart: cart.activeCart.items, enabled: !!user,
+  });
   const { toast } = useToast();
   const { formatCurrency } = useCurrency();
   const { t } = useTranslation("translation");
@@ -317,6 +325,8 @@ export function PosPageClient() {
         setLastSale(result.sale);
         setShowReceipt(true);
       }
+      // `totalAmount` is stored before the whole-sale discount.
+      display.announcePaid(paidMessageOf(paymentType, amountPaid, result.sale.totalAmount - result.sale.discount));
       cart.clearCartAt(soldIndex);
       toast({
         sound: 'cash',
@@ -467,6 +477,7 @@ export function PosPageClient() {
   if (showReceipt && lastSale) {
     return <Receipt sale={lastSale} autoPrint onDone={() => {
         setShowReceipt(false);
+        display.announceIdle();
         setLastSale(null);
         focusBarcode();
     }} />;
@@ -481,7 +492,7 @@ export function PosPageClient() {
           <CardHeader className="p-4 pb-3 sm:p-6 sm:pb-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <CardTitle className="flex flex-wrap items-center gap-2">{t('pos.scanProductTitle')} <ShortcutHint id="till_focus_scan" /></CardTitle>
-              <TillSalesSheet />
+              <div className="flex flex-wrap items-center gap-2"><OpenDisplayButton onOpen={display.openDisplay} /><TillSalesSheet /></div>
             </div>
             <CardDescription className="hidden sm:block">{t('pos.scanProductDescription')}</CardDescription>
           </CardHeader>
