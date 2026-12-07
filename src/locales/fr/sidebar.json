@@ -103,5 +103,6 @@
     "sidebar.group.sell": "Vente",
     "sidebar.group.delivery": "Livraison",
     "sidebar.group.blink_money": "Argent Blink",
-    "sidebar.till_settings": "Caisse"
+    "sidebar.till_settings": "Caisse",
+    "sidebar.cash_drawer": "Tiroir-caisse"
 }

@@ -8,12 +8,12 @@ describe("normalizeTillSettings", () => {
     expect(normalizeTillSettings({ invoice_title: "x" })).toEqual(DEFAULT_TILL_SETTINGS);
   });
   it("reads every till key", () => {
-    expect(normalizeTillSettings({ till_price_edit: "everyone", till_max_discount_percent: 15, scale_enabled: true, scale_prefixes: "21, 22", scale_value: "price", till_favorites: ["a", "b", "a", 3] })).toEqual({
-      priceEdit: "everyone", maxDiscountPercent: 15, scaleEnabled: true, scalePrefixes: ["21", "22"], scaleValue: "price", favorites: ["a", "b"],
+    expect(normalizeTillSettings({ till_price_edit: "everyone", till_max_discount_percent: 15, scale_enabled: true, scale_prefixes: "21, 22", scale_value: "price", till_favorites: ["a", "b", "a", 3], till_require_session: true })).toEqual({
+      priceEdit: "everyone", maxDiscountPercent: 15, scaleEnabled: true, scalePrefixes: ["21", "22"], scaleValue: "price", favorites: ["a", "b"], requireSession: true,
     });
   });
   it("ignores odd values", () => {
-    expect(normalizeTillSettings({ till_price_edit: "x", till_max_discount_percent: "abc", scale_enabled: "yes", scale_value: 3, till_favorites: "no" })).toEqual(DEFAULT_TILL_SETTINGS);
+    expect(normalizeTillSettings({ till_price_edit: "x", till_max_discount_percent: "abc", scale_enabled: "yes", scale_value: 3, till_favorites: "no", till_require_session: "yes" })).toEqual(DEFAULT_TILL_SETTINGS);
   });
   it("cuts the favourites at 40", () => {
     expect(normalizeTillSettings({ till_favorites: Array.from({ length: 50 }, (_, i) => `p${i}`) }).favorites).toHaveLength(MAX_FAVORITES);
@@ -26,6 +26,7 @@ describe("parsePrefixes / tillSettingsBody", () => {
   });
   it("builds the PUT body with only the given keys", () => {
     expect(tillSettingsBody({ favorites: ["a"] })).toEqual({ till_favorites: ["a"] });
+    expect(tillSettingsBody({ requireSession: true })).toEqual({ till_require_session: true });
     expect(tillSettingsBody({ priceEdit: "everyone", maxDiscountPercent: 12.4, scalePrefixes: ["20", "21"] })).toEqual({ till_price_edit: "everyone", till_max_discount_percent: 12, scale_prefixes: "20,21" });
   });
 });

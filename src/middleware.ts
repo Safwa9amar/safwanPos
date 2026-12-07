@@ -64,6 +64,7 @@ const protectedRoutes: { path: string; roles: PosRole[] }[] = [
   { path: "/purchases", roles: ALL },
   { path: "/repairs", roles: ADMIN_REPAIR },
   { path: "/expenses", roles: ADMIN_REPAIR },
+  { path: "/cash-sessions", roles: ADMIN },
   // Customer display (second screen): every role, nothing but what the till window sends it.
   { path: "/display", roles: ALL },
   { path: "/settings", roles: ADMIN_REPAIR },

@@ -1,6 +1,7 @@
 import { DEFAULT_PERIOD } from "@/lib/blink/types/dashboard";
 import { loadAiHistory, loadPeriod, loadSalesLast30, salesForStorage, loadStats, loadStoreInfo, loadStrategy, loadStrategyChat, loadToday, loadZakat } from "@/lib/offline/reports-loaders";
 import { AI_HISTORY_KEY, DASHBOARD_STORE_KEY, DEFAULT_STATS_RANGE, SALES_LAST30_KEY, STRATEGY_CHAT_KEY, STRATEGY_KEY, TODAY_KEY, TODAY_PROFIT_KEY, ZAKAT_KEY, dashboardKey, statsKey } from "@/lib/offline/reports-keys";
+import { CASH_SESSIONS_KEY, loadCashSessions } from "@/lib/offline/cash-loaders";
 import type { WarmerList } from "@/lib/offline/warm/types";
 
 /** The two `reports.today*` copies come from ONE request: whichever warmer runs second reuses the answer (for 15 s). */
@@ -36,4 +37,5 @@ export const reportsWarmers: WarmerList = () => [
   { key: STRATEGY_KEY, minRole: "admin", fetch: () => loadStrategy() },
   { key: STRATEGY_CHAT_KEY, minRole: "admin", fetch: loadStrategyChat },
   { key: ZAKAT_KEY, minRole: "admin", fetch: loadZakat },
+  { key: CASH_SESSIONS_KEY, minRole: "admin", fetch: loadCashSessions },
 ];

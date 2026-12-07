@@ -32,6 +32,7 @@ vi.mock("@/app/settings/invoice/actions", () => stub("@/app/settings/invoice/act
 vi.mock("@/app/settings/offline/actions", () => stub("@/app/settings/offline/actions"));
 vi.mock("@/app/settings/profile/actions", () => stub("@/app/settings/profile/actions"));
 vi.mock("@/app/settings/sync/review/actions", () => stub("@/app/settings/sync/review/actions"));
+vi.mock("@/app/cash-sessions/actions", () => stub("@/app/cash-sessions/actions"));
 vi.mock("@/app/settings/till/actions", () => stub("@/app/settings/till/actions"));
 vi.mock("@/app/settings/users/actions", () => stub("@/app/settings/users/actions"));
 vi.mock("@/app/stats/actions", () => stub("@/app/stats/actions"));
@@ -53,6 +54,7 @@ import { AI_HISTORY_KEY, DASHBOARD_STORE_KEY, DEFAULT_STATS_RANGE, SALES_LAST30_
 import { DEFAULT_EARNINGS_QUERY, DUES_KEY, EARNINGS_STORES_KEY, FLEXY_OVERVIEW_KEY, FLEXY_TILL_ROLES, FLEXY_WALLET_KEY, OWNER_ONLY, earningsKey, earningsQueryFromSearch, localDay } from "@/lib/offline/services";
 import { loadDues, loadFlexyOverview, loadScopeStores, loadWalletOverview } from "@/lib/offline/services-loaders";
 import { REVIEW_ISSUES_KEY, loadInvoiceProfile, loadNotificationsPage1, loadOfflineSettings, loadOwnerProfile, loadReviewItems, loadStaff, loadTillSettings } from "@/lib/offline/settings-loaders";
+import { CASH_SESSIONS_KEY, loadCashSessions } from "@/lib/offline/cash-loaders";
 import { TILL_SNAP_KEY } from "@/lib/offline/till-settings-call";
 import { STAFF_SNAP_KEY } from "@/lib/offline/staff-snapshot";
 import {
@@ -161,7 +163,8 @@ describe("warm-up keys and data equal the pages' (reports)", () => {
     expect(w.get(STRATEGY_CHAT_KEY)!.fetch).toBe(loadStrategyChat);
     expect(w.get(ZAKAT_KEY)!.fetch).toBe(loadZakat);
     expect(w.has(STRATEGY_KEY)).toBe(true);
-    expect(w.size).toBe(10);
+    expect(w.get(CASH_SESSIONS_KEY)).toMatchObject({ fetch: loadCashSessions, minRole: "admin" });
+    expect(w.size).toBe(11);
   });
   it("the sales history's default window (30 days back to today, as the page opens it) is the stable last-30 key", () => {
     const from = new Date(new Date(now).setDate(now.getDate() - 30)); // the page's own default window

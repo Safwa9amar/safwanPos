@@ -103,5 +103,6 @@
     "sidebar.group.sell": "Selling",
     "sidebar.group.delivery": "Delivery",
     "sidebar.group.blink_money": "Blink money",
-    "sidebar.till_settings": "Till"
+    "sidebar.till_settings": "Till",
+    "sidebar.cash_drawer": "Cash drawer"
 }

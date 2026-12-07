@@ -40,6 +40,7 @@ import suppliersEN from '@/locales/en/suppliers.json';
 import zakatEN from '@/locales/en/zakat.json';
 import shortcutsEN from '@/locales/en/shortcuts.json';
 import stockCountEN from '@/locales/en/stock-count.json';
+import cashEN from '@/locales/en/cash.json';
 import onlineEN from '@/locales/en/online.json';
 import displayEN from '@/locales/en/display.json';
 import invoiceScanEN from '@/locales/en/invoice-scan.json';
@@ -83,6 +84,7 @@ import suppliersFR from '@/locales/fr/suppliers.json';
 import zakatFR from '@/locales/fr/zakat.json';
 import shortcutsFR from '@/locales/fr/shortcuts.json';
 import stockCountFR from '@/locales/fr/stock-count.json';
+import cashFR from '@/locales/fr/cash.json';
 import onlineFR from '@/locales/fr/online.json';
 import displayFR from '@/locales/fr/display.json';
 import invoiceScanFR from '@/locales/fr/invoice-scan.json';
@@ -125,6 +127,7 @@ import suppliersAR from '@/locales/ar/suppliers.json';
 import zakatAR from '@/locales/ar/zakat.json';
 import shortcutsAR from '@/locales/ar/shortcuts.json';
 import stockCountAR from '@/locales/ar/stock-count.json';
+import cashAR from '@/locales/ar/cash.json';
 import onlineAR from '@/locales/ar/online.json';
 import displayAR from '@/locales/ar/display.json';
 import invoiceScanAR from '@/locales/ar/invoice-scan.json';
@@ -169,6 +172,7 @@ const resources = {
       ...zakatEN,
       ...shortcutsEN,
       ...stockCountEN,
+      ...cashEN,
       ...onlineEN,
       ...displayEN,
       ...invoiceScanEN,
@@ -214,6 +218,7 @@ const resources = {
       ...zakatFR,
       ...shortcutsFR,
       ...stockCountFR,
+      ...cashFR,
       ...onlineFR,
       ...displayFR,
       ...invoiceScanFR,
@@ -259,6 +264,7 @@ const resources = {
       ...zakatAR,
       ...shortcutsAR,
       ...stockCountAR,
+      ...cashAR,
       ...onlineAR,
       ...displayAR,
       ...invoiceScanAR,

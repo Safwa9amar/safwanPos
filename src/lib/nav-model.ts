@@ -41,6 +41,7 @@ import {
   UserCheck,
   UserCog,
   Users,
+  Vault,
   Wallet,
   WifiOff,
   Wrench,
@@ -170,6 +171,7 @@ export const NAV_AREAS: NavArea[] = [
     pages: [
       { href: "/income", labelKey: "sidebar.income", icon: Banknote, roles: ADMIN_REPAIR },
       { href: "/expenses", labelKey: "sidebar.expenses", icon: Landmark, roles: ADMIN_REPAIR },
+      { href: "/cash-sessions", labelKey: "sidebar.cash_drawer", icon: Vault, roles: ADMIN },
       { href: "/debts", labelKey: "sidebar.debts", icon: HandCoins, roles: ALL, counter: { key: "customers_owing", tone: "grey" } },
       { href: "/zakat", labelKey: "sidebar.zakat", icon: HandHeart, roles: ADMIN },
     ],

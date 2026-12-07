@@ -41,6 +41,8 @@ import { decodeScaleBarcode, resolveScaleBarcode } from '@/lib/scale-barcode';
 import { MAX_FAVORITES, toggleFavorite } from '@/lib/till-settings';
 import { useCurrency } from '@/hooks/use-currency';
 import { TillSalesSheet } from './till-sales-sheet';
+import { CashDrawerChip } from './cash-drawer-chip';
+import { useCashDrawer } from '@/hooks/use-cash-drawer';
 import { useCustomerDisplayPublisher } from '@/hooks/use-customer-display';
 import { OpenDisplayButton } from '@/components/display/open-display-button';
 import { paidMessageOf } from '@/lib/customer-display';
@@ -68,6 +70,7 @@ export function PosPageClient() {
   const { formatCurrency } = useCurrency();
   const { t } = useTranslation("translation");
   const tillSettings = useTillSettings();
+  const drawer = useCashDrawer();
   const saveTillSettings = useSaveTillSettings();
   const [barcode, setBarcode] = useState('');
   const [isSearching, setIsSearching] = useState(false);
@@ -258,6 +261,13 @@ export function PosPageClient() {
   /** Records the sale. `print`: show the receipt and print it; otherwise go straight back to selling. Resolves `true` once the sale is saved. */
   const handleCompleteSale = async (paymentType: "CASH" | "CARD" | "CREDIT", customerId?: string, amountPaid?: number, discount?: number, dueDate?: string, print = true): Promise<boolean | unknown> => {
     if (!user) return toast({ variant: "destructive", title: "Authentication Error" });
+
+    // The store asks for an open cash drawer before any sale (Settings > Till): open it first.
+    if (tillSettings.requireSession && user.posRole !== "repair" && !drawer.session) {
+      toast({ variant: "destructive", title: t('cash.require.title'), description: t('cash.require.body') });
+      drawer.setDialog("open");
+      return;
+    }
 
     if (cart.activeCart.items.length === 0) {
       toast({ title: t('pos.emptyCartTitle'), description: t('pos.emptyCartDescription') });
@@ -492,7 +502,7 @@ export function PosPageClient() {
           <CardHeader className="p-4 pb-3 sm:p-6 sm:pb-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <CardTitle className="flex flex-wrap items-center gap-2">{t('pos.scanProductTitle')} <ShortcutHint id="till_focus_scan" /></CardTitle>
-              <div className="flex flex-wrap items-center gap-2"><OpenDisplayButton onOpen={display.openDisplay} /><TillSalesSheet /></div>
+              <div className="flex flex-wrap items-center gap-2"><CashDrawerChip drawer={drawer} /><OpenDisplayButton onOpen={display.openDisplay} /><TillSalesSheet /></div>
             </div>
             <CardDescription className="hidden sm:block">{t('pos.scanProductDescription')}</CardDescription>
           </CardHeader>

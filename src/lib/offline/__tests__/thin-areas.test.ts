@@ -17,9 +17,9 @@ describe("thin pages are registered per area", () => {
     }
   });
   it("core keeps the original pages and the stock count", () => {
-    expect(core.list).toHaveLength(15);
+    expect(core.list).toHaveLength(16);
     expect(core.items.map((i) => i.key)).toEqual(["/customers/[id]", "/customers/[id]/statement", "/suppliers/[id]"]);
-    expect(core.warm).toHaveLength(17);
+    expect(core.warm).toHaveLength(18);
   });
   it("an area whose feature is switched off registers nothing", () => {
     for (const a of ["repairs"]) expect(THIN_AREAS[a]).toEqual({ list: [], items: [], warm: [] });

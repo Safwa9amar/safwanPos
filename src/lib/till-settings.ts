@@ -1,6 +1,6 @@
 /**
  * The till's own settings: keys of `stores.pos_settings` (contract: till_price_edit, till_max_discount_percent,
- * scale_enabled, scale_prefixes, scale_value, till_favorites). Pure, so the till (offline, from the local copy of the
+ * scale_enabled, scale_prefixes, scale_value, till_favorites, till_require_session). Pure, so the till (offline, from the local copy of the
  * store row), the settings page and the tests all read them the same way, with the same defaults.
  */
 export const MAX_FAVORITES = 40;
@@ -20,6 +20,8 @@ export interface TillSettings {
   scaleValue: ScaleValueKind;
   /** Product ids pinned on the till, in the order they were pinned. */
   favorites: string[];
+  /** No sale unless this till's cash drawer is open (`till_require_session`). */
+  requireSession: boolean;
 }
 
 export const DEFAULT_TILL_SETTINGS: TillSettings = {
@@ -29,6 +31,7 @@ export const DEFAULT_TILL_SETTINGS: TillSettings = {
   scalePrefixes: [DEFAULT_SCALE_PREFIX],
   scaleValue: "weight",
   favorites: [],
+  requireSession: false,
 };
 
 /** "20, 21,x,35,20" -> ["20", "21"]: only two digits between 20 and 29, once each. */
@@ -55,6 +58,7 @@ export function normalizeTillSettings(raw: Record<string, unknown> | null | unde
     scalePrefixes: prefixes,
     scaleValue: s.scale_value === "price" ? "price" : "weight",
     favorites: [...new Set(favs)].slice(0, MAX_FAVORITES),
+    requireSession: s.till_require_session === true,
   };
 }
 
@@ -67,6 +71,7 @@ export function tillSettingsBody(patch: Partial<TillSettings>): Record<string, u
   if (patch.scalePrefixes !== undefined) body.scale_prefixes = patch.scalePrefixes.join(",");
   if (patch.scaleValue !== undefined) body.scale_value = patch.scaleValue;
   if (patch.favorites !== undefined) body.till_favorites = patch.favorites.slice(0, MAX_FAVORITES);
+  if (patch.requireSession !== undefined) body.till_require_session = patch.requireSession;
   return body;
 }
 

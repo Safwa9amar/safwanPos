@@ -25,6 +25,7 @@ const Schema = z
     scaleEnabled: z.boolean(),
     scalePrefixes: z.string(),
     scaleValue: z.enum(["weight", "price"]),
+    requireSession: z.boolean(),
   })
   .superRefine((v, ctx) => {
     // Every typed prefix must be a number from 20 to 29, and at least one when the scale is on.
@@ -42,6 +43,7 @@ const valuesOf = (s: TillSettings): FormValues => ({
   scaleEnabled: s.scaleEnabled,
   scalePrefixes: s.scalePrefixes.join(", "),
   scaleValue: s.scaleValue,
+  requireSession: s.requireSession,
 });
 
 /** The till rules of the store: who may change prices (and how far) and the scale barcodes. `settings` is the live snapshot. */
@@ -68,6 +70,7 @@ export function TillSettingsForm({ settings }: { settings: TillSettings }) {
       scaleEnabled: data.scaleEnabled,
       scalePrefixes: parsePrefixes(data.scalePrefixes).length > 0 ? parsePrefixes(data.scalePrefixes) : ["20"],
       scaleValue: data.scaleValue,
+      requireSession: data.requireSession,
     });
     if (result.status === "failed") {
       toast({ variant: "destructive", title: t("settings.till.saveFailed"), description: result.code === "forbidden" ? t("settings.till.forbidden") : result.error || t("errors.unknown") });
@@ -166,6 +169,24 @@ export function TillSettingsForm({ settings }: { settings: TillSettings }) {
             />
             <p className="text-sm text-muted-foreground">{t("settings.till.scaleFormatHelp")}</p>
           </div>
+        </div>
+      </section>
+
+      <section>
+        <h3 className="text-lg font-medium">{t("cash.setting.title")}</h3>
+        <Separator className="my-2" />
+        <div className="mt-4 space-y-2">
+          <Controller
+            control={control}
+            name="requireSession"
+            render={({ field }) => (
+              <div className="flex items-center gap-3">
+                <Switch id="requireSession" checked={field.value} onCheckedChange={field.onChange} disabled={!canEdit} />
+                <Label htmlFor="requireSession" className="font-normal">{t("cash.setting.require")}</Label>
+              </div>
+            )}
+          />
+          <p className="text-sm text-muted-foreground">{t("cash.setting.requireHelp")}</p>
         </div>
       </section>
 

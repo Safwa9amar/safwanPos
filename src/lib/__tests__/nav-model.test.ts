@@ -42,7 +42,7 @@ describe("navForRole", () => {
     expect(hrefs("manager", "online")).not.toContain("/blink-cash");
     expect(hrefs("owner", "settings")).toContain("/stores");
     expect(hrefs("owner", "online")).toEqual(expect.arrayContaining(["/blink-cash", "/earnings"]));
-    expect(hrefs("owner", "money")).toEqual(["/income", "/expenses", "/debts", "/zakat"]);
+    expect(hrefs("owner", "money")).toEqual(["/income", "/expenses", "/cash-sessions", "/debts", "/zakat"]);
   });
   it("hides switched-off features (repairs) by default", () => {
     expect(navForRole("owner").map((a) => a.id)).not.toContain("repairs");
@@ -67,7 +67,7 @@ describe("navForRole", () => {
   it("lists every page exactly once", () => {
     const all = navForRole("owner", WITH_REPAIRS, { flexy: true }).flatMap((a) => a.pages.map((p) => p.href));
     expect(new Set(all).size).toBe(all.length);
-    expect(all).toHaveLength(43);
+    expect(all).toHaveLength(44);
   });
   it("shows the Flexy area only when the server has it on, to owner / manager / cashier, right after the everyday list", () => {
     const on = { flexy: true };
