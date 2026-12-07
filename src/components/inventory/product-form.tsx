@@ -13,18 +13,21 @@ import { useToast } from "@/hooks/use-toast";
 import { useCatalogOps } from "@/hooks/use-catalog-ops";
 import { saveFailure } from "@/lib/offline/save-failure";
 import { roundMoney } from "@/lib/money";
-import { CalendarIcon, Library, Loader2, PlusCircle, Trash2, X } from "lucide-react";
+import { Globe, Library, Loader2, PlusCircle, ScanBarcode, Trash2, X } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { ProductWithCategoryAndBarcodes } from "@/types";
 import { useEffect, useRef, useState } from "react";
-import { Badge } from "@/components/ui/badge";
+import type { FieldErrors } from "react-hook-form";
 import { PRODUCT_UNITS } from "@/lib/blink/types/catalog";
 import { ProductImagePicker } from "./product-image-picker";
-import { ProductPricingPanel } from "./product-pricing-panel";
-import { decidePrice, referencePrice } from "@/lib/blink/pricing";
 import { PriceMargin } from "./price-margin";
-import { useCurrency } from "@/hooks/use-currency";
+import { ProductEditHeader } from "./product-edit-header";
+import { ProductPricesCard } from "./product-prices-card";
+import { ProductStockPanel } from "./product-stock-panel";
+import { ProductPriceHistory, usePriceHistory } from "./product-price-history";
+import { fieldTab, onlineState, type EditTab } from "@/lib/product-edit";
+import { cn } from "@/lib/utils";
 import { useSync } from "@/context/sync-context";
 import { canUseOnlineOnly } from "@/lib/offline/online-only-controls";
 import { lookupPurchaseBarcode } from "@/app/suppliers/purchase-order-actions";
@@ -41,17 +44,17 @@ const units = PRODUCT_UNITS;
 // Main schema for form validation, without costPrice for the product itself
 const ProductSchema = z.object({
   id: z.string().optional(),
-  name: z.string().min(1, "Name is required"),
+  name: z.string().min(1, "inventory.edit.err.name"),
   // Blank rows are ignored; the server needs at least one real barcode (the message is an i18n key, shown through t()).
   barcodes: z.array(z.object({ value: z.string() })).refine((rows) => rows.some((r) => r.value.trim() !== ""), "inventory.barcodeRequired"),
-  price: z.coerce.number({ invalid_type_error: "Till price is required" }).positive("Till price must be greater than 0"),
-  stock: z.coerce.number().min(0, "Stock cannot be negative"),
-  minStock: z.coerce.number().min(0, "Low stock alert cannot be negative"),
+  price: z.coerce.number({ invalid_type_error: "inventory.edit.err.tillRequired" }).positive("inventory.edit.err.tillPositive"),
+  stock: z.coerce.number().min(0, "inventory.edit.err.stock"),
+  minStock: z.coerce.number().min(0, "inventory.edit.err.minStock"),
   categoryId: z.string().optional().nullable(),
   unit: z.enum(units),
-  image: z.string().url("Must be a valid URL").optional().or(z.literal('')),
+  image: z.string().url("inventory.edit.err.image").optional().or(z.literal('')),
   // What Blink customers pay. Empty = leave as is (new products: same as the till price).
-  onlinePrice: z.preprocess((v) => (v === "" || v == null || Number.isNaN(v) ? undefined : v), z.coerce.number().positive("Online price must be greater than 0").optional()),
+  onlinePrice: z.preprocess((v) => (v === "" || v == null || Number.isNaN(v) ? undefined : v), z.coerce.number().positive("inventory.edit.err.online").optional()),
   productionDate: z.coerce.date().optional().nullable(),
   expiryDate: z.coerce.date().optional().nullable(),
 });
@@ -74,15 +77,18 @@ interface ProductFormProps {
     /** Stock after an adjustment made in this sheet (the product prop is a snapshot). */
     stockOverride?: number | null;
     onAdjust?: () => void;
-    onViewHistory?: () => void;
+    /** Edit layout: the active tab (owned by the sheet, which also owns the adjust dialog). */
+    tab?: EditTab;
+    onTabChange?: (tab: EditTab) => void;
+    /** Bumped after a stock adjustment so the stock tab reloads. */
+    stockVersion?: number;
     /** New product: a barcode scanned on the page before or while this form is open (`n` makes a repeat count). */
     scan?: { code: string; n: number } | null;
 }
 
-export function ProductForm({ product, categories, onFinished, initialData, stockOverride, onAdjust, onViewHistory, scan }: ProductFormProps) {
+export function ProductForm({ product, categories, onFinished, initialData, stockOverride, onAdjust, tab = "details", onTabChange, stockVersion = 0, scan }: ProductFormProps) {
   const { t } = useTranslation("translation");
   const { toast } = useToast();
-  const { formatCurrency } = useCurrency();
   const ops = useCatalogOps();
   const { state: syncState, syncNow } = useSync();
   const online = canUseOnlineOnly(syncState.connectivity);
@@ -140,7 +146,7 @@ export function ProductForm({ product, categories, onFinished, initialData, stoc
 
   const costSchema = z.preprocess(
     (v) => (v === "" || v == null || Number.isNaN(v) ? undefined : v),
-    z.coerce.number().min(0, "Buy price cannot be negative").optional(),
+    z.coerce.number().min(0, "inventory.edit.err.cost").optional(),
   );
   // Create only: the buy price of the opening stock. Empty = unknown (no 0 default).
   const form = useForm<ProductFormValues & { costPrice?: number }>({
@@ -175,20 +181,6 @@ export function ProductForm({ product, categories, onFinished, initialData, stoc
   const watchedCost = watch("costPrice");
   const [onlineTouched, setOnlineTouched] = useState(false);
   const stockNow = stockOverride ?? null;
-  const stockActions = (
-    <>
-      {onAdjust && (
-        <Button type="button" variant="outline" size="sm" onClick={onAdjust}>
-          {t("inventory.form.adjust")}
-        </Button>
-      )}
-      {onViewHistory && (
-        <Button type="button" variant="link" size="sm" className="h-auto p-0" onClick={onViewHistory}>
-          {t("inventory.form.viewHistory")}
-        </Button>
-      )}
-    </>
-  );
   const marginCost = product
     ? (product.avgCost ?? product.lastCost)
     : watchedCost == null || Number.isNaN(Number(watchedCost))
@@ -262,6 +254,25 @@ export function ProductForm({ product, categories, onFinished, initialData, stoc
     setLookup({ state: "idle" });
   };
 
+  // Edit layout: the price history (its count shows on the tab) and the photo card the header's thumbnail jumps to.
+  const history = usePriceHistory(product?.id ?? null);
+  const photoRef = useRef<HTMLElement>(null);
+  const errText = (m?: string) => (m ? t(m as never, { defaultValue: m }) : "");
+
+  /** A field with an error may sit in a hidden tab: show that tab, then focus the field. */
+  const revealField = (name: string) => {
+    onTabChange?.(fieldTab(name));
+    setTimeout(() => form.setFocus((name === "barcodes" ? "barcodes.0.value" : name) as never), 60);
+  };
+  const onInvalid = (errs: FieldErrors) => {
+    const first = Object.keys(errs)[0];
+    if (first) revealField(first);
+  };
+  const editPhoto = () => {
+    onTabChange?.("details");
+    setTimeout(() => photoRef.current?.scrollIntoView({ behavior: "smooth", block: "center" }), 60);
+  };
+
   const onSubmit = async (data: ProductFormValues & { costPrice?: number }) => {
     // Found in the Blink Library: add that product (its photo, names and barcode) with this store's prices and stock.
     if (!product && library) {
@@ -309,8 +320,8 @@ export function ProductForm({ product, categories, onFinished, initialData, stoc
 
     if (result.success) {
       toast({
-        title: product ? "Product Updated" : "Product Added",
-        description: `${data.name} has been saved.`,
+        title: product ? t("inventory.edit.toastUpdated") : t("inventory.edit.toastAdded"),
+        description: t("inventory.edit.toastSaved", { name: data.name }),
       });
       onFinished();
     } else if (result.errors) {
@@ -319,31 +330,41 @@ export function ProductForm({ product, categories, onFinished, initialData, stoc
                 form.setError(field as keyof (ProductFormValues & { costPrice?: number }), { type: 'manual', message: messages.join(', ') });
             }
         })
+        const firstField = Object.keys(result.errors)[0];
+        if (firstField) revealField(firstField);
     } else {
       toast({
         variant: "destructive",
-        title: `Error ${product ? 'updating' : 'adding'} product`,
-        description: result.message || "An unknown error occurred.",
+        title: product ? t("inventory.edit.errUpdating") : t("inventory.edit.errAdding"),
+        description: result.message || t("inventory.edit.errUnknown"),
       });
     }
   };
 
-  return (
-    <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
-      <input type="hidden" {...register("id")} />
-      
-      <div className="space-y-2">
-        <Label>{t("inventory.barcode")}</Label>
-        {fields.map((field, index) => {
-            // The first barcode of a new product is looked up when the scanner sends Enter, or on leaving the field.
-            const reg = register(`barcodes.${index}.value`);
-            const watchFirst = !product && index === 0;
-            return (
-            <div key={field.id} className="flex gap-2 items-center">
+
+  const unitNow = watch("unit");
+  const stockStep = isWeightedUnit(unitNow) ? "0.001" : "1";
+  const barcodeRows = watch("barcodes");
+  const lastBarcodeFilled = (barcodeRows?.[fields.length - 1]?.value ?? "").trim() !== "";
+
+  const barcodeSection = (
+    <div className="space-y-2">
+      <Label>{t("inventory.barcode")}</Label>
+      {fields.map((field, index) => {
+          // The first barcode of a new product is looked up when the scanner sends Enter, or on leaving the field.
+          const reg = register(`barcodes.${index}.value`);
+          const watchFirst = !product && index === 0;
+          const empty = (barcodeRows?.[index]?.value ?? "").trim() === "";
+          return (
+          <div key={field.id} className="flex gap-2 items-center">
+              <div className="relative min-w-0 flex-1">
+                {empty && <ScanBarcode className="pointer-events-none absolute start-3 top-1/2 h-5 w-5 -translate-y-1/2 text-muted-foreground" aria-hidden />}
                 <Input
                   {...reg}
                   inputMode="numeric"
                   data-numpad="off"
+                  placeholder={t("inventory.edit.barcodeScan")}
+                  className={cn(empty && "h-12 border-2 border-dashed ps-10 text-center")}
                   autoFocus={watchFirst}
                   readOnly={watchFirst && !!library}
                   onChange={(e) => {
@@ -364,95 +385,251 @@ export function ProductForm({ product, categories, onFinished, initialData, stoc
                     }
                   }}
                 />
-                <Button type="button" variant="ghost" size="icon" onClick={() => remove(index)} disabled={fields.length <= 1}>
-                    <Trash2 className="h-4 w-4 text-destructive"/>
-                </Button>
-            </div>
-            );
-        })}
-        {!product && lookup.state === "busy" && (
-          <p className="flex items-center gap-2 text-sm text-muted-foreground" role="status"><Loader2 className="h-4 w-4 animate-spin" /> {t("inventory.lib.checking")}</p>
-        )}
-        {!product && lookup.state === "none" && <p className="text-sm text-muted-foreground" role="status">{t("inventory.lib.none")}</p>}
-        {!product && lookup.state === "mine" && <p className="text-sm font-medium text-amber-700 dark:text-amber-400" role="status">{t("inventory.lib.mine", { name: lookup.name })}</p>}
-        {!product && library && (
-          <div className="flex items-center gap-3 rounded-xl border border-primary/30 bg-primary/5 p-3" role="status">
-            {library.image ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={library.image} alt="" className="h-14 w-14 shrink-0 rounded-lg bg-background object-contain" />
-            ) : (
-              <div className="grid h-14 w-14 shrink-0 place-items-center rounded-lg bg-background text-primary"><Library className="h-6 w-6" /></div>
-            )}
-            <div className="min-w-0 flex-1">
-              <p className="flex items-center gap-1.5 text-xs font-bold text-primary"><Library className="h-3.5 w-3.5" /> {t("inventory.lib.found")}</p>
-              <p className="truncate font-semibold">{libraryName(library)}</p>
-              <p className="text-xs text-muted-foreground">{[library.brand, t("inventory.lib.foundHint")].filter(Boolean).join(" · ")}</p>
-            </div>
-            <Button type="button" variant="ghost" size="sm" className="shrink-0" onClick={dropLibrary}>
-              <X className="me-1 h-4 w-4" /> {t("inventory.lib.notThis")}
-            </Button>
+              </div>
+              <Button type="button" variant="ghost" size="icon" onClick={() => remove(index)} disabled={fields.length <= 1}>
+                  <Trash2 className="h-4 w-4 text-destructive"/>
+              </Button>
           </div>
-        )}
-         <Button type="button" variant="outline" size="sm" onClick={() => append({ value: "" })}>
-            <PlusCircle className="me-2 h-4 w-4"/> Add Barcode
-        </Button>
-        {formState.errors.barcodes && <p className="text-sm text-destructive">{t((formState.errors.barcodes.message || formState.errors.barcodes.root?.message || "inventory.barcodeRequired") as never)}</p>}
-      </div>
-
-      <div className="space-y-2">
-        <Label htmlFor="name">{t("inventory.productName")}</Label>
-        <Input id="name" {...register("name")} readOnly={!product && !!library} />
-        {formState.errors.name && <p className="text-sm text-destructive">{formState.errors.name.message}</p>}
-      </div>
-      
-      {product && (
-        <div className="flex flex-wrap items-center gap-2 rounded-md border bg-muted/40 p-3 text-sm">
-          <Badge variant={product.reviewStatus === "approved" ? "default" : "secondary"}>{t("inventory.online.title")}</Badge>
-          <span>
-            {product.reviewStatus === "approved" && !(Number(product.onlinePrice) > 0)
-              ? t("inventory.online.unpriced")
-              : t(`inventory.online.${product.reviewStatus}` as any)}
-          </span>
-          {product.suggestionStatus === "pending" && product.suggestedPrice != null && (
-            <span className="text-muted-foreground">{t("inventory.online.priceReview", { price: product.suggestedPrice })}</span>
+          );
+      })}
+      {fields.length === 1 && !lastBarcodeFilled && <p className="text-xs text-muted-foreground">{t("inventory.edit.barcodeHint")}</p>}
+      {!product && lookup.state === "busy" && (
+        <p className="flex items-center gap-2 text-sm text-muted-foreground" role="status"><Loader2 className="h-4 w-4 animate-spin" /> {t("inventory.lib.checking")}</p>
+      )}
+      {!product && lookup.state === "none" && <p className="text-sm text-muted-foreground" role="status">{t("inventory.lib.none")}</p>}
+      {!product && lookup.state === "mine" && <p className="text-sm font-medium text-amber-700 dark:text-amber-400" role="status">{t("inventory.lib.mine", { name: lookup.name })}</p>}
+      {!product && library && (
+        <div className="flex items-center gap-3 rounded-xl border border-primary/30 bg-primary/5 p-3" role="status">
+          {library.image ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={library.image} alt="" className="h-14 w-14 shrink-0 rounded-lg bg-background object-contain" />
+          ) : (
+            <div className="grid h-14 w-14 shrink-0 place-items-center rounded-lg bg-background text-primary"><Library className="h-6 w-6" /></div>
           )}
-          {product.reviewStatus === "rejected" && product.reviewNote && (
-            <span className="w-full text-destructive">{product.reviewNote}</span>
-          )}
+          <div className="min-w-0 flex-1">
+            <p className="flex items-center gap-1.5 text-xs font-bold text-primary"><Library className="h-3.5 w-3.5" /> {t("inventory.lib.found")}</p>
+            <p className="truncate font-semibold">{libraryName(library)}</p>
+            <p className="text-xs text-muted-foreground">{[library.brand, t("inventory.lib.foundHint")].filter(Boolean).join(" · ")}</p>
+          </div>
+          <Button type="button" variant="ghost" size="sm" className="shrink-0" onClick={dropLibrary}>
+            <X className="me-1 h-4 w-4" /> {t("inventory.lib.notThis")}
+          </Button>
         </div>
       )}
+      {lastBarcodeFilled && (
+        <Button type="button" variant="outline" size="sm" onClick={() => append({ value: "" })}>
+          <PlusCircle className="me-2 h-4 w-4"/> {t("inventory.edit.addBarcode")}
+        </Button>
+      )}
+      {formState.errors.barcodes && <p className="text-sm text-destructive">{t((formState.errors.barcodes.message || formState.errors.barcodes.root?.message || "inventory.barcodeRequired") as never)}</p>}
+    </div>
+  );
 
-      {product && <ProductPricingPanel product={product as ProductWithCategoryAndBarcodes} />}
+  const nameField = (
+    <div className="space-y-2">
+      <Label htmlFor="name">{t("inventory.productName")}</Label>
+      <Input id="name" dir="auto" {...register("name")} readOnly={!product && !!library} />
+      {formState.errors.name && <p className="text-sm text-destructive">{errText(formState.errors.name.message)}</p>}
+    </div>
+  );
+
+  const unitField = (
+    <div className="space-y-2">
+       <Label htmlFor="unit">{t('inventory.unit')}</Label>
+       <Select value={unitNow} onValueChange={(value: ProductFormValues['unit']) => setValue('unit', value)}>
+          <SelectTrigger id="unit">
+              <SelectValue placeholder={t('inventory.selectUnit')} />
+          </SelectTrigger>
+          <SelectContent>
+              {units.map(unit => (
+                  <SelectItem key={unit} value={unit}>{t(`units.${unit}`)}</SelectItem>
+              ))}
+          </SelectContent>
+       </Select>
+       {formState.errors.unit && <p className="text-sm text-destructive">{errText(formState.errors.unit.message)}</p>}
+    </div>
+  );
+
+  const categoryField = (
+    <div className="space-y-2">
+        <Label htmlFor="categoryId">{t('inventory.category')}</Label>
+        <Select value={watch('categoryId') || '__none__'} onValueChange={(value) => setValue('categoryId', value)}>
+            <SelectTrigger id="categoryId">
+                <SelectValue placeholder={t('inventory.selectCategory')} />
+            </SelectTrigger>
+            <SelectContent>
+                <SelectItem value="__none__">{t('inventory.noCategory')}</SelectItem>
+                {categories.map(cat => (
+                    <SelectItem key={cat.id} value={cat.id}>{cat.name}</SelectItem>
+                ))}
+            </SelectContent>
+        </Select>
+    </div>
+  );
+
+  const photoField = (
+    <div className="space-y-2">
+        <Label>{t('inventory.image.label')}</Label>
+        <input type="hidden" {...register("image")} />
+        <ProductImagePicker
+          value={watch("image") ?? ""}
+          onChange={(url) => setValue("image", url, { shouldDirty: true, shouldValidate: true })}
+          onBusyChange={setImageBusy}
+        />
+        {formState.errors.image && <p className="text-sm text-destructive">{errText(formState.errors.image.message)}</p>}
+    </div>
+  );
+
+  const productionField = (
+    <div className="space-y-2">
+      <Label htmlFor="productionDate">{t("inventory.productionDate")}</Label>
+       <Input
+         id="productionDate"
+         type="date"
+         defaultValue={formatDateForInput(watch('productionDate'))}
+         onChange={(e) => setValue('productionDate', e.target.value ? new Date(e.target.value) : null)}
+       />
+    </div>
+  );
+
+  const expiryField = (
+    <div className="space-y-2">
+      <Label htmlFor="expiryDate">{t("inventory.expiryDate")}</Label>
+      <Input
+         id="expiryDate"
+         type="date"
+         defaultValue={formatDateForInput(watch('expiryDate'))}
+         onChange={(e) => setValue('expiryDate', e.target.value ? new Date(e.target.value) : null)}
+       />
+    </div>
+  );
+
+  const submitLabel = formState.isSubmitting ? t("inventory.saving") : t("inventory.save");
+
+  if (product) {
+    const stock = stockNow ?? product.stock;
+    const watchedName = watch("name") || product.name;
+    const catId = watch("categoryId");
+    const categoryName = catId && catId !== "__none__" ? (categories.find((c) => c.id === catId)?.name ?? product.category?.name ?? null) : null;
+    const tillReg = register("price");
+    const onlineReg = register("onlinePrice", { onChange: () => setOnlineTouched(true) });
+    const online = onlineState(product.reviewStatus, product.onlinePrice);
+    const card = "rounded-2xl border bg-card p-4";
+    const cardTitle = "mb-3 text-sm font-extrabold";
+    return (
+      <form onSubmit={handleSubmit(onSubmit, onInvalid)} className="flex min-h-0 flex-1 flex-col bg-muted/40">
+        <input type="hidden" {...register("id")} />
+        <ProductEditHeader
+          product={product}
+          name={watchedName}
+          image={watch("image") ?? ""}
+          stock={stock}
+          minStock={Number(watch("minStock")) || 0}
+          categoryName={categoryName}
+          tab={tab}
+          onTabChange={(next) => onTabChange?.(next)}
+          historyCount={history.state.status === "ready" ? history.state.changes.length : null}
+          onEditPhoto={editPhoto}
+        />
+
+        {/* Every pane stays mounted (hidden with CSS) so a field in another tab keeps its value and is still saved. */}
+        <div className="min-h-0 flex-1 overflow-y-auto px-4 py-3">
+          <div id="product-pane-details" role="tabpanel" aria-labelledby="product-tab-details" hidden={tab !== "details"} className="space-y-3">
+            <ProductPricesCard
+              product={product}
+              tillReg={tillReg}
+              onlineReg={onlineReg}
+              errors={formState.errors}
+              tillPrice={watchedPrice}
+              onlinePrice={Number(watchedOnline) || 0}
+              cost={marginCost}
+            />
+
+            <section className={cn(card, "space-y-3")} aria-label={t("inventory.edit.infoTitle")}>
+              <h3 className={cardTitle + " mb-0"}>{t("inventory.edit.infoTitle")}</h3>
+              {nameField}
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                {categoryField}
+                {unitField}
+              </div>
+              {barcodeSection}
+            </section>
+
+            <section className={card} aria-label={t("inventory.online.title")}>
+              <div className="flex items-start gap-3">
+                <Globe className="mt-0.5 h-5 w-5 shrink-0 text-primary" aria-hidden />
+                <div className="min-w-0 flex-1 space-y-1">
+                  <p className="text-sm font-extrabold">{t("inventory.edit.sellTitle")}</p>
+                  <p className={cn("text-sm font-bold", online === "visible" ? "text-success" : online === "rejected" ? "text-destructive" : "text-warning")}>
+                    {online === "unpriced" ? t("inventory.online.unpriced") : t(`inventory.online.${product.reviewStatus}` as any)}
+                  </p>
+                  <p className="text-xs text-muted-foreground">{t("inventory.edit.sellExplain")}</p>
+                  {product.reviewStatus === "rejected" && product.reviewNote && <p className="text-xs text-destructive">{product.reviewNote}</p>}
+                </div>
+              </div>
+            </section>
+
+            <section className={card} aria-label={t("inventory.edit.datesTitle")}>
+              <h3 className={cardTitle}>
+                {t("inventory.edit.datesTitle")} <span className="ms-1 text-xs font-semibold text-muted-foreground">{t("inventory.edit.optional")}</span>
+              </h3>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                {productionField}
+                {expiryField}
+              </div>
+            </section>
+
+            <section ref={photoRef} className={card} aria-label={t("inventory.image.label")}>
+              {photoField}
+            </section>
+          </div>
+
+          <div id="product-pane-stock" role="tabpanel" aria-labelledby="product-tab-stock" hidden={tab !== "stock"}>
+            <ProductStockPanel
+              product={product}
+              stock={stock}
+              version={stockVersion}
+              onAdjust={() => onAdjust?.()}
+              minStockReg={register("minStock")}
+              minStockStep={stockStep}
+              minStockError={formState.errors.minStock}
+            />
+          </div>
+
+          <div id="product-pane-history" role="tabpanel" aria-labelledby="product-tab-history" hidden={tab !== "history"}>
+            <ProductPriceHistory state={history.state} onRetry={() => void history.reload()} />
+          </div>
+        </div>
+
+        <footer className="flex shrink-0 items-center gap-2 border-t bg-card px-4 py-3">
+          <Button type="button" variant="outline" onClick={onFinished}>
+            {t("inventory.edit.cancel")}
+          </Button>
+          <Button type="submit" disabled={formState.isSubmitting || imageBusy} className="flex-1">
+            {formState.isSubmitting && <Loader2 className="me-2 h-4 w-4 animate-spin" />}
+            {formState.isSubmitting ? t("inventory.saving") : t("inventory.edit.saveChanges")}
+          </Button>
+        </footer>
+      </form>
+    );
+  }
+
+  return (
+    <form onSubmit={handleSubmit(onSubmit, onInvalid)} className="space-y-4">
+      <input type="hidden" {...register("id")} />
+
+      {barcodeSection}
+
+      {nameField}
 
       <section className="space-y-4 rounded-md border p-3" aria-label={t("inventory.form.pricesStock")}>
         <h3 className="text-sm font-semibold">{t("inventory.form.pricesStock")}</h3>
 
-        {product ? (
-          <div className="space-y-1 text-sm">
-            <Label>{t("inventory.form.buyPrice")}</Label>
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-              <span>
-                <span className="text-xs text-muted-foreground">{t("inventory.form.avgCost")}: </span>
-                <span className="font-medium">{product.avgCost != null ? formatCurrency(product.avgCost) : "—"}</span>
-              </span>
-              <span>
-                <span className="text-xs text-muted-foreground">{t("inventory.form.lastCost")}: </span>
-                <span className="font-medium">{product.lastCost != null ? formatCurrency(product.lastCost) : "—"}</span>
-              </span>
-              {(product.unknownCostQty > 0 || (product.avgCost == null && product.lastCost == null)) && (
-                <Badge variant="outline" className="border-amber-500 text-amber-700 dark:text-amber-400">
-                  {t("inventory.form.noBuyPrice")}
-                </Badge>
-              )}
-            </div>
-          </div>
-        ) : (
-          <div className="space-y-2">
-            <Label htmlFor="costPrice">{t("inventory.form.openingCost")}</Label>
-            <Input id="costPrice" type="number" step="0.01" min="0" {...register("costPrice")} />
-            {formState.errors.costPrice && <p className="text-sm text-destructive">{formState.errors.costPrice.message}</p>}
-          </div>
-        )}
+        <div className="space-y-2">
+          <Label htmlFor="costPrice">{t("inventory.form.openingCost")}</Label>
+          <Input id="costPrice" type="number" step="0.01" min="0" {...register("costPrice")} />
+          {formState.errors.costPrice && <p className="text-sm text-destructive">{errText(formState.errors.costPrice.message)}</p>}
+        </div>
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div className="space-y-2">
@@ -471,44 +648,25 @@ export function ProductForm({ product, categories, onFinished, initialData, stoc
             />
             {Number(watchedOnline) > 0 && <PriceMargin price={Number(watchedOnline)} cost={marginCost} />}
             <p className="text-xs text-muted-foreground">{t("inventory.onlinePriceHelp")}</p>
-            {product && Number(watchedOnline) > 0 && Number(watchedOnline) !== product.onlinePrice && (() => {
-              const ref = referencePrice(product.blinkPrice, product.onlinePrice);
-              return decidePrice(ref, Number(watchedOnline)) === "review"
-                ? <p className="text-xs text-warning">{t("inventory.pricing.outsideRangeReview")}</p>
-                : <p className="text-xs text-success">{t("inventory.pricing.appliesNow")}</p>;
-            })()}
-            {formState.errors.onlinePrice && <p className="text-sm text-destructive">{formState.errors.onlinePrice.message}</p>}
+            {formState.errors.onlinePrice && <p className="text-sm text-destructive">{errText(formState.errors.onlinePrice.message)}</p>}
           </div>
         </div>
 
-        {product ? (
-          <div className="space-y-1">
-            <Label>{t("inventory.stock")}</Label>
-            <div className="flex flex-wrap items-center gap-2 text-sm">
-              <span className="font-semibold" dir="ltr">{stockNow ?? product.stock}</span>
-              {product.owed > 0 && (
-                <Badge variant="destructive">{t("inventory.form.oversold", { count: product.owed })}</Badge>
-              )}
-              {stockActions}
-            </div>
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <div className="space-y-2">
+            <Label htmlFor="stock">{t("inventory.form.openingStock")}</Label>
+            <Input id="stock" type="number" step={stockStep} {...register("stock")} />
+            {formState.errors.stock && <p className="text-sm text-destructive">{errText(formState.errors.stock.message)}</p>}
           </div>
-        ) : (
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <div className="space-y-2">
-              <Label htmlFor="stock">{t("inventory.form.openingStock")}</Label>
-              <Input id="stock" type="number" step={isWeightedUnit(watch('unit')) ? '0.001' : '1'} {...register("stock")} />
-              {formState.errors.stock && <p className="text-sm text-destructive">{formState.errors.stock.message}</p>}
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="openingExpiry">{t("inventory.form.openingExpiry")}</Label>
-              <Input
-                id="openingExpiry"
-                type="date"
-                onChange={(e) => setValue('expiryDate', e.target.value ? new Date(e.target.value) : null)}
-              />
-            </div>
+          <div className="space-y-2">
+            <Label htmlFor="openingExpiry">{t("inventory.form.openingExpiry")}</Label>
+            <Input
+              id="openingExpiry"
+              type="date"
+              onChange={(e) => setValue('expiryDate', e.target.value ? new Date(e.target.value) : null)}
+            />
           </div>
-        )}
+        </div>
       </section>
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -518,79 +676,27 @@ export function ProductForm({ product, categories, onFinished, initialData, stoc
                 id="minStock"
                 type="number"
                 min="0"
-                step={isWeightedUnit(watch('unit')) ? '0.001' : '1'}
+                step={stockStep}
                 aria-describedby="minStock-help"
                 {...register("minStock")}
               />
               <p id="minStock-help" className="text-xs text-muted-foreground">{t("inventory.minStockHelp")}</p>
-              {formState.errors.minStock && <p className="text-sm text-destructive">{formState.errors.minStock.message}</p>}
+              {formState.errors.minStock && <p className="text-sm text-destructive">{errText(formState.errors.minStock.message)}</p>}
           </div>
-          <div className="space-y-2">
-             <Label htmlFor="unit">{t('inventory.unit')}</Label>
-             <Select value={watch('unit')} onValueChange={(value: ProductFormValues['unit']) => setValue('unit', value)}>
-                <SelectTrigger id="unit">
-                    <SelectValue placeholder={t('inventory.selectUnit')} />
-                </SelectTrigger>
-                <SelectContent>
-                    {units.map(unit => (
-                        <SelectItem key={unit} value={unit}>{t(`units.${unit}`)}</SelectItem>
-                    ))}
-                </SelectContent>
-             </Select>
-             {formState.errors.unit && <p className="text-sm text-destructive">{formState.errors.unit.message}</p>}
-          </div>
+          {unitField}
        </div>
 
-        <div className="space-y-2">
-            <Label htmlFor="categoryId">{t('inventory.category')}</Label>
-            <Select value={watch('categoryId') || '__none__'} onValueChange={(value) => setValue('categoryId', value)}>
-                <SelectTrigger id="categoryId">
-                    <SelectValue placeholder={t('inventory.selectCategory')} />
-                </SelectTrigger>
-                <SelectContent>
-                    <SelectItem value="__none__">{t('inventory.noCategory')}</SelectItem>
-                    {categories.map(cat => (
-                        <SelectItem key={cat.id} value={cat.id}>{cat.name}</SelectItem>
-                    ))}
-                </SelectContent>
-            </Select>
-        </div>
+      {categoryField}
 
-        <div className="space-y-2">
-            <Label>{t('inventory.image.label')}</Label>
-            <input type="hidden" {...register("image")} />
-            <ProductImagePicker
-              value={watch("image") ?? ""}
-              onChange={(url) => setValue("image", url, { shouldDirty: true, shouldValidate: true })}
-              onBusyChange={setImageBusy}
-            />
-            {formState.errors.image && <p className="text-sm text-destructive">{formState.errors.image.message}</p>}
-        </div>
+      {photoField}
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-        <div className="space-y-2">
-          <Label htmlFor="productionDate">{t("inventory.productionDate")}</Label>
-           <Input 
-             id="productionDate"
-             type="date"
-             defaultValue={formatDateForInput(watch('productionDate'))}
-             onChange={(e) => setValue('productionDate', e.target.value ? new Date(e.target.value) : null)}
-           />
-        </div>
-        {product && <div className="space-y-2">
-          <Label htmlFor="expiryDate">{t("inventory.expiryDate")}</Label>
-          <Input 
-             id="expiryDate"
-             type="date"
-             defaultValue={formatDateForInput(watch('expiryDate'))}
-             onChange={(e) => setValue('expiryDate', e.target.value ? new Date(e.target.value) : null)}
-           />
-        </div>}
+        {productionField}
       </div>
 
       <Button type="submit" disabled={formState.isSubmitting || imageBusy} className="w-full">
         {formState.isSubmitting && <Loader2 className="me-2 h-4 w-4 animate-spin" />}
-        {formState.isSubmitting ? t("inventory.saving") : t("inventory.save")}
+        {submitLabel}
       </Button>
     </form>
   );
