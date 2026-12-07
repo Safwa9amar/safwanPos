@@ -20,5 +20,19 @@
     "people.net": "Balance",
     "people.showEveryone": "Show everyone",
     "people.orTypeName": "Or type another name",
-    "people.namePlaceholder": "e.g. Hamza"
+    "people.namePlaceholder": "e.g. Hamza",
+    "numpad.title": "Number pad",
+    "numpad.typingInto": "Typing into",
+    "numpad.done": "Done",
+    "numpad.backspace": "Delete last digit",
+    "numpad.clear": "Clear",
+    "numpad.settings.title": "On-screen number pad — this device only",
+    "numpad.settings.description": "A number pad to type amounts and quantities on a touch screen. It is saved on this device only, not for the whole store.",
+    "numpad.settings.auto": "Automatic",
+    "numpad.settings.autoHelp": "Opens when a number field is tapped with a finger or a pen.",
+    "numpad.settings.always": "Always",
+    "numpad.settings.alwaysHelp": "Opens whenever a number field is selected, even with a mouse or the keyboard.",
+    "numpad.settings.off": "Off",
+    "numpad.settings.offHelp": "Never opens by itself.",
+    "numpad.settings.mobile": "This phone or tablet uses its own keyboard and number pad."
 }

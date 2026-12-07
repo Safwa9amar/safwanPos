@@ -10,6 +10,7 @@ import { useSnapshot } from "@/hooks/use-snapshot";
 import { useTranslation } from "@/hooks/use-translation";
 import { TILL_SNAP_KEY } from "@/lib/offline/till-settings-call";
 import type { TillSettings } from "@/lib/till-settings";
+import { NumpadSettingsCard } from "./numpad-settings-card";
 import { TillSettingsForm } from "./till-settings-form";
 
 /** Reads the `settings.till` snapshot (owner + manager), so the till rules can be seen and changed with no internet. */
@@ -42,6 +43,7 @@ export function TillSettingsClient() {
           )}
         </CardContent>
       </Card>
+      <NumpadSettingsCard />
     </div>
   );
 }

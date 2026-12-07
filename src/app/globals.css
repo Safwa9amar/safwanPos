@@ -208,3 +208,8 @@
     width: 100%;
   }
 }
+
+/* The on-screen number pad docked to the bottom of a narrow screen: leave room under the page so nothing hides behind it. */
+html[data-numpad-docked] body {
+  padding-bottom: var(--numpad-h, 0px);
+}

@@ -11,6 +11,7 @@ import { QuickCreateMenu } from "@/components/shell/quick-create-menu";
 import { OrdersHeaderLink } from "@/components/orders/orders-header-link";
 import { AppSidebar } from "@/components/shell/app-sidebar";
 import { GlobalShortcuts } from "@/components/shell/global-shortcuts";
+import { NumpadRoot } from "@/components/numpad";
 import { LockButton } from "@/components/shell/user-menu";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { SidebarInset, SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
@@ -45,6 +46,7 @@ export function MainLayout({ children }: { children: React.ReactNode }) {
           </div>
         </header>
         {user && <GlobalShortcuts />}
+        <NumpadRoot />
         {user && <OfflineBannersBar />}
         {children}
       </SidebarInset>

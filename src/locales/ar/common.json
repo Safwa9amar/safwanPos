@@ -20,5 +20,19 @@
     "people.net": "الرصيد",
     "people.showEveryone": "عرض الجميع",
     "people.orTypeName": "أو اكتب اسمًا آخر",
-    "people.namePlaceholder": "مثال: حمزة"
+    "people.namePlaceholder": "مثال: حمزة",
+    "numpad.title": "لوحة الأرقام",
+    "numpad.typingInto": "يكتب في",
+    "numpad.done": "تم",
+    "numpad.backspace": "حذف آخر رقم",
+    "numpad.clear": "مسح",
+    "numpad.settings.title": "لوحة الأرقام على الشاشة — هذا الجهاز فقط",
+    "numpad.settings.description": "لوحة لكتابة المبالغ والكميات على شاشة اللمس. تُحفظ على هذا الجهاز فقط وليس لكل المتجر.",
+    "numpad.settings.auto": "تلقائي",
+    "numpad.settings.autoHelp": "تظهر عند لمس حقل رقمي بالإصبع أو بالقلم.",
+    "numpad.settings.always": "دائمًا",
+    "numpad.settings.alwaysHelp": "تظهر كلما حُدد حقل رقمي، حتى بالفأرة أو لوحة المفاتيح.",
+    "numpad.settings.off": "إيقاف",
+    "numpad.settings.offHelp": "لا تظهر تلقائيًا أبدًا.",
+    "numpad.settings.mobile": "يستخدم هذا الهاتف أو الجهاز اللوحي لوحة المفاتيح والأرقام الخاصة به."
 }

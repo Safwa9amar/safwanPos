@@ -20,5 +20,19 @@
     "people.net": "Balance",
     "people.showEveryone": "Show everyone",
     "people.orTypeName": "Or type another name",
-    "people.namePlaceholder": "e.g. Hamza"
+    "people.namePlaceholder": "e.g. Hamza",
+    "numpad.title": "Pavé numérique",
+    "numpad.typingInto": "Saisie dans",
+    "numpad.done": "Terminé",
+    "numpad.backspace": "Effacer le dernier chiffre",
+    "numpad.clear": "Effacer",
+    "numpad.settings.title": "Pavé numérique à l'écran — cet appareil uniquement",
+    "numpad.settings.description": "Un pavé pour saisir montants et quantités sur un écran tactile. Il est enregistré sur cet appareil seulement, pas pour tout le magasin.",
+    "numpad.settings.auto": "Automatique",
+    "numpad.settings.autoHelp": "S'ouvre quand un champ numérique est touché du doigt ou au stylet.",
+    "numpad.settings.always": "Toujours",
+    "numpad.settings.alwaysHelp": "S'ouvre dès qu'un champ numérique est sélectionné, même à la souris ou au clavier.",
+    "numpad.settings.off": "Désactivé",
+    "numpad.settings.offHelp": "Ne s'ouvre jamais tout seul.",
+    "numpad.settings.mobile": "Ce téléphone ou cette tablette utilise son propre clavier et pavé numérique."
 }

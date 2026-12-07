@@ -149,7 +149,7 @@ function PackFormBody({ onOpenChange, pack, initial, products, prices, tillPrice
   };
 
   return (
-    <DialogContent className="flex max-h-[90dvh] w-[calc(100vw-1.5rem)] flex-col sm:max-w-2xl">
+    <DialogContent className="flex max-h-[min(90dvh,calc(var(--vvh,100dvh)-1rem))] w-[calc(100vw-1.5rem)] flex-col sm:max-w-2xl">
       <DialogHeader>
         <DialogTitle>{pack ? t("packs.edit_bundle") : t("packs.new_bundle")}</DialogTitle>
         <DialogDescription>{t("packs.description")}</DialogDescription>

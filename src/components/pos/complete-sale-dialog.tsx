@@ -3,7 +3,7 @@
 "use client";
 
 import { ShortcutHint } from '@/components/shell/shortcut-hint';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useMultiCart } from '@/hooks/use-multi-cart';
 import { cashSuggestions, clampDiscount, resolveAmountPaid } from '@/lib/cart-math';
 import { cn } from '@/lib/utils';
@@ -17,7 +17,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from '@/components/ui/dialog';
-import { CreditCard, Loader2, Banknote, User, Percent, AlertTriangle, ChevronsUpDown, Printer, Check } from 'lucide-react';
+import { Keyboard, CreditCard, Loader2, Banknote, User, Percent, AlertTriangle, ChevronsUpDown, Printer, Check } from 'lucide-react';
 import { useTranslation } from '@/hooks/use-translation';
 import { useCurrency } from '@/hooks/use-currency';
 import { usePrintSettings } from '@/lib/print';
@@ -27,6 +27,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Label } from '../ui/label';
 import { Input } from '../ui/input';
 import { Command, CommandEmpty, CommandInput, CommandItem, CommandList, CommandGroup } from '../ui/command';
+import { numpadController, useMobileOs, useNumpadSnapshot } from '@/components/numpad';
 import { Popover, PopoverContent, PopoverTrigger } from '../ui/popover';
 
 type PaymentType = "CASH" | "CARD" | "CREDIT";
@@ -45,6 +46,10 @@ export function CompleteSaleDialog({ onConfirm, cart, isCompleting, customers }:
   const activeCart = cart.activeCart;
   
   const [open, setOpen] = useState(false);
+  // The on-screen number pad (touch tills): drawn beside the fields when open; the keyboard button in the header opens it by hand.
+  const mobileOs = useMobileOs();
+  const pad = useNumpadSnapshot();
+  const hostRef = useRef<HTMLDivElement>(null);
   const [popoverOpen, setPopoverOpen] = useState(false);
   const [paymentType, setPaymentType] = useState<PaymentType>('CASH');
   const [amountPaid, setAmountPaid] = useState<number | string>('');
@@ -82,6 +87,18 @@ export function CompleteSaleDialog({ onConfirm, cart, isCompleting, customers }:
     );
     // Without a receipt the till stays on screen, so the dialog must close itself.
     if (saved === true) handleOpenChange(false);
+  };
+
+  const togglePad = () => {
+    if (pad.open) {
+      numpadController.close();
+      return;
+    }
+    const host = hostRef.current;
+    const target = host?.querySelector<HTMLInputElement>('#cash-paid') ?? host?.querySelector<HTMLInputElement>('#credit-paid') ?? host?.querySelector<HTMLInputElement>('#discount');
+    if (!target) return;
+    target.focus({ preventScroll: true });
+    numpadController.open(target);
   };
 
   const handleConfirm = (event?: React.FormEvent) => {
@@ -151,13 +168,30 @@ export function CompleteSaleDialog({ onConfirm, cart, isCompleting, customers }:
           <ShortcutHint id="till_pay" tone="onPrimary" className="ms-2" />
         </Button>
       </DialogTrigger>
-      <DialogContent className="gap-0 p-0 sm:max-w-lg">
-        <form onSubmit={handleConfirm} className="flex max-h-[90dvh] flex-col">
+      <DialogContent className={cn("gap-0 p-0", pad.inSlot ? "sm:max-w-3xl" : "sm:max-w-lg")}>
+        <form onSubmit={handleConfirm} className="flex max-h-[min(90dvh,calc(var(--vvh,100dvh)-1rem))] flex-col">
         <DialogHeader className="px-5 pb-3 pt-5 sm:px-6">
-          <DialogTitle>{t('pos.confirmSaleTitle')}</DialogTitle>
+          <div className="flex items-center justify-between gap-2 pe-8">
+            <DialogTitle>{t('pos.confirmSaleTitle')}</DialogTitle>
+            {mobileOs === false && (
+              <button
+                type="button"
+                title={t('numpad.title')}
+                aria-label={t('numpad.title')}
+                aria-pressed={pad.open}
+                onPointerDown={(e) => e.preventDefault()}
+                onClick={togglePad}
+                className={cn("grid h-9 w-9 shrink-0 place-items-center rounded-lg border text-muted-foreground transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring", pad.open && "border-primary bg-primary text-primary-foreground hover:bg-primary/90")}
+              >
+                <Keyboard className="h-4 w-4" aria-hidden />
+              </button>
+            )}
+          </div>
         </DialogHeader>
 
-        <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-5 pb-4 sm:px-6">
+        {/* Fields on one side, the number pad (when open) in the slot on the other: stacked below md. */}
+        <div ref={hostRef} data-numpad-host className="grid min-h-0 flex-1 grid-cols-1 gap-4 overflow-y-auto px-5 pb-4 data-[numpad-open=true]:md:grid-cols-[minmax(0,1fr)_19rem] sm:px-6">
+          <div className="min-w-0 space-y-4">
           {/* What the customer owes, first and biggest. */}
           <div className="rounded-2xl bg-primary/5 p-4">
             <div className="flex items-end justify-between gap-3">
@@ -192,7 +226,7 @@ export function CompleteSaleDialog({ onConfirm, cart, isCompleting, customers }:
                 <TabsTrigger
                   key={value}
                   value={value}
-                  className="flex h-auto flex-col gap-1 rounded-xl border bg-card py-3 text-sm font-semibold text-muted-foreground shadow-none data-[state=active]:border-primary data-[state=active]:bg-primary/5 data-[state=active]:text-primary data-[state=active]:shadow-none"
+                  className="flex h-auto flex-col gap-1 rounded-xl border bg-card py-3 text-sm sm:flex-row sm:gap-2 sm:py-2.5 font-semibold text-muted-foreground shadow-none data-[state=active]:border-primary data-[state=active]:bg-primary/5 data-[state=active]:text-primary data-[state=active]:shadow-none"
                 >
                   <Icon className="h-5 w-5" />
                   {t(label)}
@@ -345,6 +379,8 @@ export function CompleteSaleDialog({ onConfirm, cart, isCompleting, customers }:
               )}
             </TabsContent>
           </Tabs>
+          </div>
+          <div data-numpad-slot className="self-start empty:hidden md:sticky md:top-0" />
         </div>
 
         {/* Always on screen. Two ways to finish: just record the sale, or record it and print the receipt. */}

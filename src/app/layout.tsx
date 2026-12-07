@@ -50,6 +50,9 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   themeColor: "#EE335F",
+  // Android Chrome: the page shrinks above the on-screen keyboard instead of sliding under it (iOS ignores this; the
+  // keyboard-overlap helper in components/numpad covers it with the visual viewport).
+  interactiveWidget: "resizes-content",
 };
 
 /**

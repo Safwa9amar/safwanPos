@@ -343,6 +343,7 @@ export function ProductForm({ product, categories, onFinished, initialData, stoc
                 <Input
                   {...reg}
                   inputMode="numeric"
+                  data-numpad="off"
                   autoFocus={watchFirst}
                   readOnly={watchFirst && !!library}
                   onChange={(e) => {

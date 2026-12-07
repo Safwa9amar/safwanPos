@@ -103,7 +103,7 @@ export function OrderDetailDialog({
 
   return (
     <Dialog open={!!order} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="max-h-[90dvh] w-[calc(100vw-1.5rem)] overflow-y-auto sm:max-w-lg">
+      <DialogContent className="max-h-[min(90dvh,calc(var(--vvh,100dvh)-1rem))] w-[calc(100vw-1.5rem)] overflow-y-auto sm:max-w-lg">
         {view && (
           <>
             <DialogHeader>

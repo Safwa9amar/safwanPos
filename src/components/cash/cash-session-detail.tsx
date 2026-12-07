@@ -24,7 +24,7 @@ export function CashSessionDetailDialog({ row, onClose, tillName }: { row: CashS
   return (
     <Dialog open={row !== null} onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="gap-0 p-0 sm:max-w-lg">
-        <div className="flex max-h-[90dvh] flex-col">
+        <div className="flex max-h-[min(90dvh,calc(var(--vvh,100dvh)-1rem))] flex-col">
           <DialogHeader className="px-5 pb-3 pt-5 text-start sm:px-6">
             <DialogTitle>{t("cash.history.detailTitle")}</DialogTitle>
             <DialogDescription>{tillName}</DialogDescription>

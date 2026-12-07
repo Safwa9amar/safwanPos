@@ -216,6 +216,7 @@ export function LoginClient() {
                     id="code"
                     dir="ltr"
                     inputMode="numeric"
+                    data-numpad="off"
                     autoComplete="one-time-code"
                     maxLength={OTP_LENGTH}
                     autoFocus

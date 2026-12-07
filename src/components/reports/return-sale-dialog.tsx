@@ -223,7 +223,7 @@ export function ReturnSaleDialog({ sale, onOpenChange, onReturned }: ReturnSaleD
   return (
     <Dialog open={!!sale} onOpenChange={(open) => !busy && onOpenChange(open)}>
       <DialogContent className="gap-0 p-0 sm:max-w-2xl">
-        <div className="flex max-h-[90dvh] flex-col">
+        <div className="flex max-h-[min(90dvh,calc(var(--vvh,100dvh)-1rem))] flex-col">
           <DialogHeader className="px-5 pb-3 pt-5 sm:px-6">
             <DialogTitle className="flex items-center gap-2">
               <Undo2 className="h-5 w-5" />

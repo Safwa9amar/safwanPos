@@ -206,8 +206,8 @@ export function LocationStep({ form, extra, patch }: { form: WizardForm } & Extr
 
       <Section title={tx("stores.wizard.location.pin")} hint={tx("stores.wizard.location.pin_hint")}>
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field form={form} name="latitude" ltr inputMode="decimal" label={tx("stores.wizard.location.latitude")} placeholder="36.753768" />
-          <Field form={form} name="longitude" ltr inputMode="decimal" label={tx("stores.wizard.location.longitude")} placeholder="3.058756" />
+          <Field form={form} name="latitude" ltr inputMode="decimal" data-numpad="off" label={tx("stores.wizard.location.latitude")} placeholder="36.753768" />
+          <Field form={form} name="longitude" ltr inputMode="decimal" data-numpad="off" label={tx("stores.wizard.location.longitude")} placeholder="3.058756" />
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <Button type="button" variant="outline" onClick={locate} disabled={locating}>
@@ -409,8 +409,8 @@ export function DocsStep({ form, extra, patch }: { form: WizardForm } & ExtraPro
       </Section>
 
       <div className="grid gap-4 sm:grid-cols-2">
-        <Field form={form} name="nif" ltr inputMode="numeric" label={tx("stores.wizard.documents.nif")} placeholder={tx("stores.wizard.documents.nif_ph")} />
-        <Field form={form} name="nis" ltr inputMode="numeric" label={tx("stores.wizard.documents.nis")} placeholder={tx("stores.wizard.documents.nis_ph")} />
+        <Field form={form} name="nif" ltr inputMode="numeric" data-numpad="off" label={tx("stores.wizard.documents.nif")} placeholder={tx("stores.wizard.documents.nif_ph")} />
+        <Field form={form} name="nis" ltr inputMode="numeric" data-numpad="off" label={tx("stores.wizard.documents.nis")} placeholder={tx("stores.wizard.documents.nis_ph")} />
       </div>
 
       <Section title={tx("stores.wizard.documents.additional")}>
