@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { useLiveQuery } from "dexie-react-hooks";
 import { ArrowLeft, ArrowRight, Delete, Loader2, LogOut, UserRound } from "lucide-react";
@@ -28,6 +28,8 @@ import { getMeta, setMeta } from "@/lib/offline/db";
 import { setLocallyLocked } from "@/lib/offline/local-lock";
 import { afterWrongPin, lockedForSeconds, verifyPinOffline, PIN_TRIES, type PinTries } from "@/lib/offline/pin";
 import { cn } from "@/lib/utils";
+import { shakeEl } from "@/lib/motion-fx";
+import { useValueChange } from "@/hooks/use-value-change";
 import { clearLocalSession, refreshShells } from "@/lib/offline/session";
 
 const MIN_PIN = 4;
@@ -87,6 +89,12 @@ export function LockScreen() {
   const [pending, startTransition] = useTransition();
 
   const Back = dir === "rtl" ? ArrowRight : ArrowLeft;
+
+  // A wrong PIN shakes the dots once: typing the next digit clears the error, so each wrong attempt is a fresh null -> error.
+  const dotsRef = useRef<HTMLDivElement>(null);
+  useValueChange(error, (_prev, next) => {
+    if (next) shakeEl(dotsRef.current);
+  });
 
   const choose = (next: Target | null) => {
     setTarget(next);
@@ -244,7 +252,7 @@ export function LockScreen() {
         </Button>
       </div>
 
-      <div className="w-full max-w-md">
+      <div className="stagger stagger-scale w-full max-w-md">
         <div className="mb-3 flex flex-col items-center gap-2 sm:mb-6 sm:gap-3">
           <BlinkWordmark className="h-8 w-auto sm:h-10" />
           <div className="flex items-center gap-2 text-sm text-muted-foreground">
@@ -307,7 +315,7 @@ export function LockScreen() {
             {target && (
               <div className="space-y-3 sm:space-y-4">
                 {/* PIN dots */}
-                <div className="flex justify-center gap-3 py-2" dir="ltr" aria-label={t("lock.pinLabel")}>
+                <div ref={dotsRef} className="flex justify-center gap-3 py-2" dir="ltr" aria-label={t("lock.pinLabel")}>
                   {Array.from({ length: MAX_PIN }).map((_, i) => (
                     <span
                       key={i}

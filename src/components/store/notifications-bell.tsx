@@ -137,9 +137,9 @@ function Bell_({ variant }: { variant: "icon" | "sidebar" }) {
                 ))}
               </div>
             ) : data === null ? (
-              <p className="p-6 text-center text-sm text-muted-foreground">{tx("store.notif.load_failed")}</p>
+              <p className="empty-text p-6 text-center text-sm text-muted-foreground">{tx("store.notif.load_failed")}</p>
             ) : list.length === 0 ? (
-              <div className="flex flex-col items-center gap-2 py-14 text-center text-muted-foreground">
+              <div className="empty-state flex flex-col items-center gap-2 py-14 text-center text-muted-foreground">
                 <BellOff className="h-8 w-8" aria-hidden />
                 <p className="text-sm">{tx("store.notif.empty")}</p>
               </div>

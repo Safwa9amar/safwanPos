@@ -56,7 +56,7 @@ export function PurchasesList({ purchases }: PurchasesListProps) {
 
     if (purchases.length === 0) {
         return (
-            <div className="text-center text-muted-foreground py-12 border-dashed border-2 rounded-lg">
+            <div className="empty-text text-center text-muted-foreground py-12 border-dashed border-2 rounded-lg">
                 <ShoppingCart className="mx-auto h-12 w-12 text-gray-400" />
                 <h3 className="mt-2 text-sm font-medium text-gray-900 dark:text-gray-200">{t('purchases.no_purchases_title')}</h3>
                 <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">{t('purchases.no_purchases_desc')}</p>

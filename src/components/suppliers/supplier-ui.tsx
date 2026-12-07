@@ -1,6 +1,6 @@
 "use client";
 
-import Image from "next/image";
+import { FadeImage as Image } from "@/components/ui/fade-image";
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 

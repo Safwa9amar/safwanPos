@@ -25,7 +25,10 @@ export function CounterPill({
 }) {
   const text = formatCount(value);
   const ref = useRef<HTMLSpanElement>(null);
-  useValueChange(text, () => popEl(ref.current));
+  // Only a change of a visible number pops: a count that first arrives with the page's data (null -> "3") stays still.
+  useValueChange(text, (prev, next) => {
+    if (prev !== null && next !== null) popEl(ref.current);
+  });
   if (!text) return null;
   return (
     <span ref={ref} className={cn("rounded-full px-2 text-[11px] font-bold leading-5 tabular-nums", COUNTER_TONES[tone], className)}>

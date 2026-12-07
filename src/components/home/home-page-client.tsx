@@ -29,7 +29,7 @@ import { SavedDataNote } from '@/components/offline/saved-data-note';
 import { useTodayStats } from '@/hooks/use-today-stats';
 import type { LegacyRole as UserRole } from '@/lib/blink/types/core';
 import { cn } from '@/lib/utils';
-import { motion } from 'framer-motion';
+import { useEnterOnce } from '@/hooks/use-enter-once';
 import { useCurrency } from '@/hooks/use-currency';
 import { Button } from '../ui/button';
 import { IlBag, IlBoxes, IlCoins, IlDefs, IlIncome, IlReceipt, IlShop, LINK_ILLUSTRATIONS } from './illustrations';
@@ -90,24 +90,6 @@ const allSections: LinkSection[] = [
   }
 ];
 
-const containerVariants = {
-  hidden: { opacity: 0 },
-  visible: {
-    opacity: 1,
-    transition: {
-      staggerChildren: 0.1,
-    },
-  },
-};
-
-const itemVariants = {
-  hidden: { y: 20, opacity: 0 },
-  visible: {
-    y: 0,
-    opacity: 1,
-  },
-};
-
 type HomePageClientProps = {
   /**
    * Products at or below their low-stock alert level.
@@ -149,6 +131,8 @@ export function HomePageClient({ lowStockCount }: HomePageClientProps) {
       })
       .filter(section => section.links.length > 0);
   }, [user, searchTerm, t]);
+  // The launchpad tiles rise in once on first load; a search never replays it.
+  const tilesEntering = useEnterOnce(availableSections.length);
 
   return (
     <div className="space-y-6 p-4 md:p-6">
@@ -214,20 +198,14 @@ export function HomePageClient({ lowStockCount }: HomePageClientProps) {
       )}
 
       {availableSections.map(section => (
-        <motion.div
-          key={section.titleKey}
-          className="space-y-3"
-          variants={containerVariants}
-          initial="hidden"
-          animate="visible"
-        >
-          <motion.h2 variants={itemVariants} className="text-xl font-bold tracking-tight">{t(section.titleKey)}</motion.h2>
-          <motion.div className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4" variants={containerVariants}>
+        <div key={section.titleKey} className="space-y-3">
+          <h2 className="text-xl font-bold tracking-tight">{t(section.titleKey)}</h2>
+          <div className={cn("grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4", tilesEntering && "tile-enter")}>
             {section.links.map(link => {
               const Icon = link.icon;
               const Il = LINK_ILLUSTRATIONS[link.href];
               return (
-                <motion.div key={link.href} variants={itemVariants}>
+                <div key={link.href}>
                   <Link
                     href={link.href}
                     className="group block h-full rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
@@ -250,15 +228,15 @@ export function HomePageClient({ lowStockCount }: HomePageClientProps) {
                       )}
                     </div>
                   </Link>
-                </motion.div>
+                </div>
               );
             })}
-          </motion.div>
-        </motion.div>
+          </div>
+        </div>
       ))}
 
       {availableSections.length === 0 && (
-        <div className="py-16 text-center text-muted-foreground">
+        <div className="empty-text py-16 text-center text-muted-foreground">
           <p className="text-lg font-semibold">{t('home.noResults')}</p>
           <p>{t('home.noResultsDescription')}</p>
         </div>

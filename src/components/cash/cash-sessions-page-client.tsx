@@ -71,7 +71,7 @@ export function CashSessionsPageClient() {
         <div className="flex justify-center p-8"><Loader2 className="h-6 w-6 animate-spin text-muted-foreground" aria-hidden /></div>
       ) : sessions.data ? (
         shown.length === 0 ? (
-          <div className="flex flex-col items-center gap-2 rounded-2xl border border-dashed p-10 text-center text-muted-foreground">
+          <div className="empty-state flex flex-col items-center gap-2 rounded-2xl border border-dashed p-10 text-center text-muted-foreground">
             <Wallet className="h-8 w-8" aria-hidden />
             <p>{t(rows.length === 0 ? "cash.history.empty" : "cash.history.emptyFilter")}</p>
           </div>

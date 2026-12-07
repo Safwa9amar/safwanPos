@@ -431,10 +431,10 @@ export function SalesHistoryClient() {
           </div>
           {snap.notSaved && !saved && <NotSavedYet onRetry={() => void snap.refresh()} />}
           {filteredSales.length === 0 && !isLoading && !(snap.notSaved && !saved) && (
-            <p className="text-center text-muted-foreground py-12">{t('history.noSales')}</p>
+            <p className="empty-text text-center text-muted-foreground py-12">{t('history.noSales')}</p>
           )}
           {isLoading && (
-             <p className="text-center text-muted-foreground py-12">{t('inventory.saving')}</p>
+             <p className="empty-text text-center text-muted-foreground py-12">{t('inventory.saving')}</p>
           )}
         </CardContent>
       </Card>

@@ -164,7 +164,7 @@ export function NotificationDetail({
     return (
       <div className="mx-auto w-full max-w-2xl space-y-4 p-4 md:p-6">
         {back}
-        <div className="rounded-2xl border p-10 text-center text-sm text-muted-foreground">
+        <div className="empty-text rounded-2xl border p-10 text-center text-sm text-muted-foreground">
           {initialError && initialError !== "Notification not found" ? initialError : tx("account.notif.detail.not_found")}
         </div>
       </div>

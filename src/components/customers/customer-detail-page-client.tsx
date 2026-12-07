@@ -176,7 +176,7 @@ export function CustomerDetailPageClient({ initialCustomer, shopName }: { initia
             </div>
             <div className="p-4 md:p-5">
               {shownHistory.length === 0 ? (
-                <p className="py-8 text-center text-muted-foreground">{t("customers.noTransactions")}</p>
+                <p className="empty-text py-8 text-center text-muted-foreground">{t("customers.noTransactions")}</p>
               ) : (
                 shownHistory.map((entry, index) => {
                   const date = new Date(entry.date);

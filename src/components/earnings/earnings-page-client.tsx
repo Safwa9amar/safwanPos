@@ -208,7 +208,7 @@ export function EarningsPageClient() {
             </div>
             <Card className="p-2">
               {data.operations.length === 0 ? (
-                <p className="py-8 text-center text-sm text-muted-foreground">{t("money.earn_no_operations")}</p>
+                <p className="empty-text py-8 text-center text-sm text-muted-foreground">{t("money.earn_no_operations")}</p>
               ) : (
                 data.operations.slice(0, 5).map((op) => <OperationRow key={op.id} op={op} query={query} />)
               )}

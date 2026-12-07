@@ -336,6 +336,8 @@ html[data-motion="off"] .press:active { scale: none !important; }
   /* Empty states: the icon pops in softly, the text rises. */
   .empty-icon { animation: pop-in 320ms var(--ease-out) backwards; }
   .empty-text { animation: reveal-up 240ms var(--ease-out) 90ms backwards; }
+  .empty-state > svg:first-child { animation: pop-in 320ms var(--ease-out) backwards; }
+  .empty-state > :not(svg) { animation: reveal-up 240ms var(--ease-out) 90ms backwards; }
 
   /* Content that replaces a spinner / skeleton. */
   .content-in { animation: fade-in 200ms var(--ease-out) backwards; }

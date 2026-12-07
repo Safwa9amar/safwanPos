@@ -133,7 +133,7 @@ export function OrderRiderPicker({
           </Button>
         </div>
       ) : mode === "own" && own.length === 0 ? (
-        <div className="flex flex-col items-center gap-2 py-8 text-center text-sm text-muted-foreground">
+        <div className="empty-state flex flex-col items-center gap-2 py-8 text-center text-sm text-muted-foreground">
           <Users className="h-8 w-8" />
           <p className="max-w-xs">{tx("orders.riders.none_own")}</p>
           <Button asChild size="sm" variant="outline">

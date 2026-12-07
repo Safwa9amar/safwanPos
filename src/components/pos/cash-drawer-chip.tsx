@@ -33,7 +33,7 @@ export function CashDrawerChip({ drawer }: { drawer: CashDrawer }) {
       {session ? (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button type="button" variant="outline" size="sm" aria-label={label} title={label} className="max-w-full gap-2 border-emerald-500/40 text-emerald-700 dark:text-emerald-400">
+            <Button type="button" variant="outline" size="sm" aria-label={label} title={label} className="swap-in max-w-full gap-2 border-emerald-500/40 text-emerald-700 dark:text-emerald-400">
               <Wallet className="h-4 w-4 shrink-0" aria-hidden />
               <span className="hidden min-w-0 truncate sm:inline">
                 {t("cash.chip.openSince", { time: since })}
@@ -64,7 +64,7 @@ export function CashDrawerChip({ drawer }: { drawer: CashDrawer }) {
           </DropdownMenuContent>
         </DropdownMenu>
       ) : (
-        <Button type="button" variant="outline" size="sm" aria-label={label} title={label} onClick={() => drawer.setDialog("open")} className={cn("max-w-full gap-2 border-amber-500/50 text-amber-700 dark:text-amber-400")}>
+        <Button type="button" variant="outline" size="sm" aria-label={label} title={label} onClick={() => drawer.setDialog("open")} className={cn("swap-in max-w-full gap-2 border-amber-500/50 text-amber-700 dark:text-amber-400")}>
           <Wallet className="h-4 w-4 shrink-0" aria-hidden />
           <span className="hidden min-w-0 truncate sm:inline">{t("cash.chip.closed")} · {t("cash.chip.openAction")}</span>
         </Button>

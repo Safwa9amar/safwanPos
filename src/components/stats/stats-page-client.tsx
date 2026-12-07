@@ -2,6 +2,7 @@
 "use client";
 
 import { useState } from "react";
+import { useChartMotion } from "@/hooks/use-chart-motion";
 import Link from "next/link";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { useTranslation } from "react-i18next";
@@ -38,6 +39,7 @@ const RANGE_KEYS: Record<RangeKey, string> = {
 };
 
 export function StatsPageClient() {
+  const chartAnim = useChartMotion();
   const { t, i18n } = useTranslation();
   const { formatCurrency } = useCurrency();
   const [selectedRange, setSelectedRange] = useState<RangeKey>(DEFAULT_STATS_RANGE);
@@ -143,7 +145,7 @@ export function StatsPageClient() {
 
       <SavedDataNote savedAt={snap.savedAt} fromCache={snap.fromCache} />
 
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-4">
+      <div className="stagger stagger-scale grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-4">
         <Card className="shadow-lg min-w-0">
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
             <CardTitle className="text-sm font-medium">{t('stats.totalRevenue')}</CardTitle>
@@ -216,7 +218,7 @@ export function StatsPageClient() {
                         </div>
                       )
                   }} />} />
-                  <Bar dataKey="total" fill="var(--color-total)" radius={4} />
+                  <Bar {...chartAnim} dataKey="total" fill="var(--color-total)" radius={4} />
                 </BarChart>
               </ResponsiveContainer>
             </ChartContainer>
@@ -234,7 +236,7 @@ export function StatsPageClient() {
                         <XAxis type="number" />
                         <YAxis dataKey="name" type="category" width={80} tickLine={false} axisLine={false} tick={{fontSize: 12}} />
                         <Tooltip cursor={false} content={<ChartTooltipContent indicator="dot" />} />
-                        <Bar dataKey="quantity" fill="var(--color-quantity)" radius={4} layout="vertical" />
+                        <Bar {...chartAnim} dataKey="quantity" fill="var(--color-quantity)" radius={4} layout="vertical" />
                     </BarChart>
                 </ResponsiveContainer>
             </ChartContainer>
@@ -292,7 +294,7 @@ export function StatsPageClient() {
                         <XAxis type="number" tickFormatter={(value) => formatCurrency(value as number, { notation: 'compact' })}/>
                         <YAxis dataKey="name" type="category" width={100} tickLine={false} axisLine={false} tick={{fontSize: 12}} />
                         <Tooltip cursor={false} content={<ChartTooltipContent indicator="dot" formatter={(value) => formatCurrency(value as number)} />} />
-                        <Bar dataKey="total" fill="var(--color-total)" radius={4} layout="vertical" />
+                        <Bar {...chartAnim} dataKey="total" fill="var(--color-total)" radius={4} layout="vertical" />
                     </BarChart>
                 </ResponsiveContainer>
             </ChartContainer>

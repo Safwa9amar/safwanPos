@@ -163,7 +163,7 @@ export function StaffTable({ staff, onEdit, readOnly = false, onChanged }: Staff
         ))}
       </ul>
       {staff.length === 0 && (
-        <div className="text-center text-muted-foreground py-12">
+        <div className="empty-text text-center text-muted-foreground py-12">
           <p>{t("staff.empty")}</p>
         </div>
       )}

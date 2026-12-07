@@ -55,7 +55,7 @@ export function OperationDetailClient() {
     return (
       <div className="mx-auto w-full max-w-2xl space-y-6 p-4 md:p-6">
         <PageHeader title={t("money.earn_op_title")} backHref={back} backLabel={t("money.earn_ops_title")} />
-        <p className="py-10 text-center text-sm text-muted-foreground">
+        <p className="empty-text py-10 text-center text-sm text-muted-foreground">
           {t(main.fromCache || main.notSaved || fallback.fromCache || fallback.notSaved ? "services.operation.notInSaved" : "money.earn_op_not_found")}
         </p>
       </div>

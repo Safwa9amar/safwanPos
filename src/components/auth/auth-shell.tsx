@@ -20,7 +20,7 @@ export function AuthShell({
         <LanguageSwitcher />
         <ThemeToggle />
       </div>
-      <div className={cn("w-full", wide ? "max-w-3xl" : "max-w-md", !wide && "self-center")}>
+      <div className={cn("stagger stagger-scale w-full", wide ? "max-w-3xl" : "max-w-md", !wide && "self-center")}>
         <div className="mb-6 flex justify-center">
           <BlinkWordmark className="h-12 w-auto" />
         </div>

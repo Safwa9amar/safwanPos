@@ -158,7 +158,7 @@ export function ShortcutsSettingsClient() {
 
       <p className="rounded-xl bg-muted px-4 py-3 text-sm text-muted-foreground">{tr("shortcuts.hint")}</p>
 
-      {groups.length === 0 && <p className="py-10 text-center text-muted-foreground">{tr("shortcuts.noMatch")}</p>}
+      {groups.length === 0 && <p className="empty-text py-10 text-center text-muted-foreground">{tr("shortcuts.noMatch")}</p>}
 
       {groups.map((g) => (
         <section key={g.scope} aria-label={tr(`shortcuts.scope.${g.scope}`)}>

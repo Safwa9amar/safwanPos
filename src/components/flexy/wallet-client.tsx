@@ -377,7 +377,7 @@ function Ledger({ entries, total, loadingMore, onMore }: { entries: WalletEntry[
         {t("flexy.wallet.ledger.title")}
       </h2>
       {entries.length === 0 ? (
-        <p className="rounded-2xl border bg-card p-6 text-center text-sm text-muted-foreground">{t("flexy.wallet.ledger.empty")}</p>
+        <p className="empty-text rounded-2xl border bg-card p-6 text-center text-sm text-muted-foreground">{t("flexy.wallet.ledger.empty")}</p>
       ) : (
         <ul className="divide-y rounded-2xl border bg-card">
           {entries.map((e) => {

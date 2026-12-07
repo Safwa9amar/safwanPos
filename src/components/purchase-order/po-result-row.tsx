@@ -1,7 +1,7 @@
 "use client";
 
 import { Library, Package, Plus } from "lucide-react";
-import Image from "next/image";
+import { FadeImage as Image } from "@/components/ui/fade-image";
 
 import { useCurrency } from "@/hooks/use-currency";
 import { useTranslation } from "@/hooks/use-translation";

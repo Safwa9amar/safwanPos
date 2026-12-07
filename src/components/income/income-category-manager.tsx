@@ -139,7 +139,7 @@ export function IncomeCategoryManager({ initialCategories }: { initialCategories
                         </TableBody>
                     </Table>
                      {initialCategories.length === 0 && (
-                        <p className="text-center text-muted-foreground py-12">{t('income.noCategories')}</p>
+                        <p className="empty-text text-center text-muted-foreground py-12">{t('income.noCategories')}</p>
                      )}
                 </CardContent>
             </Card>

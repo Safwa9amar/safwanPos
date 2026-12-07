@@ -36,12 +36,12 @@ export function DashboardTabScene({ tab, inStore }: { tab: DashTab; inStore: InS
             (tab.vbars?.length ?? 0) > 0 ? (
               <VerticalBarChart data={tab.vbars ?? []} title={tab.chartTitle} />
             ) : (
-              <p className="py-10 text-center text-sm text-muted-foreground">{tx("dashboard.no_rows")}</p>
+              <p className="empty-text py-10 text-center text-sm text-muted-foreground">{tx("dashboard.no_rows")}</p>
             )
           ) : (tab.hbars?.length ?? 0) > 0 ? (
             <HorizontalBarList rows={tab.hbars ?? []} />
           ) : (
-            <p className="py-10 text-center text-sm text-muted-foreground">{tx("dashboard.no_rows")}</p>
+            <p className="empty-text py-10 text-center text-sm text-muted-foreground">{tx("dashboard.no_rows")}</p>
           )
         }
         table={

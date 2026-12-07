@@ -5,6 +5,8 @@ import { PackageSearch } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { ProductWithCategory } from "@/types";
 import { ProductCard } from "./product-card";
+import { useEnterOnce } from "@/hooks/use-enter-once";
+import { cn } from "@/lib/utils";
 
 interface ProductGridProps {
     products: ProductWithCategory[];
@@ -18,12 +20,14 @@ interface ProductGridProps {
 
 export function ProductGrid({ products, onAddToCart, inCarts, favoriteIds, onTogglePin }: ProductGridProps) {
     const { t } = useTranslation("translation");
+    // The first 12 tiles rise in once when the till opens; typing, scanning or filtering never replays it.
+    const entering = useEnterOnce(products.length);
 
     // Previously an empty result rendered an empty grid: searching for a
     // mistyped name gave a blank white area with no explanation.
     if (products.length === 0) {
         return (
-            <div className="flex flex-col items-center justify-center gap-2 p-12 text-center text-muted-foreground">
+            <div className="empty-state flex flex-col items-center justify-center gap-2 p-12 text-center text-muted-foreground">
                 <PackageSearch className="h-10 w-10" />
                 <p className="font-medium">{t('pos.noProductsFound')}</p>
                 <p className="text-sm">{t('pos.noProductsFoundHint')}</p>
@@ -32,7 +36,7 @@ export function ProductGrid({ products, onAddToCart, inCarts, favoriteIds, onTog
     }
 
     return (
-        <div className="grid grid-cols-[repeat(auto-fill,minmax(140px,1fr))] gap-3 p-3">
+        <div className={cn("grid grid-cols-[repeat(auto-fill,minmax(140px,1fr))] gap-3 p-3", entering && "tile-enter")}>
             {products.map(product => (
                 <ProductCard
                     key={product.id}

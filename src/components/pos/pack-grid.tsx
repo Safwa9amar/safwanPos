@@ -1,7 +1,7 @@
 "use client";
 
 import { memo } from "react";
-import Image from "next/image";
+import { FadeImage as Image } from "@/components/ui/fade-image";
 import { Boxes } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Badge } from "@/components/ui/badge";
@@ -70,7 +70,7 @@ export function PackGrid({ packs, onAddToCart }: { packs: SellablePack[]; onAddT
 
     if (packs.length === 0) {
         return (
-            <div className="flex flex-col items-center justify-center gap-2 p-12 text-center text-muted-foreground">
+            <div className="empty-state flex flex-col items-center justify-center gap-2 p-12 text-center text-muted-foreground">
                 <Boxes className="h-10 w-10" />
                 <p className="font-medium">{t("pos.noPacksFound")}</p>
                 <p className="text-sm">{t("pos.noPacksFoundHint")}</p>

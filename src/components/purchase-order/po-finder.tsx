@@ -198,7 +198,7 @@ export function PoFinder({
               </div>
             </section>
           )}
-          {usual.length === 0 && low.length === 0 && <p className="py-6 text-center text-sm text-muted-foreground">{t("po.new.empty_finder")}</p>}
+          {usual.length === 0 && low.length === 0 && <p className="empty-text py-6 text-center text-sm text-muted-foreground">{t("po.new.empty_finder")}</p>}
         </div>
       )}
 
@@ -215,9 +215,9 @@ export function PoFinder({
             )}
           </div>
           {!loading && items.length === 0 && (
-            <p className="py-6 text-center text-sm text-muted-foreground">{failed ? t("po.new.search_failed") : t("po.new.no_results")}</p>
+            <p className="empty-text py-6 text-center text-sm text-muted-foreground">{failed ? t("po.new.search_failed") : t("po.new.no_results")}</p>
           )}
-          {loading && items.length === 0 && <p className="py-6 text-center text-sm text-muted-foreground">{t("po.new.searching")}</p>}
+          {loading && items.length === 0 && <p className="empty-text py-6 text-center text-sm text-muted-foreground">{t("po.new.searching")}</p>}
         </section>
       )}
 

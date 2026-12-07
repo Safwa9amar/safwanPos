@@ -128,7 +128,7 @@ export function OperationsClient() {
 
           <Card className="p-2">
             {visible.length === 0 ? (
-              <p className="py-10 text-center text-sm text-muted-foreground">{t("money.earn_ops_empty")}</p>
+              <p className="empty-text py-10 text-center text-sm text-muted-foreground">{t("money.earn_ops_empty")}</p>
             ) : (
               visible.map((op) => <OperationRow key={op.id} op={op} query={query} />)
             )}

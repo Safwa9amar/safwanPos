@@ -97,7 +97,7 @@ export function LegalPage({ kind }: { kind: LegalKind }) {
       )}
 
       {sections.length === 0 ? (
-        <p className="py-8 text-center text-sm text-muted-foreground">{tx("account.dp.no_results")}</p>
+        <p className="empty-text py-8 text-center text-sm text-muted-foreground">{tx("account.dp.no_results")}</p>
       ) : (
         <Accordion type="single" collapsible defaultValue={sections[0]?.id} className="overflow-hidden rounded-2xl border bg-card px-4">
           {sections.map((s, i) => (

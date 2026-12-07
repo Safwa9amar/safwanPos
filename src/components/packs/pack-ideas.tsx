@@ -25,7 +25,7 @@ export function PackIdeas({ ideas, failed, onUse }: Props) {
   const copy = usePackIdeaCopy();
 
   if (failed && ideas.length === 0) {
-    return <p className="py-10 text-center text-sm text-muted-foreground">{t("packs.ideas.load_error")}</p>;
+    return <p className="empty-text py-10 text-center text-sm text-muted-foreground">{t("packs.ideas.load_error")}</p>;
   }
   if (ideas.length === 0) {
     return (

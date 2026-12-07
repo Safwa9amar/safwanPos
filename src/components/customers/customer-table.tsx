@@ -71,7 +71,7 @@ export function CustomerTable({ customers, hasAny, onEdit, onView, onCollect }: 
   };
 
   if (customers.length === 0) {
-    return <div className="rounded-2xl border bg-card py-12 text-center text-muted-foreground">{t(hasAny ? "customers.r.noMatch" : "customers.noCustomers")}</div>;
+    return <div className="empty-text rounded-2xl border bg-card py-12 text-center text-muted-foreground">{t(hasAny ? "customers.r.noMatch" : "customers.noCustomers")}</div>;
   }
 
   const stop = (e: React.SyntheticEvent) => e.stopPropagation();

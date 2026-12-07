@@ -64,7 +64,7 @@ function GlobalTabScene({ tab, stores, inStore }: { tab: GlobalTab; stores: Glob
           board.length > 0 ? (
             <HorizontalBarList rows={board.map((r) => ({ label: r.label, value: r.value, display: r.display, rank: r.rank }))} />
           ) : (
-            <p className="py-10 text-center text-sm text-muted-foreground">{tx("dashboard.no_rows")}</p>
+            <p className="empty-text py-10 text-center text-sm text-muted-foreground">{tx("dashboard.no_rows")}</p>
           )
         }
         table={<DataTable columns={columns} rows={rows} empty={tx("dashboard.no_rows")} />}

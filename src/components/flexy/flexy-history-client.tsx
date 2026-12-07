@@ -165,7 +165,7 @@ export function FlexyHistoryClient() {
       ) : error ? (
         <LoadError message={error} retryLabel={t("flexy.retry")} onRetry={() => void snap.refresh()} />
       ) : orders.length === 0 && !loading ? (
-        <p className="py-10 text-center text-muted-foreground">{t("flexy.history.empty")}</p>
+        <p className="empty-text py-10 text-center text-muted-foreground">{t("flexy.history.empty")}</p>
       ) : (
         <ul className="space-y-3">
           {orders.map((o) => {

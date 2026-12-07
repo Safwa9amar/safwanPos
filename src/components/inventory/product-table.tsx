@@ -28,7 +28,7 @@ import { getStockLevel } from "@/app/inventory/stock-level";
 import { costOf, isOnBlink, isExpiringSoon, stockBarPercent } from "@/lib/inventory-overview";
 import { useToast } from "@/hooks/use-toast";
 import { ProductWithCategoryAndBarcodes } from "@/types";
-import Image from "next/image";
+import { FadeImage as Image } from "@/components/ui/fade-image";
 import { useCurrency } from "@/hooks/use-currency";
 import { BarcodeLabelDialog } from "./barcode-label-dialog";
 import { differenceInDays } from "date-fns";
@@ -118,7 +118,7 @@ export function ProductTable({ products, onEdit, lastElementRef, selectedProduct
 
   if (products.length === 0) {
     return (
-      <div className="text-center text-muted-foreground py-12">
+      <div className="empty-text text-center text-muted-foreground py-12">
         {t("inventory.noProducts")}
       </div>
     );
@@ -176,7 +176,7 @@ export function ProductTable({ products, onEdit, lastElementRef, selectedProduct
     return (
       <div className="mt-1 h-[5px] max-w-[110px] overflow-hidden rounded-full bg-muted" aria-hidden>
         <div
-          className={cn("h-full rounded-full", level === "out" ? "bg-destructive" : level === "low" ? "bg-amber-500" : "bg-emerald-500")}
+          className={cn("h-full origin-left rounded-full rtl:origin-right [.list-enter>tr:nth-child(-n+10)_&]:animate-grow-x", level === "out" ? "bg-destructive" : level === "low" ? "bg-amber-500" : "bg-emerald-500")}
           style={{ width: `${stockBarPercent(product.stock, product.minStock)}%` }}
         />
       </div>

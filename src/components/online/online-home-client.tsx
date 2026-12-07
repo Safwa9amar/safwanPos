@@ -57,17 +57,17 @@ export function OnlineHomeClient() {
         <p className="text-muted-foreground">{tr("online.subtitle")}</p>
       </div>
 
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className="stagger stagger-scale grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Stat hot label={tr("online.stat.orders")} value={show(orders)} />
         <Stat label={tr("online.stat.listed")} value={show(listed)} extra={total === null ? undefined : tr("online.of", { count: total })} />
         <Stat label={tr("online.stat.need_price")} value={show(needPrice)} warn={!!needPrice} />
         <Stat label={tr("online.stat.review")} value={show(inReview)} />
       </div>
 
-      <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+      <ul className="stagger stagger-scale grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {doors.filter((d) => d.show).map((d) => (
           <li key={d.href} className="min-w-0">
-            <Link href={d.href} className="flex h-full items-start gap-3 rounded-2xl border bg-card p-4 transition-colors hover:border-primary/40 hover:bg-accent/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+            <Link href={d.href} className="flex h-full items-start gap-3 card-hover rounded-2xl border bg-card p-4 transition-colors hover:border-primary/40 hover:bg-accent/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
               <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary"><d.icon className="h-5 w-5" /></span>
               <span className="min-w-0">
                 <span className="block font-bold">{d.title}</span>

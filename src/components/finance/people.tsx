@@ -92,7 +92,7 @@ export function PeopleSummary({
         <CardDescription>{t("people.description")}</CardDescription>
       </CardHeader>
       <CardContent>
-        <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="stagger stagger-scale grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
           {people.map((person) => {
             const net = roundMoney(person.putIn - person.takenOut);
             const isSelected = selected !== null && personKey(selected) === personKey(person.name);

@@ -112,7 +112,7 @@ export function SuppliersPageClient({ initialSuppliers, overview }: SuppliersPag
         </div>
       </div>
 
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className="stagger stagger-scale grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Stat hot label={t("suppliers.r.totalOwed")} value={<AnimatedNumber value={overview.totalOwed} format={formatCurrency} duration={350} countUp />} />
         <Stat dot="bg-primary" label={t("suppliers.r.owedSuppliers")} value={<AnimatedNumber value={overview.owedCount} format={formatCount} duration={350} countUp />} extra={t("suppliers.r.ofCount", { count: initialSuppliers.length })} />
         <Stat dot="bg-blue-600" label={t("suppliers.r.monthPurchases")} value={<AnimatedNumber value={overview.monthPurchases} format={formatCurrency} duration={350} countUp />} />

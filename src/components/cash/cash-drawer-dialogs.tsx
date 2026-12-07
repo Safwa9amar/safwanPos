@@ -259,7 +259,7 @@ export function CloseDrawerDialog({ drawer }: { drawer: CashDrawer }) {
         </div>
         <DenominationsCounter onTotal={(total) => setCounted(total > 0 ? String(total) : "")} />
         {difference !== null && (
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border px-4 py-3" role="status">
+          <div className="badge-pop flex flex-wrap items-center justify-between gap-2 rounded-xl border px-4 py-3" role="status">
             <div className="flex flex-col">
               <span className="text-sm text-muted-foreground">{t("cash.row.difference")}</span>
               <DifferenceLabel difference={difference} />

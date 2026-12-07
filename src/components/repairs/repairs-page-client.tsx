@@ -137,7 +137,7 @@ export function RepairsPageClient() {
   return (
     <div className="p-4 md:p-6 space-y-6">
       <SavedDataNote savedAt={list.savedAt} fromCache={list.fromCache} />
-      <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+      <div className="stagger stagger-scale grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
         <StatCard icon={<Wrench className="h-4 w-4" />} title={t("repairs.stats.open")} value={String(stats.open)} />
         <StatCard
           icon={<CheckCircle2 className="h-4 w-4 text-emerald-600" />}
@@ -215,7 +215,7 @@ export function RepairsPageClient() {
           )}
 
           {visible.length === 0 ? (
-            <p className="py-12 text-center text-muted-foreground">
+            <p className="empty-text py-12 text-center text-muted-foreground">
               {jobs.length === 0 ? t("repairs.noJobs") : t("repairs.noMatches")}
             </p>
           ) : (

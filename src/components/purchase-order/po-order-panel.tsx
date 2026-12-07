@@ -55,7 +55,7 @@ export function PoOrderPanel({
       </div>
       <div className="lg:max-h-[430px] lg:overflow-auto">
         {lines.length === 0 ? (
-          <p className="p-8 text-center text-sm text-muted-foreground">{t("po.new.order_empty")}</p>
+          <p className="empty-text p-8 text-center text-sm text-muted-foreground">{t("po.new.order_empty")}</p>
         ) : (
           lines.map((l) => (
             <PoLineRow

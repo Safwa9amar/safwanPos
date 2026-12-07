@@ -93,7 +93,7 @@ export function ExpenseTable({ expenses, onEdit }: ExpenseTableProps) {
 
   if (expenses.length === 0) {
     return (
-      <div className="text-center text-muted-foreground py-12">
+      <div className="empty-text text-center text-muted-foreground py-12">
         {t("expenses.noExpenses")}
       </div>
     );
