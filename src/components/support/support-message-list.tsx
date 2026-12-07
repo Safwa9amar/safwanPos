@@ -27,7 +27,10 @@ function Linkified({ text }: { text: string }) {
             {p.value}
           </a>
         ) : (
-          <Fragment key={i}>{p.value}</Fragment>
+          // The assistant writes **bold**: show it as bold, never as raw stars.
+          <Fragment key={i}>
+            {p.value.split(/\*\*([^*\n]+)\*\*/g).map((seg, k) => (k % 2 ? <strong key={k}>{seg}</strong> : <Fragment key={k}>{seg.replace(/\*\*/g, "")}</Fragment>))}
+          </Fragment>
         )
       )}
     </>
