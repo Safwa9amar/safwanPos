@@ -13,6 +13,21 @@ export interface ApiSalesHistoryItem {
   discount: number;
   unit_cost: number | null;
   unit: string | null;
+  /** Partial returns: absent until the server has the migration. */
+  returned_quantity?: number | null;
+}
+
+export interface ApiSaleReturn {
+  id: string;
+  created_at: string;
+  staff_name: string | null;
+  reason: "customer_return" | "wrong_items" | "damaged" | "other" | null;
+  note: string | null;
+  restock: boolean;
+  lines: { sale_item_id: string; product_id: string | null; title: string; quantity: number; unit_price: number; amount: number }[];
+  amount: number;
+  refund_cash: number;
+  refund_credit: number;
 }
 
 export interface ApiSalesHistorySale {
@@ -35,6 +50,9 @@ export interface ApiSalesHistorySale {
   cancel_note: string | null;
   refund_cash: number | null;
   refund_credit: number | null;
+  /** Partial returns: absent until the server has the migration. */
+  returned_amount?: number | null;
+  returns?: ApiSaleReturn[] | null;
   items: ApiSalesHistoryItem[];
 }
 

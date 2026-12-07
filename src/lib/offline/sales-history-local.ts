@@ -1,4 +1,4 @@
-import type { SaleCancelReason, SaleHistoryCompanyProfile, SaleHistoryItem, SaleHistoryRow } from "@/components/reports/sale-history-types";
+import type { SaleCancelReason, SaleHistoryCompanyProfile, SaleHistoryItem, SaleHistoryRow, SaleReturnRecord } from "@/components/reports/sale-history-types";
 import type { CompanyProfile } from "@/lib/blink/types/settings";
 import type { LocalSale } from "@/lib/offline/types";
 
@@ -8,7 +8,7 @@ import type { LocalSale } from "@/lib/offline/types";
  */
 
 /** A `SaleHistoryRow` with every Date as an ISO string (what the snapshot stores). Lean rows leave out what is empty or shared (see `packSales`). */
-export type SaleHistoryJson = Omit<SaleHistoryRow, "saleDate" | "dueDate" | "cancellation" | "user" | "items" | "customerId" | "customer"> & {
+export type SaleHistoryJson = Omit<SaleHistoryRow, "saleDate" | "dueDate" | "cancellation" | "user" | "items" | "customerId" | "customer" | "returns"> & {
   /** `companyProfile` is left out when it equals the snapshot's `profile` (the shop header is the same on every row: stored once). */
   user: { name: string; companyProfile?: SaleHistoryCompanyProfile };
   saleDate: string;
@@ -17,6 +17,8 @@ export type SaleHistoryJson = Omit<SaleHistoryRow, "saleDate" | "dueDate" | "can
   customerId?: string | null;
   customer?: SaleHistoryRow["customer"];
   cancellation?: (Omit<NonNullable<SaleHistoryRow["cancellation"]>, "at"> & { at: string }) | null;
+  /** Partial returns (dates as strings); left out of a lean row when there are none. */
+  returns?: (Omit<SaleReturnRecord, "createdAt"> & { createdAt: string })[];
   /** In a lean row an item has no `id` (only a React key; it is rebuilt) and no `product` when the snapshot's `products` table has it. */
   items: (Omit<SaleHistoryItem, "id" | "product" | "discount"> & { id?: string; discount?: number; product?: SaleHistoryItem["product"] })[];
 };
@@ -46,36 +48,43 @@ type Shared = { profile?: SaleHistoryCompanyProfile | null; products?: SalesSnap
  * and product names that equal the shared ones are left out, an item's id is dropped, and null / zero fields are omitted.
  */
 export function rowToJson(r: SaleHistoryRow, shared?: Shared): SaleHistoryJson {
-  const base = { ...r, saleDate: iso(r.saleDate), dueDate: r.dueDate ? iso(r.dueDate) : null, cancellation: r.cancellation ? { ...r.cancellation, at: iso(r.cancellation.at) } : null };
+  const returns = r.returns?.length ? r.returns.map((x) => ({ ...x, createdAt: iso(x.createdAt) })) : undefined;
+  const base = { ...r, returns, saleDate: iso(r.saleDate), dueDate: r.dueDate ? iso(r.dueDate) : null, cancellation: r.cancellation ? { ...r.cancellation, at: iso(r.cancellation.at) } : null };
   if (!shared) return base;
-  const { dueDate, customerId, customer, cancellation, items, ...rest } = base;
+  const { dueDate, customerId, customer, cancellation, items, returns: _returns, returnedAmount, ...rest } = base;
+  void _returns;
   return {
     ...rest,
+    ...(returnedAmount ? { returnedAmount } : {}),
+    ...(returns ? { returns } : {}),
     user: sameProfile(r.user.companyProfile, shared.profile) ? { name: r.user.name } : r.user,
     ...(dueDate ? { dueDate } : {}),
     ...(customerId ? { customerId } : {}),
     ...(customer ? { customer } : {}),
     ...(cancellation ? { cancellation } : {}),
     items: items.map((i) => {
-      const { id, product, discount, ...item } = i;
+      const { id, product, discount, returnedQuantity, ...item } = i;
       void id;
-      return { ...item, ...(discount ? { discount } : {}), ...(i.productId && sameProduct(shared.products?.[i.productId], product) ? {} : { product }) };
+      return { ...item, ...(discount ? { discount } : {}), ...(returnedQuantity ? { returnedQuantity } : {}), ...(i.productId && sameProduct(shared.products?.[i.productId], product) ? {} : { product }) };
     }),
   };
 }
 
 /** The saved row as the page uses it (dates revived, the shared shop header and product names put back, null fields restored). */
 export function rowFromJson(r: SaleHistoryJson, shared?: Shared): SaleHistoryRow {
+  const { returns, ...rest } = r;
   const companyProfile = r.user.companyProfile ?? shared?.profile ?? shopProfile(null, r.user.name);
   return {
-    ...r,
+    ...rest,
     customerId: r.customerId ?? null,
     customer: r.customer ?? null,
     user: { name: r.user.name, companyProfile },
     saleDate: new Date(r.saleDate),
     dueDate: r.dueDate ? new Date(r.dueDate) : null,
     cancellation: r.cancellation ? { ...r.cancellation, at: new Date(r.cancellation.at) } : null,
-    items: r.items.map((i, k) => ({ ...i, id: i.id ?? `${r.id}#${k}`, discount: i.discount ?? 0, product: i.product ?? (i.productId ? shared?.products?.[i.productId] : undefined) ?? { name: "", unit: "each" } })),
+    // Only when the copy has them: a copy saved before returns existed reads back unchanged.
+    ...(returns ? { returns: returns.map((x) => ({ ...x, createdAt: new Date(x.createdAt) })) } : {}),
+    items: r.items.map((i, k) => ({ ...i, id: i.id ?? `${r.id}#${k}`, discount: i.discount ?? 0, ...(i.returnedQuantity ? { returnedQuantity: i.returnedQuantity } : {}), product: i.product ?? (i.productId ? shared?.products?.[i.productId] : undefined) ?? { name: "", unit: "each" } })),
   };
 }
 
@@ -150,7 +159,9 @@ export function localSaleToRow(s: LocalSale): SaleHistoryRow {
     cancellation: s.cancellation
       ? { at: new Date(s.cancellation.at), byName: s.cancellation.byName, reason: s.cancellation.reason as SaleCancelReason, note: s.cancellation.note, refundCash: s.amountPaid, refundCredit: s.cancellation.balanceReduced ?? s.debt }
       : null,
-    items: s.items.map((i) => ({ id: i.id, productId: i.productId, quantity: i.quantity, price: i.price, discount: i.discount, product: { name: i.product.name, unit: i.product.unit } })),
+    returnedAmount: s.returnedAmount ?? 0,
+    returns: s.returns ?? [],
+    items: s.items.map((i) => ({ id: i.id, productId: i.productId, quantity: i.quantity, price: i.price, discount: i.discount, product: { name: i.product.name, unit: i.product.unit }, returnedQuantity: i.returnedQuantity ?? 0, isPack: !!i.packId || !!i.packItems?.length })),
     customer: s.customer ? { name: s.customer.name ?? "", phone: s.customer.phone } : null,
     cashier: s.cashier?.name ? { name: s.cashier.name } : null,
     user: { name: s.user.name ?? "", companyProfile: shopProfile(s.user.companyProfile, s.user.name) },
@@ -179,7 +190,16 @@ export function mergeSalesRows(server: SaleHistoryRow[], local: LocalSale[], win
     known.add(r.id);
     known.add(`#${r.receiptNo}`);
     const mine = localById.get(r.id);
-    return mine?.cancellation && !r.cancellation ? { ...r, cancellation: localSaleToRow(mine).cancellation } : r;
+    if (!mine) return r;
+    let row = mine.cancellation && !r.cancellation ? { ...r, cancellation: localSaleToRow(mine).cancellation } : r;
+    // A return made here, newer than the saved copy, shows at once.
+    if ((mine.returnedAmount ?? 0) > (row.returnedAmount ?? 0)) {
+      const m = localSaleToRow(mine);
+      // A till item id is `<sale>:<n>`, not the server's: lines are matched by position (and product).
+      row = { ...row, returnedAmount: m.returnedAmount, returns: m.returns,
+        items: row.items.map((i, k) => ({ ...i, returnedQuantity: Math.max(i.returnedQuantity ?? 0, m.items[k]?.productId === i.productId ? (m.items[k]?.returnedQuantity ?? 0) : 0) })) };
+    }
+    return row;
   });
   const pending = new Set<string>();
   for (const s of local) {

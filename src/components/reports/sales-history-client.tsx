@@ -5,9 +5,10 @@ import { useState, useMemo, useEffect } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
 import { SaleHistoryRow, type SaleCancelReason } from "./sale-history-types";
 import { CancelSaleDialog } from "./cancel-sale-dialog";
+import { ReturnSaleDialog } from "./return-sale-dialog";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { CalendarIcon, Search, Eye, Download, MoreHorizontal, Ban } from "lucide-react";
+import { CalendarIcon, Search, Eye, Download, MoreHorizontal, Ban, Undo2 } from "lucide-react";
 import { useTranslation } from "@/hooks/use-translation";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useCurrency } from "@/hooks/use-currency";
@@ -24,6 +25,9 @@ import { useAuth } from "@/context/auth-context";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, DropdownMenuSeparator } from "../ui/dropdown-menu";
 import { useToast } from "@/hooks/use-toast";
 import { roundMoney } from "@/lib/money";
+import { applyReturnPatch, type SaleReturnPatch } from "@/lib/blink/sale-returns";
+import { patchLocalSaleReturn } from "@/lib/offline/sale-return-local";
+import { netAfterReturns } from "@/lib/sale-return";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useDeepLink } from "@/hooks/use-deep-link";
 import { NotSavedYet, SavedDataNote } from "@/components/offline/saved-data-note";
@@ -39,7 +43,7 @@ export function SalesHistoryClient() {
   const { user } = useAuth();
   const { toast } = useToast();
   const isMobile = useIsMobile();
-  const { db } = useSync();
+  const { db, syncNow } = useSync();
   const [searchTerm, setSearchTerm] = useState("");
   const [date, setDate] = useState<DateRange | undefined>({
     from: new Date(new Date().setDate(new Date().getDate() - 30)),
@@ -48,9 +52,12 @@ export function SalesHistoryClient() {
   const [selectedSale, setSelectedSale] = useState<SaleHistoryRow | null>(null);
   const [isDetailOpen, setIsDetailOpen] = useState(false);
   const [saleToCancel, setSaleToCancel] = useState<SaleHistoryRow | null>(null);
+  const [saleToReturn, setSaleToReturn] = useState<SaleHistoryRow | null>(null);
   const [statusFilter, setStatusFilter] = useState<"all" | "completed" | "cancelled">("all");
   // Cancellations the server confirmed in this visit (until the saved copy is refetched).
   const [cancelled, setCancelled] = useState<Record<string, NonNullable<SaleHistoryRow["cancellation"]>>>({});
+  // Returns the server confirmed in this visit (until the saved copy is refetched).
+  const [returned, setReturned] = useState<Record<string, SaleReturnPatch>>({});
 
   // Each date range is its own saved copy; the default window (last 30 days) has a stable key, so it is there offline every day.
   const key = salesKey(date?.from, date?.to);
@@ -65,8 +72,8 @@ export function SalesHistoryClient() {
   const local = useLiveQuery(async () => (db ? await db.sales.toArray() : []), [db]);
   const { rows: sales, pending } = useMemo(() => {
     const merged = mergeSalesRows((saved ? unpackSales(saved) : []), local ?? [], range);
-    return { rows: merged.rows.map((r) => (cancelled[r.id] && !r.cancellation ? { ...r, cancellation: cancelled[r.id] } : r)), pending: merged.pending };
-  }, [saved, local, range, cancelled]);
+    return { rows: merged.rows.map((r) => applyReturnPatch(cancelled[r.id] && !r.cancellation ? { ...r, cancellation: cancelled[r.id] } : r, returned[r.id])), pending: merged.pending };
+  }, [saved, local, range, cancelled, returned]);
   const isLoading = snap.loading;
 
   // /reports/history?sale=<id>: open that sale (when it is in the loaded date range)
@@ -114,6 +121,19 @@ export function SalesHistoryClient() {
     void snap.refresh();
     setSelectedSale(prev => (prev && prev.id === saleId ? { ...prev, cancellation } : prev));
   };
+
+  /** The server took the return: show it on the row now, patch this PC's copy of the sale, refetch, and sync so stock and balances refresh. */
+  const handleReturned = (sale: SaleHistoryRow, patch: SaleReturnPatch) => {
+    setReturned(prev => ({ ...prev, [sale.id]: patch }));
+    setSelectedSale(prev => (prev && prev.id === sale.id ? applyReturnPatch(prev, patch) : prev));
+    void (async () => {
+      if (db) await patchLocalSaleReturn(db, sale.id, sale.items, patch).catch(() => false);
+      void snap.refresh();
+      syncNow();
+    })();
+  };
+
+  const canReturn = user?.posRole === 'owner' || user?.posRole === 'manager';
 
   const getStatusVariant = (status: string) => {
     switch (status) {
@@ -213,6 +233,12 @@ export function SalesHistoryClient() {
           <Eye className="me-2 h-4 w-4" />
           {t('history.viewDetails')}
         </DropdownMenuItem>
+        {canReturn && !sale.cancellation && !pending.has(sale.id) && (
+          <DropdownMenuItem onClick={() => setSaleToReturn(sale)}>
+            <Undo2 className="me-2 h-4 w-4" />
+            {t('history.returnItems')}
+          </DropdownMenuItem>
+        )}
         {user?.role === 'ADMIN' && !sale.cancellation && (
           <>
             <DropdownMenuSeparator />
@@ -321,6 +347,9 @@ export function SalesHistoryClient() {
                       {sale.cancellation && (
                         <Badge variant="outline" className="border-destructive text-destructive">{t('history.cancelled')}</Badge>
                       )}
+                      {!sale.cancellation && (sale.returnedAmount ?? 0) > 0 && (
+                        <Badge variant="outline" className="border-amber-500 text-amber-700 dark:text-amber-400">{t('history.partlyReturned')}</Badge>
+                      )}
                     </div>
                     <p className="mt-1 text-xs text-muted-foreground">{format(new Date(sale.saleDate), "PPp")}</p>
                   </div>
@@ -332,7 +361,10 @@ export function SalesHistoryClient() {
                     {sale.cashier?.name && <p className="truncate text-xs text-muted-foreground">{sale.cashier.name}</p>}
                   </div>
                   <div className="flex shrink-0 flex-col items-end gap-1">
-                    <span className={cn("whitespace-nowrap font-medium tabular-nums", sale.cancellation && "line-through")}>{formatCurrency(roundMoney(sale.totalAmount - sale.discount))}</span>
+                    <span className={cn("whitespace-nowrap font-medium tabular-nums", sale.cancellation && "line-through")}>{formatCurrency(netAfterReturns(sale.totalAmount, sale.discount, sale.returnedAmount))}</span>
+                    {!sale.cancellation && (sale.returnedAmount ?? 0) > 0 && (
+                      <span className="whitespace-nowrap text-xs text-muted-foreground tabular-nums">{t('history.returnedNet', { amount: formatCurrency(sale.returnedAmount ?? 0) })}</span>
+                    )}
                     <Badge variant={getStatusVariant(sale.paymentType)}>{sale.paymentType}</Badge>
                   </div>
                 </div>
@@ -363,6 +395,9 @@ export function SalesHistoryClient() {
                     {sale.cancellation && (
                       <Badge variant="outline" className="ms-2 border-destructive text-destructive">{t('history.cancelled')}</Badge>
                     )}
+                    {!sale.cancellation && (sale.returnedAmount ?? 0) > 0 && (
+                      <Badge variant="outline" className="ms-2 border-amber-500 text-amber-700 dark:text-amber-400">{t('history.partlyReturned')}</Badge>
+                    )}
                   </TableCell>
                   <TableCell>{format(new Date(sale.saleDate), "PPp")}</TableCell>
                   <TableCell>{sale.customer?.name || t('history.walkInCustomer')}</TableCell>
@@ -374,7 +409,11 @@ export function SalesHistoryClient() {
                   </TableCell>
                   {/* `totalAmount` is the pre-discount subtotal; what the shop
                       actually took is net of the sale-level discount. */}
-                  <TableCell className={cn("text-end font-medium", sale.cancellation && "line-through")}>{formatCurrency(roundMoney(sale.totalAmount - sale.discount))}</TableCell>
+                  <TableCell className={cn("text-end font-medium", sale.cancellation && "line-through")}>{formatCurrency(netAfterReturns(sale.totalAmount, sale.discount, sale.returnedAmount))}
+                    {!sale.cancellation && (sale.returnedAmount ?? 0) > 0 && (
+                      <div className="whitespace-nowrap text-xs font-normal text-muted-foreground">{t('history.returnedNet', { amount: formatCurrency(sale.returnedAmount ?? 0) })}</div>
+                    )}
+                  </TableCell>
                   <TableCell className="text-end">
                     {renderActions(sale)}
                   </TableCell>
@@ -397,6 +436,12 @@ export function SalesHistoryClient() {
           sale={selectedSale}
           isOpen={isDetailOpen}
           onOpenChange={setIsDetailOpen}
+      />
+
+      <ReturnSaleDialog
+          sale={saleToReturn}
+          onOpenChange={(open) => { if (!open) setSaleToReturn(null); }}
+          onReturned={handleReturned}
       />
 
       <CancelSaleDialog

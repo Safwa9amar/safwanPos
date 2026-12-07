@@ -31,6 +31,35 @@ export interface SaleHistoryItem {
   price: number;
   discount: number;
   product: { name: string; unit: string };
+  /** Quantity already given back by earlier partial returns (absent on copies saved before returns existed). */
+  returnedQuantity?: number;
+  /** A pack line: packs cannot be partly returned (the whole sale can still be cancelled). */
+  isPack?: boolean;
+}
+
+export type SaleReturnReason = "customer_return" | "wrong_items" | "damaged" | "other";
+
+export interface SaleReturnLine {
+  saleItemId: string;
+  productId: string | null;
+  title: string;
+  quantity: number;
+  unitPrice: number;
+  amount: number;
+}
+
+/** One partial return of a sale (`pos_sale_returns`). */
+export interface SaleReturnRecord {
+  id: string;
+  createdAt: Date;
+  staffName: string | null;
+  reason: SaleReturnReason | null;
+  note: string | null;
+  restock: boolean;
+  lines: SaleReturnLine[];
+  amount: number;
+  refundCash: number;
+  refundCredit: number;
 }
 
 export type SaleCancelReason = "mistake" | "customer_return" | "wrong_items" | "duplicate" | "other";
@@ -60,6 +89,10 @@ export interface SaleHistoryRow {
   customerId: string | null;
   /** Set once the sale is cancelled / refunded (the row stays, flagged). */
   cancellation: SaleCancellation | null;
+  /** Value given back by partial returns (0 / absent: none). The stored total is NOT reduced: net = total - discount - returnedAmount. */
+  returnedAmount?: number;
+  /** The partial returns, newest first (detail / pull only; absent in lists and on older copies). */
+  returns?: SaleReturnRecord[];
   items: SaleHistoryItem[];
   customer: { name: string; phone: string | null } | null;
   cashier: { name: string } | null;

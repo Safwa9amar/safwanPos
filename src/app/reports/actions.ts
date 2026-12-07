@@ -4,12 +4,13 @@ import { revalidatePath } from "next/cache";
 import { endOfDay, startOfDay } from "date-fns";
 
 import { sanitizeReportHtml } from "@/components/reports/sanitize-report-html";
-import type { SaleHistoryRow } from "@/components/reports/sale-history-types";
+import type { SaleHistoryRow, SaleReturnReason, SaleReturnRecord } from "@/components/reports/sale-history-types";
 import { codeOf } from "@/lib/blink/error-code";
 import { BlinkApiError, blinkFetch } from "@/lib/blink/client";
 import { apiMessage } from "@/lib/blink/finance";
 import { getSession } from "@/lib/blink/session";
-import type { ApiReport, ApiSalesHistory, SaleCancelReason } from "@/lib/blink/types/reports";
+import { toReturnedFields, toReturnErrorCode, toSaleReturnRecord, type SaleReturnErrorCode, type SaleReturnPatch } from "@/lib/blink/sale-returns";
+import type { ApiReport, ApiSaleReturn, ApiSalesHistory, ApiSalesHistorySale, SaleCancelReason } from "@/lib/blink/types/reports";
 import { packContentsLabel, toPackContents } from "@/lib/blink/types/sales";
 import { parseVatSettings } from "@/lib/vat";
 
@@ -109,8 +110,11 @@ export async function getSalesHistory(options: { dateFrom?: Date; dateTo?: Date;
                     refundCredit: s.refund_credit ?? 0,
                 }
                 : null,
+            ...toReturnedFields(s),
             items: s.items.map((i) => ({
                 id: i.id,
+                returnedQuantity: i.returned_quantity ?? 0,
+                isPack: !!i.pack_id || !!i.pack_items?.length,
                 productId: i.product_id,
                 quantity: i.quantity,
                 price: i.price,
@@ -216,5 +220,60 @@ export async function cancelSale(saleId: string, reason: SaleCancelReason, note?
             return { error: error.message, code: "already_cancelled" as const };
         }
         return { error: apiMessage(error, "Failed to cancel sale."), code: "failed" as const };
+    }
+}
+
+/** The lines of a return, as the dialog sends them. */
+export interface ReturnSaleLineInput {
+    saleItemId: string;
+    quantity: number;
+}
+
+export interface ReturnSaleInput {
+    /** Generated in the browser (`crypto.randomUUID()`): sending the same id again returns the stored return instead of returning twice. */
+    returnId: string;
+    lines: ReturnSaleLineInput[];
+    reason: SaleReturnReason;
+    note?: string;
+    restock: boolean;
+}
+
+export type ReturnSaleResult =
+    | { success: true; return: SaleReturnRecord; sale: SaleReturnPatch }
+    | { success: false; error: string; code: SaleReturnErrorCode };
+
+/**
+ * Returns part of a sale (`POST /pos/sales/{id}/returns`, owner / manager): stock goes back when asked, the customer's
+ * debt and the cash to hand back are worked out by the server. Online only. A network failure answers `code: "network"`
+ * (the till says it needs the internet; nothing was saved).
+ */
+export async function returnSaleItems(saleId: string, body: ReturnSaleInput): Promise<ReturnSaleResult> {
+    const session = await getSession();
+    if (!session) return { success: false, error: "You are not signed in.", code: "failed" };
+    if (session.role !== 'ADMIN') {
+        return { success: false, error: "You are not authorized to perform this action.", code: "forbidden" };
+    }
+
+    try {
+        const res = await blinkFetch<{ return: ApiSaleReturn; sale: ApiSalesHistorySale }>(`/pos/sales/${saleId}/returns`, {
+            method: "POST",
+            body: {
+                id: body.returnId,
+                lines: body.lines.map((l) => ({ sale_item_id: l.saleItemId, quantity: l.quantity })),
+                reason: body.reason,
+                note: body.note?.trim() || undefined,
+                restock: body.restock,
+            },
+        });
+        for (const path of ['/reports/history', '/inventory', '/stats', '/dashboard', '/home', '/', '/customers', '/debts']) {
+            revalidatePath(path);
+        }
+        const fields = toReturnedFields(res.sale);
+        const itemQty: Record<string, number> = {};
+        for (const i of res.sale.items ?? []) itemQty[i.id] = i.returned_quantity ?? 0;
+        return { success: true, return: toSaleReturnRecord(res.return), sale: { ...fields, itemQty } };
+    } catch (error) {
+        const code = codeOf(error);
+        return { success: false, error: apiMessage(error, "Failed to return the items."), code: toReturnErrorCode(code) };
     }
 }

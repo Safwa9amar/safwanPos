@@ -1,5 +1,6 @@
 /** Sales view models + the wire shapes of blink-server `/pos/sales`. */
 import type { CompanyProfile } from "@/lib/blink/types/settings";
+import type { SaleReturnRecord } from "@/components/reports/sale-history-types";
 import { parseVatSettings } from "@/lib/vat";
 
 export type PaymentType = "CASH" | "CARD" | "CREDIT";
@@ -64,6 +65,8 @@ export interface SaleItem {
   packItems?: PackContent[] | null;
   /** The list price, when the cashier changed this line's price at the till (`price` is what was charged). */
   listPrice?: number | null;
+  /** Quantity given back by partial returns (absent: none). */
+  returnedQuantity?: number;
 }
 
 export interface PackContent {
@@ -152,6 +155,9 @@ export interface Sale {
   user: { name: string | null; companyProfile: CompanyProfile | null };
   customer: { name: string | null; phone: string | null } | null;
   cashier: { name: string | null } | null;
+  /** Value given back by partial returns (absent: none) and the returns themselves. */
+  returnedAmount?: number;
+  returns?: SaleReturnRecord[];
 }
 
 const str = (v: unknown) => (typeof v === "string" && v ? v : null);
