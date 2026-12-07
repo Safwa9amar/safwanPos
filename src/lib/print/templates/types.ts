@@ -14,4 +14,6 @@ export interface ShopHeader {
   taxId2Value?: string | null;
   invoiceTitle?: string | null;
   invoiceFooter?: string | null;
+  vatMode?: string | null;
+  vatRate?: number | null;
 }

@@ -1,4 +1,5 @@
 import type { SnapPatch } from "@/lib/offline/snapshot-types";
+import { DEFAULT_VAT_RATE } from "@/lib/vat";
 
 /** Reference conversion `/settings/invoice`: the snapshot key, the call the form makes, and its optimistic patch. See docs/offline-page-recipe.md. */
 export const INVOICE_SNAP_KEY = "settings.invoice";
@@ -13,6 +14,10 @@ export interface InvoiceFormValues {
   taxId2Value?: string;
   invoiceTitle?: string;
   invoiceFooter?: string;
+  /** Prices on the shelf already include VAT. */
+  vatIncluded?: boolean;
+  /** VAT rate in percent (used only when `vatIncluded`). */
+  vatRate?: number;
 }
 
 /** The body of `PUT /pos/settings` (same mapping as `upsertCompanyProfile`: an omitted field means "clear it"). */
@@ -26,6 +31,12 @@ export const invoiceBody = (v: InvoiceFormValues) => ({
   tax_id2_value: v.taxId2Value ?? "",
   invoice_title: v.invoiceTitle ?? "",
   invoice_footer: v.invoiceFooter ?? "",
+  // Left out when the caller does not speak about VAT, so the saved VAT choice is kept.
+  ...(v.vatIncluded === undefined
+    ? {}
+    : v.vatIncluded
+      ? { vat_mode: "included" as const, vat_rate: v.vatRate ?? DEFAULT_VAT_RATE }
+      : { vat_mode: "none" as const }),
 });
 
 const orNull = (s: string | undefined) => (s ? s : null);
@@ -45,6 +56,8 @@ export const invoicePatch = (v: InvoiceFormValues): SnapPatch[] => [
       taxId2Value: orNull(v.taxId2Value),
       invoiceTitle: orNull(v.invoiceTitle),
       invoiceFooter: orNull(v.invoiceFooter),
+      ...(v.vatIncluded === undefined ? {} : { vatMode: v.vatIncluded ? "included" : "none" }),
+      ...(v.vatIncluded ? { vatRate: v.vatRate ?? DEFAULT_VAT_RATE } : {}),
     },
   },
 ];

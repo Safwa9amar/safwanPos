@@ -11,6 +11,7 @@ import { apiMessage } from "@/lib/blink/finance";
 import { getSession } from "@/lib/blink/session";
 import type { ApiReport, ApiSalesHistory, SaleCancelReason } from "@/lib/blink/types/reports";
 import { packContentsLabel, toPackContents } from "@/lib/blink/types/sales";
+import { parseVatSettings } from "@/lib/vat";
 
 /** The API's own error code (`network` = Blink was unreachable): lets the offline layer tell an outage from a refusal. */
 
@@ -85,6 +86,7 @@ export async function getSalesHistory(options: { dateFrom?: Date; dateTo?: Date;
             taxId2Value: settings.tax_id2_value ?? null,
             invoiceTitle: settings.invoice_title ?? null,
             invoiceFooter: settings.invoice_footer ?? null,
+            ...parseVatSettings(settings),
         };
 
         const rows: SaleHistoryRow[] = sales.map((s) => ({

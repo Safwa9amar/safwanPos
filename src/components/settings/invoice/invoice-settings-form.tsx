@@ -19,6 +19,8 @@ import { Loader2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { useAuth } from "@/context/auth-context";
 import { Separator } from "@/components/ui/separator";
+import { Switch } from "@/components/ui/switch";
+import { DEFAULT_VAT_RATE } from "@/lib/vat";
 
 const ProfileSchema = z.object({
     address: z.string().optional(),
@@ -30,6 +32,15 @@ const ProfileSchema = z.object({
     taxId2Value: z.string().optional(),
     invoiceTitle: z.string().optional(),
     invoiceFooter: z.string().optional(),
+    vatIncluded: z.boolean(),
+    // Kept as typed text so an empty box can be told apart from 0; checked below only when VAT is on.
+    vatRate: z.string(),
+}).superRefine((v, ctx) => {
+    if (!v.vatIncluded) return;
+    const n = Number(v.vatRate.replace(",", "."));
+    if (v.vatRate.trim() === "" || !Number.isFinite(n) || n < 0 || n > 100 || !/^\d+([.,]\d{1,2})?$/.test(v.vatRate.trim())) {
+        ctx.addIssue({ code: "custom", path: ["vatRate"], message: "settings.invoice.vatRateInvalid" });
+    }
 });
 
 type FormValues = z.infer<typeof ProfileSchema>;
@@ -44,6 +55,8 @@ const valuesOf = (p: CompanyProfile): FormValues => ({
   taxId2Value: p.taxId2Value ?? "",
   invoiceTitle: p.invoiceTitle ?? "",
   invoiceFooter: p.invoiceFooter ?? "",
+  vatIncluded: p.vatMode === "included",
+  vatRate: String(p.vatRate ?? DEFAULT_VAT_RATE),
 });
 
 /** `profile` comes from the `settings.invoice` snapshot (live: it changes when a fresh answer or a waiting change lands). */
@@ -58,7 +71,8 @@ export function InvoiceSettingsForm({ profile: initialProfile }: { profile: Comp
   // controlled values rather than nulls.
   const form = useForm<FormValues>({ resolver: zodResolver(ProfileSchema), defaultValues: valuesOf(initialProfile) });
 
-  const { formState, register, handleSubmit, reset } = form;
+  const { formState, register, handleSubmit, reset, watch, setValue } = form;
+  const vatIncluded = watch("vatIncluded");
 
   // A fresh answer (or the change just saved) arrives after the first render: show it unless the person is typing.
   useEffect(() => {
@@ -71,21 +85,26 @@ export function InvoiceSettingsForm({ profile: initialProfile }: { profile: Comp
         toast({ variant: "destructive", title: t('settings.invoice.authError') });
         return;
     }
+    const rate = Number(data.vatRate.replace(",", "."));
+    const values = { ...data, vatRate: rate };
     const formData = new FormData();
-    Object.entries(data).forEach(([key, value]) => {
+    Object.entries(values).forEach(([key, value]) => {
       if (value) {
-        formData.append(key, value);
+        formData.append(key, String(value));
       }
     });
+    formData.set("vatIncluded", String(data.vatIncluded));
+    // A rate of 0 is a real answer, not "empty".
+    if (data.vatIncluded && rate === 0) formData.append("vatRate", "0");
 
     // Online: the same server action as before. Offline (or the network fails): `PUT /pos/settings` is queued and the form shows the change at once.
     const result = await queueApiCall({
       method: "PUT",
       path: "/pos/settings",
-      body: invoiceBody(data),
+      body: invoiceBody(values),
       label: { key: "settings.invoice.sync_label" },
       direct: () => upsertCompanyProfile(formData),
-      optimistic: invoicePatch(data),
+      optimistic: invoicePatch(values),
       invalidates: [INVOICE_SNAP_KEY],
       minRole: "admin_repair",
     });
@@ -182,6 +201,28 @@ export function InvoiceSettingsForm({ profile: initialProfile }: { profile: Comp
                     <Input {...register("taxId2Value")} placeholder={t('settings.invoice.taxValuePlaceholder')} />
                 </div>
             </div>
+        </div>
+      </div>
+
+      <div>
+        <h3 className="text-lg font-medium">{t('settings.invoice.vatTitle')}</h3>
+        <Separator className="my-2" />
+        <div className="space-y-4 mt-4">
+            <div className="flex items-center justify-between gap-4">
+                <Label htmlFor="vatIncluded">{t('settings.invoice.vatIncluded')}</Label>
+                <Switch id="vatIncluded" checked={vatIncluded} onCheckedChange={(on) => setValue("vatIncluded", on, { shouldDirty: true })} />
+            </div>
+            {vatIncluded && (
+                <div className="space-y-2 max-w-xs">
+                    <Label htmlFor="vatRate">{t('settings.invoice.vatRate')}</Label>
+                    <div className="flex items-center gap-2">
+                        <Input id="vatRate" type="text" inputMode="decimal" dir="ltr" className="tabular-nums" {...register("vatRate")} />
+                        <span aria-hidden>%</span>
+                    </div>
+                    {formState.errors.vatRate && <p className="text-sm text-destructive">{t('settings.invoice.vatRateInvalid')}</p>}
+                </div>
+            )}
+            <p className="text-sm text-muted-foreground">{t('settings.invoice.vatHelp')}</p>
         </div>
       </div>
 

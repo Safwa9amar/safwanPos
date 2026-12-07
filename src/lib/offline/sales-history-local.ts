@@ -131,6 +131,8 @@ const shopProfile = (p: CompanyProfile | null | undefined, name: string | null) 
   taxId2Value: p?.taxId2Value ?? null,
   invoiceTitle: p?.invoiceTitle ?? null,
   invoiceFooter: p?.invoiceFooter ?? null,
+  vatMode: p?.vatMode ?? "none",
+  vatRate: p?.vatRate ?? null,
 });
 
 /** A sale of this till as a history row (items without their cost; the cancellation as the till recorded it). */
