@@ -38,7 +38,7 @@ interface ReturnSaleDialogProps {
   sale: SaleHistoryRow | null;
   onOpenChange: (open: boolean) => void;
   /** The server accepted the return: the page patches its copy of the sale and refreshes. */
-  onReturned: (sale: SaleHistoryRow, patch: SaleReturnPatch) => void;
+  onReturned: (sale: SaleHistoryRow, patch: SaleReturnPatch, record: SaleReturnRecord) => void;
 }
 
 /** Quantity as text: whole for pieces, up to 3 decimals for weighed. */
@@ -138,7 +138,7 @@ export function ReturnSaleDialog({ sale, onOpenChange, onReturned }: ReturnSaleD
       if (res.code === "already_cancelled" || res.code === "over_return" || res.code === "not_found") onOpenChange(false);
       return;
     }
-    onReturned(sale, res.sale);
+    onReturned(sale, res.sale, res.return);
     setDone({ record: res.return, row: sale });
   };
 

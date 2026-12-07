@@ -3,7 +3,7 @@
 
 import { useState, useMemo, useEffect } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
-import { SaleHistoryRow, type SaleCancelReason } from "./sale-history-types";
+import { SaleHistoryRow, type SaleCancelReason, type SaleReturnRecord } from "./sale-history-types";
 import { CancelSaleDialog } from "./cancel-sale-dialog";
 import { ReturnSaleDialog } from "./return-sale-dialog";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -27,6 +27,8 @@ import { useToast } from "@/hooks/use-toast";
 import { roundMoney } from "@/lib/money";
 import { applyReturnPatch, type SaleReturnPatch } from "@/lib/blink/sale-returns";
 import { patchLocalSaleReturn } from "@/lib/offline/sale-return-local";
+import { addDrawerRefund } from "@/lib/offline/cash-drawer";
+import { getDeviceId } from "@/lib/offline/db";
 import { netAfterReturns } from "@/lib/sale-return";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useDeepLink } from "@/hooks/use-deep-link";
@@ -123,11 +125,16 @@ export function SalesHistoryClient() {
   };
 
   /** The server took the return: show it on the row now, patch this PC's copy of the sale, refetch, and sync so stock and balances refresh. */
-  const handleReturned = (sale: SaleHistoryRow, patch: SaleReturnPatch) => {
+  const handleReturned = (sale: SaleHistoryRow, patch: SaleReturnPatch, record: SaleReturnRecord) => {
     setReturned(prev => ({ ...prev, [sale.id]: patch }));
     setSelectedSale(prev => (prev && prev.id === sale.id ? applyReturnPatch(prev, patch) : prev));
     void (async () => {
       if (db) await patchLocalSaleReturn(db, sale.id, sale.items, patch).catch(() => false);
+      // The cash handed back leaves THIS till's drawer, whichever till made the sale.
+      if (db && record.refundCash > 0) {
+        const deviceId = await getDeviceId(db).catch(() => null);
+        if (deviceId) await addDrawerRefund(db, deviceId, { id: record.id, at: new Date().toISOString(), amount: record.refundCash }).catch(() => false);
+      }
       void snap.refresh();
       syncNow();
     })();
@@ -239,7 +246,7 @@ export function SalesHistoryClient() {
             {t('history.returnItems')}
           </DropdownMenuItem>
         )}
-        {user?.role === 'ADMIN' && !sale.cancellation && (
+        {user?.role === 'ADMIN' && !sale.cancellation && !((sale.returnedAmount ?? 0) > 0 || returned[sale.id]) && (
           <>
             <DropdownMenuSeparator />
             <DropdownMenuItem

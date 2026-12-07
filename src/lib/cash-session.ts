@@ -96,6 +96,8 @@ export interface SummaryInput {
   /** Debt payments (kind "payment", not voided). */
   payments: readonly DrawerPayment[];
   movements: readonly DrawerMovement[];
+  /** Cash handed back for items returned at this till during the session (partial returns, whichever till made the sale). */
+  returnRefunds?: readonly DrawerPayment[];
   /** Only things up to this moment count (default: everything after `openedAt`). */
   until?: string | Date | null;
 }
@@ -111,6 +113,7 @@ const pos = (n: number): number => Math.max(0, money(n));
  *   deposit paid at the till counts as cash, the rest is debt.
  * - A sale cancelled in the session that was ALSO made in the session cancels itself out: it is left out of both sides.
  * - A sale made BEFORE the drawer opened and cancelled during the session hands cash back: `refunds_cash`.
+ * - Items returned at this till during the session (a partial return) hand cash back too: `refunds_cash`.
  * - Debt payments taken during the session are cash in.
  */
 export function summarizeSession(input: SummaryInput): CashSummary {
@@ -147,6 +150,8 @@ export function summarizeSession(input: SummaryInput): CashSummary {
       creditDeposits += Math.min(Math.max(0, s.amountPaid), Math.max(0, s.total));
     }
   }
+
+  for (const r of input.returnRefunds ?? []) if (within(r.at)) refunds += Math.max(0, r.amount);
 
   const debtPayments = input.payments.filter((p) => within(p.at)).reduce((sum, p) => sum + Math.max(0, p.amount), 0);
   const cashIn = input.movements.filter((m) => m.kind === "in").reduce((sum, m) => sum + m.amount, 0);

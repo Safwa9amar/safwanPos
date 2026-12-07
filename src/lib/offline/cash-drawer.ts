@@ -10,6 +10,14 @@ import type { LocalSale } from "@/lib/offline/types";
 export interface DrawerState {
   session: CashSession;
   movements: CashMovement[];
+  /** Cash handed back at this till for returned items while this session is open (the return id keeps a retry from counting twice). */
+  refunds?: DrawerRefund[];
+}
+
+export interface DrawerRefund {
+  id: string;
+  at: string;
+  amount: number;
 }
 
 export const drawerKey = (deviceId: string): string => `cashDrawer:${deviceId}`;
@@ -19,6 +27,17 @@ export const setDrawerState = (db: PosLocalDb, deviceId: string, state: DrawerSt
 export const clearDrawerState = async (db: PosLocalDb, deviceId: string): Promise<void> => {
   await db.meta.delete(drawerKey(deviceId));
 };
+
+/** A return made at this till handed cash back: the open drawer (if any) remembers it. Nothing happens when no drawer is open. */
+export async function addDrawerRefund(db: PosLocalDb, deviceId: string, refund: DrawerRefund): Promise<boolean> {
+  if (!(refund.amount > 0)) return false;
+  const state = await getDrawerState(db, deviceId);
+  if (!state || state.session.closed_at) return false;
+  const refunds = state.refunds ?? [];
+  if (refunds.some((r) => r.id === refund.id)) return false;
+  await setDrawerState(db, deviceId, { ...state, refunds: [...refunds, refund] });
+  return true;
+}
 
 /** A local sale reduced to what the drawer needs. */
 export function toDrawerSale(s: LocalSale): DrawerSale {
@@ -53,6 +72,7 @@ export async function summaryFromDb(db: PosLocalDb, state: DrawerState, until?: 
     sales: sales.map(toDrawerSale),
     payments: payments.map((p) => ({ at: p.payment_date, amount: p.amount })),
     movements: state.movements,
+    returnRefunds: state.refunds ?? [],
     until,
   });
 }

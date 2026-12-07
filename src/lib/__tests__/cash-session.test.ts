@@ -72,6 +72,23 @@ describe("summarizeSession", () => {
     expect(s.expected_cash).toBe(7350.25);
   });
 
+  it("cash handed back for returned items during the session comes out of the drawer", () => {
+    const s = summarizeSession({
+      openedAt: OPEN,
+      openingFloat: 1000,
+      sales: [sale({ total: 300, amountPaid: 300 })],
+      payments: [],
+      movements: [],
+      returnRefunds: [
+        { at: "2026-12-07T10:00:00.000Z", amount: 120 },
+        { at: "2026-12-06T10:00:00.000Z", amount: 50 }, // before the drawer opened: not this session's
+      ],
+    });
+    expect(s.cash_sales).toBe(300);
+    expect(s.refunds_cash).toBe(120);
+    expect(s.expected_cash).toBe(1180);
+  });
+
   it("leaves out sales and payments from before the drawer opened", () => {
     const s = summarizeSession({
       openedAt: OPEN,
