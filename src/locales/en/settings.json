@@ -2,6 +2,8 @@
     "settings.title": "Settings",
     "settings.description": "Manage your application settings and preferences.",
     "settings.theme": "Theme",
+    "settings.themeLight": "Light",
+    "settings.themeDark": "Dark",
     "settings.themeDescription": "Customize the look and feel of your application.",
     "settings.navStyle": "Navigation Style",
     "settings.navStyleDescription": "Choose how you navigate through the application.",

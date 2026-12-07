@@ -3,16 +3,7 @@
 
 import React, { createContext, useContext, useEffect, useState, ReactNode } from 'react';
 
-export type Theme = 
-  | 'light' 
-  | 'dark' 
-  | 'dark-purple'
-  | 'theme-ocean-light'
-  | 'theme-ocean-dark'
-  | 'theme-forest-light'
-  | 'theme-forest-dark'
-  | 'theme-desert-light'
-  | 'theme-desert-dark';
+export type Theme = 'light' | 'dark';
 
 // Define a default background image URL
 const DEFAULT_BACKGROUND_IMAGE = "https://server.wallpaperalchemy.com/storage/wallpapers/60/stunning-sunset-wallpaper-4k-high-resolution.jpg";
@@ -36,17 +27,9 @@ export const useTheme = () => {
   return context;
 };
 
-const validThemes: Theme[] = [
-    'light', 
-    'dark', 
-    'dark-purple',
-    'theme-ocean-light',
-    'theme-ocean-dark',
-    'theme-forest-light',
-    'theme-forest-dark',
-    'theme-desert-light',
-    'theme-desert-dark'
-];
+/** Old devices may still hold one of the removed themes: every dark one becomes "dark", the rest "light". */
+const toTheme = (stored: string | null): Theme | null =>
+  !stored ? null : stored === 'dark' || stored === 'dark-purple' || stored.endsWith('-dark') ? 'dark' : 'light';
 
 export const ThemeProvider = ({ children }: { children: ReactNode }) => {
   const [theme, setTheme] = useState<Theme>('light');
@@ -57,10 +40,10 @@ export const ThemeProvider = ({ children }: { children: ReactNode }) => {
     setIsMounted(true);
     
     // Theme setup
-    const storedTheme = localStorage.getItem('theme') as Theme;
+    const storedTheme = toTheme(localStorage.getItem('theme'));
     const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
     
-    if (storedTheme && validThemes.includes(storedTheme)) {
+    if (storedTheme) {
       setTheme(storedTheme);
     } else {
       setTheme(prefersDark ? 'dark' : 'light');

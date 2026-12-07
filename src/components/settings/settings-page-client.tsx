@@ -33,16 +33,10 @@ type ThemeOption = {
     };
 };
 
+// Preview swatches of the two themes (the real colours live in globals.css).
 const themeOptions: ThemeOption[] = [
-    { id: 'light', name: 'Light', colors: { bg: 'hsl(0 0% 100%)', fg: 'hsl(222.2 84% 4.9%)', primary: 'hsl(221 83% 53%)' }},
-    { id: 'dark', name: 'Dark', colors: { bg: 'hsl(240 10% 10%)', fg: 'hsl(210 40% 98%)', primary: 'hsl(217 91% 60%)' }},
-    { id: 'dark-purple', name: 'Purple', colors: { bg: 'hsl(260 20% 10%)', fg: 'hsl(260 10% 95%)', primary: 'hsl(250 80% 70%)' }},
-    { id: 'theme-ocean-light', name: 'Ocean Light', colors: { bg: 'hsl(200 50% 95%)', fg: 'hsl(210 50% 10%)', primary: 'hsl(210 90% 50%)' }},
-    { id: 'theme-ocean-dark', name: 'Ocean Dark', colors: { bg: 'hsl(210 40% 8%)', fg: 'hsl(200 20% 95%)', primary: 'hsl(200 80% 60%)' }},
-    { id: 'theme-forest-light', name: 'Forest Light', colors: { bg: 'hsl(110 20% 96%)', fg: 'hsl(120 40% 10%)', primary: 'hsl(130 60% 40%)' }},
-    { id: 'theme-forest-dark', name: 'Forest Dark', colors: { bg: 'hsl(120 25% 10%)', fg: 'hsl(110 10% 95%)', primary: 'hsl(130 70% 50%)' }},
-    { id: 'theme-desert-light', name: 'Desert Light', colors: { bg: 'hsl(35 40% 95%)', fg: 'hsl(30 50% 10%)', primary: 'hsl(30 80% 55%)' }},
-    { id: 'theme-desert-dark', name: 'Desert Dark', colors: { bg: 'hsl(30 20% 8%)', fg: 'hsl(40 15% 95%)', primary: 'hsl(40 90% 60%)' }},
+    { id: 'light', name: 'settings.themeLight', colors: { bg: 'hsl(0 0% 100%)', fg: 'hsl(222 47% 11%)', primary: 'hsl(346 85% 57%)' }},
+    { id: 'dark', name: 'settings.themeDark', colors: { bg: 'hsl(220 35% 7%)', fg: 'hsl(216 11% 91%)', primary: 'hsl(346 85% 57%)' }},
 ];
 
 
@@ -104,11 +98,11 @@ export function SettingsPageClient() {
                                 {t('settings.themeDescription')}
                             </p>
                         </div>
-                        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
+                        <div className="grid max-w-md grid-cols-2 gap-4">
                            {themeOptions.map(option => (
                                <ThemePreviewCard 
                                     key={option.id}
-                                    option={option}
+                                    option={{ ...option, name: t(option.name as never) }}
                                     isSelected={theme === option.id}
                                     onClick={handleThemeChange}
                                />

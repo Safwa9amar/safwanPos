@@ -58,10 +58,7 @@
     --sidebar-border: 214 32% 91%;
     --sidebar-ring: 346 85% 57%;
   }
-  /* `.dark-purple` is a legacy theme id still offered in Settings; it renders
-     as the Blink dark theme so it can never fall back to broken tokens. */
-  .dark,
-  .dark-purple {
+  .dark {
     --background-hsl: 220 35% 7%; /* #0B0F17 */
     --background: hsl(var(--background-hsl));
     --foreground: 216 11% 91%;
