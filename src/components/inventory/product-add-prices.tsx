@@ -5,12 +5,11 @@ import type { UseFormRegisterReturn } from "react-hook-form";
 
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { useCurrency } from "@/hooks/use-currency";
 import { useTranslation } from "@/hooks/use-translation";
 import { currencyLabel } from "@/lib/money";
 import { profitOf, QUICK_MARKUPS } from "@/lib/product-add";
 import { cn } from "@/lib/utils";
-import { PriceMargin } from "./price-margin";
+import { PriceMargin, SignedMoney } from "./price-margin";
 
 interface Props {
   costReg: UseFormRegisterReturn;
@@ -33,7 +32,6 @@ const hint = "mt-1 min-h-[1rem] text-xs text-muted-foreground";
 /** Buy / till / Blink price boxes, quick profit chips and the live profit line of the add sheet. */
 export function ProductAddPrices({ costReg, tillReg, onlineReg, errors, cost, tillPrice, onlinePrice, unitLabel, onQuick }: Props) {
   const { t, language } = useTranslation();
-  const { formatCurrency } = useCurrency();
   const unit = currencyLabel(language);
   const profit = profitOf(cost, tillPrice);
   const errText = (m?: string) => (m ? t(m as never, { defaultValue: m }) : "");
@@ -79,7 +77,7 @@ export function ProductAddPrices({ costReg, tillReg, onlineReg, errors, cost, ti
             ) : (
               <span>{t("inventory.add.blinkHint")}</span>
             )}
-            {onlinePrice > 0 && <PriceMargin price={onlinePrice} cost={cost} />}
+            {onlinePrice > 0 && <PriceMargin price={onlinePrice} cost={cost} basis="cost" />}
           </div>
         </div>
       </div>
@@ -113,11 +111,15 @@ export function ProductAddPrices({ costReg, tillReg, onlineReg, errors, cost, ti
         ) : (
           <>
             <span>{profit.state === "profit" ? t("inventory.add.profitPer", { unit: unitLabel }) : t("inventory.add.below")}</span>
-            <bdi dir="ltr" className="ms-auto whitespace-nowrap text-base font-extrabold tabular-nums">
-              {profit.amount >= 0 ? "+" : ""}
-              {formatCurrency(profit.amount)}
-              {profit.state === "profit" && ` · ${profit.pct}%`}
-            </bdi>
+            <span className="ms-auto inline-flex items-center gap-1.5 whitespace-nowrap text-base font-extrabold tabular-nums">
+              <SignedMoney amount={profit.amount} />
+              {profit.state === "profit" && (
+                <>
+                  <span aria-hidden>·</span>
+                  <bdi dir="ltr">{profit.pct}%</bdi>
+                </>
+              )}
+            </span>
           </>
         )}
       </div>
