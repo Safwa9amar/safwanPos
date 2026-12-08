@@ -104,5 +104,8 @@
     "sidebar.group.delivery": "Livraison",
     "sidebar.group.blink_money": "Argent Blink",
     "sidebar.till_settings": "Caisse",
-    "sidebar.cash_drawer": "Tiroir-caisse"
+    "sidebar.cash_drawer": "Tiroir-caisse",
+    "sidebar.getApp": "Téléchargez l'application Blink",
+    "sidebar.app.googlePlay": "Google Play",
+    "sidebar.app.appStore": "App Store"
 }

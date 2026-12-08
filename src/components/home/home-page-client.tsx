@@ -218,12 +218,12 @@ export function HomePageClient({ lowStockCount }: HomePageClientProps) {
                       <span className="relative z-[1] flex h-10 w-10 items-center justify-center rounded-xl bg-accent text-primary">
                         <Icon className="h-5 w-5" />
                       </span>
-                      <p className="relative z-[1] mt-3 font-bold">{t(link.titleKey)}</p>
+                      <p className="relative z-[1] mt-3 max-w-[60%] font-bold">{t(link.titleKey)}</p>
                       <p className="relative z-[1] mt-1 max-w-[54%] text-xs leading-snug text-muted-foreground">
                         {t(link.descriptionKey)}
                       </p>
                       {Il && (
-                        <Il className="pointer-events-none absolute -bottom-2 -end-1.5 w-[44%] max-w-[150px] transition-transform duration-300 group-hover:scale-105" />
+                        <Il className="pointer-events-none absolute bottom-2 end-2.5 h-[76%] w-[36%] origin-bottom transition-transform duration-300 group-hover:scale-105" />
                       )}
                     </div>
                   </Link>
@@ -270,7 +270,7 @@ function StatCard({
       <p className="relative z-[1] text-xs font-semibold text-muted-foreground">{label}</p>
       <p className={cn("relative z-[1] mt-1.5 text-2xl font-extrabold tabular-nums", tone)}>{value}</p>
       {hint && <p className="relative z-[1] mt-1 max-w-[60%] text-[11px] text-muted-foreground">{hint}</p>}
-      <Il className="pointer-events-none absolute -bottom-1.5 -end-1 w-[46%] max-w-[140px]" />
+      <Il className="pointer-events-none absolute bottom-1.5 end-2.5 h-[80%] w-[32%]" />
     </div>
   );
 }

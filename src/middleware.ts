@@ -166,7 +166,7 @@ export async function middleware(request: NextRequest) {
 
   if (isPublic) {
     if (signedIn && pathname.startsWith("/login")) {
-      return finish(redirectTo(request, "/pos"));
+      return finish(redirectTo(request, "/home"));
     }
     return finish(NextResponse.next({ request }));
   }

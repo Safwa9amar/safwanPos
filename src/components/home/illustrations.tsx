@@ -1,12 +1,15 @@
 // Card illustrations for the home page: 3D clay renders (transparent PNGs in
 // public/images), one per home link and snapshot card. Decorative: aria-hidden.
+"use client";
+
 import Image from "next/image";
 
+import { useLanguage } from "@/context/language-context";
 import { cn } from "@/lib/utils";
 
 type IlRenderProps = { className?: string };
 
-/** A decorative 3D render, sized by its width class (height follows). */
+/** A decorative 3D render. The caller gives it a box (width + height); it fits inside, bottom-aligned. */
 function il3d(name: string, width: number, height: number) {
   return function Il3d({ className }: IlRenderProps) {
     return (
@@ -16,7 +19,7 @@ function il3d(name: string, width: number, height: number) {
         width={width}
         height={height}
         aria-hidden
-        className={cn("h-auto select-none", className)}
+        className={cn("select-none object-contain object-bottom", className)}
       />
     );
   };
@@ -38,13 +41,18 @@ export const IlAi = il3d("reports", 517, 640);
 export const IlScope = il3d("discovery", 559, 640);
 export const IlBag = il3d("sold", 498, 640);
 
-/** The storefront on the home banner (sized by height there). */
+/**
+ * The storefront on the home banner (sized by height there). It sits at the end
+ * edge and faces the text, so right-to-left languages get the mirrored render
+ * (a separate image: flipping in CSS would mirror the Blink emblem).
+ */
 export function IlShop({ className }: IlRenderProps) {
+  const { dir } = useLanguage();
   return (
     <Image
-      src="/images/pos-banner-3d.png"
+      src={dir === "rtl" ? "/images/pos-banner-rtl-3d.png" : "/images/pos-banner-3d.png"}
       alt=""
-      width={605}
+      width={606}
       height={640}
       priority
       aria-hidden
