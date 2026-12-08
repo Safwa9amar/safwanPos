@@ -155,7 +155,7 @@ export function HomePageClient({ lowStockCount }: HomePageClientProps) {
             onChange={(e) => setSearchTerm(e.target.value)}
           />
         </div>
-        <IlShop className="pointer-events-none absolute -bottom-1 end-4 hidden w-[36%] max-w-[260px] drop-shadow-[0_6px_10px_hsl(var(--primary)/0.35)] sm:block" />
+        <IlShop className="pointer-events-none absolute -bottom-2 end-5 hidden h-[155px] w-auto select-none drop-shadow-[0_10px_18px_rgba(0,0,0,0.2)] sm:block md:h-[185px]" />
       </section>
 
       {todayStats && (

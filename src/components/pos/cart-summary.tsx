@@ -1,13 +1,13 @@
 
 "use client";
 
+import Image from 'next/image';
 import { useMultiCart } from '@/hooks/use-multi-cart';
 import { Card, CardContent, CardHeader, CardTitle, CardFooter } from '@/components/ui/card';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Separator } from '@/components/ui/separator';
 import { CartItem as CartItemType } from '@/types';
 import { CartItem } from './cart-item';
-import { PackageOpen } from 'lucide-react';
 import { useTranslation } from '@/hooks/use-translation';
 import { useCurrency } from '@/hooks/use-currency';
 import { useTillSettings } from '@/hooks/use-till-settings';
@@ -37,7 +37,14 @@ export function CartSummary({ cart }: { cart: ReturnType<typeof useMultiCart> })
         <div ref={bodyRef} className="absolute top-0 start-0 end-0 bottom-0">
           {activeCart.items.length === 0 ? (
             <div className="empty-state flex h-full flex-col items-center justify-center p-6 text-center text-muted-foreground">
-              <PackageOpen className="h-16 w-16 mb-4" />
+              <Image
+                src="/images/pos-till-3d.png"
+                alt=""
+                width={640}
+                height={542}
+                aria-hidden
+                className="mb-3 h-28 w-auto select-none drop-shadow-sm"
+              />
               <p className="font-semibold">{t('pos.cartEmpty')}</p>
               <p className="text-sm">{t('pos.scanToBegin')}</p>
             </div>
