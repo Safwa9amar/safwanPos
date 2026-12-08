@@ -47,6 +47,12 @@ export interface StaffMember {
   role: StaffRole;
   isActive: boolean;
   createdAt: Date;
+  /** Free label shown instead of the role name (a server without permissions sends none). */
+  title: string | null;
+  /** The STORED overrides on top of the role's defaults (null = none). */
+  permissions: Record<string, boolean> | null;
+  /** ISO time of their last unlock, when the server tells. */
+  lastUnlockAt: string | null;
 }
 
 export interface ApiStaff {
@@ -55,4 +61,7 @@ export interface ApiStaff {
   role: StaffRole;
   is_active: boolean;
   created_at: string;
+  title?: string | null;
+  permissions?: Record<string, boolean> | null;
+  last_unlock_at?: string | null;
 }

@@ -9,7 +9,6 @@ import { failureText } from "@/components/suppliers/failure-text";
 import { useCatalogOps } from "@/hooks/use-catalog-ops";
 import { useSupplierOps } from "@/hooks/use-supplier-ops";
 import { SupplierSheet } from "@/components/suppliers/supplier-sheet";
-import { useAuth } from "@/context/auth-context";
 import { useToast } from "@/hooks/use-toast";
 import { useTranslation } from "@/hooks/use-translation";
 import type { LibraryHit, PaymentMode, PurchaseProduct, PurchaseSource } from "@/lib/blink/types/purchase-order";
@@ -51,7 +50,6 @@ export function PurchaseOrderScreen({ initialSuppliers, initialSupplierId }: { i
   const t = tr as (key: string, o?: Record<string, unknown>) => string;
   const { toast } = useToast();
   const router = useRouter();
-  const { user } = useAuth();
   const canCreate = usePermission("purchases");
 
   // The suppliers are this PC's copy, live: one created here (or by a pull) shows up on its own.

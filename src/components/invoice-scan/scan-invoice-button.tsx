@@ -5,15 +5,14 @@ import { useState } from "react";
 
 import { Button, type ButtonProps } from "@/components/ui/button";
 import { OnlineOnly } from "@/components/offline/online-only";
-import { useAuth } from "@/context/auth-context";
 import { useDeepLink } from "@/hooks/use-deep-link";
+import { usePermission } from "@/hooks/use-permission";
 import { useTranslation } from "@/hooks/use-translation";
 import { InvoiceScanDialog } from "./invoice-scan-dialog";
 
 /** Whether this till role may scan invoices (cost prices change): owner and manager only. */
 export function useCanScanInvoices(): boolean {
-  const { user } = useAuth();
-  return user?.posRole === "owner" || user?.posRole === "manager";
+  return usePermission("purchases");
 }
 
 /**

@@ -73,7 +73,6 @@ export function SettingsPageClient() {
     const motionOn = useMotionPref();
     const { navigationStyle, setNavigationStyle } = useNavigation();
     const { t } = useTranslation();
-    const { user } = useAuth();
     const isAdmin = usePermission('settings');
 
     const handleThemeChange = (newTheme: Theme) => {

@@ -50,11 +50,11 @@ describe("/settings/offline", () => {
 });
 
 describe("/settings/users", () => {
-  const rows = [{ id: "s1", name: "Amine", role: "cashier" as const, isActive: true, createdAt: new Date("2026-03-01T10:00:00Z") }];
+  const rows = [{ id: "s1", name: "Amine", role: "cashier" as const, isActive: true, createdAt: new Date("2026-03-01T10:00:00Z"), title: null, permissions: null, lastUnlockAt: null }];
   it("stores the date as a string and revives it as a Date, and never carries a PIN field", () => {
     const s = staffToStored(rows);
     expect(s[0].createdAt).toBe("2026-03-01T10:00:00.000Z");
-    expect(Object.keys(s[0]).sort()).toEqual(["createdAt", "id", "isActive", "name", "role"]);
+    expect(Object.keys(s[0]).sort()).toEqual(["createdAt", "id", "isActive", "lastUnlockAt", "name", "permissions", "role", "title"]);
     const back = staffFromStored(JSON.parse(JSON.stringify(s)));
     expect(back[0].createdAt).toBeInstanceOf(Date);
     expect(back[0].createdAt.toISOString()).toBe("2026-03-01T10:00:00.000Z");
@@ -64,7 +64,7 @@ describe("/settings/users", () => {
   });
   it("the staff list is admin-only data", async () => {
     const db = new PosLocalDb("settings-users");
-    await putSnapshot(db, STAFF_SNAP_KEY, staffToStored(rows), { minRole: "admin" });
+    await putSnapshot(db, STAFF_SNAP_KEY, staffToStored(rows), { minRole: "perm:staff_manage" });
     expect(await readSnapshotView(db, STAFF_SNAP_KEY, "manager")).not.toBeNull();
     expect(await readSnapshotView(db, STAFF_SNAP_KEY, "repair")).toBeNull();
     db.close();

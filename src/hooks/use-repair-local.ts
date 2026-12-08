@@ -3,7 +3,6 @@
 import { useMemo } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
 
-import { useAuth } from "@/context/auth-context";
 import { useSync } from "@/context/sync-context";
 import { useTillData } from "@/hooks/use-till-data";
 import { canHoldCosts } from "@/lib/offline/costs";
@@ -22,7 +21,6 @@ import { useActor } from "@/hooks/use-permission";
  * A product's last buy price is only held for the owner and managers; for others it shows as 0 and the form hides the hint.
  */
 export function useRepairForms() {
-  const { user } = useAuth();
   const { db } = useSync();
   const till = useTillData();
   const actor = useActor();
@@ -44,7 +42,6 @@ export function useRepairForms() {
 /** The provisional-reference map (`repairs.refs`), live. */
 export function useRepairRefs(): Record<string, string> {
   const { db } = useSync();
-  const { user } = useAuth();
   const role = useActor();
   const view = useLiveQuery(async () => (db ? readSnapshotView<Record<string, string>>(db, REPAIRS_REFS_KEY, role) : null), [db, role]);
   return view?.data ?? EMPTY;
@@ -70,7 +67,6 @@ const NO_ROWS = new Map<string, RepairListRowWire>();
  */
 export function useListRowOverrides(): Map<string, RepairListRowWire> {
   const { db } = useSync();
-  const { user } = useAuth();
   const role = useActor();
   return (
     useLiveQuery(async () => {

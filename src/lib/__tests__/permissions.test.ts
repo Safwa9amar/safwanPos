@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
 
+import type { AuthUser } from "@/lib/blink/types/core";
+import { canHoldCosts } from "@/lib/offline/costs";
+import { applyActingStaff } from "@/lib/offline/acting-staff";
 import { LEGACY_ACTIONS, LEGACY_NAV, LEGACY_ROUTES } from "@/lib/__tests__/legacy-gates";
 import { actionPermission, SEARCH_ACTIONS } from "@/components/search/search-actions";
 import { NAV_AREAS, navForRole, pagePermission } from "@/lib/nav-model";
@@ -187,5 +190,39 @@ describe("presets", () => {
   });
   it("every route rule uses known keys", () => {
     for (const r of ROUTE_RULES) expect(ruleForPath(r.path)).toBe(ROUTE_RULES.find((x) => r.path.startsWith(x.path))!.rule);
+  });
+});
+
+describe("who is acting offline and what stays on this PC", () => {
+  const base = { id: "u", name: "Owner", phone: null, email: "", avatar: null, posRole: "owner", role: "ADMIN", storeId: "s", tenantId: "s", store: {}, stores: [], staff: null, ownerName: "Owner" } as unknown as AuthUser;
+  it("an offline unlock carries the stored overrides of the last sync", () => {
+    const acting = applyActingStaff(base, { id: "st", name: "Sara", role: "cashier", title: "Stock keeper", permissions: { see_costs: true } })!;
+    expect(acting.posRole).toBe("cashier");
+    expect(can(acting, "see_costs")).toBe(true);
+    expect(can(acting, "sale_cancel")).toBe(false);
+    expect(canHoldCosts(acting)).toBe(true);
+  });
+  it("costs stay only for the owner and whoever holds see_costs", () => {
+    expect(canHoldCosts("owner")).toBe(true);
+    expect(canHoldCosts("manager")).toBe(true);
+    expect(canHoldCosts("cashier")).toBe(false);
+    expect(canHoldCosts(staff("manager", { see_costs: false }))).toBe(false);
+    expect(canHoldCosts(null)).toBe(false);
+  });
+  it("a till row from an older server (no title, no permissions) behaves as the plain role", () => {
+    const acting = applyActingStaff(base, { id: "st", name: "Old", role: "repair" })!;
+    expect(can(acting, "repairs")).toBe(true);
+    expect(can(acting, "till_sell")).toBe(false);
+  });
+  it("the line-price rule: an explicit till_discount override wins, otherwise the store setting decides for a cashier", async () => {
+    const { canChangeLinePrice, priceBounds } = await import("@/lib/line-price");
+    expect(canChangeLinePrice(staff("cashier"), { priceEdit: "managers" })).toBe(false);
+    expect(canChangeLinePrice(staff("cashier"), { priceEdit: "everyone" })).toBe(true);
+    expect(canChangeLinePrice(staff("cashier", { till_discount: true }), { priceEdit: "managers" })).toBe(true);
+    expect(canChangeLinePrice(staff("cashier", { till_discount: false }), { priceEdit: "everyone" })).toBe(false);
+    expect(canChangeLinePrice(staff("manager", { till_discount: false }), { priceEdit: "managers" })).toBe(false);
+    // the max-discount cap still applies to a cashier who was granted discounts, never to a manager
+    expect(priceBounds(staff("cashier", { till_discount: true }), { maxDiscountPercent: 10 }, 100)).toEqual({ min: 90, max: 100 });
+    expect(priceBounds(staff("manager"), { maxDiscountPercent: 10 }, 100)).toEqual({ min: 0, max: null });
   });
 });

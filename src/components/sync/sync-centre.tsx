@@ -24,7 +24,7 @@ import { SoldTodayCard } from "@/components/sync/sold-today-card";
 import { useCurrency } from "@/hooks/use-currency";
 import { useRescue } from "@/hooks/use-rescue";
 import { soldToday } from "@/lib/offline/local-today";
-import { usePermission } from "@/hooks/use-permission";
+import { useActor, usePermission } from "@/hooks/use-permission";
 
 const STATE_TONE: Record<OutboxOp["status"], string> = {
   pending: "text-amber-700",
@@ -41,6 +41,7 @@ export function SyncCentre() {
   const { toast } = useToast();
   const debug = useSearchParams().get("debug") === "1";
   const canManage = usePermission("settings");
+  const actor = useActor();
 
   const { formatCurrency } = useCurrency();
   const rescue = useRescue();
@@ -78,7 +79,7 @@ export function SyncCentre() {
 
   const busy = state.phase !== "idle";
   const staffId = user?.staff?.id ?? null;
-  const seeable = (op: OutboxOp) => canSeeApiCall(op, user?.posRole, staffId);
+  const seeable = (op: OutboxOp) => canSeeApiCall(op, actor, staffId);
 
   /** The reason shown under a refused record: a friendly line for the codes we know, else the server's own text. */
   const reasonOf = (op: OutboxOp) => {

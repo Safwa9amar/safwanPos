@@ -142,6 +142,7 @@ export function SalesHistoryClient() {
   };
 
   const canReturn = usePermission('sale_return');
+  const canCancel = usePermission('sale_cancel');
 
   const getStatusVariant = (status: string) => {
     switch (status) {
@@ -247,7 +248,7 @@ export function SalesHistoryClient() {
             {t('history.returnItems')}
           </DropdownMenuItem>
         )}
-        {user?.role === 'ADMIN' && !sale.cancellation && !((sale.returnedAmount ?? 0) > 0 || returned[sale.id]) && (
+        {canCancel && !sale.cancellation && !((sale.returnedAmount ?? 0) > 0 || returned[sale.id]) && (
           <>
             <DropdownMenuSeparator />
             <DropdownMenuItem

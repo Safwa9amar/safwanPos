@@ -7,6 +7,7 @@ import { z } from "zod";
 import { BlinkApiError, blinkFetch } from "@/lib/blink/client";
 import { apiMessage } from "@/lib/blink/finance";
 import { getSession, sessionMay } from "@/lib/blink/session";
+import { cleanOverrides } from "@/lib/permissions";
 import type { ApiStaff, StaffMember } from "@/lib/blink/types/settings";
 
 /*
@@ -24,6 +25,10 @@ const StaffFormSchema = z.object({
   /** Required on create, optional on edit (blank keeps the current PIN). */
   pin: z.string().optional().or(z.literal("")),
   isActive: z.enum(["true", "false"]).optional(),
+  /** Owner only: the label shown instead of the role name ("" clears it). */
+  title: z.string().trim().max(40).optional(),
+  /** Owner only: JSON of the stored overrides, or "null" to go back to the role's defaults. Absent = leave as is. */
+  permissions: z.string().optional(),
 });
 
 const toStaff = (r: ApiStaff): StaffMember => ({
@@ -32,6 +37,9 @@ const toStaff = (r: ApiStaff): StaffMember => ({
   role: r.role,
   isActive: r.is_active,
   createdAt: new Date(r.created_at),
+  title: r.title ?? null,
+  permissions: cleanOverrides(r.permissions),
+  lastUnlockAt: r.last_unlock_at ?? null,
 });
 
 /** Lists the store's staff. Owner/manager only. */
@@ -62,7 +70,20 @@ export async function upsertStaff(formData: FormData) {
   if (!validated.success) {
     return { errors: validated.error.flatten().fieldErrors };
   }
-  const { id, name, role, pin, isActive } = validated.data;
+  const { id, name, role, pin, isActive, title, permissions } = validated.data;
+
+  // Title and permissions are the owner's alone (a manager sending them is refused by the server too: 403 owner_only).
+  let permissionsBody: { permissions: Record<string, boolean> | null } | Record<string, never> = {};
+  if (permissions !== undefined) {
+    if (session.posRole !== "owner") return { error: "Only the owner can change permissions.", code: "owner_only" };
+    try {
+      permissionsBody = { permissions: permissions === "null" ? null : cleanOverrides(JSON.parse(permissions)) };
+    } catch {
+      return { error: "Invalid permissions.", code: "invalid_permission" };
+    }
+  }
+  if (title !== undefined && session.posRole !== "owner") return { error: "Only the owner can change the title.", code: "owner_only" };
+  const titleBody = title !== undefined ? { title: title === "" ? null : title } : {};
 
   if (!id && !pin) return { errors: { pin: ["A PIN is required for new staff."] } };
   if (pin) {
@@ -79,10 +100,12 @@ export async function upsertStaff(formData: FormData) {
           role,
           ...(pin ? { pin } : {}),
           ...(isActive ? { is_active: isActive === "true" } : {}),
+          ...titleBody,
+          ...permissionsBody,
         },
       });
     } else {
-      await blinkFetch("/pos/staff", { method: "POST", body: { name, role, pin } });
+      await blinkFetch("/pos/staff", { method: "POST", body: { name, role, pin, ...titleBody, ...permissionsBody } });
     }
     revalidatePath("/settings/users");
     return { success: true };

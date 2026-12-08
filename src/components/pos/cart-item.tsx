@@ -13,7 +13,6 @@ import { useTranslation } from 'react-i18next';
 import { useCurrency } from '@/hooks/use-currency';
 import { packContentsLabel } from '@/lib/blink/types/sales';
 import { lineTotal } from "@/lib/cart-math";
-import { useAuth } from "@/context/auth-context";
 import type { TillSettings } from "@/lib/till-settings";
 import { canChangeLinePrice, discountPercentOf, hasManualPrice } from "@/lib/line-price";
 import { LinePricePopover } from "./line-price-popover";
@@ -38,7 +37,6 @@ export function CartItem({ item, cart, tillSettings }: { item: CartItemType, car
   const { formatCurrency } = useCurrency();
 
   const isWeighted = isWeightedUnit(item.unit);
-  const { user } = useAuth();
   const role = useActor();
   // Packs keep their price; everyone else needs the store's permission (owner / manager always).
   const canEditPrice = !item.packId && canChangeLinePrice(role, tillSettings);

@@ -21,6 +21,8 @@ vi.mock("@/lib/blink/session", () => {
     requireSession: async () => session,
     requireTenantId: async () => "t1",
     requirePosRole: async () => session,
+    requirePermission: async () => session,
+    sessionMay: async () => true,
     requireRole: async () => session,
   };
 });

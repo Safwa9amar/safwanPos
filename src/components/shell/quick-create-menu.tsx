@@ -8,7 +8,6 @@ import { useEffect, useMemo, useState } from "react";
 
 import { quickCreateSections, type SearchActionDef } from "@/components/search/search-actions";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { useAuth } from "@/context/auth-context";
 import { useTranslation } from "@/hooks/use-translation";
 import { cn } from "@/lib/utils";
 import { useActor } from "@/hooks/use-permission";
@@ -22,7 +21,6 @@ export function QuickCreateMenu() {
   const { t } = useTranslation();
   const tr = (key: string) => t(key as never) as string;
   const router = useRouter();
-  const { user } = useAuth();
   const [open, setOpen] = useState(false);
   const actor = useActor();
   const sections = useMemo(() => quickCreateSections(actor), [actor]);

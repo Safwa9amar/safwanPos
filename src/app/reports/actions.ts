@@ -8,7 +8,7 @@ import type { SaleHistoryRow, SaleReturnReason, SaleReturnRecord } from "@/compo
 import { codeOf } from "@/lib/blink/error-code";
 import { BlinkApiError, blinkFetch } from "@/lib/blink/client";
 import { apiMessage } from "@/lib/blink/finance";
-import { getSession } from "@/lib/blink/session";
+import { getSession, sessionMay } from "@/lib/blink/session";
 import { toReturnedFields, toReturnErrorCode, toSaleReturnRecord, type SaleReturnErrorCode, type SaleReturnPatch } from "@/lib/blink/sale-returns";
 import type { ApiReport, ApiSaleReturn, ApiSalesHistory, ApiSalesHistorySale, SaleCancelReason } from "@/lib/blink/types/reports";
 import { packContentsLabel, toPackContents } from "@/lib/blink/types/sales";
@@ -191,7 +191,7 @@ export interface CancelSaleResult {
 export async function cancelSale(saleId: string, reason: SaleCancelReason, note?: string) {
     const session = await getSession();
     if (!session) return { error: "You are not signed in.", code: "unauthenticated" as const };
-    if (session.role !== 'ADMIN') {
+    if (!(await sessionMay("sale_cancel"))) {
         return { error: "You are not authorized to perform this action.", code: "forbidden" as const };
     }
 
@@ -250,7 +250,7 @@ export type ReturnSaleResult =
 export async function returnSaleItems(saleId: string, body: ReturnSaleInput): Promise<ReturnSaleResult> {
     const session = await getSession();
     if (!session) return { success: false, error: "You are not signed in.", code: "failed" };
-    if (session.role !== 'ADMIN') {
+    if (!(await sessionMay("sale_return"))) {
         return { success: false, error: "You are not authorized to perform this action.", code: "forbidden" };
     }
 

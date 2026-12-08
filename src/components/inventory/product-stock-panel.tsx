@@ -5,7 +5,6 @@ import { useLiveQuery } from "dexie-react-hooks";
 import { AlertTriangle, ArrowUpDown, Bell, Package, Receipt } from "lucide-react";
 import type { FieldError, UseFormRegisterReturn } from "react-hook-form";
 
-import { useAuth } from "@/context/auth-context";
 import { useSync } from "@/context/sync-context";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -41,7 +40,6 @@ export function ProductStockPanel({ product, stock, version, onAdjust, minStockR
   const { t, language } = useTranslation();
   const { formatCurrency } = useCurrency();
   const { db } = useSync();
-  const { user } = useAuth();
   const actor = useActor();
   const showCost = canHoldCosts(actor);
   const [fullLog, setFullLog] = useState(false);

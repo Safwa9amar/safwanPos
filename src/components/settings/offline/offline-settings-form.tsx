@@ -12,7 +12,6 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
-import { useAuth } from "@/context/auth-context";
 import { useSync } from "@/context/sync-context";
 import { useQueueApiCall } from "@/hooks/use-queue-api-call";
 import { useToast } from "@/hooks/use-toast";
@@ -37,7 +36,6 @@ type FormValues = z.infer<typeof LimitsSchema>;
 export function OfflineSettingsForm({ settings }: { settings: OfflineSettings }) {
   const { t } = useTranslation();
   const { toast } = useToast();
-  const { user } = useAuth();
   const { db, syncNow } = useSync();
   const queueApiCall = useQueueApiCall();
   const current = settings;

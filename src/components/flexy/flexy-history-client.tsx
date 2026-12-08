@@ -23,7 +23,7 @@ import { FLEXY_OVERVIEW_KEY, FLEXY_TILL_ROLES, flexyOrdersKey, flexyRangeBounds,
 import { ensureOk, readSnapshotView } from "@/lib/offline/snapshots";
 
 import { CopyButton, ErrorNote, Ltr, StatusBadge } from "./shared";
-import { usePermission } from "@/hooks/use-permission";
+import { useActor, usePermission } from "@/hooks/use-permission";
 
 type Range = FlexyRange;
 
@@ -48,6 +48,7 @@ export function FlexyHistoryClient() {
   const { formatCurrency } = useCurrency();
   const { user } = useAuth();
   const canManage = usePermission("sale_cancel");
+  const actor = useActor();
   const online = useServicesOnline();
   const { db } = useSync();
   const date = useDateFormat();
@@ -109,7 +110,7 @@ export function FlexyHistoryClient() {
     // Redeem instructions live in the catalog, not on the order: use the copy saved on this PC, else ask (online).
     let overview: FlexyOverview | null = null;
     if (o.kind === "voucher") {
-      const stored = db ? await readSnapshotView<FlexyOverview>(db, FLEXY_OVERVIEW_KEY, user?.posRole) : null;
+      const stored = db ? await readSnapshotView<FlexyOverview>(db, FLEXY_OVERVIEW_KEY, actor) : null;
       overview = stored?.data ?? null;
       if (!overview && online) {
         const live = await getFlexyOverview();

@@ -22,15 +22,13 @@ export function StaffSheet({ isOpen, onOpenChange, member }: StaffSheetProps) {
 
   return (
     <Sheet open={isOpen} onOpenChange={onOpenChange}>
-      <SheetContent className="sm:max-w-lg">
-        <SheetHeader>
+      <SheetContent className="flex w-full flex-col gap-0 p-0 sm:max-w-xl">
+        <SheetHeader className="px-4 pt-6 text-start">
           <SheetTitle>{member ? t("staff.edit") : t("staff.add")}</SheetTitle>
           <SheetDescription>{member ? t("staff.editDescription") : t("staff.addDescription")}</SheetDescription>
         </SheetHeader>
-        <div className="py-4">
-          {/* Remounted per member so the form's defaults always match the row. */}
-          <StaffForm key={member?.id ?? "new"} member={member} onFinished={() => onOpenChange(false)} />
-        </div>
+        {/* Remounted per member so the form's defaults always match the row. */}
+        <StaffForm key={member?.id ?? "new"} member={member} onFinished={() => onOpenChange(false)} />
       </SheetContent>
     </Sheet>
   );

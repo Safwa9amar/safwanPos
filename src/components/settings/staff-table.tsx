@@ -1,8 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { format } from "date-fns";
-import { KeyRound, MoreHorizontal, Pencil, Power, Trash2 } from "lucide-react";
+import { Clock, KeyRound, MoreHorizontal, Pencil, Power, ShieldCheck, Trash2 } from "lucide-react";
 
 import { deleteStaff, setStaffActive } from "@/app/settings/users/actions";
 import {
@@ -17,28 +16,27 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { useToast } from "@/hooks/use-toast";
 import { useTranslation } from "@/hooks/use-translation";
 import type { StaffMember } from "@/lib/blink/types/settings";
+import { PERMISSION_KEYS, countGranted, presetOf } from "@/lib/permissions";
+import { toLocaleTag } from "@/lib/money";
+import { cn } from "@/lib/utils";
+import { PRESET_ICONS, staffTypeLabel } from "./staff-types";
 
 interface StaffTableProps {
   staff: StaffMember[];
   onEdit: (member: StaffMember) => void;
-  /** Offline: nothing here can change (PINs, switching off and deleting all need Blink), so the actions column is hidden. */
+  /** Offline: nothing here can change (PINs, switching off and deleting all need Blink), so the actions are hidden. */
   readOnly?: boolean;
   /** Called after a change was saved, so the list can refresh. */
   onChanged: () => void;
 }
 
+/** One card per staff member: name, type, state, a short summary of their access and their last unlock. */
 export function StaffTable({ staff, onEdit, readOnly = false, onChanged }: StaffTableProps) {
-  const { t } = useTranslation();
+  const { t, language } = useTranslation();
   const { toast } = useToast();
   const [isAlertOpen, setIsAlertOpen] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
@@ -67,6 +65,13 @@ export function StaffTable({ staff, onEdit, readOnly = false, onChanged }: Staff
     } else {
       toast({ variant: "destructive", title: t("staff.saveFailed"), description: result.error });
     }
+  };
+
+  const lastUnlock = (member: StaffMember) => {
+    if (!member.lastUnlockAt) return null;
+    const d = new Date(member.lastUnlockAt);
+    if (Number.isNaN(d.getTime())) return null;
+    return t("staff.perm.lastUnlock", { when: d.toLocaleString(toLocaleTag(language), { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) });
   };
 
   const renderMenu = (member: StaffMember) => (
@@ -106,64 +111,42 @@ export function StaffTable({ staff, onEdit, readOnly = false, onChanged }: Staff
 
   return (
     <>
-      <div className="hidden md:block">
-      <Table>
-        <TableHeader>
-          <TableRow>
-            <TableHead>{t("staff.name")}</TableHead>
-            <TableHead>{t("staff.role")}</TableHead>
-            <TableHead>{t("staff.status")}</TableHead>
-            <TableHead>{t("staff.added")}</TableHead>
-            {!readOnly && <TableHead className="w-[80px] text-end">{t("inventory.actions")}</TableHead>}
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {staff.map((member) => (
-            <TableRow key={member.id}>
-              <TableCell className="font-medium">{member.name}</TableCell>
-              <TableCell>
-                <Badge variant={member.role === "manager" ? "default" : "secondary"}>
-                  {t(`staff.roles.${member.role}` as any)}
-                </Badge>
-              </TableCell>
-              <TableCell>
-                <Badge variant={member.isActive ? "outline" : "destructive"}>
-                  {member.isActive ? t("staff.active") : t("staff.inactive")}
-                </Badge>
-              </TableCell>
-              <TableCell>{format(member.createdAt, "PP")}</TableCell>
-              {!readOnly && (
-              <TableCell className="text-end">
-                {renderMenu(member)}
-              </TableCell>
-              )}
-            </TableRow>
-          ))}
-        </TableBody>
-      </Table>
-      </div>
-      {/* Phone: one card per staff member (the table needs ~600px). */}
-      <ul className="space-y-2 md:hidden">
-        {staff.map((member) => (
-          <li key={member.id} className="flex items-start gap-2 rounded-lg border p-3">
-            <div className="min-w-0 flex-1 space-y-1.5">
-              <p className="truncate font-medium">{member.name}</p>
-              <div className="flex flex-wrap items-center gap-1.5">
-                <Badge variant={member.role === "manager" ? "default" : "secondary"}>
-                  {t(`staff.roles.${member.role}` as any)}
-                </Badge>
-                <Badge variant={member.isActive ? "outline" : "destructive"}>
-                  {member.isActive ? t("staff.active") : t("staff.inactive")}
-                </Badge>
+      <ul className="stagger grid gap-3 md:grid-cols-2">
+        {staff.map((member) => {
+          const preset = presetOf(member);
+          const Icon = PRESET_ICONS[preset];
+          const unlocked = lastUnlock(member);
+          return (
+            <li key={member.id} className={cn("flex items-start gap-3 rounded-2xl border bg-card p-4", !member.isActive && "opacity-70")}>
+              <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-accent text-primary">
+                <Icon className="h-5 w-5" aria-hidden />
+              </span>
+              <div className="min-w-0 flex-1 space-y-2">
+                <div className="min-w-0">
+                  <p dir="auto" className="truncate font-bold">{member.name}</p>
+                  <p dir="auto" className="truncate text-sm text-muted-foreground">{staffTypeLabel(t, member)}</p>
+                </div>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <Badge variant={member.isActive ? "outline" : "destructive"}>{member.isActive ? t("staff.active") : t("staff.inactive")}</Badge>
+                  <Badge variant="secondary" className="gap-1">
+                    <ShieldCheck className="h-3 w-3" aria-hidden />
+                    {t("staff.perm.summary", { count: countGranted(member.role, member.permissions), total: PERMISSION_KEYS.length })}
+                  </Badge>
+                </div>
+                {unlocked && (
+                  <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                    <Clock className="h-3 w-3 shrink-0" aria-hidden />
+                    <span className="truncate">{unlocked}</span>
+                  </p>
+                )}
               </div>
-              <p className="text-xs text-muted-foreground">{t("staff.added")}: {format(member.createdAt, "PP")}</p>
-            </div>
-            {!readOnly && <div className="shrink-0">{renderMenu(member)}</div>}
-          </li>
-        ))}
+              {!readOnly && <div className="shrink-0">{renderMenu(member)}</div>}
+            </li>
+          );
+        })}
       </ul>
       {staff.length === 0 && (
-        <div className="empty-text text-center text-muted-foreground py-12">
+        <div className="empty-text py-12 text-center text-muted-foreground">
           <p>{t("staff.empty")}</p>
         </div>
       )}

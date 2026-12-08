@@ -7,7 +7,6 @@ import { Loader2 } from "lucide-react";
 
 import { setBatchCost } from "@/app/inventory/stock-actions";
 import { OnlineOnly } from "@/components/offline/online-only";
-import { useAuth } from "@/context/auth-context";
 import { useSync } from "@/context/sync-context";
 import { canHoldCosts } from "@/lib/offline/costs";
 import { loadProductStock } from "@/lib/offline/inventory-data";
@@ -48,7 +47,6 @@ export function ProductStockTab({ productId, version, onAdjust }: Props) {
   const { toast } = useToast();
   const { formatCurrency } = useCurrency();
   const { db } = useSync();
-  const { user } = useAuth();
   const actor = useActor();
   const showCost = canHoldCosts(actor);
   const [reason, setReason] = useState(ALL);

@@ -18,7 +18,6 @@ import { roundMoney } from "@/lib/money";
 import { PaymentSheet } from "./payment-sheet";
 import { useDeepLink } from "@/hooks/use-deep-link";
 import { cn } from "@/lib/utils";
-import { useAuth } from "@/context/auth-context";
 import { ageCustomerDebt } from "@/lib/debt-aging";
 import { ReminderMenu } from "../debts/reminder-menu";
 import { WriteOffSheet } from "./write-off-sheet";
@@ -44,7 +43,6 @@ export function CustomerDetailPageClient({ initialCustomer, shopName }: { initia
   // page with fresh data, which a copy in `useState` would silently ignore,
   // leaving the old balance on screen after a payment.
   const customer = initialCustomer;
-  const { user } = useAuth();
   // Old ADMIN + PHONE_REPAIR gate (owner / manager / repair): the `expenses` permission has the same default (blink-server enforces it too).
   const isOwner = usePermission('expenses');
   const [isCustomerSheetOpen, setIsCustomerSheetOpen] = useState(false);

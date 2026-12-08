@@ -12,7 +12,6 @@ import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Separator } from "@/components/ui/separator";
 import { Switch } from "@/components/ui/switch";
-import { useAuth } from "@/context/auth-context";
 import { useSaveTillSettings } from "@/hooks/use-till-settings";
 import { useToast } from "@/hooks/use-toast";
 import { useTranslation } from "@/hooks/use-translation";
@@ -51,7 +50,6 @@ const valuesOf = (s: TillSettings): FormValues => ({
 export function TillSettingsForm({ settings }: { settings: TillSettings }) {
   const { t } = useTranslation();
   const { toast } = useToast();
-  const { user } = useAuth();
   const save = useSaveTillSettings();
   const canEdit = usePermission("settings");
 

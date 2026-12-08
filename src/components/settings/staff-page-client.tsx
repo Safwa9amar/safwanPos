@@ -6,7 +6,6 @@ import { Loader2, PlusCircle, WifiOff } from "lucide-react";
 import { loadStaff } from "@/lib/offline/settings-loaders";
 import { NotSavedYet, SavedDataNote } from "@/components/offline/saved-data-note";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { useSync } from "@/context/sync-context";
 import { useSnapshot } from "@/hooks/use-snapshot";
 import { useTranslation } from "@/hooks/use-translation";
@@ -48,39 +47,38 @@ export function StaffPageClient() {
   };
 
   return (
-    <div className="p-4 md:p-6 space-y-6">
+    <div className="space-y-5 p-4 md:p-6">
       <SavedDataNote savedAt={stored.savedAt} fromCache={stored.fromCache} />
-      <Card className="shadow-lg">
-        <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3">
-          <div>
-            <CardTitle>{t("staff.title")}</CardTitle>
-            <CardDescription>{t("staff.description")}</CardDescription>
-          </div>
-          {online && (
-            <Button onClick={openNew}>
-              <PlusCircle className="me-2 h-4 w-4" />
-              {t("staff.add")}
-            </Button>
-          )}
-        </CardHeader>
-        <CardContent className="space-y-4">
-          {offline && (
-            <p className="flex items-start gap-2 rounded-md bg-muted px-3 py-2 text-xs text-muted-foreground" role="status">
-              <WifiOff className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />
-              <span>{t("settings.users.offlineNote")}</span>
-            </p>
-          )}
-          {staff ? (
-            <StaffTable staff={staff} onEdit={openEdit} readOnly={!online} onChanged={() => void stored.refresh()} />
-          ) : stored.loading ? (
-            <div className="flex justify-center p-8"><Loader2 className="h-6 w-6 animate-spin text-muted-foreground" aria-hidden /></div>
-          ) : stored.error ? (
-            <p className="text-sm text-destructive">{stored.error}</p>
-          ) : (
-            <NotSavedYet onRetry={() => void stored.refresh()} />
-          )}
-        </CardContent>
-      </Card>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="min-w-0">
+          <h1 className="font-headline text-2xl font-extrabold">{t("staff.title")}</h1>
+          <p className="text-muted-foreground">{t("staff.page.subtitle")}</p>
+        </div>
+        {online && (
+          <Button onClick={openNew}>
+            <PlusCircle className="me-2 h-4 w-4" />
+            {t("staff.add")}
+          </Button>
+        )}
+      </div>
+      {offline && (
+        <p className="flex items-start gap-2 rounded-md bg-muted px-3 py-2 text-xs text-muted-foreground" role="status">
+          <WifiOff className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />
+          <span>{t("settings.users.offlineNote")}</span>
+        </p>
+      )}
+      {staff ? (
+        <>
+          <p className="text-sm font-semibold text-muted-foreground">{t("staff.page.count", { count: staff.length })}</p>
+          <StaffTable staff={staff} onEdit={openEdit} readOnly={!online} onChanged={() => void stored.refresh()} />
+        </>
+      ) : stored.loading ? (
+        <div className="flex justify-center p-8"><Loader2 className="h-6 w-6 animate-spin text-muted-foreground" aria-hidden /></div>
+      ) : stored.error ? (
+        <p className="text-sm text-destructive">{stored.error}</p>
+      ) : (
+        <NotSavedYet onRetry={() => void stored.refresh()} />
+      )}
 
       {online && <StaffSheet isOpen={isSheetOpen} onOpenChange={onSheetChange} member={editing} />}
     </div>
