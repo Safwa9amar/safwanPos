@@ -24,6 +24,7 @@ import { useTranslation } from "@/hooks/use-translation";
 import { MOVEMENT_REASONS, type StockBatch } from "@/lib/blink/types/inventory";
 import { movementLabelKey } from "@/lib/inventory";
 import { cn } from "@/lib/utils";
+import { useActor } from "@/hooks/use-permission";
 
 const ALL = "__all__";
 
@@ -48,7 +49,8 @@ export function ProductStockTab({ productId, version, onAdjust }: Props) {
   const { formatCurrency } = useCurrency();
   const { db } = useSync();
   const { user } = useAuth();
-  const showCost = canHoldCosts(user?.posRole);
+  const actor = useActor();
+  const showCost = canHoldCosts(actor);
   const [reason, setReason] = useState(ALL);
   const [costBatch, setCostBatch] = useState<StockBatch | null>(null);
   const [costValue, setCostValue] = useState("");

@@ -22,17 +22,17 @@ export const storesWarmers: WarmerList = () => [
   // components/stores/stores-page.tsx
   { key: STORES_LIST_KEY, minRole: "owner", fetch: loadStoresList, prefetch: (d) => prefetchStoreItems(d as Awaited<ReturnType<typeof loadStoresList>>) },
   // components/store/store-settings-page.tsx
-  { key: STORE_SETTINGS_KEY, minRole: "admin", fetch: loadStoreSettings },
+  { key: STORE_SETTINGS_KEY, minRole: "perm:online_manage", fetch: loadStoreSettings },
   // components/private-customers/customers-page.tsx
-  { key: STORE_CUSTOMERS_KEY, minRole: "admin", fetch: loadStoreCustomers },
+  { key: STORE_CUSTOMERS_KEY, minRole: "perm:online_manage", fetch: loadStoreCustomers },
   // components/riders/riders-page.tsx
-  { key: STORE_RIDERS_KEY, minRole: "admin", fetch: loadStoreRiders },
+  { key: STORE_RIDERS_KEY, minRole: "perm:online_manage", fetch: loadStoreRiders },
   // components/orders/orders-page-client.tsx (default scope "active")
-  { key: ordersKey(DEFAULT_ORDERS_SCOPE), minRole: "all", fetch: () => loadOrders(DEFAULT_ORDERS_SCOPE) },
+  { key: ordersKey(DEFAULT_ORDERS_SCOPE), minRole: "perm:online_orders", fetch: () => loadOrders(DEFAULT_ORDERS_SCOPE) },
   // hooks/use-pricing-products.ts
-  { key: PRICING_REVIEW_KEY, minRole: "admin", fetch: loadPricingReview },
+  { key: PRICING_REVIEW_KEY, minRole: "perm:online_manage", fetch: loadPricingReview },
   // components/product-discovery/product-discovery-page.tsx
-  { key: LIBRARY_CATEGORIES_KEY, minRole: "all", fetch: loadLibraryCategories },
+  { key: LIBRARY_CATEGORIES_KEY, minRole: "perm:products_view", fetch: loadLibraryCategories },
   // hooks/use-library-list.ts: the default list (no search text, no category), the only library answer this PC keeps
-  { key: DEFAULT_LIBRARY_KEY, minRole: "all", fetch: loadDefaultLibrary },
+  { key: DEFAULT_LIBRARY_KEY, minRole: "perm:products_view", fetch: loadDefaultLibrary },
 ];

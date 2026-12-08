@@ -21,15 +21,15 @@ import {
 } from "@/lib/store-notifications";
 import { cn } from "@/lib/utils";
 import { useNotifications } from "./use-polled";
+import { usePermission } from "@/hooks/use-permission";
 
 type Tx = (k: string, o?: Record<string, unknown>) => string;
 
 /** Header bell: unread count (polled every minute) + a sheet with the merchant's notifications. */
 /** `variant="sidebar"`: a labelled footer button for the sidebar instead of the header icon. */
 export function NotificationsBell({ variant = "icon" }: { variant?: "icon" | "sidebar" }) {
-  const { user } = useAuth();
-  const role = user?.posRole;
-  if (role !== "owner" && role !== "manager") return null;
+  const allowed = usePermission("online_manage");
+  if (!allowed) return null;
   return <Bell_ variant={variant} />;
 }
 

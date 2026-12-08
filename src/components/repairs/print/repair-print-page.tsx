@@ -45,7 +45,7 @@ export function RepairPrintPage() {
     },
     { minRole: REPAIRS_MIN_ROLE }
   );
-  const profile = useSnapshot<CompanyProfile>(INVOICE_SNAP_KEY, loadInvoiceProfile, { minRole: "admin_repair" });
+  const profile = useSnapshot<CompanyProfile>(INVOICE_SNAP_KEY, loadInvoiceProfile, { minRole: "perm:any:settings,repairs" });
 
   const job = useMemo(() => (snap.data && !snap.data.deleted ? hydrateDetail(snap.data) : null), [snap.data]);
   const online = state.connectivity === "online";

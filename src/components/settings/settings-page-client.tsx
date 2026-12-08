@@ -13,6 +13,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { usePermission } from "@/hooks/use-permission";
 import { useTranslation } from '@/hooks/use-translation';
 import { Languages, Milestone, Users, Palette, LayoutGrid, Sidebar, CheckCircle, Volume2, VolumeX, WifiOff, Sparkles } from 'lucide-react';
 import Link from 'next/link';
@@ -73,7 +74,7 @@ export function SettingsPageClient() {
     const { navigationStyle, setNavigationStyle } = useNavigation();
     const { t } = useTranslation();
     const { user } = useAuth();
-    const isAdmin = user?.posRole === 'owner' || user?.posRole === 'manager';
+    const isAdmin = usePermission('settings');
 
     const handleThemeChange = (newTheme: Theme) => {
         setTheme(newTheme);

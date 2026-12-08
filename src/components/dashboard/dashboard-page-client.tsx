@@ -36,10 +36,10 @@ export function DashboardPageClient() {
   const params = useSearchParams();
   const [period, setPeriod] = useState<DashPeriod>(() => parsePeriod(params?.get("period") ?? DEFAULT_PERIOD));
 
-  const storeSnap = useSnapshot<DashboardStoreInfo>(DASHBOARD_STORE_KEY, loadStoreInfo, { minRole: "admin" });
+  const storeSnap = useSnapshot<DashboardStoreInfo>(DASHBOARD_STORE_KEY, loadStoreInfo, { minRole: "perm:all:reports,see_costs" });
   const store = storeSnap.data ?? EMPTY_STORE;
   const snap = useSnapshot<StoreDashboardData>(dashboardKey(period), () => loadPeriod(period), {
-    minRole: "admin",
+    minRole: "perm:all:reports,see_costs",
     prefetch: () => otherDashboardPeriods(period).map((p) => ({ key: dashboardKey(p), load: () => loadPeriod(p) })),
   });
   const data = snap.data;

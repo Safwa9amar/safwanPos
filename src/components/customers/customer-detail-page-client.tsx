@@ -24,6 +24,7 @@ import { ReminderMenu } from "../debts/reminder-menu";
 import { WriteOffSheet } from "./write-off-sheet";
 import { VoidPaymentDialog } from "./void-payment-dialog";
 import { SupplierAvatar, useDates } from "@/components/suppliers/supplier-ui";
+import { usePermission } from "@/hooks/use-permission";
 
 type HistoryTab = "all" | "sales" | "payments";
 
@@ -44,8 +45,8 @@ export function CustomerDetailPageClient({ initialCustomer, shopName }: { initia
   // leaving the old balance on screen after a payment.
   const customer = initialCustomer;
   const { user } = useAuth();
-  // Old ADMIN + PHONE_REPAIR gate = owner / manager / repair (blink-server enforces it too).
-  const isOwner = user?.posRole === 'owner' || user?.posRole === 'manager' || user?.posRole === 'repair';
+  // Old ADMIN + PHONE_REPAIR gate (owner / manager / repair): the `expenses` permission has the same default (blink-server enforces it too).
+  const isOwner = usePermission('expenses');
   const [isCustomerSheetOpen, setIsCustomerSheetOpen] = useState(false);
   const [isPaymentSheetOpen, setIsPaymentSheetOpen] = useState(false);
   const [isWriteOffOpen, setIsWriteOffOpen] = useState(false);

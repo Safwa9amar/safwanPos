@@ -15,7 +15,7 @@ import { PrinterSettings } from "./printer-settings";
 /** Reference conversion (settings form): reads the `settings.invoice` snapshot, so it opens offline. */
 export function InvoiceSettingsClient() {
   const { t } = useTranslation();
-  const profile = useSnapshot<CompanyProfile>(INVOICE_SNAP_KEY, loadInvoiceProfile, { minRole: "admin_repair" });
+  const profile = useSnapshot<CompanyProfile>(INVOICE_SNAP_KEY, loadInvoiceProfile, { minRole: "perm:any:settings,repairs" });
 
   return (
     <div className="p-4 md:p-6 space-y-6">

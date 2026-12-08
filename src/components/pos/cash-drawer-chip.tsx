@@ -11,6 +11,7 @@ import type { CashDrawer } from "@/hooks/use-cash-drawer";
 import { useCurrency } from "@/hooks/use-currency";
 import { useTranslation } from "@/hooks/use-translation";
 import { cn } from "@/lib/utils";
+import { usePermission } from "@/hooks/use-permission";
 
 /**
  * The cash drawer of this till, small enough for the top card of the till: "Drawer closed - Open" or "Drawer open since 09:12 - expected X" with
@@ -18,10 +19,10 @@ import { cn } from "@/lib/utils";
  */
 export function CashDrawerChip({ drawer }: { drawer: CashDrawer }) {
   const { t, language } = useTranslation();
-  const { user } = useAuth();
+  const hasDrawer = usePermission("cash_drawer");
   const { formatCurrency } = useCurrency();
-  // Repair staff cannot sell, so they have no drawer.
-  if (user?.posRole === "repair" || !drawer.loaded) return null;
+  // Only people with `cash_drawer` (not repair staff, who cannot sell) have a drawer.
+  if (!hasDrawer || !drawer.loaded) return null;
 
   const session = drawer.session;
   const since = session ? new Date(session.opened_at).toLocaleTimeString(language, { hour: "2-digit", minute: "2-digit" }) : "";

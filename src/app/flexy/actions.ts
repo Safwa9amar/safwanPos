@@ -2,7 +2,7 @@
 
 import { codeOf } from "@/lib/blink/error-code";
 import { blinkFetch } from "@/lib/blink/client";
-import { requirePosRole } from "@/lib/blink/session";
+import { requirePermission } from "@/lib/blink/session";
 import { actionError } from "@/lib/blink/suppliers-api";
 import type {
   FlexyBalance,
@@ -28,10 +28,10 @@ function fail(e: unknown): { ok: false; error: string; code?: string } {
 }
 
 async function till() {
-  return requirePosRole("owner", "manager", "cashier");
+  return requirePermission("flexy");
 }
 async function manager() {
-  return requirePosRole("owner", "manager");
+  return requirePermission("sale_cancel");
 }
 
 export interface FlexyOverview {

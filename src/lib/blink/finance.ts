@@ -1,5 +1,7 @@
 import "server-only";
 
+import { deniedMessage } from "@/lib/permission-errors";
+
 import { BlinkApiError } from "@/lib/blink/client";
 import type {
   ApiExpense,
@@ -35,7 +37,7 @@ export function toIncomeEntry(r: ApiIncomeEntry): IncomeEntryWithCategory {
 /** Message for a failed blink-server call (never throws away a 403). */
 export function apiMessage(error: unknown, fallback: string): string {
   if (error instanceof BlinkApiError) {
-    if (error.status === 403) return "You are not authorized to perform this action.";
+    if (error.status === 403) return deniedMessage(error.body?.permission);
     return error.message || fallback;
   }
   console.error(fallback, error);

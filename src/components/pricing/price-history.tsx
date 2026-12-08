@@ -27,7 +27,7 @@ export function PriceHistory({ productId, refreshKey }: { productId: string; ref
       if (!res.changes) throw new SnapshotFetchError(res.error ?? "", res.error ? undefined : "network");
       return res.changes.map((c) => ({ ...c, changedAt: new Date(c.changedAt).toISOString() }));
     },
-    { minRole: "admin" }
+    { minRole: "perm:online_manage" }
   );
   const { refresh } = snap;
   // A new price (refreshKey) reloads the timeline.

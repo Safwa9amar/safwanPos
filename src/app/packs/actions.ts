@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 
 import { blinkFetch } from "@/lib/blink/client";
-import { requirePosRole, requireTenantId } from "@/lib/blink/session";
+import { requirePermission, requireTenantId } from "@/lib/blink/session";
 import { actionError } from "@/lib/blink/suppliers-api";
 import {
   isDraftValid,
@@ -61,7 +61,7 @@ export interface PacksPageData {
 export async function getPacksPageData(): Promise<PacksPageData> {
   const empty: PacksPageData = { packs: [], products: [], ideas: [], deliveryFee: 0 };
   try {
-    await requirePosRole("manager");
+    await requirePermission("online_manage");
     const storeId = await requireTenantId();
     const [packs, products, suggestions, store] = await Promise.allSettled([
       blinkFetch<{ packs: ApiPack[] }>(`/merchant/stores/${storeId}/packs`),
@@ -92,7 +92,7 @@ export async function getPacksPageData(): Promise<PacksPageData> {
 /** Uploads a cover image (`data:` URL from the browser) via `/merchant/uploads`. */
 export async function uploadPackImage(dataUrl: string): Promise<PackActionResult<string>> {
   try {
-    await requirePosRole("manager");
+    await requirePermission("online_manage");
     const m = /^data:(image\/(?:jpeg|jpg|png|webp));base64,(.+)$/.exec(dataUrl);
     if (!m) return { ok: false, error: "Unsupported image." };
     const { url } = await blinkFetch<{ url: string }>("/merchant/uploads", {
@@ -108,7 +108,7 @@ export async function uploadPackImage(dataUrl: string): Promise<PackActionResult
 /** Create a pack. The server decides the status (`under_review` for free delivery). */
 export async function createPack(draft: PackDraft): Promise<PackActionResult<Pack>> {
   try {
-    await requirePosRole("manager");
+    await requirePermission("online_manage");
     if (!draft.sellOnline && !draft.sellPos) return { ok: false, code: "channel", error: "A pack must be sold somewhere." };
     if (!isDraftValid(draft)) return { ok: false, error: "Name and at least one item are required." };
     const storeId = await requireTenantId();
@@ -135,7 +135,7 @@ export async function updatePack(
   expectedUpdatedAt: string
 ): Promise<PackActionResult<Pack>> {
   try {
-    await requirePosRole("manager");
+    await requirePermission("online_manage");
     if (!draft.sellOnline && !draft.sellPos) return { ok: false, code: "channel", error: "A pack must be sold somewhere." };
     if (!isDraftValid(draft)) return { ok: false, error: "Name and at least one item are required." };
     const storeId = await requireTenantId();
@@ -169,7 +169,7 @@ export async function setPackStatus(
   status: Exclude<PackStatus, "under_review">
 ): Promise<PackActionResult<Pack>> {
   try {
-    await requirePosRole("manager");
+    await requirePermission("online_manage");
     const { pack } = await blinkFetch<{ pack: ApiPack }>(`/merchant/packs/${id}`, {
       method: "PATCH",
       body: { status },
@@ -183,7 +183,7 @@ export async function setPackStatus(
 
 export async function deletePack(id: string): Promise<PackActionResult> {
   try {
-    await requirePosRole("manager");
+    await requirePermission("online_manage");
     await blinkFetch(`/merchant/packs/${id}`, { method: "DELETE" });
     revalidatePath("/packs");
     return { ok: true };

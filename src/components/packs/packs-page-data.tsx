@@ -10,6 +10,7 @@ import { PacksReadOnly } from "@/components/packs/packs-read-only";
 import type { PacksChannelFilter } from "@/lib/blink/types/packs";
 import { useAuth } from "@/context/auth-context";
 import { useIsOffline } from "@/hooks/use-is-offline";
+import { usePermission } from "@/hooks/use-permission";
 
 /**
  * Online: the page as it always was. Offline (or Blink cannot be reached): the packs this till sells, read
@@ -20,7 +21,8 @@ export function PacksPageData({ initialFilter = "online" }: { initialFilter?: Pa
   const { user } = useAuth();
   const offline = useIsOffline();
   // Owner / manager only. The server redirects anyone else, but a cached shell skips that: do the same here.
-  const allowed = !user || user.posRole === "owner" || user.posRole === "manager";
+  const canManagePacks = usePermission("online_manage");
+  const allowed = !user || canManagePacks;
   useEffect(() => {
     if (!allowed) router.replace("/");
   }, [allowed, router]);

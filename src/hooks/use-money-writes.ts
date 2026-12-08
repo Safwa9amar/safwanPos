@@ -10,6 +10,7 @@ import * as finance from "@/lib/offline/finance-writes";
 import { keepMine } from "@/lib/offline/keep-mine";
 import { isOfflineBlocked } from "@/lib/offline/offline-blocked";
 import type { Translate, WriteCtx } from "@/lib/offline/write-ctx";
+import { useActor } from "@/hooks/use-permission";
 
 type Values = Record<string, unknown>;
 
@@ -23,7 +24,7 @@ export function useMoneyWrites() {
   const { t } = useTranslation();
   const staffId = user?.staff?.id ?? null;
   const userName = user?.name ?? "";
-  const role = user?.posRole ?? null;
+  const role = useActor();
 
   return useMemo(() => {
     const notReady = { error: t("pos.tillNotReady"), message: t("pos.tillNotReady") };

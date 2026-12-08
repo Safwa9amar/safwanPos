@@ -20,6 +20,7 @@ import { LinePricePopover } from "./line-price-popover";
 import { SALE_LIMITS } from "@/lib/offline/sale";
 import { useValueChange } from "@/hooks/use-value-change";
 import { flashEl, popEl } from "@/lib/motion-fx";
+import { useActor } from "@/hooks/use-permission";
 
 const MIN_QUANTITY = SALE_LIMITS.minQuantity;
 const MAX_QUANTITY = SALE_LIMITS.maxQuantity;
@@ -38,7 +39,7 @@ export function CartItem({ item, cart, tillSettings }: { item: CartItemType, car
 
   const isWeighted = isWeightedUnit(item.unit);
   const { user } = useAuth();
-  const role = user?.posRole ?? null;
+  const role = useActor();
   // Packs keep their price; everyone else needs the store's permission (owner / manager always).
   const canEditPrice = !item.packId && canChangeLinePrice(role, tillSettings);
   const changed = hasManualPrice(item);

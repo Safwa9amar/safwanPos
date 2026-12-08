@@ -5,7 +5,7 @@ import { revalidatePath } from "next/cache";
 
 import { getPriceHistory } from "@/app/inventory/pricing-actions";
 import { BlinkApiError, blinkFetch } from "@/lib/blink/client";
-import { AuthError, requirePosRole, requireTenantId } from "@/lib/blink/session";
+import { AuthError, requirePermission, requireTenantId } from "@/lib/blink/session";
 import type { PriceChange } from "@/lib/blink/pricing";
 import {
   toPricingProduct,
@@ -28,7 +28,7 @@ function fail(e: unknown): Failure {
 /** Every product of the session store, all review states (the app's pricing list). */
 export async function listPricingProducts(): Promise<{ products: PricingProduct[] } | Failure> {
   try {
-    await requirePosRole("manager");
+    await requirePermission("online_manage");
     const storeId = await requireTenantId();
     const res = await blinkFetch<{ products: ApiMerchantProduct[] }>(
       `/merchant/stores/${encodeURIComponent(storeId)}/products`
@@ -54,7 +54,7 @@ export async function suggestPrice(productId: string, price: number): Promise<Su
   if (!/^[0-9a-f-]{36}$/i.test(productId)) return { error: "Invalid product.", code: "invalid" };
   if (!Number.isFinite(price) || price <= 0) return { error: "Invalid price.", code: "price_invalid" };
   try {
-    await requirePosRole("manager");
+    await requirePermission("online_manage");
     const res = await blinkFetch<{ product: ApiMerchantProduct }>(
       `/merchant/products/${encodeURIComponent(productId)}`,
       { method: "PATCH", body: { suggested_price: price } }

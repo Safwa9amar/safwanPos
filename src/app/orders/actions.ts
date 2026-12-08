@@ -2,7 +2,7 @@
 
 import { codeOf } from "@/lib/blink/error-code";
 import { BlinkApiError, blinkFetch } from "@/lib/blink/client";
-import { AuthError, getPosSession, requirePosRole } from "@/lib/blink/session";
+import { AuthError, getPosSession, requirePermission } from "@/lib/blink/session";
 import type {
   ApiOrder,
   ApiOrderRiders,
@@ -86,7 +86,7 @@ const orderPath = (id: string) => `/merchant/orders/${encodeURIComponent(id)}`;
 /** Blink riders + the store's own drivers who can take this order, as the server ranks them. */
 export async function getOrderRiders(id: string): Promise<{ riders: ApiOrderRiders } | Failure> {
   try {
-    await requirePosRole("cashier", "manager");
+    await requirePermission("online_orders");
     return { riders: await blinkFetch<ApiOrderRiders>(`${orderPath(id)}/riders`) };
   } catch (e) {
     return fail(e);
@@ -105,7 +105,7 @@ export async function assignOrderRider(
 ): Promise<{ order: OrderView } | Failure> {
   if (mode === "own" && !riderId) return { error: "Pick a rider.", code: "invalid" };
   try {
-    await requirePosRole("cashier", "manager");
+    await requirePermission("online_orders");
     const res = await blinkFetch<{ order: ApiOrder }>(`${orderPath(id)}/assign`, {
       method: "POST",
       body: { mode, ...(riderId ? { rider_id: riderId } : {}) },
@@ -119,7 +119,7 @@ export async function assignOrderRider(
 /** Withdraw the rider request (pending, declined or expired) so the store can ask someone else. */
 export async function cancelOrderOffer(id: string): Promise<{ order: OrderView } | Failure> {
   try {
-    await requirePosRole("cashier", "manager");
+    await requirePermission("online_orders");
     const res = await blinkFetch<{ order: ApiOrder }>(`${orderPath(id)}/offer`, { method: "DELETE" });
     return { order: toOrderView(res.order) };
   } catch (e) {

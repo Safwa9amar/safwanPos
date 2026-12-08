@@ -34,7 +34,7 @@ export const deleteReportCall = (id: string): Call => ({
   label: { key: "reports.sync.delete_report" },
   optimistic: [{ key: AI_HISTORY_KEY, op: "remove", id }],
   invalidates: [],
-  minRole: "admin_repair",
+  minRole: "perm:reports",
 });
 
 // ─── /zakat ───
@@ -49,7 +49,7 @@ export const zakatSettingsCall = (settings: Partial<ZakatSettings>): Call => ({
   label: { key: "reports.sync.zakat_settings" },
   optimistic: [{ key: ZAKAT_KEY, at: "settings", op: "merge", fields: { ...settings } }],
   invalidates: [ZAKAT_KEY],
-  minRole: "admin",
+  minRole: "perm:all:reports,see_costs",
 });
 
 /** The assessment row the server would build (same maths as blink-server: `computeZakat` mirrors it). The refetch replaces it. */
@@ -103,7 +103,7 @@ export function zakatAssessmentCall(input: AssessmentInput, data: Pick<ZakatOver
     invalidates: [ZAKAT_KEY],
     tempIds: exists ? undefined : { [tmpId]: "assessment.id" },
     ...(exists ? {} : { opId: opIdOfTmp(tmpId) }),
-    minRole: "admin",
+    minRole: "perm:all:reports,see_costs",
   };
 }
 
@@ -114,7 +114,7 @@ export const zakatDeleteAssessmentCall = (id: string): Call => ({
   label: { key: "reports.sync.zakat_delete_year" },
   optimistic: [{ key: ZAKAT_KEY, at: "assessments", op: "remove", id }],
   invalidates: [ZAKAT_KEY],
-  minRole: "admin",
+  minRole: "perm:all:reports,see_costs",
 });
 
 /** `POST /pos/zakat/payments`. When it names a year, that year's `paid` goes up (the server sums its payments). */
@@ -143,7 +143,7 @@ export function zakatPaymentCall(input: PaymentInput, data: Pick<ZakatOverview, 
     invalidates: [ZAKAT_KEY],
     tempIds: { [tmpId]: "payment.id" },
     opId: opIdOfTmp(tmpId),
-    minRole: "admin",
+    minRole: "perm:all:reports,see_costs",
   };
 }
 
@@ -159,7 +159,7 @@ export function zakatDeletePaymentCall(payment: Pick<ZakatPayment, "id" | "asses
       ...(year ? [{ key: ZAKAT_KEY, at: "assessments", op: "update" as const, id: year.id, fields: { paid: Math.max(0, roundMoney(year.paid - payment.amount)) } }] : []),
     ],
     invalidates: [ZAKAT_KEY],
-    minRole: "admin",
+    minRole: "perm:all:reports,see_costs",
   };
 }
 
@@ -181,7 +181,7 @@ export function suggestionStatusCall(suggestion: Suggestion, status: Suggestion[
       ...(messageId ? [{ key: STRATEGY_CHAT_KEY, at: "messages", op: "update" as const, id: messageId, fields: { suggestion: next } }] : []),
     ],
     invalidates: [],
-    minRole: "admin",
+    minRole: "perm:all:reports,see_costs",
   };
 }
 
@@ -196,6 +196,6 @@ export function weeklyGoalCall(storeId: string, goal: number): Call {
     optimistic: [{ key: STRATEGY_KEY, at: "weekly_goal", op: "merge", fields: { goal: rounded } }],
     // The page used to reload after saving (`router.refresh()`): the progress figures follow the new goal.
     invalidates: [STRATEGY_KEY],
-    minRole: "admin",
+    minRole: "perm:all:reports,see_costs",
   };
 }

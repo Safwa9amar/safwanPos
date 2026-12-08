@@ -141,13 +141,13 @@ describe("warm-up keys and data equal the pages' (repairs)", () => {
 describe("warm-up keys and data equal the pages' (settings)", () => {
   it("each key and loader is the page's", () => {
     const w = byKey(settingsWarmers(now));
-    expect(w.get(INVOICE_SNAP_KEY)).toMatchObject({ fetch: loadInvoiceProfile, minRole: "admin_repair" });
-    expect(w.get(OFFLINE_HOURS_SNAP_KEY)).toMatchObject({ fetch: loadOfflineSettings, minRole: "admin" });
-    expect(w.get(TILL_SNAP_KEY)).toMatchObject({ fetch: loadTillSettings, minRole: "admin" });
-    expect(w.get(STAFF_SNAP_KEY)).toMatchObject({ fetch: loadStaff, minRole: "admin" });
-    expect(w.get(REVIEW_ISSUES_KEY)).toMatchObject({ fetch: loadReviewItems, minRole: "admin" });
+    expect(w.get(INVOICE_SNAP_KEY)).toMatchObject({ fetch: loadInvoiceProfile, minRole: "perm:any:settings,repairs" });
+    expect(w.get(OFFLINE_HOURS_SNAP_KEY)).toMatchObject({ fetch: loadOfflineSettings, minRole: "perm:settings" });
+    expect(w.get(TILL_SNAP_KEY)).toMatchObject({ fetch: loadTillSettings, minRole: "perm:settings" });
+    expect(w.get(STAFF_SNAP_KEY)).toMatchObject({ fetch: loadStaff, minRole: "perm:staff_manage" });
+    expect(w.get(REVIEW_ISSUES_KEY)).toMatchObject({ fetch: loadReviewItems, minRole: "perm:settings" });
     expect(w.get(PROFILE_SNAP_KEY)).toMatchObject({ fetch: loadOwnerProfile, minRole: "owner" });
-    expect(w.get(NOTIFICATIONS_LIST_KEY)).toMatchObject({ fetch: loadNotificationsPage1, minRole: "admin" });
+    expect(w.get(NOTIFICATIONS_LIST_KEY)).toMatchObject({ fetch: loadNotificationsPage1, minRole: "perm:online_manage" });
     expect(w.size).toBe(7);
   });
 });
@@ -156,14 +156,14 @@ describe("warm-up keys and data equal the pages' (reports)", () => {
   it("each key is the page's default view, the loaders are the pages'", () => {
     const w = byKey(reportsWarmers(now));
     expect(w.has(TODAY_KEY) && w.has(TODAY_PROFIT_KEY)).toBe(true);
-    expect(w.get(statsKey(DEFAULT_STATS_RANGE))).toMatchObject({ minRole: "admin_repair" });
-    expect(w.get(dashboardKey(DEFAULT_PERIOD))).toMatchObject({ minRole: "admin" });
+    expect(w.get(statsKey(DEFAULT_STATS_RANGE))).toMatchObject({ minRole: "perm:reports" });
+    expect(w.get(dashboardKey(DEFAULT_PERIOD))).toMatchObject({ minRole: "perm:all:reports,see_costs" });
     expect(w.get(DASHBOARD_STORE_KEY)!.fetch).toBe(loadStoreInfo);
     expect(w.get(AI_HISTORY_KEY)!.fetch).toBe(loadAiHistory);
     expect(w.get(STRATEGY_CHAT_KEY)!.fetch).toBe(loadStrategyChat);
     expect(w.get(ZAKAT_KEY)!.fetch).toBe(loadZakat);
     expect(w.has(STRATEGY_KEY)).toBe(true);
-    expect(w.get(CASH_SESSIONS_KEY)).toMatchObject({ fetch: loadCashSessions, minRole: "admin" });
+    expect(w.get(CASH_SESSIONS_KEY)).toMatchObject({ fetch: loadCashSessions, minRole: "perm:cash_history" });
     expect(w.size).toBe(11);
   });
   it("the sales history's default window (30 days back to today, as the page opens it) is the stable last-30 key", () => {

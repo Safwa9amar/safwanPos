@@ -8,6 +8,7 @@ import { useSync } from "@/context/sync-context";
 import { canHoldCosts } from "@/lib/offline/costs";
 import { getMeta } from "@/lib/offline/db";
 import { inventoryCategories, localToInventoryProduct } from "@/lib/offline/inventory-data";
+import { useActor } from "@/hooks/use-permission";
 
 /**
  * What the inventory screens show: this PC's products, costs (owner / manager only) and categories, live.
@@ -17,7 +18,8 @@ export function useInventoryData() {
   const { user } = useAuth();
   const { db } = useSync();
   const storeId = user?.storeId ?? "";
-  const showCost = canHoldCosts(user?.posRole);
+  const actor = useActor();
+  const showCost = canHoldCosts(actor);
 
   const local = useLiveQuery(
     async () =>

@@ -18,7 +18,7 @@ export function OfflineSettingsClient() {
   const settings = useSnapshot<OfflineSettings>(
     OFFLINE_HOURS_SNAP_KEY,
     loadOfflineSettings,
-    { minRole: "admin" }
+    { minRole: "perm:settings" }
   );
 
   return (

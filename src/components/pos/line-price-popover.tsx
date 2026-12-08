@@ -11,7 +11,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { useCurrency } from "@/hooks/use-currency";
 import { cn } from "@/lib/utils";
 import { lineTotal } from "@/lib/cart-math";
-import { resolveLinePrice, type LinePriceMode, type LinePriceResult, type TillRole } from "@/lib/line-price";
+import { resolveLinePrice, type LinePriceMode, type LinePriceResult, type TillActor } from "@/lib/line-price";
 import type { TillSettings } from "@/lib/till-settings";
 import type { CartItem } from "@/types";
 
@@ -19,7 +19,7 @@ type Applied = Extract<LinePriceResult, { ok: true }>;
 
 interface Props {
   item: CartItem;
-  role: TillRole;
+  role: TillActor;
   settings: TillSettings;
   onApply: (result: Applied) => void;
 }

@@ -23,6 +23,7 @@ import { FLEXY_OVERVIEW_KEY, FLEXY_TILL_ROLES, flexyOrdersKey, flexyRangeBounds,
 import { ensureOk, readSnapshotView } from "@/lib/offline/snapshots";
 
 import { CopyButton, ErrorNote, Ltr, StatusBadge } from "./shared";
+import { usePermission } from "@/hooks/use-permission";
 
 type Range = FlexyRange;
 
@@ -46,7 +47,7 @@ export function FlexyHistoryClient() {
   const { t } = useTranslation();
   const { formatCurrency } = useCurrency();
   const { user } = useAuth();
-  const canManage = user?.posRole === "owner" || user?.posRole === "manager";
+  const canManage = usePermission("sale_cancel");
   const online = useServicesOnline();
   const { db } = useSync();
   const date = useDateFormat();

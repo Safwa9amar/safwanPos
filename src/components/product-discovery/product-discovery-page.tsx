@@ -13,7 +13,7 @@ import type { Category } from "@/types";
  */
 export function ProductDiscoveryPage() {
   // "all": the middleware lets every role open this page (the library actions themselves need a manager, as before).
-  const snap = useSnapshot<Category[]>(LIBRARY_CATEGORIES_KEY, loadLibraryCategories, { minRole: "all" });
+  const snap = useSnapshot<Category[]>(LIBRARY_CATEGORIES_KEY, loadLibraryCategories, { minRole: "perm:products_view" });
   return (
     <SnapshotGate snap={snap}>
       {(categories) =>

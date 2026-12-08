@@ -21,6 +21,7 @@ import { cn } from "@/lib/utils";
 import { useValueChange } from "@/hooks/use-value-change";
 import { increased } from "@/lib/motion-math";
 import { popEl, wiggleEl } from "@/lib/motion-fx";
+import { usePermission } from "@/hooks/use-permission";
 
 type Tab = "notifications" | "todo";
 type Tx = (k: string, o?: Record<string, unknown>) => string;
@@ -66,9 +67,8 @@ function TabButton({
  * full lists. Owner / manager only, like the merchant endpoints behind it.
  */
 export function HeaderInbox() {
-  const { user } = useAuth();
-  const role = user?.posRole;
-  if (role !== "owner" && role !== "manager") return null;
+  const allowed = usePermission("online_manage");
+  if (!allowed) return null;
   return <Inbox />;
 }
 

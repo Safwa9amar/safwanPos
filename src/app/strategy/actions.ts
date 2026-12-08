@@ -4,7 +4,7 @@ import { codeOf } from "@/lib/blink/error-code";
 import { revalidatePath } from "next/cache";
 
 import { BlinkApiError, blinkFetch } from "@/lib/blink/client";
-import { AuthError, requirePosRole, requireTenantId } from "@/lib/blink/session";
+import { AuthError, requirePermission, requireTenantId } from "@/lib/blink/session";
 import type { AiMessage, StrategyData, Suggestion } from "@/lib/strategy";
 
 type Result<T> = ({ ok: true } & T) | { ok: false; error: string; code?: string };
@@ -20,7 +20,7 @@ function fail(e: unknown, fallback: string): { ok: false; error: string; code?: 
 
 export async function getStrategy(): Promise<Result<{ strategy: StrategyData }>> {
   try {
-    await requirePosRole("manager");
+    await requirePermission({ all: ["reports", "see_costs"] });
     const store_id = await requireTenantId();
     const strategy = await blinkFetch<StrategyData>("/merchant/strategy", { query: { store_id } });
     return { ok: true, strategy };
@@ -31,7 +31,7 @@ export async function getStrategy(): Promise<Result<{ strategy: StrategyData }>>
 
 export async function getChatHistory(): Promise<Result<{ messages: AiMessage[] }>> {
   try {
-    await requirePosRole("manager");
+    await requirePermission({ all: ["reports", "see_costs"] });
     const store_id = await requireTenantId();
     const { messages } = await blinkFetch<{ messages: AiMessage[] }>("/merchant/strategy/chat", {
       query: { store_id },
@@ -47,7 +47,7 @@ export async function sendChatMessage(message: string): Promise<Result<{ message
   const text = message.trim().slice(0, 2000);
   if (!text) return { ok: false, error: "Empty message." };
   try {
-    await requirePosRole("manager");
+    await requirePermission({ all: ["reports", "see_costs"] });
     const store_id = await requireTenantId();
     const { messages } = await blinkFetch<{ messages: AiMessage[] }>("/merchant/strategy/chat", {
       method: "POST",
@@ -64,7 +64,7 @@ export async function updateSuggestion(
   status: "applied" | "dismissed" | "new"
 ): Promise<Result<{ suggestion: Suggestion }>> {
   try {
-    await requirePosRole("manager");
+    await requirePermission({ all: ["reports", "see_costs"] });
     const { suggestion } = await blinkFetch<{ suggestion: Suggestion }>(
       `/merchant/suggestions/${encodeURIComponent(id)}`,
       { method: "PATCH", body: { status } }
@@ -78,7 +78,7 @@ export async function updateSuggestion(
 export async function saveWeeklyGoal(goal: number): Promise<Result<{ goal: number }>> {
   if (!Number.isFinite(goal) || goal < 0) return { ok: false, error: "Invalid goal." };
   try {
-    await requirePosRole("manager");
+    await requirePermission({ all: ["reports", "see_costs"] });
     const store_id = await requireTenantId();
     const rounded = Math.round(goal);
     await blinkFetch(`/merchant/stores/${store_id}`, {

@@ -5,7 +5,7 @@ import { revalidatePath } from "next/cache";
 
 import { blinkFetch } from "@/lib/blink/client";
 import { apiMessage } from "@/lib/blink/finance";
-import { AuthError, getSession, requirePosRole } from "@/lib/blink/session";
+import { AuthError, getSession, requirePermission } from "@/lib/blink/session";
 import { hasOfflineLimitsErrors, validateOfflineLimits, type OfflineSettings } from "@/lib/offline/offline-limits";
 
 /** `GET /pos/settings/offline`: the hours without internet after which a till warns, and after which it stops selling. */
@@ -39,7 +39,7 @@ export async function saveOfflineSettings(input: { warn_h: number; block_h: numb
     }
 
     try {
-        await requirePosRole("owner", "manager");
+        await requirePermission("settings");
         const body = "reset" in input ? { reset: true } : { warn_h: input.warn_h, block_h: input.block_h };
         const settings = await blinkFetch<OfflineSettings>("/pos/settings/offline", { method: "PUT", body });
         revalidatePath("/settings/offline");

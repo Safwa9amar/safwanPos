@@ -17,6 +17,7 @@ import { useSaveTillSettings } from "@/hooks/use-till-settings";
 import { useToast } from "@/hooks/use-toast";
 import { useTranslation } from "@/hooks/use-translation";
 import { parsePrefixes, type TillSettings } from "@/lib/till-settings";
+import { usePermission } from "@/hooks/use-permission";
 
 const Schema = z
   .object({
@@ -52,7 +53,7 @@ export function TillSettingsForm({ settings }: { settings: TillSettings }) {
   const { toast } = useToast();
   const { user } = useAuth();
   const save = useSaveTillSettings();
-  const canEdit = user?.posRole === "owner" || user?.posRole === "manager";
+  const canEdit = usePermission("settings");
 
   const form = useForm<FormValues>({ resolver: zodResolver(Schema), defaultValues: valuesOf(settings) });
   const { control, register, handleSubmit, reset, watch, formState } = form;

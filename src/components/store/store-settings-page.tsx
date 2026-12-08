@@ -18,7 +18,7 @@ import { parseStoreTab } from "@/lib/store-required-actions";
  */
 export function StoreSettingsPage() {
   const tab = parseStoreTab(useSearchParams().get("tab") ?? undefined);
-  const snap = useSnapshot<ApiMerchantStore>(STORE_SETTINGS_KEY, loadStoreSettings, { minRole: "admin" });
+  const snap = useSnapshot<ApiMerchantStore>(STORE_SETTINGS_KEY, loadStoreSettings, { minRole: "perm:online_manage" });
   return (
     <SnapshotGate snap={snap}>
       {(store) => (

@@ -3,7 +3,7 @@
 import { codeOf } from "@/lib/blink/error-code";
 import { BlinkApiError, blinkFetch } from "@/lib/blink/client";
 import { apiMessage } from "@/lib/blink/finance";
-import { AuthError, getSession, requirePosRole } from "@/lib/blink/session";
+import { AuthError, getSession, requirePermission } from "@/lib/blink/session";
 import type { CashMovement, CashSession, CashSessionRow, CashSummary } from "@/lib/cash-session";
 
 /**
@@ -21,7 +21,7 @@ export type OpenResult = { session?: CashSession; error?: string; code?: string 
 export async function openCashSession(body: { id: string; device_id: string | null; opened_at: string; opening_float: number; note?: string }): Promise<OpenResult> {
   if (!(await getSession())) return notSignedIn;
   try {
-    await requirePosRole("manager", "cashier");
+    await requirePermission("cash_drawer");
     const out = await blinkFetch<{ session: CashSession }>("/pos/cash/sessions", { method: "POST", body });
     return { session: out.session };
   } catch (error) {
@@ -37,7 +37,7 @@ export async function openCashSession(body: { id: string; device_id: string | nu
 export async function closeCashSession(id: string, body: { closed_at: string; counted_cash: number; expected_cash: number; summary: CashSummary; note?: string }): Promise<Result<{ session: CashSession }>> {
   if (!(await getSession())) return notSignedIn;
   try {
-    await requirePosRole("manager", "cashier");
+    await requirePermission("cash_drawer");
     const out = await blinkFetch<{ session: CashSession }>(`/pos/cash/sessions/${encodeURIComponent(id)}/close`, { method: "POST", body });
     return { session: out.session };
   } catch (error) {
@@ -49,7 +49,7 @@ export async function closeCashSession(id: string, body: { closed_at: string; co
 export async function addCashMovement(body: { id: string; session_id: string; kind: "in" | "out"; amount: number; reason: string; note?: string; created_at: string }): Promise<Result<{ movement: CashMovement }>> {
   if (!(await getSession())) return notSignedIn;
   try {
-    await requirePosRole("manager", "cashier");
+    await requirePermission("cash_drawer");
     const out = await blinkFetch<{ movement: CashMovement }>("/pos/cash/movements", { method: "POST", body });
     return { movement: out.movement };
   } catch (error) {
@@ -73,7 +73,7 @@ export async function getCurrentCashSession(deviceId: string): Promise<Result<{ 
 export async function listCashSessions(query: { limit?: number; before?: string } = {}): Promise<Result<{ sessions: CashSessionRow[] }>> {
   if (!(await getSession())) return notSignedIn;
   try {
-    await requirePosRole("manager");
+    await requirePermission("cash_history");
     const out = await blinkFetch<{ sessions: CashSessionRow[] }>("/pos/cash/sessions", { query: { limit: query.limit, before: query.before } });
     return { sessions: out.sessions ?? [] };
   } catch (error) {
@@ -86,7 +86,7 @@ export async function listCashSessions(query: { limit?: number; before?: string 
 export async function getCashSession(id: string): Promise<Result<{ session: CashSession; movements: CashMovement[] }>> {
   if (!(await getSession())) return notSignedIn;
   try {
-    await requirePosRole("manager");
+    await requirePermission("cash_history");
     const out = await blinkFetch<{ session: CashSession; movements: CashMovement[] }>(`/pos/cash/sessions/${encodeURIComponent(id)}`);
     return { session: out.session, movements: out.movements ?? [] };
   } catch (error) {

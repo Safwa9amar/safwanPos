@@ -4,7 +4,7 @@ import { codeOf } from "@/lib/blink/error-code";
 import { revalidatePath } from "next/cache";
 
 import { getSession } from "@/lib/auth";
-import { AuthError, requirePosRole } from "@/lib/blink/session";
+import { AuthError, requirePermission } from "@/lib/blink/session";
 import { blinkFetch } from "@/lib/blink/client";
 import { asApiError, catalogError } from "@/lib/blink/catalog-api";
 import type { ApiLibraryList } from "@/lib/blink/types/library";
@@ -20,7 +20,7 @@ export async function searchLibrary(
   const session = await getSession();
   if (!session) return { error: "User not authenticated" };
   try {
-    await requirePosRole("manager");
+    await requirePermission("products_manage");
     const res = await blinkFetch<ApiLibraryList>("/pos/catalog/library", {
       query: { q: query.trim() || undefined, category: category || undefined },
     });
@@ -49,7 +49,7 @@ export async function addLibraryProduct(input: AddLibraryInput): Promise<{ succe
   if (!session) return { error: "User not authenticated" };
   if (!(input.onlinePrice > 0)) return { error: "Online price must be greater than 0.", code: "price_invalid" };
   try {
-    await requirePosRole("manager");
+    await requirePermission("products_manage");
     await blinkFetch(`/pos/catalog/library/${encodeURIComponent(input.libraryId)}/add`, {
       method: "POST",
       body: {

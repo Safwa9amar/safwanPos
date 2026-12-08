@@ -9,7 +9,7 @@ import { parseEarningsSearch, type ApiEarnings, type ApiOperation, type DuesOver
 /** Blink Cash, Earnings and the Flexy wallet are owner-only (middleware). */
 export const OWNER_ONLY: Access = "owner";
 /** `/flexy` and `/flexy/history`: owner, manager and cashier (the one odd gate). */
-export const FLEXY_TILL_ROLES: Access = ["owner", "manager", "cashier"];
+export const FLEXY_TILL_ROLES: Access = "perm:flexy";
 
 export const DUES_KEY = "services.dues";
 export const PAY_ONLINE_METHODS_KEY = "services.pay.online";

@@ -18,6 +18,7 @@ import { cancelSaleLocal, type CancelReason } from "@/lib/offline/cancel-sale";
 import { isOfflineBlocked } from "@/lib/offline/offline-blocked";
 import { markRefusedSeen, recentTillSales, type SaleSyncState, type TillSaleRow } from "@/lib/offline/till-sales";
 import type { ReceiptSale } from "@/lib/print/templates/receipt";
+import { useActor, usePermission } from "@/hooks/use-permission";
 
 const REASONS: CancelReason[] = ["mistake", "customer_return", "wrong_items", "duplicate", "other"];
 const MARK: Record<SaleSyncState, { icon: typeof Clock; tone: string }> = {
@@ -46,7 +47,8 @@ export function TillSalesSheet() {
   }, [open, db]);
 
   const rows = useLiveQuery(async () => (db && open ? recentTillSales(db) : []), [db, open]) ?? [];
-  const canCancel = user?.posRole === "owner" || user?.posRole === "manager";
+  const canCancel = usePermission("sale_cancel");
+  const actor = useActor();
 
   const confirmCancel = async () => {
     if (!db || !user || !cancelling) return;
@@ -55,7 +57,7 @@ export function TillSalesSheet() {
         saleId: cancelling.sale.id,
         reason,
         note,
-        by: { staffId: user.staff?.id ?? null, name: user.name || user.ownerName || t("roles.owner"), role: user.posRole },
+        by: { staffId: user.staff?.id ?? null, name: user.name || user.ownerName || t("roles.owner"), role: actor },
       });
       syncNow();
       toast({ title: t("pos.tillSales.cancelled", { receipt: cancelling.sale.receiptNo }) });

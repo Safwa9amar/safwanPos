@@ -8,13 +8,13 @@ import { snapKey } from "@/lib/offline/snapshots";
  *
  * minRole of each (never weaker than the route's own gate):
  *   reports.today            "all"          revenue / sales / items only (the profit figure lives under its own key)
- *   reports.today.profit     "admin_repair" the day's profit
- *   reports.stats.<range>    "admin_repair" /stats (carries profit and purchase cost)
- *   reports.dashboard.*      "admin"        /dashboard
- *   reports.sales.*          "admin_repair" /reports/history
- *   reports.ai.history       "admin_repair" /reports/ai-history
- *   reports.strategy*        "admin"        /strategy
- *   reports.zakat            "admin"        /zakat
+ *   reports.today.profit     "perm:any:see_costs,sales_history" the day's profit
+ *   reports.stats.<range>    "perm:reports" /stats (carries profit and purchase cost)
+ *   reports.dashboard.*      "perm:all:reports,see_costs" /dashboard
+ *   reports.sales.*          "perm:sales_history" /reports/history
+ *   reports.ai.history       "perm:reports" /reports/ai-history
+ *   reports.strategy*        "perm:all:reports,see_costs" /strategy
+ *   reports.zakat            "perm:all:reports,see_costs" /zakat
  */
 export const TODAY_KEY = "reports.today";
 export const TODAY_PROFIT_KEY = "reports.today.profit";

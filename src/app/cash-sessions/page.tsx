@@ -4,7 +4,7 @@ import { AuthGuard } from "@/components/auth-guard";
 import { CashSessionsPageClient } from "@/components/cash/cash-sessions-page-client";
 import { MainLayout } from "@/components/main-layout";
 import { OfflineRoleGate } from "@/components/offline/offline-role-gate";
-import { getSession } from "@/lib/blink/session";
+import { getSession, sessionMay } from "@/lib/blink/session";
 
 /** Thin page: the client reads the `cash.sessions` snapshot, so the shell is cached and the page opens offline. Owner and manager only. */
 export default async function CashSessionsPage() {
@@ -12,7 +12,7 @@ export default async function CashSessionsPage() {
     if (!session) {
         redirect("/login");
     }
-    if (session.posRole !== "owner" && session.posRole !== "manager") {
+    if (!(await sessionMay("cash_history"))) {
         redirect("/pos");
     }
 

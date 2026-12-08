@@ -25,7 +25,7 @@ export const markReadCall = (id: string): ReadCall => ({
   // "Blink applied it" and "settled" already has the new count, and the baked `inc` would take one off again (badge off by one).
   invalidates: [],
   invalidatesWhenQueued: [NOTIFICATIONS_LIST_KEY],
-  minRole: "admin",
+  minRole: "perm:online_manage",
 });
 
 export const markAllReadCall = (): ReadCall => ({
@@ -39,5 +39,5 @@ export const markAllReadCall = (): ReadCall => ({
   ],
   invalidates: [],
   invalidatesWhenQueued: [NOTIFICATIONS_LIST_KEY],
-  minRole: "admin",
+  minRole: "perm:online_manage",
 });

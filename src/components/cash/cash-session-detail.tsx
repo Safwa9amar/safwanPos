@@ -16,7 +16,7 @@ import { cashSessionKey, loadCashSession, type CashSessionDetail } from "@/lib/o
 export function CashSessionDetailDialog({ row, onClose, tillName }: { row: CashSessionRow | null; onClose: () => void; tillName: string }) {
   const { t } = useTranslation();
   const id = row?.id ?? null;
-  const detail = useSnapshot<CashSessionDetail>(id ? cashSessionKey(id) : null, () => loadCashSession(id as string), { minRole: "admin" });
+  const detail = useSnapshot<CashSessionDetail>(id ? cashSessionKey(id) : null, () => loadCashSession(id as string), { minRole: "perm:cash_history" });
   // The list row already carries the session itself, so something shows while the movements load.
   const session = detail.data?.session ?? row;
   const movements = detail.data?.movements ?? [];

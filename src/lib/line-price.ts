@@ -1,5 +1,6 @@
 import { roundMoney } from "@/lib/money";
 import { lineTotal } from "@/lib/cart-math";
+import type { PermSubject } from "@/lib/permissions";
 import type { TillSettings } from "@/lib/till-settings";
 import type { CartItem } from "@/types";
 
@@ -9,14 +10,27 @@ import type { CartItem } from "@/types";
  * never above the list price and never below `list x (1 - max%)`.
  */
 export type TillRole = "owner" | "manager" | "cashier" | "repair" | null | undefined;
+/** A bare role (its defaults) or the acting user with their stored permission overrides. */
+export type TillActor = TillRole | PermSubject;
 
-export function canChangeLinePrice(role: TillRole, settings: Pick<TillSettings, "priceEdit">): boolean {
-  if (role === "owner" || role === "manager") return true;
+const roleOf = (actor: TillActor): TillRole => (actor && typeof actor === "object" ? (actor.posRole as TillRole) : actor);
+
+/**
+ * The `till_discount` permission: an explicit override of it wins; otherwise the owner and managers may, a cashier only when the
+ * store allows it (`priceEdit === "everyone"`), and a repair member never.
+ */
+export function canChangeLinePrice(actor: TillActor, settings: Pick<TillSettings, "priceEdit">): boolean {
+  const role = roleOf(actor);
+  if (role === "owner") return true;
+  const override = actor && typeof actor === "object" ? actor.staff?.permissions?.till_discount : undefined;
+  if (typeof override === "boolean") return override;
+  if (role === "manager") return true;
   return role === "cashier" && settings.priceEdit === "everyone";
 }
 
 /** The prices a person in this role may set on a line whose list price is `list`. `max` is null = no upper limit. */
-export function priceBounds(role: TillRole, settings: Pick<TillSettings, "maxDiscountPercent">, list: number): { min: number; max: number | null } {
+export function priceBounds(actor: TillActor, settings: Pick<TillSettings, "maxDiscountPercent">, list: number): { min: number; max: number | null } {
+  const role = roleOf(actor);
   if (role === "owner" || role === "manager") return { min: 0, max: null };
   return { min: roundMoney(list * (1 - settings.maxDiscountPercent / 100)), max: roundMoney(list) };
 }
@@ -42,7 +56,7 @@ export function discountPercentOf(list: number, price: number): number {
  * Validates one change. "percent"/"amount" are discounts (marked `discount`), "price" is a typed new unit price (marked `override`).
  * A price equal to the list price is "no change" (`manual: null`).
  */
-export function resolveLinePrice(input: { role: TillRole; settings: Pick<TillSettings, "priceEdit" | "maxDiscountPercent">; list: number; mode: LinePriceMode; value: number }): LinePriceResult {
+export function resolveLinePrice(input: { role: TillActor; settings: Pick<TillSettings, "priceEdit" | "maxDiscountPercent">; list: number; mode: LinePriceMode; value: number }): LinePriceResult {
   const { role, settings, list, mode, value } = input;
   if (!canChangeLinePrice(role, settings) || !Number.isFinite(value) || value < 0 || !Number.isFinite(list) || list < 0) return { ok: false, reason: "invalid" };
   if (mode === "percent" && value > 100) return { ok: false, reason: "invalid" };

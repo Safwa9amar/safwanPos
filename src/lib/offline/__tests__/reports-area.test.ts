@@ -61,7 +61,7 @@ describe("queued writes (builders)", () => {
     const db = newDb();
     await putSnapshot(db, AI_HISTORY_KEY, [{ id: "r1", title: "A" }, { id: "r2", title: "B" }], { minRole: "admin_repair" });
     const call = deleteReportCall("r1");
-    expect(call).toMatchObject({ method: "DELETE", path: "/pos/reports/history/r1", label: { key: "reports.sync.delete_report" }, minRole: "admin_repair" });
+    expect(call).toMatchObject({ method: "DELETE", path: "/pos/reports/history/r1", label: { key: "reports.sync.delete_report" }, minRole: "perm:reports" });
     expect((await queueApiCall({ db, online: false, staffId: null }, call)).status).toBe("queued");
     expect((await db.outbox.toArray())[0].payload).toEqual({ method: "DELETE", path: "/pos/reports/history/r1" });
     expect((await readSnapshotView<{ id: string }[]>(db, AI_HISTORY_KEY, "repair"))!.data.map((r) => r.id)).toEqual(["r2"]);

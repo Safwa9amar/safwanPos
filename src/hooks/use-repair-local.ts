@@ -14,6 +14,7 @@ import type { OutboxOp } from "@/lib/offline/types";
 import { readSnapshotView } from "@/lib/offline/snapshots";
 import type { IntakeCustomer } from "@/lib/offline/repairs-calls";
 import type { StockProduct } from "@/components/repairs/repair-dialogs";
+import { useActor } from "@/hooks/use-permission";
 
 /**
  * What the repair forms pick from, read from THIS PC's copy (so they work offline and show customers / stock made on this till):
@@ -24,7 +25,8 @@ export function useRepairForms() {
   const { user } = useAuth();
   const { db } = useSync();
   const till = useTillData();
-  const showCost = canHoldCosts(user?.posRole);
+  const actor = useActor();
+  const showCost = canHoldCosts(actor);
   const costs = useLiveQuery(async () => (db && showCost ? db.product_costs.toArray() : []), [db, showCost]);
   const pending = useLiveQuery(async () => (db ? [...(await pendingCustomerIds(db))] : []), [db]);
 
@@ -43,7 +45,7 @@ export function useRepairForms() {
 export function useRepairRefs(): Record<string, string> {
   const { db } = useSync();
   const { user } = useAuth();
-  const role = user?.posRole ?? null;
+  const role = useActor();
   const view = useLiveQuery(async () => (db ? readSnapshotView<Record<string, string>>(db, REPAIRS_REFS_KEY, role) : null), [db, role]);
   return view?.data ?? EMPTY;
 }
@@ -69,7 +71,7 @@ const NO_ROWS = new Map<string, RepairListRowWire>();
 export function useListRowOverrides(): Map<string, RepairListRowWire> {
   const { db } = useSync();
   const { user } = useAuth();
-  const role = user?.posRole ?? null;
+  const role = useActor();
   return (
     useLiveQuery(async () => {
       if (!db) return NO_ROWS;

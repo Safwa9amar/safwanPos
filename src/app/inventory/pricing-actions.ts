@@ -1,7 +1,7 @@
 "use server";
 
 import { getSession } from "@/lib/auth";
-import { AuthError, requirePosRole } from "@/lib/blink/session";
+import { AuthError, requirePermission } from "@/lib/blink/session";
 import { blinkFetch } from "@/lib/blink/client";
 import { catalogError } from "@/lib/blink/catalog-api";
 import { toPriceChange, type ApiPriceChange, type PriceChange } from "@/lib/blink/pricing";
@@ -15,7 +15,7 @@ export async function getPriceHistory(productId: string): Promise<{ changes?: Pr
   const session = await getSession();
   if (!session) return { error: "User not authenticated" };
   try {
-    await requirePosRole("manager");
+    await requirePermission("products_manage");
     const { changes } = await blinkFetch<{ changes: ApiPriceChange[] }>(
       `/merchant/products/${encodeURIComponent(productId)}/price-history`
     );

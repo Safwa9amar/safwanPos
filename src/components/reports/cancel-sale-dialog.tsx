@@ -20,6 +20,7 @@ import { useToast } from "@/hooks/use-toast";
 import { useTranslation } from "@/hooks/use-translation";
 import { roundMoney } from "@/lib/money";
 import type { SaleCancelReason, SaleHistoryRow } from "./sale-history-types";
+import { useActor } from "@/hooks/use-permission";
 
 export const CANCEL_REASONS: SaleCancelReason[] = ["mistake", "customer_return", "wrong_items", "duplicate", "other"];
 const NOTE_MAX = 300;
@@ -39,6 +40,7 @@ export function CancelSaleDialog({ sale, onOpenChange, onCancelled }: CancelSale
   const { t } = useTranslation();
   const { formatCurrency } = useCurrency();
   const { toast } = useToast();
+  const actor = useActor();
   const [reason, setReason] = useState<SaleCancelReason>("mistake");
   const [note, setNote] = useState("");
   const [isCancelling, setIsCancelling] = useState(false);
@@ -69,7 +71,7 @@ export function CancelSaleDialog({ sale, onOpenChange, onCancelled }: CancelSale
       const mine = await db.sales.get(sale.id);
       if (mine) {
         try {
-          await cancelSaleLocal(db, { saleId: sale.id, reason, note, by: { staffId: user.staff?.id ?? null, name: user.name ?? "Owner", role: user.posRole } });
+          await cancelSaleLocal(db, { saleId: sale.id, reason, note, by: { staffId: user.staff?.id ?? null, name: user.name ?? "Owner", role: actor } });
           setIsCancelling(false);
           const result: CancelSaleResult = { receiptNo: sale.receiptNo, restockedItems: itemCount, refundCash: sale.amountPaid, refundCredit: debt };
           onCancelled(sale.id, reason, note.trim(), result);

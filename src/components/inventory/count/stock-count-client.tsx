@@ -18,12 +18,13 @@ import { useSync } from "@/context/sync-context";
 import { useCatalogOps } from "@/hooks/use-catalog-ops";
 import { useTranslation } from "@/hooks/use-translation";
 import type { ProductWithCategoryAndBarcodes } from "@/lib/blink/types/catalog";
-import { canWriteCatalog } from "@/lib/offline/catalog-payloads";
+import { canAdjustStock } from "@/lib/offline/catalog-payloads";
 import type { PosLocalDb } from "@/lib/offline/db";
 import {
   adjustmentFor, buildScope, diffRows, entryState, markApplied, startSession,
   type CountPhase, type CountScope, type CountSession, type CountProduct,
 } from "@/lib/stock-count";
+import { useActor } from "@/hooks/use-permission";
 
 /** Where the count in progress is kept on this PC (the generic `meta` table: no schema change). */
 const META_KEY = "stockCount";
@@ -52,8 +53,8 @@ export function StockCountClient({ products: raw, categories }: Props) {
   const { db } = useSync() as { db: PosLocalDb | null };
   const ops = useCatalogOps();
   const storeId = user?.storeId ?? "";
-  const role = user?.posRole ?? null;
-  const allowed = canWriteCatalog(role);
+  const role = useActor();
+  const allowed = canAdjustStock(role);
 
   const products = useMemo(() => raw.map(toCountProduct), [raw]);
   const byId = useMemo(() => new Map(products.map((p) => [p.id, p])), [products]);
@@ -170,7 +171,7 @@ export function StockCountClient({ products: raw, categories }: Props) {
               products={products}
               categories={categories}
               saved={saved}
-              defaultBlind={!canWriteCatalog(role)}
+              defaultBlind={!canAdjustStock(role)}
               onResume={() => {
                 setSession(saved);
                 setSaved(null);

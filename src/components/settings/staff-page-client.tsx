@@ -26,7 +26,7 @@ export function StaffPageClient() {
   const online = canUseOnlineOnly(connectivity);
   // The "needs internet" note only when Blink really could not be reached (not during the first check).
   const offline = connectivityGate(connectivity) === "offline";
-  const stored = useSnapshot<StoredStaff[]>(STAFF_SNAP_KEY, loadStaff, { minRole: "admin" });
+  const stored = useSnapshot<StoredStaff[]>(STAFF_SNAP_KEY, loadStaff, { minRole: "perm:staff_manage" });
   const staff = useMemo(() => (stored.data ? staffFromStored(stored.data) : null), [stored.data]);
   const [isSheetOpen, setIsSheetOpen] = useState(false);
   const [editing, setEditing] = useState<StaffMember | null>(null);

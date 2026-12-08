@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { ADJUST_IN_REASONS, ADJUST_OUT_REASONS } from "@/lib/inventory";
+import { canSee, type Actor } from "@/lib/offline/roles";
 import { productFieldKind, sameValue } from "@/lib/offline/same-value";
 import type { LocalCategory, LocalProductCost, LocalProductFull, UndoPlan } from "@/lib/offline/stock-types";
 
@@ -18,8 +19,8 @@ import type { LocalCategory, LocalProductCost, LocalProductFull, UndoPlan } from
 export interface Who {
   /** The staff member acting (null = the owner). */
   staffId: string | null;
-  /** "owner" | "manager" | "cashier" | "repair". */
-  role: string | null;
+  /** Who is acting: a role string (its defaults) or a user carrying stored permissions. */
+  role: Actor;
 }
 export interface SaveFailure {
   success: false;
@@ -28,8 +29,10 @@ export interface SaveFailure {
   detail?: string;
 }
 
-/** Catalog writes are the owner's and managers' (as on the server). */
-export const canWriteCatalog = (role: string | null | undefined) => role === "owner" || role === "manager";
+/** Catalog writes need `products_manage` (the owner and managers by default, as on the server). */
+export const canWriteCatalog = (role: Actor) => canSee(role, "perm:products_manage");
+/** Adjusting stock and counting it need `stock_adjust`. */
+export const canAdjustStock = (role: Actor) => canSee(role, "perm:stock_adjust");
 const forbidden: SaveFailure = { success: false, code: "forbidden" };
 
 const round3 = (n: number) => Math.round((n + Number.EPSILON) * 1000) / 1000;
@@ -280,7 +283,7 @@ export type BuiltAdjust = { data: { stock: number }; payload: StockAdjustPayload
  * server's strict schema (minus the id check), so "set stock to 12" cannot be queued.
  */
 export function buildStockAdjust(i: { row: LocalProductFull | undefined; body: StockAdjustBody; who: Who }): BuiltAdjust | { error: "forbidden" | "product_not_found" | "invalid_quantity" } {
-  if (!canWriteCatalog(i.who.role)) return { error: "forbidden" };
+  if (!canAdjustStock(i.who.role)) return { error: "forbidden" };
   if (!i.row) return { error: "product_not_found" };
   const b = i.body;
   const common = { product_id: i.row.id, qty: b.qty, sub_reason: b.sub_reason, ...(b.note ? { note: b.note } : {}) };

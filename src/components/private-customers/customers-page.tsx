@@ -12,7 +12,7 @@ export function CustomersPage() {
   const snap = useSnapshot<CustomersSnapshot>(
     STORE_CUSTOMERS_KEY,
     loadStoreCustomers,
-    { minRole: "admin" }
+    { minRole: "perm:online_manage" }
   );
   return (
     <SnapshotGate snap={snap}>

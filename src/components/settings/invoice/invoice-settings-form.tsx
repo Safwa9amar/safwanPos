@@ -106,7 +106,7 @@ export function InvoiceSettingsForm({ profile: initialProfile }: { profile: Comp
       direct: () => upsertCompanyProfile(formData),
       optimistic: invoicePatch(values),
       invalidates: [INVOICE_SNAP_KEY],
-      minRole: "admin_repair",
+      minRole: "perm:any:settings,repairs",
     });
 
     if (result.status === "failed") {

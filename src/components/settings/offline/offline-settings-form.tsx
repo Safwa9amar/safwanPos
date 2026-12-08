@@ -21,6 +21,7 @@ import { setMeta } from "@/lib/offline/db";
 import { OFFLINE_HOURS_SNAP_KEY, offlineHoursAfter, offlineHoursBody, offlineHoursPatch, type OfflineHoursInput } from "@/lib/offline/offline-hours-call";
 import { validateOfflineLimits, type OfflineSettings } from "@/lib/offline/offline-limits";
 import type { SyncLimits } from "@/lib/offline/types";
+import { usePermission } from "@/hooks/use-permission";
 
 // The same rules as blink-server (see `validateOfflineLimits`); the messages are translation keys.
 const LimitsSchema = z
@@ -41,7 +42,7 @@ export function OfflineSettingsForm({ settings }: { settings: OfflineSettings })
   const queueApiCall = useQueueApiCall();
   const current = settings;
   const [resetting, setResetting] = useState(false);
-  const canEdit = user?.posRole === "owner" || user?.posRole === "manager";
+  const canEdit = usePermission("settings");
   const defaults = current.defaults;
   const { warn_h: defWarn, block_h: defBlock } = defaults;
 
@@ -79,7 +80,7 @@ export function OfflineSettingsForm({ settings }: { settings: OfflineSettings })
       direct: () => saveOfflineSettings(input),
       optimistic: offlineHoursPatch(input, defaults),
       invalidates: [OFFLINE_HOURS_SNAP_KEY],
-      minRole: "admin",
+      minRole: "perm:settings",
     });
     if (result.status === "failed") {
       toast({

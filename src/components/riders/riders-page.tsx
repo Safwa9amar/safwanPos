@@ -10,7 +10,7 @@ import { STORE_RIDERS_KEY } from "@/lib/offline/stores-snapshots";
 
 /** Manage Riders (owner / manager), offline-aware: the store's drivers are the `stores.riders` snapshot; every rider action is online only. */
 export function RidersPage() {
-  const snap = useSnapshot<ApiStoreDriver[]>(STORE_RIDERS_KEY, loadStoreRiders, { minRole: "admin" });
+  const snap = useSnapshot<ApiStoreDriver[]>(STORE_RIDERS_KEY, loadStoreRiders, { minRole: "perm:online_manage" });
   return (
     <SnapshotGate snap={snap}>
       {(drivers) => (

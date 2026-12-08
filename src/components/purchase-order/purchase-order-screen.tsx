@@ -36,6 +36,7 @@ import { PoPaymentBlock } from "./po-payment-block";
 import { PoQuickCreateSheet, type QuickCreateValues } from "./po-quick-create-sheet";
 import { usePoScan } from "./use-po-scan";
 import { usePurchaseFinder } from "./use-purchase-finder";
+import { usePermission } from "@/hooks/use-permission";
 
 const draftKey = (supplierId: string) => `po-draft-${supplierId}`;
 
@@ -51,7 +52,7 @@ export function PurchaseOrderScreen({ initialSuppliers, initialSupplierId }: { i
   const { toast } = useToast();
   const router = useRouter();
   const { user } = useAuth();
-  const canCreate = user?.posRole === "owner" || user?.posRole === "manager";
+  const canCreate = usePermission("purchases");
 
   // The suppliers are this PC's copy, live: one created here (or by a pull) shows up on its own.
   const suppliers = initialSuppliers;

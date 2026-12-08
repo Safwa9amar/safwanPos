@@ -9,6 +9,7 @@ import {
   type AdjustBody, type ProductForm, type SaveFailure,
 } from "@/lib/offline/catalog-ops";
 import { isOfflineBlocked } from "@/lib/offline/offline-blocked";
+import { useActor } from "@/hooks/use-permission";
 
 /** A write refused because this till has been offline for too long (nothing was saved). */
 const BLOCKED: SaveFailure = { success: false, code: "offline_blocked" };
@@ -21,7 +22,7 @@ export function useCatalogOps() {
   const { db, syncNow } = useSync();
   const { user } = useAuth();
   const staffId = user?.staff?.id ?? null;
-  const role = user?.posRole ?? null;
+  const role = useActor();
   return useMemo(() => {
     if (!db) return null;
     const who = { staffId, role };

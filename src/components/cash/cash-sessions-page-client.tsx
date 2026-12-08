@@ -30,7 +30,7 @@ export function CashSessionsPageClient() {
   const myDevice = useDeviceId(db);
 
   const sessions = useSnapshot<CashSessionRow[]>(CASH_SESSIONS_KEY, loadCashSessions, {
-    minRole: "admin",
+    minRole: "perm:cash_history",
     // The movements of the newest sessions are saved too, so a detail opens offline.
     prefetch: (rows) => rows.slice(0, 40).map((r) => ({ key: cashSessionKey(r.id), load: () => loadCashSession(r.id) })),
   });

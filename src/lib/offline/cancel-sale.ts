@@ -1,7 +1,7 @@
-import type { PosRole } from "@/lib/blink/types/core";
 import type { PosLocalDb } from "@/lib/offline/db";
 import { applySaleCancel } from "@/lib/offline/effects";
 import { enqueue } from "@/lib/offline/outbox";
+import { canSee, type Actor } from "@/lib/offline/roles";
 
 export type CancelReason = "mistake" | "customer_return" | "wrong_items" | "duplicate" | "other";
 
@@ -10,7 +10,7 @@ export interface CancelSaleInput {
   reason: CancelReason;
   note?: string;
   /** Who is cancelling (owner: staffId null). Owner and manager only, as online. */
-  by: { staffId: string | null; name: string; role: PosRole };
+  by: { staffId: string | null; name: string; role: Actor };
   now?: Date;
 }
 
@@ -20,7 +20,7 @@ export interface CancelSaleInput {
  * Throws `not_found`, `already_cancelled`, `sale_refused` or `not_allowed`.
  */
 export async function cancelSaleLocal(db: PosLocalDb, input: CancelSaleInput): Promise<void> {
-  if (input.by.role !== "owner" && input.by.role !== "manager") throw new Error("not_allowed");
+  if (!canSee(input.by.role, "perm:sale_cancel")) throw new Error("not_allowed");
   const now = input.now ?? new Date();
   const note = input.note?.trim() || null;
 

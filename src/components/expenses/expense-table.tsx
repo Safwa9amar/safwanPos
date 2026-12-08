@@ -28,6 +28,7 @@ import { format } from "date-fns";
 import { useCurrency } from "@/hooks/use-currency";
 import { Badge } from "../ui/badge";
 import { useAuth } from "@/context/auth-context";
+import { useCan } from "@/hooks/use-permission";
 
 
 interface ExpenseTableProps {
@@ -40,6 +41,8 @@ export function ExpenseTable({ expenses, onEdit }: ExpenseTableProps) {
   const { toast } = useToast();
   const writes = useMoneyWrites();
   const { user } = useAuth();
+  // Deleting an expense: the owner and managers by default (`expenses` + `see_costs`), as on the server.
+  const canDelete = useCan().allows({ all: ["expenses", "see_costs"] });
   const { formatCurrency } = useCurrency();
   const [isAlertOpen, setIsAlertOpen] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
@@ -78,7 +81,7 @@ export function ExpenseTable({ expenses, onEdit }: ExpenseTableProps) {
           <Pencil className="me-2 h-4 w-4" />
           {t("inventory.edit")}
         </DropdownMenuItem>
-        {user?.role === 'ADMIN' && (
+        {canDelete && (
             <>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem onClick={() => handleDeleteClick(expense)} className="text-destructive focus:bg-destructive/10 focus:text-destructive">

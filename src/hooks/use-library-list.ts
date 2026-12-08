@@ -42,7 +42,7 @@ export function useLibraryList(q: string, category: string): LibraryListResult {
       .catch(() => undefined);
   }, [db]);
   const store = shouldStoreLibrary(q, category);
-  const stored = useSnapshot<Data>(DEFAULT_LIBRARY_KEY, loadDefaultLibrary, { minRole: "all", enabled: store });
+  const stored = useSnapshot<Data>(DEFAULT_LIBRARY_KEY, loadDefaultLibrary, { minRole: "perm:products_view", enabled: store });
 
   const liveKey = `${q.trim()}|${category}`;
   const [live, setLive] = useState<{ key: string; data: Data | null; error: string | null } | null>(null);

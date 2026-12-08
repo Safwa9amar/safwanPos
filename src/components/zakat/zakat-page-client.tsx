@@ -29,7 +29,7 @@ export function ZakatPageClient() {
   const [payOpen, setPayOpen] = useState(false);
   const [payFor, setPayFor] = useState<ZakatAssessment | null>(null);
 
-  const snap = useSnapshot<ZakatOverview>(ZAKAT_KEY, loadZakat, { minRole: "admin" });
+  const snap = useSnapshot<ZakatOverview>(ZAKAT_KEY, loadZakat, { minRole: "perm:all:reports,see_costs" });
   const data = snap.data;
   const current = useMemo(() => (data ? pickCurrent(data) : null), [data]);
   // A write patches / refreshes the saved overview itself: nothing to reload here (this used to be `router.refresh()`).

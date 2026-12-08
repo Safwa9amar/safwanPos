@@ -11,6 +11,7 @@ import { readActingStaff } from "@/lib/offline/acting-staff";
 import { PosLocalDb } from "@/lib/offline/db";
 import { INITIAL_SYNC_STATE, SyncEngine, runLocked, startSyncLoop, type SyncState } from "@/lib/offline/engine";
 import { enqueue as enqueueOp, pendingCount, type EnqueueInput } from "@/lib/offline/outbox";
+import { useActor } from "@/hooks/use-permission";
 import { canHoldCosts, clearCosts } from "@/lib/offline/costs";
 import { setLocallyLocked } from "@/lib/offline/local-lock";
 import { mustReauthenticate } from "@/lib/offline/reconcile";
@@ -77,19 +78,21 @@ export function SyncProvider({ children }: { children: React.ReactNode }) {
     language.current = i18n.language;
   }, [i18n.language]);
   // Cost data (buy prices, batches) lives on this PC only while the owner or a manager is acting.
+  // "Acting" = who is at the till, role AND stored permissions: a cashier granted `see_costs` keeps them, a manager denied them loses them.
+  const actor = useActor();
   const costsAllowed = useRef(false);
   useEffect(() => {
-    costsAllowed.current = canHoldCosts(user?.posRole);
-  }, [user?.posRole]);
+    costsAllowed.current = canHoldCosts(actor);
+  }, [actor]);
 
-  // A cashier or repair member took over (online unlock or the offline PIN): take the costs off this PC now.
+  // Someone without `see_costs` took over (online unlock, the offline PIN, or the owner changed their permissions): take the costs off this PC now.
   useEffect(() => {
-    if (db && user && !canHoldCosts(user.posRole)) void clearCosts(db);
-  }, [db, user, user?.posRole]);
+    if (db && actor && !canHoldCosts(actor)) void clearCosts(db);
+  }, [db, actor]);
 
   // Page snapshots above the acting role (owner-only figures) go the same way, at the same moment. Only for a known role:
   // while the session is still being restored (no user yet) nothing is deleted.
-  const posRole = user?.posRole ?? null;
+  const posRole = actor;
   useEffect(() => {
     if (db && posRole) void scrubSnapshots(db, posRole).catch(() => undefined);
   }, [db, posRole]);

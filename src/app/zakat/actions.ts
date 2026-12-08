@@ -5,7 +5,7 @@ import { revalidatePath } from "next/cache";
 
 import { blinkFetch } from "@/lib/blink/client";
 import { apiMessage } from "@/lib/blink/finance";
-import { getSession } from "@/lib/blink/session";
+import { getSession, sessionMay } from "@/lib/blink/session";
 import type {
   AssessmentInput,
   PaymentInput,
@@ -19,7 +19,7 @@ const NOT_ALLOWED = "You are not authorized to perform this action.";
 async function guard(): Promise<string | null> {
   const session = await getSession();
   if (!session) return NOT_SIGNED_IN;
-  if (session.role !== "ADMIN") return NOT_ALLOWED;
+  if (!(await sessionMay({ all: ["reports", "see_costs"] }))) return NOT_ALLOWED;
   return null;
 }
 

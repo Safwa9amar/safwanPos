@@ -78,6 +78,7 @@ import { cancelFailKey, repairRefusalKey } from "@/lib/offline/repairs-refusals"
 import { customerCreateOpOf, earlierOpsOfTicket, queueWithNeeds } from "@/lib/offline/repairs-tickets";
 import { bakePatches, invalidateSnapshots, putSnapshot, readSnapshotView } from "@/lib/offline/snapshots";
 import type { SnapPatch } from "@/lib/offline/snapshot-types";
+import { useActor } from "@/hooks/use-permission";
 
 /** What a write answers: saved/sent (`queued` = only saved on this PC for now), or a plain reason. `error` is already translated or the server's own text. */
 export type WriteResult<T = unknown> = ({ success: true; queued: boolean } & T) | { success: false; error: string; code?: string };
@@ -107,7 +108,7 @@ export function useRepairWrites() {
   const { db, state, syncNow } = useSync();
   const { user } = useAuth();
   const { t } = useTranslation();
-  const role = user?.posRole ?? null;
+  const role = useActor();
   const online = state.connectivity !== "offline" && !(typeof navigator !== "undefined" && navigator.onLine === false);
   const staffName = user?.staff?.name ?? user?.name ?? null;
   const ctx = (): CallCtx => ({ now: new Date(), staffName });

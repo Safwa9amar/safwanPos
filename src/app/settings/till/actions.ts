@@ -5,7 +5,7 @@ import { revalidatePath } from "next/cache";
 
 import { blinkFetch } from "@/lib/blink/client";
 import { apiMessage } from "@/lib/blink/finance";
-import { AuthError, getSession, requirePosRole } from "@/lib/blink/session";
+import { AuthError, getSession, requirePermission } from "@/lib/blink/session";
 import type { ApiSettings } from "@/lib/blink/types/settings";
 import { normalizeTillSettings, type TillSettings } from "@/lib/till-settings";
 
@@ -32,7 +32,7 @@ export async function saveTillSettings(body: Record<string, unknown>): Promise<{
     }
 
     try {
-        await requirePosRole("owner", "manager");
+        await requirePermission("settings");
         const out = await blinkFetch<ApiSettings>("/pos/settings", { method: "PUT", body });
         revalidatePath("/settings/till");
         return { settings: normalizeTillSettings(out.settings as Record<string, unknown>) };

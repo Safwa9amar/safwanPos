@@ -152,7 +152,7 @@ describe("create a ticket", () => {
   });
   it("is queued as an input for queueApiCall with the op id, so follow-ups can name it", () => {
     const c = createTicketCall(v, customer, OP, ctx);
-    expect(toQueueInput(c)).toMatchObject({ method: "POST", path: "/pos/repairs", opId: OP, minRole: "admin_repair", tempIds: { [c.tempId]: "job_id" } });
+    expect(toQueueInput(c)).toMatchObject({ method: "POST", path: "/pos/repairs", opId: OP, minRole: "perm:repairs", tempIds: { [c.tempId]: "job_id" } });
   });
 });
 

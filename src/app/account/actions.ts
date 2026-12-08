@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 
 import { blinkFetch } from "@/lib/blink/client";
-import { requirePosRole, requireTenantId } from "@/lib/blink/session";
+import { requirePermission, requireTenantId } from "@/lib/blink/session";
 import type { ApiMerchantStore } from "@/lib/blink/types/store";
 import { toDeletionBody, type DeletionReason } from "@/lib/blink/types/account";
 import { failure, requireOwner, type Failure } from "./owner";
@@ -17,7 +17,7 @@ export async function uploadStoreDocument(dataUrl: string): Promise<{ url: strin
   const m = /^data:([\w/+.-]+);base64,([A-Za-z0-9+/=]+)$/.exec(dataUrl);
   if (!m || !DOC_TYPES.has(m[1])) return { error: "Unsupported file.", code: "invalid" };
   try {
-    await requirePosRole("manager");
+    await requirePermission("online_manage");
     const res = await blinkFetch<{ url: string }>("/merchant/uploads", {
       method: "POST",
       body: { base64: m[2], content_type: m[1], kind: "document" },
@@ -54,7 +54,7 @@ export async function saveStoreDocuments(changes: DocumentChanges): Promise<{ st
   }
   if (Object.keys(patch).length === 0) return { error: "Nothing to save.", code: "empty" };
   try {
-    await requirePosRole("manager");
+    await requirePermission("online_manage");
     const path = `/merchant/stores/${encodeURIComponent(await requireTenantId())}`;
     const current = await blinkFetch<{ store: ApiMerchantStore }>(path);
     const documents = { ...(current.store.documents ?? {}), ...patch };

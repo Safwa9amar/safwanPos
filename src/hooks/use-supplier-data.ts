@@ -8,6 +8,7 @@ import { useSync } from "@/context/sync-context";
 import { canHoldCosts } from "@/lib/offline/costs";
 import { NEEDS_RESYNC, getMeta, type PosLocalDb } from "@/lib/offline/db";
 import { directPurchasesView, productOptions, supplierDetail, suppliersOverview, suppliersView } from "@/lib/offline/supplier-data";
+import { useActor } from "@/hooks/use-permission";
 
 /*
  * What the supplier and purchase screens read: this PC's copy, live (a screen updates the moment a write is
@@ -40,7 +41,8 @@ export function useSuppliersData() {
 export function useSupplierDetail(id: string | null) {
   const { db } = useSync();
   const { user } = useAuth();
-  const showCost = canHoldCosts(user?.posRole);
+  const actor = useActor();
+  const showCost = canHoldCosts(actor);
   const local = useLiveQuery(
     async () =>
       db && id
@@ -74,7 +76,8 @@ export function useSupplierDetail(id: string | null) {
 export function usePurchasesData() {
   const { db } = useSync();
   const { user } = useAuth();
-  const showCost = canHoldCosts(user?.posRole);
+  const actor = useActor();
+  const showCost = canHoldCosts(actor);
   const local = useLiveQuery(
     async () =>
       db
@@ -98,7 +101,8 @@ export function usePurchasesData() {
 export function usePurchaseLocalCtx() {
   const { db } = useSync();
   const { user } = useAuth();
-  const showCost = canHoldCosts(user?.posRole);
+  const actor = useActor();
+  const showCost = canHoldCosts(actor);
   return useLiveQuery(
     async () => (db ? { products: await db.products.toArray(), costs: showCost ? await db.product_costs.toArray() : [], orders: await db.purchase_orders.toArray(), suppliers: await db.suppliers.toArray(), synced: await syncedOf(db) } : undefined),
     [db, showCost]

@@ -14,7 +14,7 @@ import { ensureOk } from "@/lib/offline/snapshots";
 /** Reference conversion (item page): the id comes from the URL (`useRouteId`), the notification from its snapshot (prefetched by the list). */
 export function NotificationDetailPage() {
   const id = useRouteId("/notifications");
-  const snap = useSnapshot<ApiNotification>(id ? notificationKey(id) : null, async () => ensureOk(await getNotificationDetail(id!)).notification, { minRole: "admin" });
+  const snap = useSnapshot<ApiNotification>(id ? notificationKey(id) : null, async () => ensureOk(await getNotificationDetail(id!)).notification, { minRole: "perm:online_manage" });
 
   if (snap.loading || !id) {
     return (

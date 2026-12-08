@@ -47,7 +47,7 @@ export function StatsPageClient() {
   // One saved copy per range. Once a range loaded online the other four are saved in the background (a few KB each), so
   // switching range works offline too; a range never loaded shows "not saved yet" rather than wrong numbers.
   const snap = useSnapshot<StatsData>(statsKey(selectedRange), () => loadStats(selectedRange), {
-    minRole: "admin_repair",
+    minRole: "perm:reports",
     prefetch: () => otherStatsRanges(selectedRange).map((r) => ({ key: statsKey(r), load: () => loadStats(r) })),
   });
   const stats = snap.data;

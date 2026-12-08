@@ -2,7 +2,7 @@
 
 import { codeOf } from "@/lib/blink/error-code";
 import { BlinkApiError, blinkFetch } from "@/lib/blink/client";
-import { AuthError, requirePosRole } from "@/lib/blink/session";
+import { AuthError, requirePermission } from "@/lib/blink/session";
 import type { ApiNotification, ApiNotificationList } from "@/lib/blink/types/store";
 
 // The Blink app's notification endpoints, reached with the POS token (owner / manager).
@@ -30,7 +30,7 @@ export async function listNotificationPage(page = 1, limit = 30): Promise<Notifi
   const p = Math.max(1, Math.floor(page));
   const l = Math.min(50, Math.max(1, Math.floor(limit)));
   try {
-    await requirePosRole("manager");
+    await requirePermission("online_manage");
     const res = await blinkFetch<ApiNotificationList>("/notifications", { query: { page: p, limit: l, filter: "active" } });
     return {
       notifications: res.notifications,
@@ -47,7 +47,7 @@ export async function listNotificationPage(page = 1, limit = 30): Promise<Notifi
 export async function getNotificationDetail(id: string): Promise<{ notification: ApiNotification } | Failure> {
   if (!/^[0-9a-f-]{36}$/i.test(id)) return { error: "Invalid notification.", code: "invalid" };
   try {
-    await requirePosRole("manager");
+    await requirePermission("online_manage");
     return await blinkFetch<{ notification: ApiNotification }>(`/notifications/${id}`);
   } catch (e) {
     return fail(e);

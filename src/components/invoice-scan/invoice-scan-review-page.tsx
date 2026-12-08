@@ -39,7 +39,7 @@ export function InvoiceScanReviewPage() {
       lastError.current = null;
       return res.scan;
     },
-    { minRole: "admin" }
+    { minRole: "perm:purchases" }
   );
   const suppliers = useLiveQuery<SupplierOption[] | undefined>(
     async () => (db ? suppliersView(await db.suppliers.toArray()).map((s) => ({ id: s.id, name: s.name, phone: s.phone, balance: s.balance })) : undefined),

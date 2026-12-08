@@ -5,7 +5,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
 import { BlinkApiError, blinkFetch } from "@/lib/blink/client";
-import { AuthError, getPosSession, requirePosRole, requireTenantId } from "@/lib/blink/session";
+import { AuthError, getPosSession, requirePermission, requireTenantId, sessionMay } from "@/lib/blink/session";
 import type {
   ApiMerchantStore,
   ApiNotification,
@@ -29,7 +29,7 @@ const storePath = async () => `/merchant/stores/${encodeURIComponent(await requi
 
 export async function getStore(): Promise<{ store: ApiMerchantStore } | Failure> {
   try {
-    await requirePosRole("manager");
+    await requirePermission("online_manage");
     const res = await blinkFetch<{ store: ApiMerchantStore }>(await storePath());
     return { store: res.store };
   } catch (e) {
@@ -76,7 +76,7 @@ export async function updateStore(patch: StorePatch): Promise<{ store: ApiMercha
   // Delivery fee / minimum order / time are Blink-controlled and never sent.
   const body = { ...parsed.data };
   try {
-    await requirePosRole("manager");
+    await requirePermission("online_manage");
     const res = await blinkFetch<{ store: ApiMerchantStore }>(await storePath(), { method: "PATCH", body });
     revalidatePath("/store");
     return { store: res.store };
@@ -88,7 +88,7 @@ export async function updateStore(patch: StorePatch): Promise<{ store: ApiMercha
 /** Sends a rejected / deactivated store back to Blink's review. 409 codes: invalid_state, owner_leaving, stale. */
 export async function resubmitStore(): Promise<{ store: ApiMerchantStore } | Failure> {
   try {
-    await requirePosRole("manager");
+    await requirePermission("online_manage");
     const res = await blinkFetch<{ store: ApiMerchantStore }>(`${await storePath()}/resubmit`, { method: "POST" });
     revalidatePath("/store");
     return { store: res.store };
@@ -104,7 +104,7 @@ export async function uploadStoreImage(dataUrl: string): Promise<{ url: string }
   const m = /^data:([\w/+.-]+);base64,([A-Za-z0-9+/=]+)$/.exec(dataUrl);
   if (!m || !IMAGE_TYPES.has(m[1])) return { error: "Unsupported image.", code: "invalid" };
   try {
-    await requirePosRole("manager");
+    await requirePermission("online_manage");
     const res = await blinkFetch<{ url: string }>("/merchant/uploads", {
       method: "POST",
       body: { base64: m[2], content_type: m[1], kind: "image" },
@@ -124,7 +124,7 @@ export async function getRequiredActions(): Promise<{
   blocking: number;
 } | null> {
   const session = await getPosSession();
-  if (!session || (session.posRole !== "owner" && session.posRole !== "manager")) return null;
+  if (!session || !(await sessionMay("online_manage"))) return null;
   try {
     const res = await blinkFetch<ApiRequiredActions>("/merchant/required-actions", {
       query: { store_id: session.tenantId },
@@ -142,7 +142,7 @@ export async function getNotifications(
   limit = 20
 ): Promise<{ notifications: ApiNotification[]; unread: number } | null> {
   const session = await getPosSession();
-  if (!session || (session.posRole !== "owner" && session.posRole !== "manager")) return null;
+  if (!session || !(await sessionMay("online_manage"))) return null;
   try {
     const res = await blinkFetch<ApiNotificationList>("/notifications", { query: { page: 1, limit } });
     return { notifications: res.notifications, unread: res.unread_count };
@@ -154,7 +154,7 @@ export async function getNotifications(
 export async function markNotificationRead(id: string): Promise<{ ok: true } | Failure> {
   if (!/^[0-9a-f-]{36}$/i.test(id)) return { error: "Invalid notification." };
   try {
-    await requirePosRole("manager");
+    await requirePermission("online_manage");
     await blinkFetch(`/notifications/${id}/read`, { method: "PATCH" });
     return { ok: true };
   } catch (e) {
@@ -164,7 +164,7 @@ export async function markNotificationRead(id: string): Promise<{ ok: true } | F
 
 export async function markAllNotificationsRead(): Promise<{ ok: true } | Failure> {
   try {
-    await requirePosRole("manager");
+    await requirePermission("online_manage");
     await blinkFetch("/notifications/read-all", { method: "PATCH" });
     return { ok: true };
   } catch (e) {

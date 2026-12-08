@@ -36,7 +36,7 @@ export function useSaveTillSettings() {
         direct: () => saveTillSettings(tillBody(patch)),
         optimistic: tillPatch(patch),
         invalidates: [TILL_SNAP_KEY],
-        minRole: "admin",
+        minRole: "perm:settings",
       });
       if (result.status !== "failed" && db) {
         try {

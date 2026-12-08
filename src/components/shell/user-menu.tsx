@@ -1,5 +1,6 @@
 "use client";
 
+import { useCan } from "@/hooks/use-permission";
 import { startNavigationProgress } from "@/components/shell/navigation-progress";
 import { useRouter } from "next/navigation";
 import { Contact, FileText, Headset, LogOut, Lock, Settings, User, UserCog, WifiOff } from "lucide-react";
@@ -64,7 +65,7 @@ export function UserMenu({
   const router = useRouter();
   const { lock, pending } = useLockTill();
   const support = useSupportChatPanel();
-  const isAdmin = user.posRole === "owner" || user.posRole === "manager";
+  const { can: canDo, allows } = useCan();
   const go = (href: string) => {
     startNavigationProgress();
     router.push(href);
@@ -101,18 +102,20 @@ export function UserMenu({
           <User className="me-2 h-4 w-4" />
           <span>{t("user.profile")}</span>
         </DropdownMenuItem>
-        {user.posRole !== "cashier" && (
+        {allows({ any: ["settings", "repairs"] }) && (
           <DropdownMenuItem onClick={() => go("/settings")}>
             <Settings className="me-2 h-4 w-4" />
             <span>{t("sidebar.settings")}</span>
           </DropdownMenuItem>
         )}
-        {isAdmin && (
+        {canDo("staff_manage") && (
+          <DropdownMenuItem onClick={() => go("/settings/users")}>
+            <Contact className="me-2 h-4 w-4" />
+            <span>{t("sidebar.staff_accounts")}</span>
+          </DropdownMenuItem>
+        )}
+        {canDo("settings") && (
           <>
-            <DropdownMenuItem onClick={() => go("/settings/users")}>
-              <Contact className="me-2 h-4 w-4" />
-              <span>{t("sidebar.staff_accounts")}</span>
-            </DropdownMenuItem>
             <DropdownMenuItem onClick={() => go("/settings/invoice")}>
               <FileText className="me-2 h-4 w-4" />
               <span>{t("user.invoiceSettings")}</span>

@@ -19,7 +19,7 @@ import { PRICING_REVIEW_KEY } from "@/lib/offline/stores-snapshots";
 export function usePricingProducts(): { products: PricingProduct[] | null; ready: boolean; error: string | null; savedAt: string | null; fromCache: boolean; refresh: () => Promise<void> } {
   const { db } = useSync();
   const local = useLiveQuery(async () => (db ? { products: await db.products.toArray(), synced: !!(await getMeta<string>(db, "cursor")) } : undefined), [db]);
-  const review = useSnapshot<PricingReviewRow[]>(PRICING_REVIEW_KEY, loadPricingReview, { minRole: "admin" });
+  const review = useSnapshot<PricingReviewRow[]>(PRICING_REVIEW_KEY, loadPricingReview, { minRole: "perm:online_manage" });
   const { refresh: refreshReview } = review;
   const refresh = useCallback(() => refreshReview(), [refreshReview]);
   const products = useMemo(() => (local ? withReview(newestFirst(local.products), review.data, review.savedAt) : null), [local, review.data, review.savedAt]);

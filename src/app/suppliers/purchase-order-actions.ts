@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
 import { getSession } from "@/lib/auth";
-import { AuthError, requirePosRole } from "@/lib/blink/session";
+import { AuthError, requirePermission } from "@/lib/blink/session";
 import { blinkFetch } from "@/lib/blink/client";
 import { asApiError, catalogError } from "@/lib/blink/catalog-api";
 import { actionError } from "@/lib/blink/suppliers-api";
@@ -105,7 +105,7 @@ export async function addLibraryForOrder(input: {
   if (!session) return { error: NOT_SIGNED_IN };
   if (!(input.onlinePrice > 0)) return { error: "Online price must be greater than 0.", code: "price_invalid" };
   try {
-    await requirePosRole("owner", "manager");
+    await requirePermission("purchases");
     const { product } = await blinkFetch<{ product: ApiProduct }>(`/pos/catalog/library/${encodeURIComponent(input.libraryId)}/add`, {
       method: "POST",
       body: {

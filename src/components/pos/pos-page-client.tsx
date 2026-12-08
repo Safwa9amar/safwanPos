@@ -1,6 +1,7 @@
 
 "use client";
 
+import { usePermission } from "@/hooks/use-permission";
 import { ShortcutHint, useShortcutText } from "@/components/shell/shortcut-hint";
 import { useShortcut } from "@/hooks/use-shortcuts";
 import { isWeightedUnit } from "@/lib/blink/types/catalog";
@@ -157,7 +158,9 @@ export function PosPageClient() {
   }, [cart, focusBarcode]);
 
   // Favourites: pinned by the owner / manager, shared by every till of the store (`pos_settings.till_favorites`).
-  const canPin = user?.posRole === 'owner' || user?.posRole === 'manager';
+  const canPin = usePermission('settings');
+  const canSell = usePermission('till_sell');
+  const canDrawer = usePermission('cash_drawer');
   const favoriteIds = useMemo(() => new Set(tillSettings.favorites), [tillSettings.favorites]);
   const favoriteProducts = useMemo(() => {
     const byId = new Map(initialProducts.map((p) => [p.id, p]));
@@ -273,7 +276,7 @@ export function PosPageClient() {
     if (!user) return toast({ variant: "destructive", title: "Authentication Error" });
 
     // The store asks for an open cash drawer before any sale (Settings > Till): open it first.
-    if (tillSettings.requireSession && user.posRole !== "repair" && !drawer.session) {
+    if (tillSettings.requireSession && canSell && canDrawer && !drawer.session) {
       toast({ variant: "destructive", title: t('cash.require.title'), description: t('cash.require.body') });
       drawer.setDialog("open");
       return;
@@ -294,9 +297,9 @@ export function PosPageClient() {
       return;
     }
 
-    // Repair staff cannot sell: the server would refuse the sale after it was printed.
-    if (user.posRole === "repair") {
-      toast({ variant: "destructive", title: t('pos.saleFailedTitle'), description: t('pos.repairCannotSell') });
+    // Staff without `till_sell` (repair staff by default) cannot sell: the server would refuse the sale after it was printed.
+    if (!canSell) {
+      toast({ variant: "destructive", title: t('pos.saleFailedTitle'), description: user.posRole === "repair" ? t('pos.repairCannotSell') : t('pos.noSellPermission') });
       return;
     }
 

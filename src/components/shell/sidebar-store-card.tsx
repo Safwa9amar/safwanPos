@@ -23,6 +23,7 @@ import type { AuthUser } from "@/lib/blink/types/core";
 import type { NavStatus } from "@/lib/blink/types/nav";
 import { cn } from "@/lib/utils";
 import { clearLocalSession } from "@/lib/offline/session";
+import { usePermission } from "@/hooks/use-permission";
 
 /**
  * The store at the top of the sidebar: logo, name, a live open/closed dot (from
@@ -49,7 +50,7 @@ export function SidebarStoreCard({
   // The owner's menu is always there, even with one store: it is also where a second store is created.
   const canSwitch = user.posRole === "owner";
   const stores = user.stores.length > 0 ? user.stores : [{ ...user.store, id: user.storeId }];
-  const canManage = user.posRole === "owner" || user.posRole === "manager";
+  const canManage = usePermission("online_manage");
   const open = status?.store.open;
 
   const onPick = (storeId: string) => {

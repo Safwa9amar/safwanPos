@@ -20,6 +20,7 @@ import { movementLabelKey } from "@/lib/inventory";
 import { oversoldCount } from "@/lib/product-edit";
 import { cn } from "@/lib/utils";
 import { ProductStockTab } from "./product-stock-tab";
+import { useActor } from "@/hooks/use-permission";
 
 const LATEST = 5;
 
@@ -41,7 +42,8 @@ export function ProductStockPanel({ product, stock, version, onAdjust, minStockR
   const { formatCurrency } = useCurrency();
   const { db } = useSync();
   const { user } = useAuth();
-  const showCost = canHoldCosts(user?.posRole);
+  const actor = useActor();
+  const showCost = canHoldCosts(actor);
   const [fullLog, setFullLog] = useState(false);
   const data = useLiveQuery(async () => (db ? await loadProductStock(db, product.id, undefined, showCost) : undefined), [db, product.id, version, showCost]);
 

@@ -2,7 +2,7 @@
 
 import { codeOf } from "@/lib/blink/error-code";
 import { blinkFetch } from "@/lib/blink/client";
-import { AuthError, requirePosRole, requireTenantId } from "@/lib/blink/session";
+import { AuthError, requirePermission, requireTenantId } from "@/lib/blink/session";
 import { actionError } from "@/lib/blink/suppliers-api";
 import {
   type ApiDashboardResponse,
@@ -21,7 +21,7 @@ type Failure = { error: string; code?: string };
 
 export async function getStoreDashboard(period: DashPeriod): Promise<{ data: StoreDashboardData } | Failure> {
   try {
-    await requirePosRole("manager");
+    await requirePermission({ all: ["reports", "see_costs"] });
     const storeId = await requireTenantId();
     const p = parsePeriod(period);
     const res = await blinkFetch<ApiDashboardResponse>("/merchant/dashboard", {

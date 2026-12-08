@@ -1,5 +1,6 @@
 "use client";
 
+import { useActor } from "@/hooks/use-permission";
 import { useAuth } from "@/context/auth-context";
 import { useSnapshot } from "@/hooks/use-snapshot";
 import { TODAY_KEY, TODAY_PROFIT_KEY } from "@/lib/offline/reports-keys";
@@ -21,7 +22,7 @@ export interface TodayStats {
  */
 export function useTodayStats(): { stats: TodayStats | null; savedAt: string | null; fromCache: boolean } {
   const { user } = useAuth();
-  const profitAllowed = canSee(user?.posRole ?? null, "admin_repair");
+  const profitAllowed = canSee(useActor(), "perm:any:see_costs,sales_history");
   const figures = useSnapshot<Omit<TodayStats, "totalProfit">>(
     TODAY_KEY,
     async () => {
@@ -30,7 +31,7 @@ export function useTodayStats(): { stats: TodayStats | null; savedAt: string | n
     },
     { minRole: "all" }
   );
-  const profit = useSnapshot<{ totalProfit: number | null }>(TODAY_PROFIT_KEY, async () => ({ totalProfit: (await loadToday()).totalProfit }), { minRole: "admin_repair", enabled: profitAllowed });
+  const profit = useSnapshot<{ totalProfit: number | null }>(TODAY_PROFIT_KEY, async () => ({ totalProfit: (await loadToday()).totalProfit }), { minRole: "perm:any:see_costs,sales_history", enabled: profitAllowed });
   if (!figures.data) return { stats: null, savedAt: null, fromCache: false };
   return {
     stats: { ...figures.data, totalProfit: profit.data?.totalProfit ?? null },

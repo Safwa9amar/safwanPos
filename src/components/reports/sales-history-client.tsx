@@ -38,6 +38,7 @@ import { useSnapshot } from "@/hooks/use-snapshot";
 import { SALES_LAST30_KEY, salesKey } from "@/lib/offline/reports-keys";
 import { mergeSalesRows, sliceSalesSnapshot, unpackSales, type SalesSnapshot } from "@/lib/offline/sales-history-local";
 import { loadSales, loadSalesLast30, salesForStorage } from "@/lib/offline/reports-loaders";
+import { usePermission } from "@/hooks/use-permission";
 
 
 export function SalesHistoryClient() {
@@ -63,9 +64,9 @@ export function SalesHistoryClient() {
 
   // Each date range is its own saved copy; the default window (last 30 days) has a stable key, so it is there offline every day.
   const key = salesKey(date?.from, date?.to);
-  const snap = useSnapshot<SalesSnapshot>(key, () => loadSales(date?.from, date?.to), { minRole: "admin_repair", forStorage: salesForStorage });
+  const snap = useSnapshot<SalesSnapshot>(key, () => loadSales(date?.from, date?.to), { minRole: "perm:sales_history", forStorage: salesForStorage });
   // A range that was never opened can still be answered from the saved last 30 days when it lies inside them.
-  const wide = useSnapshot<SalesSnapshot>(SALES_LAST30_KEY, () => loadSalesLast30(), { minRole: "admin_repair", forStorage: salesForStorage, enabled: snap.notSaved && key !== SALES_LAST30_KEY });
+  const wide = useSnapshot<SalesSnapshot>(SALES_LAST30_KEY, () => loadSalesLast30(), { minRole: "perm:sales_history", forStorage: salesForStorage, enabled: snap.notSaved && key !== SALES_LAST30_KEY });
   const range = useMemo(() => ({ from: date?.from ?? new Date(0), to: date?.to ?? new Date() }), [date]);
   const saved = useMemo(() => snap.data ?? (snap.notSaved && wide.data ? sliceSalesSnapshot(wide.data, range) : null), [snap.data, snap.notSaved, wide.data, range]);
   const fromWiderCopy = !snap.data && !!saved;
@@ -140,7 +141,7 @@ export function SalesHistoryClient() {
     })();
   };
 
-  const canReturn = user?.posRole === 'owner' || user?.posRole === 'manager';
+  const canReturn = usePermission('sale_return');
 
   const getStatusVariant = (status: string) => {
     switch (status) {

@@ -42,7 +42,7 @@ export function OrdersPageClient() {
   const online = useCanActOnline();
   const offline = useIsOffline(); // wording only: false while the first check is running (actions still key on `online`)
   const [scope, setScope] = useState<OrdersScope>(DEFAULT_ORDERS_SCOPE);
-  const snap = useSnapshot<OrderView[]>(ordersKey(scope), () => loadOrders(scope), { minRole: "all" });
+  const snap = useSnapshot<OrderView[]>(ordersKey(scope), () => loadOrders(scope), { minRole: "perm:online_orders" });
   const orders = snap.data ?? [];
   const error = snap.data ? null : snap.error;
   const [refreshing, setRefreshing] = useState(false);

@@ -24,6 +24,7 @@ import { SoldTodayCard } from "@/components/sync/sold-today-card";
 import { useCurrency } from "@/hooks/use-currency";
 import { useRescue } from "@/hooks/use-rescue";
 import { soldToday } from "@/lib/offline/local-today";
+import { usePermission } from "@/hooks/use-permission";
 
 const STATE_TONE: Record<OutboxOp["status"], string> = {
   pending: "text-amber-700",
@@ -39,7 +40,7 @@ export function SyncCentre() {
   const { install } = useInstallPrompt();
   const { toast } = useToast();
   const debug = useSearchParams().get("debug") === "1";
-  const canManage = user?.posRole === "owner" || user?.posRole === "manager";
+  const canManage = usePermission("settings");
 
   const { formatCurrency } = useCurrency();
   const rescue = useRescue();

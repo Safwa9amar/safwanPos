@@ -16,7 +16,7 @@ import { TillSettingsForm } from "./till-settings-form";
 /** Reads the `settings.till` snapshot (owner + manager), so the till rules can be seen and changed with no internet. */
 export function TillSettingsClient() {
   const { t } = useTranslation();
-  const settings = useSnapshot<TillSettings>(TILL_SNAP_KEY, loadTillSettings, { minRole: "admin" });
+  const settings = useSnapshot<TillSettings>(TILL_SNAP_KEY, loadTillSettings, { minRole: "perm:settings" });
 
   return (
     <div className="p-4 md:p-6 space-y-6">

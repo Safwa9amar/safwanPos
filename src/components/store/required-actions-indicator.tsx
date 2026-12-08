@@ -13,6 +13,7 @@ import { badgeLabel } from "@/lib/store-notifications";
 import { groupBySeverity } from "@/lib/store-required-actions";
 import { RequiredActionGroups } from "./required-action-card";
 import { useRequiredActions } from "./use-polled";
+import { usePermission } from "@/hooks/use-permission";
 
 /**
  * Header button with the count of things Blink needs from the merchant (red when something blocks
@@ -21,9 +22,8 @@ import { useRequiredActions } from "./use-polled";
  */
 /** `variant="sidebar"`: a labelled footer button for the sidebar instead of the header icon. */
 export function RequiredActionsIndicator({ variant = "icon" }: { variant?: "icon" | "sidebar" }) {
-  const { user } = useAuth();
-  const role = user?.posRole;
-  if (role !== "owner" && role !== "manager") return null;
+  const allowed = usePermission("online_manage");
+  if (!allowed) return null;
   return <Indicator variant={variant} />;
 }
 

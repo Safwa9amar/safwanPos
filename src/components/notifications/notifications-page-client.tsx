@@ -44,7 +44,7 @@ export function NotificationsPageClient() {
   const { markRead, markAllRead } = useNotificationReads();
 
   const snap = useSnapshot<NotificationPage>(NOTIFICATIONS_LIST_KEY, loadNotificationsPage1, {
-    minRole: "admin",
+    minRole: "perm:online_manage",
     // The list rows are complete notifications: store each as its own detail snapshot, no extra requests.
     prefetch: (page) => page.notifications.map((n) => ({ key: notificationKey(n.id), data: n })),
   });

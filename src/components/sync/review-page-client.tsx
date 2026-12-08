@@ -14,7 +14,7 @@ export function ReviewPageClient() {
   const issues = useSnapshot<ReviewItem[]>(
     REVIEW_ISSUES_KEY,
     loadReviewItems,
-    { minRole: "admin" }
+    { minRole: "perm:settings" }
   );
 
   if (issues.data) {

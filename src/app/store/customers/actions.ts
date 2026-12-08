@@ -2,7 +2,7 @@
 
 import { codeOf } from "@/lib/blink/error-code";
 import { BlinkApiError, blinkFetch } from "@/lib/blink/client";
-import { AuthError, requirePosRole, requireTenantId } from "@/lib/blink/session";
+import { AuthError, requirePermission, requireTenantId } from "@/lib/blink/session";
 import type {
   ApiInviteLink,
   ApiStoreCustomer,
@@ -27,7 +27,7 @@ const PAGE_SIZE = 20;
 
 export async function getVisibility(): Promise<{ visibility: StoreVisibility; name: string } | Failure> {
   try {
-    await requirePosRole("manager");
+    await requirePermission("online_manage");
     const res = await blinkFetch<{ store: { name: string; visibility?: StoreVisibility | null } }>(await storePath());
     return { visibility: res.store.visibility === "private" ? "private" : "public", name: res.store.name };
   } catch (e) {
@@ -38,7 +38,7 @@ export async function getVisibility(): Promise<{ visibility: StoreVisibility; na
 /** The Private switch: PATCH the store's `visibility`. Customers are kept when going public. */
 export async function setVisibility(visibility: StoreVisibility): Promise<{ visibility: StoreVisibility } | Failure> {
   try {
-    await requirePosRole("manager");
+    await requirePermission("online_manage");
     await blinkFetch(await storePath(), { method: "PATCH", body: { visibility } });
     return { visibility };
   } catch (e) {
@@ -49,7 +49,7 @@ export async function setVisibility(visibility: StoreVisibility): Promise<{ visi
 /** Requests (all pending) + customers (members and blocked, paged), optionally searched by name / phone. */
 export async function getCustomers(q: string, page = 1): Promise<{ list: ApiStoreCustomerList } | Failure> {
   try {
-    await requirePosRole("manager");
+    await requirePermission("online_manage");
     const list = await blinkFetch<ApiStoreCustomerList>(`${await storePath()}/customers`, {
       query: { q: q.trim() || undefined, page, limit: PAGE_SIZE },
     });
@@ -62,7 +62,7 @@ export async function getCustomers(q: string, page = 1): Promise<{ list: ApiStor
 /** Add by phone (international "+213…"). Codes: own_phone, already_member. */
 export async function addCustomer(phone: string): Promise<{ customer: ApiStoreCustomer } | Failure> {
   try {
-    await requirePosRole("manager");
+    await requirePermission("online_manage");
     return await blinkFetch<{ customer: ApiStoreCustomer }>(`${await storePath()}/customers`, {
       method: "POST",
       body: { phone },
@@ -79,7 +79,7 @@ export async function actOnCustomer(
   expectedUpdatedAt?: string
 ): Promise<{ customer?: ApiStoreCustomer; deleted?: boolean } | Failure> {
   try {
-    await requirePosRole("manager");
+    await requirePermission("online_manage");
     return await blinkFetch<{ customer?: ApiStoreCustomer; deleted?: boolean }>(
       `/merchant/store-customers/${encodeURIComponent(id)}`,
       { method: "PATCH", body: { action, ...(expectedUpdatedAt ? { expected_updated_at: expectedUpdatedAt } : {}) } }
@@ -91,7 +91,7 @@ export async function actOnCustomer(
 
 export async function removeCustomer(id: string): Promise<{ deleted: true } | Failure> {
   try {
-    await requirePosRole("manager");
+    await requirePermission("online_manage");
     await blinkFetch(`/merchant/store-customers/${encodeURIComponent(id)}`, { method: "DELETE" });
     return { deleted: true };
   } catch (e) {
@@ -101,7 +101,7 @@ export async function removeCustomer(id: string): Promise<{ deleted: true } | Fa
 
 export async function getInviteLink(): Promise<{ link: ApiInviteLink } | Failure> {
   try {
-    await requirePosRole("manager");
+    await requirePermission("online_manage");
     return { link: await blinkFetch<ApiInviteLink>(`${await storePath()}/invite-link`) };
   } catch (e) {
     return fail(e);
@@ -111,7 +111,7 @@ export async function getInviteLink(): Promise<{ link: ApiInviteLink } | Failure
 /** Rotates the code: the old link and QR stop working. */
 export async function resetInviteLink(): Promise<{ link: ApiInviteLink } | Failure> {
   try {
-    await requirePosRole("manager");
+    await requirePermission("online_manage");
     return { link: await blinkFetch<ApiInviteLink>(`${await storePath()}/invite-link/reset`, { method: "POST" }) };
   } catch (e) {
     return fail(e);

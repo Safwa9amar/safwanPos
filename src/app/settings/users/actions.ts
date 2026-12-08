@@ -6,7 +6,7 @@ import { z } from "zod";
 
 import { BlinkApiError, blinkFetch } from "@/lib/blink/client";
 import { apiMessage } from "@/lib/blink/finance";
-import { getSession } from "@/lib/blink/session";
+import { getSession, sessionMay } from "@/lib/blink/session";
 import type { ApiStaff, StaffMember } from "@/lib/blink/types/settings";
 
 /*
@@ -38,7 +38,7 @@ const toStaff = (r: ApiStaff): StaffMember => ({
 export async function getStaff() {
   const session = await getSession();
   if (!session) return { error: "You are not signed in." };
-  if (session.role !== "ADMIN") {
+  if (!(await sessionMay("staff_manage"))) {
     return { error: "Only an administrator can manage staff." };
   }
 
@@ -54,7 +54,7 @@ export async function getStaff() {
 export async function upsertStaff(formData: FormData) {
   const session = await getSession();
   if (!session) return { error: "You are not signed in." };
-  if (session.role !== "ADMIN") {
+  if (!(await sessionMay("staff_manage"))) {
     return { error: "Only an administrator can manage staff." };
   }
 
@@ -98,7 +98,7 @@ export async function upsertStaff(formData: FormData) {
 export async function setStaffActive(staffId: string, isActive: boolean) {
   const session = await getSession();
   if (!session) return { error: "You are not signed in." };
-  if (session.role !== "ADMIN") {
+  if (!(await sessionMay("staff_manage"))) {
     return { error: "Only an administrator can manage staff." };
   }
 
@@ -114,7 +114,7 @@ export async function setStaffActive(staffId: string, isActive: boolean) {
 export async function deleteStaff(staffId: string) {
   const session = await getSession();
   if (!session) return { error: "You are not signed in." };
-  if (session.role !== "ADMIN") {
+  if (!(await sessionMay("staff_manage"))) {
     return { error: "Only an administrator can manage staff." };
   }
 

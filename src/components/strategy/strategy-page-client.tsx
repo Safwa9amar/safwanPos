@@ -25,9 +25,9 @@ export function StrategyPageClient() {
   const strategy = useSnapshot<StrategyData>(
     STRATEGY_KEY,
     () => loadStrategy(() => setForbidden(true)),
-    { minRole: "admin" }
+    { minRole: "perm:all:reports,see_costs" }
   );
-  const chat = useSnapshot<{ messages: AiMessage[] }>(STRATEGY_CHAT_KEY, loadStrategyChat, { minRole: "admin" });
+  const chat = useSnapshot<{ messages: AiMessage[] }>(STRATEGY_CHAT_KEY, loadStrategyChat, { minRole: "perm:all:reports,see_costs" });
   const pending = strategy.loading || chat.loading;
   const refresh = () => void Promise.all([strategy.refresh(), chat.refresh()]);
 

@@ -16,7 +16,7 @@ import { snapKey } from "@/lib/offline/snapshots";
  */
 
 /** Who may see repairs data: owner, manager, repair (the `/repairs` family in the middleware). */
-export const REPAIRS_MIN_ROLE = "admin_repair" as const;
+export const REPAIRS_MIN_ROLE = "perm:repairs" as const;
 export const REPAIRS_LIST_KEY = "repairs.list";
 export const REPAIRS_PURCHASES_KEY = "repairs.purchases";
 export const REPAIRS_REFS_KEY = "repairs.refs";

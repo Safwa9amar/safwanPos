@@ -49,7 +49,7 @@ export function ReportHistoryClient() {
   const snap = useSnapshot<ReportJson[]>(
     AI_HISTORY_KEY,
     loadAiHistory,
-    { minRole: "admin_repair" }
+    { minRole: "perm:reports" }
   );
   const reports = useMemo<Report[]>(() => (snap.data ?? []).map((r) => ({ ...r, createdAt: new Date(r.createdAt) })), [snap.data]);
   const isLoading = snap.loading;

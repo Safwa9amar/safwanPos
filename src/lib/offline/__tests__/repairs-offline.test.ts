@@ -261,7 +261,7 @@ describe("who may see the saved repairs data", () => {
   });
   it("an offline-made ticket's queued call keeps the same role", async () => {
     const c = await createOffline(OP);
-    expect((await db.meta.get(fxKey(OP)))!.value).toMatchObject({ snap: { minRole: "admin_repair", tempIds: { [c.tempId]: "job_id" } } });
+    expect((await db.meta.get(fxKey(OP)))!.value).toMatchObject({ snap: { minRole: "perm:repairs", tempIds: { [c.tempId]: "job_id" } } });
     const row = hydrateDetail((await item(c.tempId))!);
     expect(row.ticketRef).toBe(c.seed.ticketRef);
   });
