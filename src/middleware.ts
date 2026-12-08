@@ -1,76 +1,28 @@
 import { NextRequest, NextResponse } from "next/server";
 import { isRouteEnabled } from "@/lib/features";
 import { decodeJwt } from "jose";
+import { cleanOverrides, mayOpen, startPageFor, type PermSubject } from "@/lib/permissions";
 
 import {
   POS_AT_COOKIE,
+  PERM_TTL_S,
   POS_LOCK_COOKIE,
+  POS_PERM_COOKIE,
   POS_RT_COOKIE,
   atCookieOptions,
+  permCookieOptions,
   rtCookieOptions,
 } from "@/lib/blink/cookies";
 
 type PosRole = "owner" | "manager" | "cashier" | "repair";
 
-const ALL: PosRole[] = ["owner", "manager", "cashier", "repair"];
-// Legacy mapping (safwanPos → Blink): ADMIN → owner|manager,
-// CASHIER → cashier, PHONE_REPAIR → repair.
-const ADMIN: PosRole[] = ["owner", "manager"];
-const OWNER: PosRole[] = ["owner"];
-const ADMIN_REPAIR: PosRole[] = ["owner", "manager", "repair"];
-
 /*
- * Route gates, matched by prefix in array order, so a more specific path must
- * be listed BEFORE the prefix it extends (see `/settings/profile`).
+ * Route gates live in `ROUTE_RULES` (src/lib/permissions.ts): each path needs a permission (or `owner`), matched by prefix in
+ * order. A staff member's permissions = their stored overrides on top of their role's defaults.
  *
  * UX only. Server Actions never pass through this file: blink-server enforces
- * every gate again, and actions assert the role via `requirePosRole`.
+ * every gate again, and actions assert the permission via `requirePermission`.
  */
-const protectedRoutes: { path: string; roles: PosRole[] }[] = [
-  // Account-wide (owner only) — listed before "/store" because "/stores" shares its prefix.
-  { path: "/stores", roles: OWNER },
-  { path: "/blink-cash", roles: OWNER },
-  { path: "/flexy/wallet", roles: OWNER },
-  { path: "/earnings", roles: OWNER },
-  { path: "/account", roles: OWNER },
-  { path: "/dashboard", roles: ADMIN },
-  { path: "/pricing", roles: ADMIN },
-  { path: "/online", roles: ADMIN },
-  { path: "/notifications", roles: ADMIN },
-  { path: "/settings/profile", roles: ALL },
-  { path: "/settings/sync/review", roles: ADMIN },
-  { path: "/settings/sync", roles: ALL },
-  { path: "/settings/backup", roles: OWNER },
-  { path: "/settings/offline", roles: ADMIN },
-  { path: "/settings/till", roles: ADMIN },
-  { path: "/settings/shortcuts", roles: ALL },
-  { path: "/settings/users", roles: ADMIN },
-  { path: "/inventory", roles: ALL },
-  { path: "/product-discovery", roles: ALL },
-  { path: "/pos", roles: ALL },
-  { path: "/flexy", roles: ["owner", "manager", "cashier"] },
-  { path: "/orders", roles: ALL },
-  { path: "/store", roles: ADMIN },
-  { path: "/packs/till", roles: ADMIN },
-  { path: "/packs", roles: ADMIN },
-  { path: "/strategy", roles: ADMIN },
-  { path: "/reports", roles: ADMIN_REPAIR },
-  { path: "/stats", roles: ADMIN_REPAIR },
-  { path: "/customers", roles: ALL },
-  { path: "/debts", roles: ALL },
-  { path: "/suppliers", roles: ALL },
-  // Invoice scans change cost prices: owner + manager only (listed before "/purchases").
-  { path: "/purchases/scan", roles: ADMIN },
-  { path: "/purchases", roles: ALL },
-  { path: "/repairs", roles: ADMIN_REPAIR },
-  { path: "/expenses", roles: ADMIN_REPAIR },
-  { path: "/cash-sessions", roles: ADMIN },
-  // Customer display (second screen): every role, nothing but what the till window sends it.
-  { path: "/display", roles: ALL },
-  { path: "/settings", roles: ADMIN_REPAIR },
-  { path: "/income", roles: ADMIN_REPAIR },
-  { path: "/zakat", roles: ADMIN },
-];
 
 // `/scan/<token>`: the phone page of "send an invoice from your phone" — the link token is its credential.
 const PUBLIC_PATHS = ["/login", "/signup", "/auth/handoff", "/auth/callback", "/scan"];
@@ -94,6 +46,36 @@ function decode(token: string | undefined): Claims | null {
 
 function roleOf(c: Claims): PosRole {
   return c.staff_id ? (c.staff_role ?? "cashier") : "owner";
+}
+
+interface PermCache {
+  sid: string;
+  at: number;
+  p: Record<string, boolean> | null;
+}
+
+function readPermCache(raw: string | undefined, staffId: string): PermCache | null {
+  if (!raw) return null;
+  try {
+    const c = JSON.parse(raw) as PermCache;
+    return c && c.sid === staffId && typeof c.at === "number" ? { sid: c.sid, at: c.at, p: cleanOverrides(c.p) as Record<string, boolean> | null } : null;
+  } catch {
+    return null;
+  }
+}
+
+/** The signed-in staff member's stored overrides, from `GET /pos/me` (an older server sends none: role defaults apply). */
+async function fetchOverrides(accessToken: string): Promise<Record<string, boolean> | null | undefined> {
+  const base = process.env.BLINK_API_URL?.replace(/\/+$/, "");
+  if (!base) return undefined;
+  try {
+    const res = await fetch(`${base}/pos/me`, { headers: { Authorization: `Bearer ${accessToken}` }, cache: "no-store" });
+    if (!res.ok) return undefined;
+    const me = (await res.json()) as { staff?: { permissions?: unknown } | null };
+    return cleanOverrides(me.staff?.permissions) as Record<string, boolean> | null;
+  } catch {
+    return undefined;
+  }
 }
 
 interface Tokens {
@@ -128,6 +110,7 @@ function redirectTo(request: NextRequest, path: string, clear = false) {
     res.cookies.delete(POS_AT_COOKIE);
     res.cookies.delete(POS_RT_COOKIE);
     res.cookies.delete(POS_LOCK_COOKIE);
+    res.cookies.delete(POS_PERM_COOKIE);
   }
   return res;
 }
@@ -194,12 +177,30 @@ export async function middleware(request: NextRequest) {
   }
 
   const role = roleOf(claims!);
-  const matched = protectedRoutes.find((r) => pathname.startsWith(r.path));
-  if (matched && role !== "owner" && !matched.roles.includes(role)) {
-    return finish(redirectTo(request, "/pos"));
+  let subject: PermSubject = { posRole: role };
+  let permCookie: PermCache | null = null;
+  if (claims!.staff_id) {
+    // Staff: their stored overrides, cached for PERM_TTL_S so a page does not cost a /pos/me call each time.
+    const cached = readPermCache(request.cookies.get(POS_PERM_COOKIE)?.value, claims!.staff_id);
+    let overrides = cached?.p ?? null;
+    if (!cached || now - cached.at > PERM_TTL_S) {
+      const fresh = at ? await fetchOverrides(at) : undefined;
+      if (fresh !== undefined) {
+        overrides = fresh;
+        permCookie = { sid: claims!.staff_id, at: now, p: fresh };
+      }
+    }
+    subject = { posRole: role, staff: { permissions: overrides } };
+  }
+  const withPerm = (res: NextResponse) => {
+    if (permCookie) res.cookies.set(POS_PERM_COOKIE, JSON.stringify(permCookie), permCookieOptions);
+    return res;
+  };
+  if (role !== "owner" && !mayOpen(subject, pathname)) {
+    return finish(withPerm(redirectTo(request, startPageFor(subject))));
   }
 
-  return finish(NextResponse.next({ request }));
+  return finish(withPerm(NextResponse.next({ request })));
 }
 
 export const config = {

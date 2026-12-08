@@ -20,6 +20,7 @@ import type { NavStatus } from "@/lib/blink/types/nav";
 import { FEATURES } from "@/lib/features";
 import { cn } from "@/lib/utils";
 import { activeLocation, navForRole, type NavArea, type NavAreaId } from "@/lib/nav-model";
+import { useActor } from "@/hooks/use-permission";
 
 /**
  * Every page renders its own layout, so the sidebar is rebuilt on each navigation. What the user arranged
@@ -45,7 +46,8 @@ export function AppSidebar({ status: statusOverride }: { /** Fixed data instead 
   const collapsed = state === "collapsed" && !isMobile;
 
   const flexyOn = status?.flexy === true;
-  const areas = useMemo(() => navForRole(user?.posRole, FEATURES, { flexy: flexyOn }), [user?.posRole, flexyOn]);
+  const actor = useActor();
+  const areas = useMemo(() => navForRole(actor, FEATURES, { flexy: flexyOn }), [actor, flexyOn]);
   const { areaId, href } = activeLocation(areas, pathname);
   const [openAreas, setOpenAreas] = useState<Set<NavAreaId>>(() => {
     // The Blink area starts open (its counter and pages are what an online shop watches); after that the

@@ -1,6 +1,6 @@
 // The POS sidebar's information architecture: the everyday pages (always visible, one click),
-// the management areas (accordions) and Settings at the bottom; the till roles that may open
-// each page (mirrors the gates in src/middleware.ts) and the live counter each one shows.
+// the management areas (accordions) and Settings at the bottom; the permission each page needs
+// (the route gate of src/lib/permissions.ts) and the live counter each one shows.
 // An area left with a single page for a role is shown as a direct link. Pure, so it is unit-tested.
 import {
   Banknote,
@@ -48,8 +48,8 @@ import {
   type LucideIcon,
 } from "lucide-react";
 
-import type { PosRole } from "@/lib/blink/types/core";
 import { FEATURES, isRouteEnabled, type Features } from "@/lib/features";
+import { ruleAllows, ruleForPath, type PermRule, type PermSubject } from "@/lib/permissions";
 
 export type NavCounterKey = "orders_pending" | "low_stock" | "packs_in_review" | "customers_owing" | "repairs_ready" | "sync_review";
 export type CounterTone = "red" | "amber" | "grey";
@@ -62,7 +62,8 @@ export interface NavPage {
   href: string;
   labelKey: string;
   icon: LucideIcon;
-  roles: PosRole[];
+  /** What the page needs; default = the route gate of its path (`ROUTE_RULES`), so the menu never offers a page that refuses. */
+  permission?: PermRule;
   /** Only this exact path (plus `also`) lights the page. */
   exact?: boolean;
   /** Other path prefixes that belong to this page. */
@@ -87,12 +88,6 @@ export interface NavArea {
   counter?: NavCounter;
 }
 
-const ALL: PosRole[] = ["owner", "manager", "cashier", "repair"];
-const ADMIN: PosRole[] = ["owner", "manager"];
-const ADMIN_REPAIR: PosRole[] = ["owner", "manager", "repair"];
-const OWNER: PosRole[] = ["owner"];
-const TILL: PosRole[] = ["owner", "manager", "cashier"];
-
 export const NAV_AREAS: NavArea[] = [
   {
     // What the shop itself opens all day: never behind an accordion.
@@ -101,11 +96,11 @@ export const NAV_AREAS: NavArea[] = [
     labelKey: "sidebar.area.daily",
     icon: ShoppingBag,
     pages: [
-      { href: "/pos", labelKey: "sidebar.pos_screen", icon: ShoppingCart, roles: ALL, exact: true },
-      { href: "/inventory", labelKey: "sidebar.products", icon: Package, roles: ALL, exact: true, counter: { key: "low_stock", tone: "amber" } },
-      { href: "/customers", labelKey: "sidebar.customers_debts", icon: Users, roles: ALL, counter: { key: "customers_owing", tone: "grey" } },
-      { href: "/suppliers", labelKey: "sidebar.suppliers_purchases", icon: Truck, roles: ALL, also: ["/purchases"] },
-      { href: "/reports/history", labelKey: "sidebar.sales_history", icon: History, roles: ADMIN_REPAIR },
+      { href: "/pos", labelKey: "sidebar.pos_screen", icon: ShoppingCart, exact: true },
+      { href: "/inventory", labelKey: "sidebar.products", icon: Package, exact: true, counter: { key: "low_stock", tone: "amber" } },
+      { href: "/customers", labelKey: "sidebar.customers_debts", icon: Users, counter: { key: "customers_owing", tone: "grey" } },
+      { href: "/suppliers", labelKey: "sidebar.suppliers_purchases", icon: Truck, also: ["/purchases"] },
+      { href: "/reports/history", labelKey: "sidebar.sales_history", icon: History },
     ],
   },
   {
@@ -115,9 +110,9 @@ export const NAV_AREAS: NavArea[] = [
     icon: Smartphone,
     requires: "flexy",
     pages: [
-      { href: "/flexy", labelKey: "sidebar.flexy", icon: Smartphone, roles: TILL, exact: true },
-      { href: "/flexy/history", labelKey: "sidebar.flexy_history", icon: History, roles: TILL },
-      { href: "/flexy/wallet", labelKey: "sidebar.flexy_wallet", icon: Wallet, roles: OWNER },
+      { href: "/flexy", labelKey: "sidebar.flexy", icon: Smartphone, exact: true },
+      { href: "/flexy/history", labelKey: "sidebar.flexy_history", icon: History },
+      { href: "/flexy/wallet", labelKey: "sidebar.flexy_wallet", icon: Wallet },
     ],
   },
   {
@@ -126,9 +121,9 @@ export const NAV_AREAS: NavArea[] = [
     icon: Wrench,
     counter: { key: "repairs_ready", tone: "grey" },
     pages: [
-      { href: "/repairs", labelKey: "sidebar.repairs", icon: Wrench, roles: ADMIN_REPAIR, counter: { key: "repairs_ready", tone: "grey" } },
-      { href: "/repairs/purchases", labelKey: "sidebar.repair_purchases", icon: ScanLine, roles: ADMIN_REPAIR },
-      { href: "/repairs/stats", labelKey: "sidebar.repair_stats", icon: ChartColumn, roles: ADMIN_REPAIR },
+      { href: "/repairs", labelKey: "sidebar.repairs", icon: Wrench, counter: { key: "repairs_ready", tone: "grey" } },
+      { href: "/repairs/purchases", labelKey: "sidebar.repair_purchases", icon: ScanLine },
+      { href: "/repairs/stats", labelKey: "sidebar.repair_stats", icon: ChartColumn },
     ],
   },
   {
@@ -139,15 +134,15 @@ export const NAV_AREAS: NavArea[] = [
     icon: Globe,
     counter: { key: "orders_pending", tone: "red" },
     pages: [
-      { href: "/online", labelKey: "sidebar.online_home", icon: LayoutGrid, roles: ADMIN, exact: true, group: "sell" },
-      { href: "/orders", labelKey: "sidebar.orders_short", icon: PackageCheck, roles: ALL, counter: { key: "orders_pending", tone: "red" }, group: "sell" },
-      { href: "/pricing", labelKey: "sidebar.online_prices", icon: Tags, roles: ADMIN, group: "sell" },
-      { href: "/packs", labelKey: "sidebar.online_packs", icon: Boxes, roles: ADMIN, counter: { key: "packs_in_review", tone: "grey" }, group: "sell" },
-      { href: "/store/riders", labelKey: "sidebar.riders", icon: Bike, roles: ADMIN, group: "delivery" },
-      { href: "/store?tab=delivery", labelKey: "sidebar.delivery_settings", icon: Timer, roles: ADMIN, group: "delivery" },
-      { href: "/store/customers", labelKey: "sidebar.private_customers", icon: UserCheck, roles: ADMIN, group: "delivery" },
-      { href: "/blink-cash", labelKey: "sidebar.blink_cash", icon: CreditCard, roles: OWNER, group: "blink_money" },
-      { href: "/earnings", labelKey: "sidebar.earnings", icon: Coins, roles: OWNER, group: "blink_money" },
+      { href: "/online", labelKey: "sidebar.online_home", icon: LayoutGrid, exact: true, group: "sell" },
+      { href: "/orders", labelKey: "sidebar.orders_short", icon: PackageCheck, counter: { key: "orders_pending", tone: "red" }, group: "sell" },
+      { href: "/pricing", labelKey: "sidebar.online_prices", icon: Tags, group: "sell" },
+      { href: "/packs", labelKey: "sidebar.online_packs", icon: Boxes, counter: { key: "packs_in_review", tone: "grey" }, group: "sell" },
+      { href: "/store/riders", labelKey: "sidebar.riders", icon: Bike, group: "delivery" },
+      { href: "/store?tab=delivery", labelKey: "sidebar.delivery_settings", icon: Timer, group: "delivery" },
+      { href: "/store/customers", labelKey: "sidebar.private_customers", icon: UserCheck, group: "delivery" },
+      { href: "/blink-cash", labelKey: "sidebar.blink_cash", icon: CreditCard, group: "blink_money" },
+      { href: "/earnings", labelKey: "sidebar.earnings", icon: Coins, group: "blink_money" },
     ],
   },
   {
@@ -156,11 +151,11 @@ export const NAV_AREAS: NavArea[] = [
     labelKey: "sidebar.area.overview",
     icon: BarChart3,
     pages: [
-      { href: "/home", labelKey: "sidebar.dashboard", icon: LayoutGrid, roles: ALL, exact: true },
-      { href: "/dashboard", labelKey: "sidebar.store_dashboard", icon: LineChart, roles: ADMIN },
-      { href: "/stats", labelKey: "sidebar.stats", icon: BarChart3, roles: ADMIN_REPAIR },
-      { href: "/reports", labelKey: "sidebar.ai_reports", icon: Bot, roles: ADMIN_REPAIR, exact: true, also: ["/reports/ai-history"] },
-      { href: "/strategy", labelKey: "sidebar.strategy", icon: Lightbulb, roles: ADMIN },
+      { href: "/home", labelKey: "sidebar.dashboard", icon: LayoutGrid, exact: true },
+      { href: "/dashboard", labelKey: "sidebar.store_dashboard", icon: LineChart },
+      { href: "/stats", labelKey: "sidebar.stats", icon: BarChart3 },
+      { href: "/reports", labelKey: "sidebar.ai_reports", icon: Bot, exact: true, also: ["/reports/ai-history"] },
+      { href: "/strategy", labelKey: "sidebar.strategy", icon: Lightbulb },
     ],
   },
   {
@@ -169,11 +164,11 @@ export const NAV_AREAS: NavArea[] = [
     labelKey: "sidebar.area.money",
     icon: Wallet,
     pages: [
-      { href: "/income", labelKey: "sidebar.income", icon: Banknote, roles: ADMIN_REPAIR },
-      { href: "/expenses", labelKey: "sidebar.expenses", icon: Landmark, roles: ADMIN_REPAIR },
-      { href: "/cash-sessions", labelKey: "sidebar.cash_drawer", icon: Vault, roles: ADMIN },
-      { href: "/debts", labelKey: "sidebar.debts", icon: HandCoins, roles: ALL, counter: { key: "customers_owing", tone: "grey" } },
-      { href: "/zakat", labelKey: "sidebar.zakat", icon: HandHeart, roles: ADMIN },
+      { href: "/income", labelKey: "sidebar.income", icon: Banknote },
+      { href: "/expenses", labelKey: "sidebar.expenses", icon: Landmark },
+      { href: "/cash-sessions", labelKey: "sidebar.cash_drawer", icon: Vault },
+      { href: "/debts", labelKey: "sidebar.debts", icon: HandCoins, counter: { key: "customers_owing", tone: "grey" } },
+      { href: "/zakat", labelKey: "sidebar.zakat", icon: HandHeart },
     ],
   },
   {
@@ -181,9 +176,9 @@ export const NAV_AREAS: NavArea[] = [
     labelKey: "sidebar.area.catalog",
     icon: Library,
     pages: [
-      { href: "/packs/till", labelKey: "sidebar.till_packs", icon: Boxes, roles: ADMIN },
-      { href: "/product-discovery", labelKey: "sidebar.library", icon: Library, roles: ALL },
-      { href: "/inventory/categories", labelKey: "sidebar.categories", icon: Tags, roles: ALL },
+      { href: "/packs/till", labelKey: "sidebar.till_packs", icon: Boxes },
+      { href: "/product-discovery", labelKey: "sidebar.library", icon: Library },
+      { href: "/inventory/categories", labelKey: "sidebar.categories", icon: Tags },
     ],
   },
   {
@@ -193,17 +188,17 @@ export const NAV_AREAS: NavArea[] = [
     icon: Settings,
     counter: { key: "sync_review", tone: "amber" },
     pages: [
-      { href: "/stores", labelKey: "sidebar.my_stores", icon: Building2, roles: OWNER, group: "store" },
-      { href: "/store", labelKey: "sidebar.store_settings", icon: Store, roles: ADMIN, group: "store" },
-      { href: "/settings/users", labelKey: "sidebar.staff", icon: UserCog, roles: ADMIN, group: "store" },
-      { href: "/settings/invoice", labelKey: "sidebar.invoice", icon: ReceiptText, roles: ADMIN_REPAIR, group: "store" },
-      { href: "/settings/till", labelKey: "sidebar.till_settings", icon: ScanBarcode, roles: ADMIN, group: "store" },
-      { href: "/settings/sync", labelKey: "sidebar.sync", icon: RefreshCw, roles: ALL, group: "device" },
-      { href: "/settings/sync/review", labelKey: "sidebar.sync_review", icon: ClipboardCheck, roles: ADMIN, counter: { key: "sync_review", tone: "amber" }, group: "device" },
-      { href: "/settings/offline", labelKey: "sidebar.offline", icon: WifiOff, roles: ADMIN, group: "device" },
-      { href: "/settings/backup", labelKey: "sidebar.backup", icon: DatabaseBackup, roles: OWNER, group: "device" },
-      { href: "/settings/shortcuts", labelKey: "sidebar.shortcuts", icon: Keyboard, roles: ALL, group: "device" },
-      { href: "/settings", labelKey: "sidebar.general_settings", icon: Settings, roles: ADMIN_REPAIR, exact: true, also: ["/settings/profile"], group: "device" },
+      { href: "/stores", labelKey: "sidebar.my_stores", icon: Building2, group: "store" },
+      { href: "/store", labelKey: "sidebar.store_settings", icon: Store, group: "store" },
+      { href: "/settings/users", labelKey: "sidebar.staff", icon: UserCog, group: "store" },
+      { href: "/settings/invoice", labelKey: "sidebar.invoice", icon: ReceiptText, group: "store" },
+      { href: "/settings/till", labelKey: "sidebar.till_settings", icon: ScanBarcode, group: "store" },
+      { href: "/settings/sync", labelKey: "sidebar.sync", icon: RefreshCw, group: "device" },
+      { href: "/settings/sync/review", labelKey: "sidebar.sync_review", icon: ClipboardCheck, counter: { key: "sync_review", tone: "amber" }, group: "device" },
+      { href: "/settings/offline", labelKey: "sidebar.offline", icon: WifiOff, group: "device" },
+      { href: "/settings/backup", labelKey: "sidebar.backup", icon: DatabaseBackup, group: "device" },
+      { href: "/settings/shortcuts", labelKey: "sidebar.shortcuts", icon: Keyboard, group: "device" },
+      { href: "/settings", labelKey: "sidebar.general_settings", icon: Settings, exact: true, also: ["/settings/profile"], group: "device" },
     ],
   },
 ];
@@ -211,16 +206,20 @@ export const NAV_AREAS: NavArea[] = [
 /** What the server reports as switched on (GET /pos/nav). Absent = off. */
 export type NavCapabilities = { flexy?: boolean };
 
-/** The areas and pages a till role may open (areas left with no page are dropped). */
+/** The permission a page needs: its own, else the route gate of its path. */
+export const pagePermission = (p: NavPage): PermRule => (p.permission !== undefined ? p.permission : ruleForPath(p.href.split("?")[0]) ?? null);
+
+/** The areas and pages this person may open (areas left with no page are dropped). `who` = a user, or a bare role (its defaults). */
 export function navForRole(
-  role: PosRole | undefined | null,
+  who: PermSubject | string | undefined | null,
   features: Features = FEATURES,
   capabilities: NavCapabilities = {}
 ): NavArea[] {
-  if (!role) return [];
+  const subject: PermSubject | null = typeof who === "string" ? { posRole: who } : who ?? null;
+  if (!subject?.posRole) return [];
   return NAV_AREAS.filter((a) => !a.requires || capabilities[a.requires]).map((a) => ({
     ...a,
-    pages: a.pages.filter((p) => p.roles.includes(role) && isRouteEnabled(p.href, features)),
+    pages: a.pages.filter((p) => ruleAllows(subject, pagePermission(p)) && isRouteEnabled(p.href, features)),
   })).filter(
     (a) => a.pages.length > 0
   );

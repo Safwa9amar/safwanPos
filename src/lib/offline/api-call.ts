@@ -2,7 +2,7 @@ import type { PosLocalDb } from "@/lib/offline/db";
 import { fxKey, saveFx, type Fx } from "@/lib/offline/effects";
 import { isOfflineBlocked } from "@/lib/offline/offline-blocked";
 import { enqueue, type EnqueueInput } from "@/lib/offline/outbox";
-import { canSee, type Access } from "@/lib/offline/roles";
+import { canSee, type Access, type Actor } from "@/lib/offline/roles";
 import { API_CALL_KIND, type ApiCallPayload, type ApiLabel, type ApiMethod, type SnapFx, type SnapPatch } from "@/lib/offline/snapshot-types";
 import { bakePatches, invalidateSnapshots, isNetworkError, replaceIds, replaceTempIds } from "@/lib/offline/snapshots";
 import type { OutboxOp } from "@/lib/offline/types";
@@ -396,7 +396,7 @@ export async function retryApiCall(db: PosLocalDb, opId: string, now?: () => Dat
  * An `api.call` carries a `minRole` (who may see the data it changes; default owner). Roles below it get a neutral line, and no buttons,
  * unless it was their own call (`staffId` = the unlocked staff member who made it). Other kinds of operation are not covered here.
  */
-export function canSeeApiCall(op: Pick<OutboxOp, "kind" | "minRole" | "staffId">, role: string | null | undefined, staffId: string | null | undefined): boolean {
+export function canSeeApiCall(op: Pick<OutboxOp, "kind" | "minRole" | "staffId">, role: Actor, staffId: string | null | undefined): boolean {
   if (op.kind !== API_CALL_KIND) return true;
   if (canSee(role, op.minRole ?? "owner")) return true;
   return !!op.staffId && op.staffId === staffId;

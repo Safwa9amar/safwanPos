@@ -1,7 +1,7 @@
 import { FEATURES, type Features } from "@/lib/features";
 import type { PosLocalDb } from "@/lib/offline/db";
 import { whenIdle } from "@/lib/offline/idle";
-import { canSee } from "@/lib/offline/roles";
+import { canSee, type Actor } from "@/lib/offline/roles";
 import { isNetworkError, prefetchItems, putSnapshot, type PrefetchEntry } from "@/lib/offline/snapshots";
 import type { SnapshotWarmer } from "@/lib/offline/warm/types";
 
@@ -42,7 +42,7 @@ export interface WarmSnapshotsOptions {
  * once when `shouldContinue` says so or a request fails because the connection dropped, and a failing warmer never stops the rest.
  * Never throws.
  */
-export async function warmSnapshots(db: PosLocalDb, role: string | null | undefined, opts: WarmSnapshotsOptions): Promise<WarmSnapshotsResult> {
+export async function warmSnapshots(db: PosLocalDb, role: Actor, opts: WarmSnapshotsOptions): Promise<WarmSnapshotsResult> {
   const now = opts.now ?? (() => new Date());
   const features: Features = opts.features ?? FEATURES;
   const go = () => (opts.shouldContinue ? opts.shouldContinue() : true);

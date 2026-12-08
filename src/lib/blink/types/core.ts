@@ -7,6 +7,14 @@
 export type PosRole = "owner" | "manager" | "cashier" | "repair";
 /** Roles a `pos_staff` row can hold. */
 export type StaffRole = Exclude<PosRole, "owner">;
+/** The unlocked staff member. `title` and `permissions` (the STORED overrides) are missing on an older server. */
+export interface StaffInfo {
+  id: string;
+  name: string;
+  role: StaffRole;
+  title?: string | null;
+  permissions?: Record<string, boolean> | null;
+}
 
 /** The roles safwanPos used. Kept so un-ported domain code keeps compiling. */
 export type LegacyRole = "ADMIN" | "CASHIER" | "PHONE_REPAIR";
@@ -31,12 +39,15 @@ export interface PosStaffDto {
   name: string;
   role: StaffRole;
   is_active?: boolean;
+  /** Missing on a server that predates permissions. */
+  title?: string | null;
+  permissions?: Record<string, boolean> | null;
 }
 
 /** `{ access_token, refresh_token, expires_at, user, store }` from every token-minting endpoint. */
 export interface PosTokenResponse {
   /** The unlocked staff member; null = the owner. */
-  staff?: { id: string; name: string; role: StaffRole } | null;
+  staff?: StaffInfo | null;
   access_token: string;
   refresh_token: string;
   /** ISO string or epoch seconds/ms — parse with `parseExpiry`. */
@@ -97,7 +108,7 @@ export interface PosMeResponse {
   user: PosUserDto;
   store: PosStoreDto;
   stores: PosStoreDto[];
-  staff: { id: string; name: string; role: StaffRole } | null;
+  staff: StaffInfo | null;
 }
 
 /** Decoded (unverified) `pos_at` claims. */
@@ -129,7 +140,7 @@ export interface AuthUser {
   tenantId: string;
   store: PosStoreDto;
   stores: PosStoreDto[];
-  staff: { id: string; name: string; role: StaffRole } | null;
+  staff: StaffInfo | null;
   /** The merchant's own name (even while a staff member is unlocked). */
   ownerName: string | null;
 }

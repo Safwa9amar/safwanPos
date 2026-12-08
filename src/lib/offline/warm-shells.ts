@@ -1,6 +1,6 @@
 import { SHELL_PREFIX_BYTES, shouldCacheShell } from "@/lib/blink/auth-state";
 import { whenIdle } from "@/lib/offline/idle";
-import { roleMayOpen } from "@/lib/offline/roles";
+import { roleMayOpen, type Actor } from "@/lib/offline/roles";
 import { SHELL_WARM_PATHS } from "@/lib/offline/thin-pages";
 
 /** How many shells are fetched at the same time. Small on purpose: ~60 shells must not compete with the till's own requests. */
@@ -18,7 +18,7 @@ export const WARM_CONCURRENCY = 3;
 export async function warmShells(
   fetcher: typeof fetch = fetch,
   paths: string[] = SHELL_WARM_PATHS,
-  opts: { concurrency?: number; idle?: boolean; role?: string | null; shouldContinue?: () => boolean } = {}
+  opts: { concurrency?: number; idle?: boolean; role?: Actor; shouldContinue?: () => boolean } = {}
 ): Promise<number> {
   if (opts.idle) await whenIdle();
   const todo = opts.role === undefined ? paths : paths.filter((p) => roleMayOpen(opts.role, p));

@@ -1,6 +1,6 @@
 import Dexie from "dexie";
 
-import { canSee, type Access } from "@/lib/offline/roles";
+import { actorKey, canSee, type Access, type Actor } from "@/lib/offline/roles";
 import { PosLocalDb } from "@/lib/offline/db";
 import { API_CALL_KIND, type SnapFx, type SnapPatch, type SnapshotRow } from "@/lib/offline/snapshot-types";
 
@@ -180,8 +180,8 @@ export async function putSnapshot(
   const savedAt = (opts.now?.() ?? new Date()).toISOString();
   const totalMax = opts.totalMaxBytes ?? SNAPSHOT_TOTAL_MAX_BYTES;
   return db.transaction("rw", [db.snapshots, db.meta], async () => {
-    const scrubbedFor = (await db.meta.get(SNAP_ROLE_KEY))?.value;
-    if (typeof scrubbedFor === "string" && !canSee(scrubbedFor, opts.minRole)) return { stored: false as const, reason: "forbidden" as const };
+    const scrubbedFor = scrubbedActor((await db.meta.get(SNAP_ROLE_KEY))?.value);
+    if (scrubbedFor && !canSee(scrubbedFor, opts.minRole)) return { stored: false as const, reason: "forbidden" as const };
     const existing = await db.snapshots.get(key);
     // An invalidation (a change the server accepted) happened after this fetch began: the answer may be from before it. Keep the row that has the change baked in.
     if (existing?.staleAt && opts.startedAt && existing.staleAt > opts.startedAt.toISOString()) return { stored: false as const, reason: "superseded" as const };
@@ -237,7 +237,7 @@ export interface SnapshotView<T = unknown> {
  * What a page shows for a key: the stored value with the waiting changes on top. null = nothing stored, or the acting
  * `role` may not see it (the row is deleted at the next scrub; it is never served).
  */
-export async function readSnapshotView<T = unknown>(db: PosLocalDb, key: string, role: string | null | undefined): Promise<SnapshotView<T> | null> {
+export async function readSnapshotView<T = unknown>(db: PosLocalDb, key: string, role: Actor): Promise<SnapshotView<T> | null> {
   const row = await db.snapshots.get(key);
   if (!row || !canSee(role, row.minRole)) return null;
   const patches = (await pendingPatches(db)).filter((p) => keyMatches(p.key, key));
@@ -287,16 +287,27 @@ export async function replaceTempIds(db: PosLocalDb, map: Record<string, string>
 
 // ─── Role scrub, sign-out ───
 
+/** What the last scrub stored: `{ mark, role, permissions }` (older builds stored the bare role string). */
+const markOf = (v: unknown): string | null => (typeof v === "string" ? v : v && typeof v === "object" ? ((v as { mark?: string }).mark ?? null) : null);
+const scrubbedActor = (v: unknown): Actor => {
+  if (typeof v === "string") return v;
+  if (!v || typeof v !== "object") return null;
+  const o = v as { role?: string | null; permissions?: Record<string, boolean> | null };
+  return o.role ? { posRole: o.role, staff: { permissions: o.permissions ?? null } } : null;
+};
+
 /**
  * The acting role changed: delete every snapshot it may not see (an owner-only figure must not sit readable on a till a
  * cashier is using). Also drops the optimistic patches kept for refused operations (they hold the same data). Returns how many
  * snapshots were deleted. Called from the same place as `clearCosts` (sync-context, when `user.posRole` changes).
  */
-export async function scrubSnapshots(db: PosLocalDb, role: string | null | undefined): Promise<number> {
+export async function scrubSnapshots(db: PosLocalDb, role: Actor): Promise<number> {
+  const mark = actorKey(role);
+  const perms = typeof role === "object" && role ? role.staff?.permissions ?? null : null;
   return db.transaction("rw", [db.snapshots, db.outbox, db.meta], async () => {
     // Same role as the last scrub: every row written since passed `putSnapshot`'s role check, so there is nothing to find. (Skips reading the whole table at every app start.)
-    if (typeof role === "string" && (await db.meta.get(SNAP_ROLE_KEY))?.value === role) return 0;
-    await db.meta.put({ key: SNAP_ROLE_KEY, value: role ?? null });
+    if (mark && markOf((await db.meta.get(SNAP_ROLE_KEY))?.value) === mark) return 0;
+    await db.meta.put({ key: SNAP_ROLE_KEY, value: !mark ? null : perms ? { mark, role: typeof role === "string" ? role : role?.posRole ?? null, permissions: perms } : typeof role === "string" ? role : role?.posRole ?? null });
     const drop = (await db.snapshots.toArray()).filter((r) => !canSee(role, r.minRole)).map((r) => r.key);
     if (drop.length) await db.snapshots.bulkDelete(drop);
     for (const op of await db.outbox.where("kind").equals(API_CALL_KIND).filter((o) => o.status !== "pending").toArray()) {

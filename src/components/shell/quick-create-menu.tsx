@@ -11,6 +11,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { useAuth } from "@/context/auth-context";
 import { useTranslation } from "@/hooks/use-translation";
 import { cn } from "@/lib/utils";
+import { useActor } from "@/hooks/use-permission";
 
 /**
  * Header "Create ＋" button: every quick "new …" action the role can use, grouped
@@ -23,7 +24,8 @@ export function QuickCreateMenu() {
   const router = useRouter();
   const { user } = useAuth();
   const [open, setOpen] = useState(false);
-  const sections = useMemo(() => quickCreateSections(user?.posRole), [user?.posRole]);
+  const actor = useActor();
+  const sections = useMemo(() => quickCreateSections(actor), [actor]);
 
   // Alt + N by default (Settings > Keyboard shortcuts).
   useShortcut("quick_create", () => setOpen((v) => !v));

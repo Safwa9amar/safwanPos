@@ -77,7 +77,7 @@ export function LockScreen() {
     storeName: shop?.name ?? user?.store.name ?? "",
     storeLogo: shop?.logo ?? user?.store.logo ?? null,
     current: user?.staff ?? null,
-    staff: (serverStaff ?? staffRows.filter((s) => s.is_active).map((s) => ({ id: s.id, name: s.name, role: s.role }))).slice().sort((a, b) => a.name.localeCompare(b.name)),
+    staff: (serverStaff ?? staffRows.filter((s) => s.is_active).map((s) => ({ id: s.id, name: s.name, role: s.role, title: s.title ?? null }))).slice().sort((a, b) => a.name.localeCompare(b.name)),
   };
   const { t } = useTranslation();
   const { dir } = useLanguage();
@@ -142,7 +142,7 @@ export function LockScreen() {
       return;
     }
     await setMeta(db, "pinTries", { ...tries, [target.id]: { count: 0, until: null } });
-    writeActingStaff(user.storeId, { id: row.id, name: row.name, role: row.role });
+    writeActingStaff(user.storeId, { id: row.id, name: row.name, role: row.role, title: row.title ?? null, permissions: row.permissions ?? null });
     setLocallyLocked(false);
     // Hard navigation: offline, the till shell is served from the cache by the service worker.
     window.location.assign("/pos");
@@ -305,7 +305,10 @@ export function LockScreen() {
                     <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-secondary text-sm font-semibold">
                       {s.name.slice(0, 2).toUpperCase()}
                     </span>
-                    <span className="min-w-0 flex-1 truncate font-medium">{s.name}</span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate font-medium">{s.name}</span>
+                      {s.title ? <span className="block truncate text-xs text-muted-foreground">{s.title}</span> : null}
+                    </span>
                     <Badge variant="secondary">{t(`roles.${s.role}` as never)}</Badge>
                   </button>
                 ))}

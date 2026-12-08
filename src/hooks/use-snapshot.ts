@@ -4,10 +4,10 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
 
 import type { PosLocalDb } from "@/lib/offline/db";
-import { useAuth } from "@/context/auth-context";
 import { useSync } from "@/context/sync-context";
 import { whenIdle } from "@/lib/offline/idle";
-import { canSee, type Access } from "@/lib/offline/roles";
+import { useActor } from "@/hooks/use-permission";
+import { canSee, type Access, type Actor } from "@/lib/offline/roles";
 import { SLOW_FETCH_MS, fromCacheOf, pickShown } from "@/lib/offline/snapshot-display";
 import { isNetworkError, pendingPatches, prefetchItems, putSnapshot, readSnapshotView, type PrefetchEntry } from "@/lib/offline/snapshots";
 
@@ -62,7 +62,7 @@ async function startPrefetch(
   target: PosLocalDb,
   entries: PrefetchEntry[],
   minRole: Access,
-  ctl: { alive: { current: boolean }; token: { current: number }; live: { current: { online: boolean; role: string | null } } }
+  ctl: { alive: { current: boolean }; token: { current: number }; live: { current: { online: boolean; role: Actor } } }
 ): Promise<void> {
   const token = ++ctl.token.current;
   if (entries.some((e) => e.data === undefined && e.load)) await whenIdle(3_000);
@@ -73,8 +73,7 @@ async function startPrefetch(
 
 export function useSnapshot<T>(key: string | null, fetcher: () => Promise<T>, opts: UseSnapshotOptions<T> = {}): UseSnapshotResult<T> {
   const { db, state } = useSync();
-  const { user } = useAuth();
-  const role = user?.posRole ?? null;
+  const role = useActor();
   const access = opts.minRole ?? "admin";
   const enabled = (opts.enabled ?? true) && !!key;
   const allowed = canSee(role, access);

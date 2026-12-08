@@ -111,6 +111,10 @@ export interface LocalStaff {
   is_active: boolean;
   /** The server's PIN hash; null for inactive staff. */
   pin_verifier: string | null;
+  /** Label shown instead of the role name; missing from a server that predates permissions. */
+  title?: string | null;
+  /** The stored permission overrides (null / missing = the role's defaults). */
+  permissions?: Record<string, boolean> | null;
   updated_at: string;
 }
 export interface LocalSettings {

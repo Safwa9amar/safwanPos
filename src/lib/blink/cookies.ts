@@ -5,6 +5,13 @@ export const POS_RT_COOKIE = "pos_rt";
 /** Set while the till is locked (PIN screen). Not a credential. */
 export const POS_LOCK_COOKIE = "pos_lock";
 
+/**
+ * The unlocked staff member's stored permission overrides, cached by the middleware so it does not call `/pos/me` on every
+ * page (the session token only carries the role). UX only, never a credential: blink-server enforces every permission.
+ */
+export const POS_PERM_COOKIE = "pos_perm";
+export const PERM_TTL_S = 120;
+
 /** Short-lived bearer of the merchant sign-up (`/pos/auth/onboarding*`). */
 export const POS_ONBOARD_COOKIE = "pos_onboard";
 
@@ -44,4 +51,12 @@ export const onboardCookieOptions = {
   secure,
   path: "/",
   maxAge: ONBOARD_MAX_AGE,
+};
+
+export const permCookieOptions = {
+  httpOnly: true,
+  sameSite: "lax" as const,
+  secure,
+  path: "/",
+  maxAge: 60 * 60,
 };

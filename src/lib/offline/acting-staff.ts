@@ -9,6 +9,10 @@ export interface ActingStaff {
   id: string;
   name: string;
   role: StaffRole;
+  /** The label shown instead of the role name. Missing on a till that last synced before permissions existed. */
+  title?: string | null;
+  /** The stored overrides as of the last sync (so an offline unlock gets the same access as online did). */
+  permissions?: Record<string, boolean> | null;
 }
 
 const KEY = "blink-pos:acting-staff";

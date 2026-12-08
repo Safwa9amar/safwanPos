@@ -7,6 +7,7 @@ import { decodeJwt } from "jose";
 import { blinkFetch } from "@/lib/blink/client";
 import { reasonFromApiFailure, type AuthReason } from "@/lib/blink/auth-state";
 import { POS_AT_COOKIE } from "@/lib/blink/cookies";
+import { ruleAllows, type PermRule, type PermSubject } from "@/lib/permissions";
 import type {
   LegacyRole,
   PosClaims,
@@ -165,6 +166,30 @@ export async function requirePosRole(...roles: PosRole[]): Promise<SessionUser> 
   if (session.posRole !== "owner" && !roles.includes(session.posRole)) {
     throw new AuthError("You do not have permission to perform this action.", 403);
   }
+  return session;
+}
+
+/** Who is acting with their stored permission overrides (staff: from `GET /pos/me`, memoised per request; on failure the role's defaults). */
+export async function getPosSubject(): Promise<PermSubject | null> {
+  const session = await getPosSession();
+  if (!session) return null;
+  if (session.posRole === "owner") return { posRole: "owner" };
+  const result = await getPosProfileResult();
+  return { posRole: session.posRole, staff: { permissions: result.me?.staff?.permissions ?? null } };
+}
+
+/** Does the signed-in person pass this rule? (false when signed out) */
+export async function sessionMay(rule: PermRule): Promise<boolean> {
+  return ruleAllows(await getPosSubject(), rule);
+}
+
+/**
+ * Asserts the caller holds the permission (owner always passes) and returns the session. Replaces `requirePosRole` for
+ * everything a staff member can be granted. Server-side UX guard only: blink-server enforces the same permission.
+ */
+export async function requirePermission(rule: PermRule): Promise<SessionUser> {
+  const session = await requireSession();
+  if (!(await sessionMay(rule))) throw new AuthError("You do not have permission to perform this action.", 403);
   return session;
 }
 

@@ -1,31 +1,16 @@
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
-
 import { describe, expect, it } from "vitest";
 
+import { LEGACY_ROUTES } from "@/lib/__tests__/legacy-gates";
 import { ROLE_GROUPS, ROUTE_ACCESS, canSee, roleMayOpen, rolesForPath } from "@/lib/offline/roles";
 
-/** The middleware's gates, parsed from its source: the browser mirror must not drift. */
-function middlewareGates(): { path: string; roles: string[] }[] {
-  const src = readFileSync(join(process.cwd(), "src/middleware.ts"), "utf8");
-  const consts: Record<string, string[]> = {
-    ALL: ["owner", "manager", "cashier", "repair"],
-    ADMIN: ["owner", "manager"],
-    OWNER: ["owner"],
-    ADMIN_REPAIR: ["owner", "manager", "repair"],
-  };
-  const block = src.slice(src.indexOf("const protectedRoutes"), src.indexOf("];", src.indexOf("const protectedRoutes")));
-  return [...block.matchAll(/\{\s*path:\s*"([^"]+)",\s*roles:\s*(\[[^\]]*\]|[A-Z_]+)\s*\}/g)].map((m) => ({
-    path: m[1],
-    roles: consts[m[2]] ?? [...m[2].matchAll(/"([a-z]+)"/g)].map((x) => x[1]),
-  }));
-}
-
 describe("role model", () => {
-  it("mirrors the middleware's route gates exactly, in the same order", () => {
-    const gates = middlewareGates();
-    expect(gates.length).toBeGreaterThan(25);
-    expect(ROUTE_ACCESS.map((r) => ({ path: r.path, roles: [...r.roles] }))).toEqual(gates);
+  it("gives each role, with no overrides, the answer the old role gates gave (the middleware's table before permissions)", () => {
+    expect(LEGACY_ROUTES.length).toBeGreaterThan(25);
+    for (const legacy of LEGACY_ROUTES) {
+      const mirrored = ROUTE_ACCESS.find((r) => r.path === legacy.path);
+      expect(mirrored, legacy.path).toBeDefined();
+      expect(mirrored!.roles, legacy.path).toEqual(legacy.roles);
+    }
   });
   it("names the four access groups", () => {
     expect(ROLE_GROUPS.owner).toEqual(["owner"]);

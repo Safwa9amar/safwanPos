@@ -39,6 +39,7 @@ import {
 } from "@/lib/search-recent";
 import { cn } from "@/lib/utils";
 import { clearLocalSession } from "@/lib/offline/session";
+import { useActor } from "@/hooks/use-permission";
 
 const DEBOUNCE_MS = 200;
 const MIN_CHARS = 2;
@@ -66,10 +67,11 @@ export function SearchPaletteDialog({ close }: { close: () => void }) {
   const [recents] = useState(() => ({ pages: readRecentPages(), records: readRecentRecords() }));
 
   /* -------- static index: pages and actions (instant, client-side) -------- */
+  const actor = useActor();
   const enT = useMemo(() => i18n.getFixedT("en"), [i18n]);
   const { pages, actions } = useMemo(() => {
     const pageItems: PaletteItem[] = [];
-    for (const area of navForRole(user?.posRole)) {
+    for (const area of navForRole(actor)) {
       for (const p of area.pages) {
         const label = tt(p.labelKey);
         pageItems.push({
@@ -83,7 +85,7 @@ export function SearchPaletteDialog({ close }: { close: () => void }) {
         });
       }
     }
-    const actionItems: PaletteItem[] = actionsForRole(user?.posRole).map((a) => {
+    const actionItems: PaletteItem[] = actionsForRole(actor).map((a) => {
       const label = tt(a.labelKey);
       return {
         id: `action:${a.id}`,
@@ -111,7 +113,7 @@ export function SearchPaletteDialog({ close }: { close: () => void }) {
     }
     return { pages: pageItems, actions: actionItems };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [user?.posRole, user?.storeId, user?.stores, language, enT]);
+  }, [actor, user?.posRole, user?.storeId, user?.stores, language, enT]);
 
   const recentPageItems = useMemo(() => {
     const byHref = new Map(pages.map((p) => [p.href, p]));

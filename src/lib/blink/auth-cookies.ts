@@ -6,6 +6,7 @@ import {
   POS_AT_COOKIE,
   POS_LOCK_COOKIE,
   POS_ONBOARD_COOKIE,
+  POS_PERM_COOKIE,
   POS_RT_COOKIE,
   atCookieOptions,
   lockCookieOptions,
@@ -21,6 +22,8 @@ export async function setSessionCookies(
   const jar = await cookies();
   jar.set(POS_AT_COOKIE, tokens.access_token, atCookieOptions);
   jar.set(POS_RT_COOKIE, tokens.refresh_token, rtCookieOptions);
+  // A new session may be another staff member: the middleware reads their permissions again.
+  jar.delete(POS_PERM_COOKIE);
 }
 
 export async function clearSessionCookies() {
@@ -28,6 +31,7 @@ export async function clearSessionCookies() {
   jar.delete(POS_AT_COOKIE);
   jar.delete(POS_RT_COOKIE);
   jar.delete(POS_LOCK_COOKIE);
+  jar.delete(POS_PERM_COOKIE);
 }
 
 export async function setLocked(locked: boolean) {

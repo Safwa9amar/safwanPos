@@ -308,9 +308,9 @@ export interface LockOptions {
   storeName: string;
   storeLogo: string | null;
   /** The staff member currently unlocked (null = owner). */
-  current: { id: string; name: string; role: StaffRole } | null;
+  current: { id: string; name: string; role: StaffRole; title?: string | null } | null;
   /** Active staff the caller may switch to. May be only `current` for staff tokens. */
-  staff: { id: string; name: string; role: StaffRole }[];
+  staff: { id: string; name: string; role: StaffRole; title?: string | null }[];
 }
 
 /**
@@ -321,7 +321,7 @@ export async function getStaffPick(): Promise<LockOptions["staff"] | null> {
   try {
     if (!(await getPosSession())) return null;
     const res = await blinkFetch<{ staff: PosStaffDto[] }>("/pos/staff/pick");
-    return res.staff.map((s) => ({ id: s.id, name: s.name, role: s.role }));
+    return res.staff.map((s) => ({ id: s.id, name: s.name, role: s.role, title: s.title ?? null }));
   } catch (e) {
     if (!(e instanceof BlinkApiError)) throw e;
     return null;
