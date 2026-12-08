@@ -32,7 +32,7 @@ import { cn } from '@/lib/utils';
 import { useEnterOnce } from '@/hooks/use-enter-once';
 import { useCurrency } from '@/hooks/use-currency';
 import { Button } from '../ui/button';
-import { IlBag, IlBoxes, IlCoins, IlDefs, IlIncome, IlReceipt, IlShop, LINK_ILLUSTRATIONS } from './illustrations';
+import { IlBag, IlBoxes, IlCoins, IlIncome, IlReceipt, IlShop, LINK_ILLUSTRATIONS } from './illustrations';
 
 type LinkItem = {
   href: string;
@@ -136,7 +136,6 @@ export function HomePageClient({ lowStockCount }: HomePageClientProps) {
 
   return (
     <div className="space-y-6 p-4 md:p-6">
-      <IlDefs />
       {/* Welcome banner — Blink gradient + storefront illustration. */}
       <section
         className="relative overflow-hidden rounded-[20px] p-5 text-primary-foreground shadow-[0_10px_24px_hsl(var(--primary)/0.3)] md:p-7"
@@ -258,7 +257,7 @@ function StatCard({
   value: string;
   tone?: string;
   hint?: string;
-  Il: (p: React.SVGProps<SVGSVGElement>) => React.JSX.Element;
+  Il: (p: { className?: string }) => React.JSX.Element;
   interactive?: boolean;
 }) {
   return (
