@@ -35,8 +35,7 @@ export function useOrdersCount({ ring = false }: { ring?: boolean } = {}): ApiOr
       if (!alive) return;
       if (next) {
         if (ring && lastPending.current !== null && next.pending > lastPending.current) {
-          playSound("warning");
-          playSound("success");
+          playSound("order");
         }
         lastPending.current = next.pending;
         setCounts(next);

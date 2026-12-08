@@ -30,7 +30,11 @@ export type SoundName =
   /** Something was removed from the cart or deleted. */
   | "delete"
   /** Money was taken and the drawer is done: reserved for a completed sale. */
-  | "cash";
+  | "cash"
+  /** A new online order arrived. */
+  | "order"
+  /** A key of the on-screen number pad. */
+  | "key";
 
 /** One tone in a sound. Frequencies in Hz, times in seconds. */
 interface Tone {
@@ -83,7 +87,54 @@ const SOUNDS: Record<SoundName, Tone[]> = {
     { frequency: 1047, startOffset: 0.09, duration: 0.1, type: "sine", gain: 0.9 },
     { frequency: 1568, startOffset: 0.18, duration: 0.22, type: "sine", gain: 1 },
   ],
+
+  // Fallback for the recorded bell: the old "warning then success" figure.
+  order: [
+    { frequency: 620, startOffset: 0, duration: 0.1, type: "triangle", gain: 0.9 },
+    { frequency: 620, startOffset: 0.14, duration: 0.1, type: "triangle", gain: 0.9 },
+    { frequency: 880, startOffset: 0.3, duration: 0.09, type: "sine", gain: 0.9 },
+    { frequency: 1320, startOffset: 0.38, duration: 0.14, type: "sine", gain: 1 },
+  ],
+
+  // Fallback for the recorded key click: a very short, quiet tap.
+  key: [{ frequency: 1100, startOffset: 0, duration: 0.025, type: "sine", gain: 0.5 }],
 };
+
+/*
+ * Recorded sounds (public/sounds/*.mp3, from Mixkit under the Mixkit Sound Effects Free License; the scan beep is
+ * one beep cut from "Shop scanner beeps"). They are decoded once into memory and played through the same audio
+ * context. The synthesised figure above stays as the fallback: it plays while a file is still loading, when it
+ * could not be fetched or decoded, and for "warning", which has no recording.
+ */
+const SAMPLES: Partial<Record<SoundName, { url: string; gain: number }>> = {
+  scan: { url: "/sounds/scan.mp3", gain: 0.55 },
+  cash: { url: "/sounds/cash.mp3", gain: 0.8 },
+  success: { url: "/sounds/success.mp3", gain: 0.6 },
+  error: { url: "/sounds/error.mp3", gain: 0.7 },
+  delete: { url: "/sounds/delete.mp3", gain: 0.6 },
+  order: { url: "/sounds/order.mp3", gain: 1 },
+  key: { url: "/sounds/key.mp3", gain: 0.35 },
+};
+
+const sampleBuffers = new Map<SoundName, AudioBuffer>();
+let samplesRequested = false;
+
+/** Fetches and decodes every recording once. Failures are left to the synthesised fallback. */
+function loadSamples(ctx: AudioContext): void {
+  if (samplesRequested || typeof fetch !== "function") return;
+  samplesRequested = true;
+  for (const [name, sample] of Object.entries(SAMPLES) as [SoundName, { url: string; gain: number }][]) {
+    void fetch(sample.url)
+      .then((res) => (res.ok ? res.arrayBuffer() : Promise.reject(new Error(String(res.status)))))
+      .then((data) => ctx.decodeAudioData(data))
+      .then((buffer) => {
+        sampleBuffers.set(name, buffer);
+      })
+      .catch((error) => {
+        console.warn(`[sound] Could not load "${name}" (${sample.url}); using the synthesised sound.`, error);
+      });
+  }
+}
 
 const STORAGE_KEY_ENABLED = "sound.enabled";
 const STORAGE_KEY_VOLUME = "sound.volume";
@@ -191,6 +242,25 @@ export function playSound(name: SoundName, options?: { force?: boolean }): void 
     const volume = getVolume();
     if (volume <= 0) return;
 
+    // Recordings load in the background on the first sound; until one is decoded its synthesised figure plays.
+    loadSamples(ctx);
+    const sample = SAMPLES[name];
+    const buffer = sampleBuffers.get(name);
+    if (sample && buffer) {
+      const source = ctx.createBufferSource();
+      const gainNode = ctx.createGain();
+      source.buffer = buffer;
+      gainNode.gain.value = sample.gain * volume;
+      source.connect(gainNode);
+      gainNode.connect(ctx.destination);
+      source.onended = () => {
+        source.disconnect();
+        gainNode.disconnect();
+      };
+      source.start();
+      return;
+    }
+
     const startedAt = ctx.currentTime;
 
     for (const tone of tones) {
@@ -230,10 +300,27 @@ export function playSound(name: SoundName, options?: { force?: boolean }): void 
   }
 }
 
+/**
+ * Loads the recordings ahead of the first sound. Call from a user gesture (the provider does, on the first tap or
+ * key press): a context created earlier would start suspended and warn.
+ */
+export function primeSounds(): void {
+  try {
+    const Ctor = getAudioContextConstructor();
+    if (!Ctor) return;
+    if (!audioContext || audioContext.state === "closed") audioContext = new Ctor();
+    loadSamples(audioContext);
+  } catch {
+    // The first playSound() tries again.
+  }
+}
+
 /** Releases the audio context. Called when the provider unmounts. */
 export function disposeSounds(): void {
   const ctx = audioContext;
   audioContext = null;
+  // Decoded buffers belong to no context, but reload them with the next one so a failed fetch gets another try.
+  samplesRequested = false;
   ctx?.close().catch(() => {
     /* Already closed, or closing during teardown. */
   });

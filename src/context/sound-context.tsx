@@ -14,6 +14,7 @@ import {
   getVolume,
   isSoundEnabled,
   playSound,
+  primeSounds,
   setSoundEnabled as persistSoundEnabled,
   setVolume as persistVolume,
   type SoundName,
@@ -60,6 +61,21 @@ export const SoundProvider = ({ children }: { children: ReactNode }) => {
   useEffect(() => {
     setSoundEnabledState(isSoundEnabled());
     setVolumeState(getVolume());
+  }, []);
+
+  // The recorded sounds are fetched on the first tap or key press, so the first scan already plays the recording.
+  useEffect(() => {
+    const prime = () => {
+      primeSounds();
+      window.removeEventListener("pointerdown", prime);
+      window.removeEventListener("keydown", prime);
+    };
+    window.addEventListener("pointerdown", prime);
+    window.addEventListener("keydown", prime);
+    return () => {
+      window.removeEventListener("pointerdown", prime);
+      window.removeEventListener("keydown", prime);
+    };
   }, []);
 
   useEffect(() => () => disposeSounds(), []);

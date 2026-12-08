@@ -1,5 +1,6 @@
 "use client";
 
+import { playSound } from "@/lib/sounds";
 import { Check, Delete } from "lucide-react";
 import { cloneElement, useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactElement } from "react";
 import { createPortal } from "react-dom";
@@ -431,7 +432,10 @@ export function NumberPad() {
               tabIndex={-1}
               disabled={off}
               aria-label={key === "back" ? t("numpad.backspace") : key === "clear" ? t("numpad.clear") : undefined}
-              onClick={() => press(key)}
+              onClick={() => {
+                playSound("key");
+                press(key);
+              }}
               className={cn(
                 "grid min-h-[56px] place-items-center rounded-xl text-2xl font-bold press [--press-scale:0.95] [touch-action:manipulation] disabled:opacity-30",
                 fn ? "bg-slate-800 text-lg text-slate-200 active:bg-slate-700" : "bg-slate-700 text-white active:bg-slate-600"

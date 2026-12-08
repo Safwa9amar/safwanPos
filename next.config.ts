@@ -108,7 +108,11 @@ const withSerwist = withSerwistInit({
   // `next dev` uses Turbopack, which Serwist does not support: test offline with `npm run build && npm start`.
   disable: process.env.NODE_ENV === "development",
   // Static file (no signed-in user in it), fetched when the worker installs.
-  additionalPrecacheEntries: [{ url: "/offline.html", revision: process.env.VERCEL_GIT_COMMIT_SHA ?? randomUUID() }],
+  additionalPrecacheEntries: [
+    { url: "/offline.html", revision: process.env.VERCEL_GIT_COMMIT_SHA ?? randomUUID() },
+    // Recorded sound effects (src/lib/sounds.ts): precached so the till still beeps without a connection.
+    ...["scan", "cash", "success", "error", "delete", "order", "key"].map((n) => ({ url: `/sounds/${n}.mp3`, revision: "1" })),
+  ],
 });
 
 export default withSerwist(nextConfig);
