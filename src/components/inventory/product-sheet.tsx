@@ -13,7 +13,6 @@ import {
 import { ProductForm } from "./product-form";
 import { useTranslation } from "@/hooks/use-translation";
 import { ProductWithCategoryAndBarcodes } from "@/types";
-import { ScrollArea } from "../ui/scroll-area";
 import { AdjustStockDialog } from "./adjust-stock-dialog";
 import type { EditTab } from "@/lib/product-edit";
 
@@ -68,22 +67,15 @@ export function ProductSheet({ isOpen, onOpenChange, product, categories, initia
           />
         </SheetContent>
       ) : (
-        <SheetContent className="w-full sm:max-w-lg">
-          <SheetHeader>
-            <SheetTitle>{title}</SheetTitle>
-            <SheetDescription>{description}</SheetDescription>
-          </SheetHeader>
-          <ScrollArea className="h-[calc(100dvh-80px)] [&>[data-radix-scroll-area-viewport]>div]:!block">
-            <div className="py-4 pe-6">
-              <ProductForm
-                product={product}
-                categories={categories}
-                onFinished={() => onOpenChange(false)}
-                initialData={initialData}
-                scan={scan}
-              />
-            </div>
-          </ScrollArea>
+        // New product: the form owns the layout too (header with the sheet's title, steps, scrolling cards, footer).
+        <SheetContent className="flex w-full flex-col gap-0 overflow-hidden p-0 sm:max-w-lg">
+          <ProductForm
+            product={product}
+            categories={categories}
+            onFinished={() => onOpenChange(false)}
+            initialData={initialData}
+            scan={scan}
+          />
         </SheetContent>
       )}
       {product && (

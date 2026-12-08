@@ -12,8 +12,8 @@ import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
 import { useCatalogOps } from "@/hooks/use-catalog-ops";
 import { saveFailure } from "@/lib/offline/save-failure";
-import { roundMoney } from "@/lib/money";
-import { Globe, Library, Loader2, PlusCircle, ScanBarcode, Trash2, X } from "lucide-react";
+import { formatMoney, formatNumber, roundMoney } from "@/lib/money";
+import { Boxes, Globe, Library, Loader2, PlusCircle, ScanBarcode, Tag, Trash2, X } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { ProductWithCategoryAndBarcodes } from "@/types";
@@ -29,6 +29,12 @@ import { ProductStockPanel } from "./product-stock-panel";
 import { ProductPriceHistory, usePriceHistory } from "./product-price-history";
 import { fieldTab, onlineState, type EditTab } from "@/lib/product-edit";
 import { cn } from "@/lib/utils";
+import { quickPrice, stepsDone, stepStock } from "@/lib/product-add";
+import { ProductAddHeader } from "./product-add-header";
+import { ProductAddSteps } from "./product-add-steps";
+import { ProductAddPrices } from "./product-add-prices";
+import { UnitChips } from "./unit-chips";
+import { StockStepper } from "./stock-stepper";
 import { useSync } from "@/context/sync-context";
 import { canUseOnlineOnly } from "@/lib/offline/online-only-controls";
 import { lookupPurchaseBarcode } from "@/app/suppliers/purchase-order-actions";
@@ -181,6 +187,9 @@ export function ProductForm({ product, categories, onFinished, initialData, stoc
   const watchedPrice = Number(watch("price")) || 0;
   const watchedCost = watch("costPrice");
   const [onlineTouched, setOnlineTouched] = useState(false);
+  // New product: "Save and add another" keeps the sheet open (read by onSubmit), and bumps the key of the uncontrolled date inputs.
+  const addAnotherRef = useRef(false);
+  const [resetN, setResetN] = useState(0);
   const stockNow = stockOverride ?? null;
   const marginCost = product
     ? (product.avgCost ?? product.lastCost)
@@ -262,7 +271,10 @@ export function ProductForm({ product, categories, onFinished, initialData, stoc
 
   // Settings > Keyboard shortcuts: save the open product sheet without the mouse.
   const formRef = useRef<HTMLFormElement | null>(null);
-  useShortcut("products_save", () => formRef.current?.requestSubmit());
+  useShortcut("products_save", () => {
+    addAnotherRef.current = false;
+    formRef.current?.requestSubmit();
+  });
 
   // Each tab opens at its top (the three panes share one scroll area).
   const paneScrollRef = useRef<HTMLDivElement | null>(null);
@@ -284,7 +296,34 @@ export function ProductForm({ product, categories, onFinished, initialData, stoc
     setTimeout(() => photoRef.current?.scrollIntoView({ behavior: "smooth", block: "center" }), 60);
   };
 
+  /** New product, "Save and add another": a blank form that keeps the category and the unit, the cursor on the barcode. */
+  const resetForNext = () => {
+    const keep = form.getValues();
+    form.reset({
+      name: "",
+      image: "",
+      barcodes: [{ value: "" }],
+      price: 0,
+      costPrice: "" as never,
+      onlinePrice: undefined,
+      stock: 0,
+      minStock: 0,
+      categoryId: keep.categoryId || "__none__",
+      unit: keep.unit,
+      productionDate: null,
+      expiryDate: null,
+    });
+    setOnlineTouched(false);
+    setLookup({ state: "idle" });
+    lastLooked.current = "";
+    setResetN((n) => n + 1);
+    setTimeout(() => form.setFocus("barcodes.0.value"), 0);
+  };
+
   const onSubmit = async (data: ProductFormValues & { costPrice?: number }) => {
+    const another = !product && addAnotherRef.current;
+    addAnotherRef.current = false;
+    const finish = () => (another ? resetForNext() : onFinished());
     // Found in the Blink Library: add that product (its photo, names and barcode) with this store's prices and stock.
     if (!product && library) {
       const price = roundMoney(data.price);
@@ -299,7 +338,7 @@ export function ProductForm({ product, categories, onFinished, initialData, stoc
       if (added.success) {
         syncNow(); // brings the new product onto this PC
         toast({ title: t("inventory.lib.added"), description: t("inventory.lib.addedDesc", { name: data.name }) });
-        onFinished();
+        finish();
       } else {
         toast({ variant: "destructive", title: t("inventory.lib.failed"), description: added.error });
       }
@@ -334,7 +373,7 @@ export function ProductForm({ product, categories, onFinished, initialData, stoc
         title: product ? t("inventory.edit.toastUpdated") : t("inventory.edit.toastAdded"),
         description: t("inventory.edit.toastSaved", { name: data.name }),
       });
-      onFinished();
+      finish();
     } else if (result.errors) {
         Object.entries(result.errors).forEach(([field, messages]) => {
             if(messages){
@@ -358,9 +397,13 @@ export function ProductForm({ product, categories, onFinished, initialData, stoc
   const barcodeRows = watch("barcodes");
   const lastBarcodeFilled = (barcodeRows?.[fields.length - 1]?.value ?? "").trim() !== "";
 
+  // New product: the section sits in a dark (inverted) strip at the top of the sheet; only the colours differ.
+  const strip = !product;
+  const muted = strip ? "text-background/70" : "text-muted-foreground";
+
   const barcodeSection = (
-    <div className="space-y-2">
-      <Label>{t("inventory.barcode")}</Label>
+    <div className={cn("space-y-2", strip && "rounded-2xl bg-foreground p-3.5 text-background")}>
+      <Label className={cn(strip && "text-background")}>{t("inventory.barcode")}</Label>
       {fields.map((field, index) => {
           // The first barcode of a new product is looked up when the scanner sends Enter, or on leaving the field.
           const reg = register(`barcodes.${index}.value`);
@@ -369,13 +412,17 @@ export function ProductForm({ product, categories, onFinished, initialData, stoc
           return (
           <div key={field.id} className="flex gap-2 items-center">
               <div className="relative min-w-0 flex-1">
-                {empty && <ScanBarcode className="pointer-events-none absolute start-3 top-1/2 h-5 w-5 -translate-y-1/2 text-muted-foreground" aria-hidden />}
+                {empty && <ScanBarcode className={cn("pointer-events-none absolute start-3 top-1/2 h-5 w-5 -translate-y-1/2", muted)} aria-hidden />}
                 <Input
                   {...reg}
                   inputMode="numeric"
                   data-numpad="off"
                   placeholder={t("inventory.edit.barcodeScan")}
-                  className={cn(empty && "h-12 border-2 border-dashed ps-10 text-center")}
+                  className={cn(
+                    empty && "h-12 border-2 border-dashed ps-10 text-center",
+                    strip && "border-background/25 bg-background/10 text-background placeholder:text-background/50 focus-visible:ring-background/40",
+                    strip && empty && "border-background/40"
+                  )}
                   autoFocus={watchFirst}
                   readOnly={watchFirst && !!library}
                   onChange={(e) => {
@@ -397,20 +444,20 @@ export function ProductForm({ product, categories, onFinished, initialData, stoc
                   }}
                 />
               </div>
-              <Button type="button" variant="ghost" size="icon" onClick={() => remove(index)} disabled={fields.length <= 1}>
-                  <Trash2 className="h-4 w-4 text-destructive"/>
+              <Button type="button" variant="ghost" size="icon" className={cn(strip && "hover:bg-background/10")} onClick={() => remove(index)} disabled={fields.length <= 1} aria-label={t("inventory.add.removeBarcode")}>
+                  <Trash2 className={cn("h-4 w-4", strip ? "text-background/80" : "text-destructive")}/>
               </Button>
           </div>
           );
       })}
-      {fields.length === 1 && !lastBarcodeFilled && <p className="text-xs text-muted-foreground">{t("inventory.edit.barcodeHint")}</p>}
+      {fields.length === 1 && !lastBarcodeFilled && <p className={cn("text-xs", muted)}>{t("inventory.edit.barcodeHint")}</p>}
       {!product && lookup.state === "busy" && (
-        <p className="flex items-center gap-2 text-sm text-muted-foreground" role="status"><Loader2 className="h-4 w-4 animate-spin" /> {t("inventory.lib.checking")}</p>
+        <p className={cn("flex items-center gap-2 text-sm", muted)} role="status"><Loader2 className="h-4 w-4 animate-spin" /> {t("inventory.lib.checking")}</p>
       )}
-      {!product && lookup.state === "none" && <p className="text-sm text-muted-foreground" role="status">{t("inventory.lib.none")}</p>}
-      {!product && lookup.state === "mine" && <p className="text-sm font-medium text-amber-700 dark:text-amber-400" role="status">{t("inventory.lib.mine", { name: lookup.name })}</p>}
+      {!product && lookup.state === "none" && <p className={cn("text-sm", muted)} role="status">{t("inventory.lib.none")}</p>}
+      {!product && lookup.state === "mine" && <p className="text-sm font-medium text-amber-300 dark:text-amber-700" role="status">{t("inventory.lib.mine", { name: lookup.name })}</p>}
       {!product && library && (
-        <div className="flex items-center gap-3 rounded-xl border border-primary/30 bg-primary/5 p-3" role="status">
+        <div className="flex items-center gap-3 rounded-xl border border-primary/30 bg-background p-3 text-foreground" role="status">
           {library.image ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img src={library.image} alt="" className="h-14 w-14 shrink-0 rounded-lg bg-background object-contain" />
@@ -428,11 +475,17 @@ export function ProductForm({ product, categories, onFinished, initialData, stoc
         </div>
       )}
       {lastBarcodeFilled && (
-        <Button type="button" variant="outline" size="sm" onClick={() => append({ value: "" })}>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          className={cn(strip && "border-dashed border-background/40 bg-transparent text-background hover:bg-background/10 hover:text-background")}
+          onClick={() => append({ value: "" })}
+        >
           <PlusCircle className="me-2 h-4 w-4"/> {t("inventory.edit.addBarcode")}
         </Button>
       )}
-      {formState.errors.barcodes && <p className="text-sm text-destructive">{t((formState.errors.barcodes.message || formState.errors.barcodes.root?.message || "inventory.barcodeRequired") as never)}</p>}
+      {formState.errors.barcodes && <p className={cn("text-sm", strip ? "font-semibold text-red-300 dark:text-red-700" : "text-destructive")}>{t((formState.errors.barcodes.message || formState.errors.barcodes.root?.message || "inventory.barcodeRequired") as never)}</p>}
     </div>
   );
 
@@ -625,90 +678,146 @@ export function ProductForm({ product, categories, onFinished, initialData, stoc
     );
   }
 
+  // ---- New product layout: fixed header + steps, a scrolling body of cards, a fixed footer. ----
+  const card = "rounded-2xl border bg-card p-4";
+  const cardTitle = "mb-3 flex items-center gap-2 text-sm font-extrabold";
+  const nameNow = (watch("name") ?? "").trim();
+  const stockWatched = Number(watch("stock")) || 0;
+  const unitLabel = t(`units.${unitNow}` as any);
+  const costNum = watchedCost == null || (watchedCost as unknown) === "" || Number.isNaN(Number(watchedCost)) ? null : Number(watchedCost);
+  const done = stepsDone({ name: nameNow, price: watchedPrice, stock: stockWatched });
+  const summary = [
+    nameNow,
+    watchedPrice > 0 ? formatMoney(watchedPrice, i18n.language) : "",
+    stockWatched > 0 ? `${formatNumber(stockWatched, i18n.language, { maximumFractionDigits: 3 })} ${unitLabel}` : "",
+  ].filter(Boolean);
+  const onQuick = (pct: number) => {
+    const v = quickPrice(costNum, pct);
+    if (v == null) return form.setFocus("costPrice");
+    setValue("price", v, { shouldDirty: true, shouldValidate: true });
+  };
+  const onStep = (dir: 1 | -1) => setValue("stock", stepStock(stockWatched, dir, Number(stockStep)), { shouldDirty: true, shouldValidate: true });
+  const busy = formState.isSubmitting || imageBusy;
+  const saveAnother = () => {
+    addAnotherRef.current = true;
+    formRef.current?.requestSubmit();
+  };
+
   return (
-    <form ref={formRef} onSubmit={handleSubmit(onSubmit, onInvalid)} className="space-y-4">
+    <form ref={formRef} onSubmit={handleSubmit(onSubmit, onInvalid)} className="flex min-h-0 flex-1 flex-col bg-muted/40">
       <input type="hidden" {...register("id")} />
+      <ProductAddHeader />
+      <ProductAddSteps done={done} />
 
-      {barcodeSection}
+      <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-4 py-3">
+        {barcodeSection}
 
-      {nameField}
-
-      <section className="space-y-4 rounded-md border p-3" aria-label={t("inventory.form.pricesStock")}>
-        <h3 className="text-sm font-semibold">{t("inventory.form.pricesStock")}</h3>
-
-        <div className="space-y-2">
-          <Label htmlFor="costPrice">{t("inventory.form.openingCost")}</Label>
-          <Input id="costPrice" type="number" step="0.01" min="0" {...register("costPrice")} />
-          {formState.errors.costPrice && <p className="text-sm text-destructive">{errText(formState.errors.costPrice.message)}</p>}
-        </div>
-
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <div className="space-y-2">
-            <Label htmlFor="price">{t("inventory.form.tillPrice")}</Label>
-            <Input id="price" type="number" step="0.01" min="0" required {...register("price")} />
-            <PriceMargin price={watchedPrice} cost={marginCost} />
-            {formState.errors.price && <p className="text-sm text-destructive">{t("inventory.form.tillRequired")}</p>}
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor="onlinePrice">{t("inventory.onlinePrice")}</Label>
-            <Input
-              id="onlinePrice"
-              type="number"
-              step="0.01"
-              {...register("onlinePrice", { onChange: () => setOnlineTouched(true) })}
-            />
-            {Number(watchedOnline) > 0 && <PriceMargin price={Number(watchedOnline)} cost={marginCost} />}
-            <p className="text-xs text-muted-foreground">{t("inventory.onlinePriceHelp")}</p>
-            {formState.errors.onlinePrice && <p className="text-sm text-destructive">{errText(formState.errors.onlinePrice.message)}</p>}
-          </div>
-        </div>
-
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <div className="space-y-2">
-            <Label htmlFor="stock">{t("inventory.form.openingStock")}</Label>
-            <Input id="stock" type="number" step={stockStep} {...register("stock")} />
-            {formState.errors.stock && <p className="text-sm text-destructive">{errText(formState.errors.stock.message)}</p>}
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor="openingExpiry">{t("inventory.form.openingExpiry")}</Label>
-            <Input
-              id="openingExpiry"
-              type="date"
-              onChange={(e) => setValue('expiryDate', e.target.value ? new Date(e.target.value) : null)}
-            />
-          </div>
-        </div>
-      </section>
-
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <div className="space-y-2">
-              <Label htmlFor="minStock">{t("inventory.minStock")}</Label>
-              <Input
-                id="minStock"
-                type="number"
-                min="0"
-                step={stockStep}
-                aria-describedby="minStock-help"
-                {...register("minStock")}
+        <section className={card} aria-label={t("inventory.add.card.product")}>
+          <h3 className={cardTitle}>
+            <Tag className="h-4 w-4 text-primary" aria-hidden />
+            {t("inventory.add.card.product")}
+          </h3>
+          <div className="flex flex-col gap-3 sm:flex-row">
+            <div className="shrink-0 sm:w-40">
+              <input type="hidden" {...register("image")} />
+              <ProductImagePicker
+                compact
+                value={watch("image") ?? ""}
+                onChange={(url) => setValue("image", url, { shouldDirty: true, shouldValidate: true })}
+                onBusyChange={setImageBusy}
               />
+              {formState.errors.image && <p className="mt-1 text-sm text-destructive">{errText(formState.errors.image.message)}</p>}
+            </div>
+            <div className="min-w-0 flex-1 space-y-3">
+              {nameField}
+              {categoryField}
+            </div>
+          </div>
+          <div className="mt-3 space-y-2">
+            <Label id="unit-chips-label">{t("inventory.add.soldBy")}</Label>
+            <UnitChips units={units} value={unitNow} onChange={(u) => setValue("unit", u, { shouldDirty: true })} labelledBy="unit-chips-label" />
+            {formState.errors.unit && <p className="text-sm text-destructive">{errText(formState.errors.unit.message)}</p>}
+          </div>
+        </section>
+
+        <section className={card} aria-label={t("inventory.add.card.prices")}>
+          <h3 className={cardTitle}>
+            <Tag className="h-4 w-4 text-primary" aria-hidden />
+            {t("inventory.add.card.prices")}
+          </h3>
+          <ProductAddPrices
+            costReg={register("costPrice")}
+            tillReg={register("price")}
+            onlineReg={register("onlinePrice", { onChange: () => setOnlineTouched(true) })}
+            errors={formState.errors}
+            cost={marginCost}
+            tillPrice={watchedPrice}
+            onlinePrice={Number(watchedOnline) || 0}
+            unitLabel={unitLabel}
+            onQuick={onQuick}
+          />
+        </section>
+
+        <section className={card} aria-label={t("inventory.add.card.stock")}>
+          <h3 className={cardTitle}>
+            <Boxes className="h-4 w-4 text-primary" aria-hidden />
+            {t("inventory.add.card.stock")}
+          </h3>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div className="space-y-1.5">
+              <Label htmlFor="stock">{t("inventory.form.openingStock")}</Label>
+              <StockStepper id="stock" reg={register("stock")} step={stockStep} onStep={onStep} />
+              <p className="text-xs text-muted-foreground">{t("inventory.add.stockIn", { unit: unitLabel })}</p>
+              {formState.errors.stock && <p className="text-sm text-destructive">{errText(formState.errors.stock.message)}</p>}
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="minStock">{t("inventory.add.alertAt")}</Label>
+              <div className="relative">
+                <Input id="minStock" type="number" min="0" step={stockStep} aria-describedby="minStock-help" className="h-11 pe-16 text-lg font-extrabold tabular-nums" {...register("minStock")} />
+                <span className="pointer-events-none absolute end-3 top-1/2 max-w-[3.5rem] -translate-y-1/2 truncate text-xs font-semibold text-muted-foreground">{unitLabel}</span>
+              </div>
               <p id="minStock-help" className="text-xs text-muted-foreground">{t("inventory.minStockHelp")}</p>
               {formState.errors.minStock && <p className="text-sm text-destructive">{errText(formState.errors.minStock.message)}</p>}
+            </div>
           </div>
-          {unitField}
-       </div>
+        </section>
 
-      {categoryField}
-
-      {photoField}
-
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-        {productionField}
+        <details className="group rounded-2xl border bg-card">
+          <summary className="flex cursor-pointer list-none items-center gap-2 p-4 text-sm font-extrabold [&::-webkit-details-marker]:hidden">
+            {t("inventory.add.expiryTitle")}
+            <span className="ms-auto text-xs font-semibold text-muted-foreground transition-transform group-open:rotate-180" aria-hidden>▾</span>
+          </summary>
+          <div key={resetN} className="grid grid-cols-1 gap-3 px-4 pb-4 sm:grid-cols-2">
+            {productionField}
+            <div className="space-y-2">
+              <Label htmlFor="openingExpiry">{t("inventory.form.openingExpiry")}</Label>
+              <Input id="openingExpiry" type="date" onChange={(e) => setValue("expiryDate", e.target.value ? new Date(e.target.value) : null)} />
+            </div>
+          </div>
+        </details>
       </div>
 
-      <Button type="submit" disabled={formState.isSubmitting || imageBusy} className="w-full">
-        {formState.isSubmitting && <Loader2 className="me-2 h-4 w-4 animate-spin" />}
-        {submitLabel}
-      </Button>
+      <footer className="shrink-0 border-t bg-card px-4 pb-3 pt-2.5">
+        <p className="mb-2 flex min-h-[1.25rem] items-center gap-2 overflow-hidden whitespace-nowrap text-xs font-bold text-muted-foreground" aria-live="polite">
+          {summary.length === 0
+            ? t("inventory.add.summaryEmpty")
+            : summary.map((part, i) => (
+                <span key={i} className="flex min-w-0 items-center gap-2">
+                  {i > 0 && <span className="h-1 w-1 shrink-0 rounded-full bg-muted-foreground/50" aria-hidden />}
+                  <bdi dir="auto" className={cn("truncate", i === 0 && "text-foreground")}>{part}</bdi>
+                </span>
+              ))}
+        </p>
+        <div className="flex gap-2">
+          <Button type="button" variant="outline" disabled={busy} onClick={saveAnother}>
+            {t("inventory.add.saveAnother")}
+          </Button>
+          <Button type="submit" disabled={busy} onClick={() => { addAnotherRef.current = false; }} className="flex-1">
+            {formState.isSubmitting && <Loader2 className="me-2 h-4 w-4 animate-spin" />}
+            {submitLabel}
+          </Button>
+        </div>
+      </footer>
     </form>
   );
 }

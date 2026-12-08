@@ -28,6 +28,8 @@ interface Props {
   onBusyChange?: (busy: boolean) => void;
   disabled?: boolean;
   className?: string;
+  /** Narrow column layout (add sheet): small tile with the buttons stacked under it. */
+  compact?: boolean;
 }
 
 const COARSE = "(pointer: coarse)";
@@ -44,7 +46,7 @@ type Tx = (k: string, o?: Record<string, unknown>) => string;
  * Product photo: upload (file / drag & drop / camera) or import from a URL.
  * Every path ends with a Blink storage URL passed to `onChange`.
  */
-export function ProductImagePicker({ value, onChange, onBusyChange, disabled, className }: Props) {
+export function ProductImagePicker({ value, onChange, onBusyChange, disabled, className, compact }: Props) {
   const { t } = useTranslation();
   const tx = t as unknown as Tx;
   const fileRef = useRef<HTMLInputElement>(null);
@@ -115,7 +117,7 @@ export function ProductImagePicker({ value, onChange, onBusyChange, disabled, cl
 
   return (
     <div className={cn("space-y-3", className)}>
-      <div className="flex flex-wrap items-start gap-4">
+      <div className={cn("flex items-start", compact ? "flex-col gap-2" : "flex-wrap gap-4")}>
         <div
           onDragOver={(e) => {
             e.preventDefault();
@@ -124,7 +126,8 @@ export function ProductImagePicker({ value, onChange, onBusyChange, disabled, cl
           onDragLeave={() => setDragging(false)}
           onDrop={onDrop}
           className={cn(
-            "relative flex h-36 w-36 shrink-0 items-center justify-center overflow-hidden rounded-2xl border-2 border-dashed bg-accent/40 text-center transition-colors",
+            "relative flex shrink-0 items-center justify-center overflow-hidden rounded-2xl border-2 border-dashed bg-accent/40 text-center transition-colors",
+            compact ? "h-28 w-full" : "h-36 w-36",
             dragging ? "border-primary bg-accent" : "border-primary/40"
           )}
         >
@@ -156,7 +159,7 @@ export function ProductImagePicker({ value, onChange, onBusyChange, disabled, cl
           )}
         </div>
 
-        <div className="flex min-w-0 flex-1 flex-col items-start gap-2">
+        <div className={cn("flex min-w-0 flex-col items-start gap-2", compact ? "w-full" : "flex-1")}>
           <div className="flex flex-wrap gap-2">
             <OnlineOnly inline>
             <Button type="button" variant="outline" size="sm" disabled={locked} onClick={() => fileRef.current?.click()}>
@@ -191,7 +194,7 @@ export function ProductImagePicker({ value, onChange, onBusyChange, disabled, cl
               </Button>
             )}
           </div>
-          <p className="text-xs text-muted-foreground">{tx("inventory.image.hint")}</p>
+          {!compact && <p className="text-xs text-muted-foreground">{tx("inventory.image.hint")}</p>}
         </div>
       </div>
 
