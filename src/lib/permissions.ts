@@ -98,10 +98,13 @@ export function effectiveSet(role: StaffBaseRole, overrides: Record<string, bool
 }
 
 /** The overrides that turn a role's defaults into `set` (null when there are none). */
-export function overridesFor(role: StaffBaseRole, set: Record<PermKey, boolean>): PermissionOverrides | null {
+export function overridesFor(_role: StaffBaseRole, set: Record<PermKey, boolean>): PermissionOverrides | null {
+  // Always the FULL explicit set, never only the differences from the role: the server derives its own role defaults
+  // from its route gates and they are not identical to this app's (e.g. suppliers / purchases are open to cashiers on the
+  // server). Sending every key makes what the owner sees on the switches exactly what the server enforces.
   const out: PermissionOverrides = {};
-  for (const k of PERMISSION_KEYS) if (set[k] !== ROLE_DEFAULTS[role][k]) out[k] = set[k];
-  return Object.keys(out).length ? out : null;
+  for (const k of PERMISSION_KEYS) out[k] = !!set[k];
+  return out;
 }
 
 export const countGranted = (role: StaffBaseRole, overrides: Record<string, boolean> | null | undefined) =>

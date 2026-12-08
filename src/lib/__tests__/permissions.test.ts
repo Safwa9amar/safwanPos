@@ -155,11 +155,16 @@ describe("offline access strings", () => {
 });
 
 describe("presets", () => {
-  it("the plain roles store no overrides", () => {
-    for (const id of ["manager", "cashier", "repair"] as const) expect(presetOverrides(id)).toBeNull();
+  it("a saved type always stores the full explicit set (the server's own role defaults differ slightly)", () => {
+    for (const id of ["manager", "cashier", "repair", "senior_cashier"] as const) {
+      const o = presetOverrides(id);
+      expect(o && Object.keys(o).length).toBe(PERMISSION_KEYS.length);
+      expect(o).toEqual(presetSet(id));
+    }
   });
   it("match the contract's differences", () => {
-    expect(presetOverrides("senior_cashier")).toEqual({ till_discount: true, sale_return: true, sales_history: true, cash_history: true });
+    const senior = presetSet("senior_cashier");
+    expect(senior.till_discount && senior.sale_return && senior.sales_history && senior.cash_history).toBe(true);
     const stock = presetSet("stock_keeper");
     expect(stock.till_sell).toBe(false);
     expect(stock.stock_adjust && stock.products_manage && stock.purchases && stock.see_costs).toBe(true);
