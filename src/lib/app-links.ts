@@ -1,6 +1,6 @@
 /**
- * Where customers get the Blink mobile app. A store whose link is empty is not
- * shown in the sidebar.
+ * Where customers get the Blink mobile app. A store whose link is empty shows
+ * as "coming soon" in the sidebar.
  */
 export const APP_LINKS = {
   googlePlay: "https://play.google.com/store/apps/details?id=com.astro0666.blink",

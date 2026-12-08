@@ -106,6 +106,7 @@
     "sidebar.till_settings": "الصندوق",
     "sidebar.cash_drawer": "صندوق النقد",
     "sidebar.getApp": "حمّل تطبيق Blink",
-    "sidebar.app.googlePlay": "Google Play",
-    "sidebar.app.appStore": "App Store"
+    "sidebar.app.getItOn": "احصل عليه من",
+    "sidebar.app.downloadOn": "حمّله من",
+    "sidebar.app.soon": "قريبًا"
 }

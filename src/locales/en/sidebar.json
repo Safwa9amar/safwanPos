@@ -106,6 +106,7 @@
     "sidebar.till_settings": "Till",
     "sidebar.cash_drawer": "Cash drawer",
     "sidebar.getApp": "Get the Blink app",
-    "sidebar.app.googlePlay": "Google Play",
-    "sidebar.app.appStore": "App Store"
+    "sidebar.app.getItOn": "GET IT ON",
+    "sidebar.app.downloadOn": "Download on the",
+    "sidebar.app.soon": "Coming soon"
 }
