@@ -60,5 +60,6 @@
     "shortcuts.action.customer_payment": "Enregistrer un paiement du client",
     "shortcuts.action.suppliers_new": "Ajouter un fournisseur",
     "shortcuts.action.supplier_payment": "Payer le fournisseur",
-    "shortcuts.action.supplier_order": "Nouveau bon de commande"
+    "shortcuts.action.supplier_order": "Nouveau bon de commande",
+    "shortcuts.scope.sidebar": "Liens du menu latéral"
 }

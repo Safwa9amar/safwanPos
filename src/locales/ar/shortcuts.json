@@ -60,5 +60,6 @@
     "shortcuts.action.customer_payment": "تسجيل دفعة من الزبون",
     "shortcuts.action.suppliers_new": "إضافة مورد",
     "shortcuts.action.supplier_payment": "الدفع للمورد",
-    "shortcuts.action.supplier_order": "طلب شراء جديد"
+    "shortcuts.action.supplier_order": "طلب شراء جديد",
+    "shortcuts.scope.sidebar": "روابط القائمة الجانبية"
 }

@@ -36,6 +36,7 @@ let recording = false;
 export const setShortcutRecording = (on: boolean) => {
   recording = on;
 };
+export const isShortcutRecording = () => recording;
 
 /** This device's shortcut bindings. Starts from the defaults (same markup on server and client), then adopts what is stored. */
 export function useShortcuts() {
