@@ -5,7 +5,7 @@ export default function manifest(): MetadataRoute.Manifest {
     name: "Blink POS",
     short_name: "Blink POS",
     description: "The in-shop till for Blink merchants.",
-    start_url: "/pos",
+    start_url: "/home",
     display: "standalone",
     background_color: "#F6F7F9",
     theme_color: "#EE335F",

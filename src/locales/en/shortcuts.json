@@ -60,5 +60,6 @@
     "shortcuts.action.customer_payment": "Record a payment from the customer",
     "shortcuts.action.suppliers_new": "Add a supplier",
     "shortcuts.action.supplier_payment": "Pay the supplier",
-    "shortcuts.action.supplier_order": "New purchase order"
+    "shortcuts.action.supplier_order": "New purchase order",
+    "shortcuts.scope.sidebar": "Sidebar links"
 }

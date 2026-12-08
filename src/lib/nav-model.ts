@@ -96,6 +96,7 @@ export const NAV_AREAS: NavArea[] = [
     labelKey: "sidebar.area.daily",
     icon: ShoppingBag,
     pages: [
+      { href: "/home", labelKey: "sidebar.dashboard", icon: LayoutGrid, exact: true },
       { href: "/pos", labelKey: "sidebar.pos_screen", icon: ShoppingCart, exact: true },
       { href: "/inventory", labelKey: "sidebar.products", icon: Package, exact: true, counter: { key: "low_stock", tone: "amber" } },
       { href: "/customers", labelKey: "sidebar.customers_debts", icon: Users, counter: { key: "customers_owing", tone: "grey" } },
@@ -151,7 +152,6 @@ export const NAV_AREAS: NavArea[] = [
     labelKey: "sidebar.area.overview",
     icon: BarChart3,
     pages: [
-      { href: "/home", labelKey: "sidebar.dashboard", icon: LayoutGrid, exact: true },
       { href: "/dashboard", labelKey: "sidebar.store_dashboard", icon: LineChart },
       { href: "/stats", labelKey: "sidebar.stats", icon: BarChart3 },
       { href: "/reports", labelKey: "sidebar.ai_reports", icon: Bot, exact: true, also: ["/reports/ai-history"] },

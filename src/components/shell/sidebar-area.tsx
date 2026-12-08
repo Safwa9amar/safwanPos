@@ -1,37 +1,24 @@
 "use client";
 
-import { useShortcutText } from "@/components/shell/shortcut-hint";
 import Link from "next/link";
 import { Fragment, useEffect, useRef } from "react";
 import { ChevronDown } from "lucide-react";
 
 import { CounterPill } from "@/components/shell/counter-pill";
+import { useShortcutText } from "@/components/shell/shortcut-hint";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { useTranslation } from "@/hooks/use-translation";
 import type { NavStatus } from "@/lib/blink/types/nav";
 import type { NavArea, NavPage } from "@/lib/nav-model";
+import { navShortcutId } from "@/lib/shortcuts/model";
 import { cn } from "@/lib/utils";
-
-/** The "go to" shortcut of a page, shown next to its link. */
-const GO_SHORTCUT: Record<string, string> = {
-  "/pos": "go_till",
-  "/orders": "go_orders",
-  "/inventory": "go_products",
-  "/customers": "go_customers",
-  "/suppliers": "go_suppliers",
-  "/reports/history": "go_history",
-  "/expenses": "go_expenses",
-  "/cash-sessions": "go_cash",
-  "/reports": "go_reports",
-  "/settings": "go_settings",
-};
 
 /** A page as a direct row of the expanded sidebar (the everyday list, or an area left with one page). */
 export function SidebarLink({ page, active, counts, onNavigate }: { page: NavPage; active: boolean; counts: NavStatus["counts"] | undefined; onNavigate?: () => void }) {
   const { t } = useTranslation();
   const Icon = page.icon;
-  // The page's "go to" shortcut, in the tooltip.
-  const keys = useShortcutText(GO_SHORTCUT[page.href] ?? "");
+  // The keys that open the page (Settings > Keyboard shortcuts), next to its name and in the tooltip.
+  const keys = useShortcutText(navShortcutId(page.href));
   return (
     <Link
       href={page.href}
@@ -53,6 +40,43 @@ export function SidebarLink({ page, active, counts, onNavigate }: { page: NavPag
       </span>
       <span className="flex-1 truncate text-start">{t(page.labelKey as never)}</span>
       {page.counter && <CounterPill value={counts?.[page.counter.key]} tone={page.counter.tone} />}
+      <ShortcutKeys keys={keys} />
+    </Link>
+  );
+}
+
+/** The keys that open a link, as one small key cap. Hidden on phones and tablets (no keyboard). */
+function ShortcutKeys({ keys }: { keys: string }) {
+  if (!keys) return null;
+  return (
+    <kbd className="hidden shrink-0 rounded-md border border-border bg-muted px-1 py-0.5 font-sans text-[9.5px] font-bold leading-none text-muted-foreground lg:inline-block" dir="ltr" aria-hidden>
+      {keys}
+    </kbd>
+  );
+}
+
+/** A page inside an area: its row, with the keys that open it. */
+function AreaPageLink({ page, on, counts, onNavigate }: { page: NavPage; on: boolean; counts: NavStatus["counts"] | undefined; onNavigate?: () => void }) {
+  const { t } = useTranslation();
+  const PageIcon = page.icon;
+  const keys = useShortcutText(navShortcutId(page.href));
+  return (
+    <Link
+      href={page.href}
+      onClick={onNavigate}
+      aria-current={on ? "page" : undefined}
+      title={keys ? `${t(page.labelKey as never)} (${keys})` : undefined}
+      className={cn(
+        "press ms-2 flex items-center gap-2.5 rounded-full px-2.5 py-2 text-[13.5px] transition-[color,background-color,scale] [--press-scale:0.985]",
+        on
+          ? "bg-accent font-bold text-primary group-data-[pill=on]/side:bg-transparent"
+          : "font-medium text-muted-foreground hover:bg-muted/70 hover:text-foreground"
+      )}
+    >
+      <PageIcon className="h-4 w-4 shrink-0" />
+      <span className="flex-1 truncate">{t(page.labelKey as never)}</span>
+      {page.counter && <CounterPill value={counts?.[page.counter.key]} tone={page.counter.tone} />}
+      <ShortcutKeys keys={keys} />
     </Link>
   );
 }
@@ -121,27 +145,12 @@ export function SidebarArea({
       <CollapsibleContent>
         <div className="mb-1 ms-[26px] mt-0.5 flex flex-col gap-0.5 border-s-2 border-primary/15 py-0.5">
           {area.pages.map((page, i) => {
-            const PageIcon = page.icon;
             const on = page.href === activeHref;
             const heading = grouped && page.group && page.group !== area.pages[i - 1]?.group ? page.group : null;
             return (
               <Fragment key={page.href}>
               {heading && <div className="ms-4 px-1 pb-0.5 pt-2 text-[10.5px] font-bold text-muted-foreground/70 first:pt-0.5">{t(`sidebar.group.${heading}` as never)}</div>}
-              <Link
-                href={page.href}
-                onClick={onNavigate}
-                aria-current={on ? "page" : undefined}
-                className={cn(
-                  "press ms-2 flex items-center gap-2.5 rounded-full px-2.5 py-2 text-[13.5px] transition-[color,background-color,scale] [--press-scale:0.985]",
-                  on
-                    ? "bg-accent font-bold text-primary group-data-[pill=on]/side:bg-transparent"
-                    : "font-medium text-muted-foreground hover:bg-muted/70 hover:text-foreground"
-                )}
-              >
-                <PageIcon className="h-4 w-4 shrink-0" />
-                <span className="flex-1 truncate">{t(page.labelKey as never)}</span>
-                {page.counter && <CounterPill value={counts?.[page.counter.key]} tone={page.counter.tone} />}
-              </Link>
+              <AreaPageLink page={page} on={on} counts={counts} onNavigate={onNavigate} />
               </Fragment>
             );
           })}

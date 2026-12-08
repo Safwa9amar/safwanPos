@@ -2,6 +2,7 @@
 
 import { Lock } from "lucide-react";
 
+import { SidebarAppLinks } from "@/components/shell/sidebar-app-links";
 import { UserMenu } from "@/components/shell/user-menu";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { useLanguage } from "@/context/language-context";
@@ -48,6 +49,7 @@ export function SidebarFooter({ user, collapsed }: { user: AuthUser; collapsed: 
 
   return (
     <div className="flex flex-col gap-2 border-t pt-3">
+      <SidebarAppLinks />
       {/* Notifications, to-dos and the language live in the top header. */}
       <div className="flex items-center gap-2 rounded-2xl bg-muted/60 p-2">
         <UserMenu

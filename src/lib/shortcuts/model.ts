@@ -3,7 +3,9 @@
 // ⌘ on a Mac). Pure, so it is unit-tested; `useShortcut` (hooks/use-shortcuts.ts) listens for the keys
 // and the screen at /settings/shortcuts edits them. Bindings are a property of the device (localStorage).
 
-export type ShortcutScope = "global" | "till" | "pay" | "purchase_order" | "products" | "customers" | "customer" | "suppliers" | "supplier";
+import { NAV_AREAS } from "@/lib/nav-model";
+
+export type ShortcutScope = "global" | "sidebar" | "till" | "pay" | "purchase_order" | "products" | "customers" | "customer" | "suppliers" | "supplier";
 
 export interface ShortcutAction {
   id: string;
@@ -15,22 +17,63 @@ export interface ShortcutAction {
 }
 
 /** Shown in this order on the settings screen. */
-export const SHORTCUT_SCOPES: ShortcutScope[] = ["global", "till", "pay", "products", "customers", "customer", "suppliers", "supplier", "purchase_order"];
+export const SHORTCUT_SCOPES: ShortcutScope[] = ["global", "sidebar", "till", "pay", "products", "customers", "customer", "suppliers", "supplier", "purchase_order"];
+
+/** A sidebar link's shortcut: opens that page from any screen. */
+export interface NavShortcut extends ShortcutAction {
+  href: string;
+}
+
+/** Links that had a shortcut before every link got one: their ids stay, so what a user already rebound is kept. */
+const NAV_IDS: Record<string, string> = {
+  "/pos": "go_till",
+  "/orders": "go_orders",
+  "/inventory": "go_products",
+  "/customers": "go_customers",
+  "/suppliers": "go_suppliers",
+  "/reports/history": "go_history",
+  "/expenses": "go_expenses",
+  "/cash-sessions": "go_cash",
+  "/reports": "go_reports",
+  "/settings": "go_settings",
+};
+
+/**
+ * The default keys of the sidebar links: Shift + a function key, the everyday list first. Plain F1–F9 are the
+ * till's carts, and Shift+F10 opens the right-click menu on Windows, so it is skipped. Every other link starts
+ * without a key and can be given one on the settings screen.
+ */
+const NAV_DEFAULTS: Record<string, string> = {
+  "/home": "Shift+F1",
+  "/pos": "Shift+F2",
+  "/inventory": "Shift+F3",
+  "/customers": "Shift+F4",
+  "/suppliers": "Shift+F5",
+  "/reports/history": "Shift+F6",
+  "/orders": "Shift+F7",
+  "/expenses": "Shift+F8",
+  "/cash-sessions": "Shift+F9",
+  "/reports": "Shift+F11",
+  "/settings": "Shift+F12",
+};
+
+/** The shortcut id of a sidebar link. */
+export const navShortcutId = (href: string): string => NAV_IDS[href] ?? `go:${href}`;
+
+/** One shortcut per sidebar link, in sidebar order. Named after the link itself. */
+export const NAV_SHORTCUTS: NavShortcut[] = NAV_AREAS.flatMap((a) => a.pages).map((p) => ({
+  id: navShortcutId(p.href),
+  scope: "sidebar",
+  labelKey: p.labelKey,
+  combo: NAV_DEFAULTS[p.href] ?? "",
+  href: p.href,
+}));
 
 export const SHORTCUT_ACTIONS: ShortcutAction[] = [
+  ...NAV_SHORTCUTS,
   { id: "search", scope: "global", labelKey: "shortcuts.action.search", combo: "Mod+K" },
   { id: "quick_create", scope: "global", labelKey: "shortcuts.action.quick_create", combo: "Alt+N" },
   { id: "lock", scope: "global", labelKey: "shortcuts.action.lock", combo: "Alt+L" },
-  { id: "go_till", scope: "global", labelKey: "shortcuts.action.go_till", combo: "Alt+1" },
-  { id: "go_orders", scope: "global", labelKey: "shortcuts.action.go_orders", combo: "Alt+2" },
-  { id: "go_products", scope: "global", labelKey: "shortcuts.action.go_products", combo: "Alt+3" },
-  { id: "go_customers", scope: "global", labelKey: "shortcuts.action.go_customers", combo: "Alt+4" },
-  { id: "go_suppliers", scope: "global", labelKey: "shortcuts.action.go_suppliers", combo: "Alt+5" },
-  { id: "go_history", scope: "global", labelKey: "shortcuts.action.go_history", combo: "Alt+6" },
-  { id: "go_expenses", scope: "global", labelKey: "shortcuts.action.go_expenses", combo: "Alt+7" },
-  { id: "go_cash", scope: "global", labelKey: "shortcuts.action.go_cash", combo: "Alt+8" },
-  { id: "go_reports", scope: "global", labelKey: "shortcuts.action.go_reports", combo: "Alt+9" },
-  { id: "go_settings", scope: "global", labelKey: "shortcuts.action.go_settings", combo: "Alt+0" },
   { id: "till_focus_scan", scope: "till", labelKey: "shortcuts.action.till_focus_scan", combo: "F10" },
   { id: "till_pay", scope: "till", labelKey: "shortcuts.action.till_pay", combo: "F12" },
   { id: "till_new_cart", scope: "till", labelKey: "shortcuts.action.till_new_cart", combo: "Alt+T" },
@@ -126,11 +169,12 @@ export function effectiveShortcuts(overrides: ShortcutOverrides): Record<string,
 }
 
 /**
- * Two actions clash when they can be listening at the same time: same scope, one of them is global, or the
+ * Two actions clash when they can be listening at the same time: same scope, one of them works everywhere (global or a sidebar link), or the
  * till and its sale dialog (the dialog opens on top of the till, which keeps listening).
  */
+const everywhere = (s: ShortcutScope) => s === "global" || s === "sidebar";
 const overlaps = (a: ShortcutScope, b: ShortcutScope) =>
-  a === b || a === "global" || b === "global" || (a === "till" && b === "pay") || (a === "pay" && b === "till");
+  a === b || everywhere(a) || everywhere(b) || (a === "till" && b === "pay") || (a === "pay" && b === "till");
 
 /** The action that already uses `combo` where `id` listens, if any. */
 export function conflictFor(id: string, combo: string, overrides: ShortcutOverrides): ShortcutAction | null {

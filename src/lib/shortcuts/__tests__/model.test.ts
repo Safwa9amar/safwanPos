@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { SHORTCUT_ACTIONS, comboLabels, comboOf, comboProblem, conflictFor, effectiveShortcuts, parseShortcutOverrides } from "@/lib/shortcuts/model";
+import { NAV_SHORTCUTS, SHORTCUT_ACTIONS, comboLabels, comboOf, comboProblem, conflictFor, effectiveShortcuts, navShortcutId, parseShortcutOverrides } from "@/lib/shortcuts/model";
 
 describe("shortcut combos", () => {
   it("names a key press, with Ctrl and ⌘ both read as Mod", () => {
@@ -50,10 +50,23 @@ describe("shortcut bindings", () => {
   it("every default is a usable combo, and no two defaults clash", () => {
     for (const a of SHORTCUT_ACTIONS) {
       // F2 on the purchase order screen is a default that predates the rule (carts only exist on the till).
-      if (a.id !== "po_focus_search") expect(comboProblem(a.combo), a.id).toBeNull();
+      // A sidebar link may start without a key ("").
+      if (a.id !== "po_focus_search" && a.combo) expect(comboProblem(a.combo), a.id).toBeNull();
       expect(conflictFor(a.id, a.combo, {}), a.id).toBeNull();
     }
     expect(new Set(SHORTCUT_ACTIONS.map((a) => a.id)).size).toBe(SHORTCUT_ACTIONS.length);
+  });
+  it("gives every sidebar link a shortcut: Shift + F-keys for the everyday list, the rest unset", () => {
+    const byHref = Object.fromEntries(NAV_SHORTCUTS.map((n) => [n.href, n]));
+    expect(byHref["/home"].combo).toBe("Shift+F1");
+    expect(byHref["/pos"]).toMatchObject({ id: "go_till", combo: "Shift+F2", scope: "sidebar" });
+    expect(byHref["/zakat"]).toMatchObject({ id: "go:/zakat", combo: "" });
+    expect(navShortcutId("/orders")).toBe("go_orders");
+    // Plain F1–F9 stay the till's carts; a sidebar key clashes with any screen's own key.
+    expect(NAV_SHORTCUTS.every((n) => !/^F[1-9]$/.test(n.combo))).toBe(true);
+    expect(conflictFor("go:/zakat", "F12", {})?.id).toBe("till_pay");
+    expect(conflictFor("till_pay", "Shift+F1", {})?.id).toBe("go:/home");
+    expect(parseShortcutOverrides('{"go:/zakat":"Shift+F10","go_till":"Alt+1"}')).toEqual({ "go:/zakat": "Shift+F10", go_till: "Alt+1" });
   });
   it("applies the user's changes over the defaults; an empty combo switches an action off", () => {
     const now = effectiveShortcuts({ search: "Mod+F", lock: "" });

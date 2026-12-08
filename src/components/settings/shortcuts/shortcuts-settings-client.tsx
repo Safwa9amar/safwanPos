@@ -1,14 +1,18 @@
 "use client";
 
+import { useActor } from "@/hooks/use-permission";
 import { useEffect, useMemo, useState } from "react";
 import { Keyboard, RotateCcw, Search, X } from "lucide-react";
 
+import { useNavStatus } from "@/components/shell/use-nav-status";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { setShortcutRecording, useIsMac, useShortcuts } from "@/hooks/use-shortcuts";
 import { useToast } from "@/hooks/use-toast";
 import { useTranslation } from "@/hooks/use-translation";
-import { FIXED_SHORTCUTS, SHORTCUT_ACTIONS, SHORTCUT_SCOPES, comboLabels, comboOf, comboProblem, conflictFor, type ShortcutAction } from "@/lib/shortcuts/model";
+import { FEATURES } from "@/lib/features";
+import { navForRole } from "@/lib/nav-model";
+import { FIXED_SHORTCUTS, SHORTCUT_ACTIONS, SHORTCUT_SCOPES, comboLabels, comboOf, comboProblem, conflictFor, navShortcutId, type ShortcutAction } from "@/lib/shortcuts/model";
 import { cn } from "@/lib/utils";
 
 /** A combo drawn as key caps. */
@@ -37,6 +41,13 @@ export function ShortcutsSettingsClient() {
   const { toast } = useToast();
   const { overrides, combos, setCombo, resetAll } = useShortcuts();
   const mac = useIsMac();
+  const actor = useActor();
+  const flexyOn = useNavStatus()?.flexy === true;
+  /** The sidebar links this person has: only those can be given keys here. */
+  const navIds = useMemo(
+    () => new Set(navForRole(actor, FEATURES, { flexy: flexyOn }).flatMap((a) => a.pages.map((p) => navShortcutId(p.href)))),
+    [actor, flexyOn]
+  );
   const [query, setQuery] = useState("");
   /** The action whose new keys are being recorded. */
   const [recordingId, setRecordingId] = useState<string | null>(null);
@@ -79,11 +90,11 @@ export function ShortcutsSettingsClient() {
     () =>
       SHORTCUT_SCOPES.map((scope) => ({
         scope,
-        actions: SHORTCUT_ACTIONS.filter((a) => a.scope === scope && (!q || tr(a.labelKey).toLowerCase().includes(q) || comboLabels(combos[a.id], mac).join("+").toLowerCase().includes(q))),
+        actions: SHORTCUT_ACTIONS.filter((a) => a.scope === scope && (a.scope !== "sidebar" || navIds.has(a.id)) && (!q || tr(a.labelKey).toLowerCase().includes(q) || comboLabels(combos[a.id], mac).join("+").toLowerCase().includes(q))),
         fixed: q ? [] : FIXED_SHORTCUTS.filter((f) => f.scope === scope),
       })).filter((g) => g.actions.length > 0 || g.fixed.length > 0),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [q, combos, mac, t]
+    [q, combos, mac, t, navIds]
   );
   const changed = Object.keys(overrides).length;
 

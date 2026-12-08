@@ -104,5 +104,9 @@
     "sidebar.group.delivery": "Delivery",
     "sidebar.group.blink_money": "Blink money",
     "sidebar.till_settings": "Till",
-    "sidebar.cash_drawer": "Cash drawer"
+    "sidebar.cash_drawer": "Cash drawer",
+    "sidebar.getApp": "Get the Blink app",
+    "sidebar.app.getItOn": "GET IT ON",
+    "sidebar.app.downloadOn": "Download on the",
+    "sidebar.app.soon": "Coming soon"
 }

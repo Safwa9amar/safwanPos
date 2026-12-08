@@ -104,5 +104,9 @@
     "sidebar.group.delivery": "التوصيل",
     "sidebar.group.blink_money": "أموال Blink",
     "sidebar.till_settings": "الصندوق",
-    "sidebar.cash_drawer": "صندوق النقد"
+    "sidebar.cash_drawer": "صندوق النقد",
+    "sidebar.getApp": "حمّل تطبيق Blink",
+    "sidebar.app.getItOn": "احصل عليه من",
+    "sidebar.app.downloadOn": "حمّله من",
+    "sidebar.app.soon": "قريبًا"
 }

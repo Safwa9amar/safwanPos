@@ -32,7 +32,7 @@ import { cn } from '@/lib/utils';
 import { useEnterOnce } from '@/hooks/use-enter-once';
 import { useCurrency } from '@/hooks/use-currency';
 import { Button } from '../ui/button';
-import { IlBag, IlBoxes, IlCoins, IlDefs, IlIncome, IlReceipt, IlShop, LINK_ILLUSTRATIONS } from './illustrations';
+import { IlBag, IlBoxes, IlCoins, IlIncome, IlReceipt, IlShop, LINK_ILLUSTRATIONS } from './illustrations';
 
 type LinkItem = {
   href: string;
@@ -136,7 +136,6 @@ export function HomePageClient({ lowStockCount }: HomePageClientProps) {
 
   return (
     <div className="space-y-6 p-4 md:p-6">
-      <IlDefs />
       {/* Welcome banner — Blink gradient + storefront illustration. */}
       <section
         className="relative overflow-hidden rounded-[20px] p-5 text-primary-foreground shadow-[0_10px_24px_hsl(var(--primary)/0.3)] md:p-7"
@@ -155,7 +154,7 @@ export function HomePageClient({ lowStockCount }: HomePageClientProps) {
             onChange={(e) => setSearchTerm(e.target.value)}
           />
         </div>
-        <IlShop className="pointer-events-none absolute -bottom-1 end-4 hidden w-[36%] max-w-[260px] drop-shadow-[0_6px_10px_hsl(var(--primary)/0.35)] sm:block" />
+        <IlShop className="pointer-events-none absolute -bottom-2 end-5 hidden h-[155px] w-auto select-none drop-shadow-[0_10px_18px_rgba(0,0,0,0.2)] sm:block md:h-[185px]" />
       </section>
 
       {todayStats && (
@@ -219,12 +218,12 @@ export function HomePageClient({ lowStockCount }: HomePageClientProps) {
                       <span className="relative z-[1] flex h-10 w-10 items-center justify-center rounded-xl bg-accent text-primary">
                         <Icon className="h-5 w-5" />
                       </span>
-                      <p className="relative z-[1] mt-3 font-bold">{t(link.titleKey)}</p>
+                      <p className="relative z-[1] mt-3 max-w-[60%] font-bold">{t(link.titleKey)}</p>
                       <p className="relative z-[1] mt-1 max-w-[54%] text-xs leading-snug text-muted-foreground">
                         {t(link.descriptionKey)}
                       </p>
                       {Il && (
-                        <Il className="pointer-events-none absolute -bottom-2 -end-1.5 w-[44%] max-w-[150px] transition-transform duration-300 group-hover:scale-105" />
+                        <Il className="pointer-events-none absolute bottom-2 end-2.5 h-[76%] w-[36%] origin-bottom transition-transform duration-300 group-hover:scale-105" />
                       )}
                     </div>
                   </Link>
@@ -258,7 +257,7 @@ function StatCard({
   value: string;
   tone?: string;
   hint?: string;
-  Il: (p: React.SVGProps<SVGSVGElement>) => React.JSX.Element;
+  Il: (p: { className?: string }) => React.JSX.Element;
   interactive?: boolean;
 }) {
   return (
@@ -271,7 +270,7 @@ function StatCard({
       <p className="relative z-[1] text-xs font-semibold text-muted-foreground">{label}</p>
       <p className={cn("relative z-[1] mt-1.5 text-2xl font-extrabold tabular-nums", tone)}>{value}</p>
       {hint && <p className="relative z-[1] mt-1 max-w-[60%] text-[11px] text-muted-foreground">{hint}</p>}
-      <Il className="pointer-events-none absolute -bottom-1.5 -end-1 w-[46%] max-w-[140px]" />
+      <Il className="pointer-events-none absolute bottom-1.5 end-2.5 h-[80%] w-[32%]" />
     </div>
   );
 }

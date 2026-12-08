@@ -12,16 +12,17 @@ describe("navForRole", () => {
     expect(ids("owner")).toEqual(["daily", "repairs", "online", "overview", "money", "catalog", "settings"]);
   });
   it("keeps the everyday pages one click away for every role", () => {
-    expect(hrefs("owner", "daily")).toEqual(["/pos", "/inventory", "/customers", "/suppliers", "/reports/history"]);
-    expect(hrefs("cashier", "daily")).toEqual(["/pos", "/inventory", "/customers", "/suppliers"]);
+    expect(hrefs("owner", "daily")).toEqual(["/home", "/pos", "/inventory", "/customers", "/suppliers", "/reports/history"]);
+    expect(hrefs("cashier", "daily")).toEqual(["/home", "/pos", "/inventory", "/customers", "/suppliers"]);
     expect(navForRole("owner").find((a) => a.id === "daily")?.flat).toBe(true);
   });
   it("hides owner-only pages and empty areas from a cashier", () => {
-    expect(ids("cashier")).toEqual(["daily", "online", "overview", "money", "catalog", "settings"]);
+    expect(ids("cashier")).toEqual(["daily", "online", "money", "catalog", "settings"]);
     // A cashier's Blink area is the orders alone (shown as a direct link).
     expect(hrefs("cashier", "online")).toEqual(["/orders"]);
     // One page each: the sidebar shows these as direct links.
-    expect(hrefs("cashier", "overview")).toEqual(["/home"]);
+    // Home is in the everyday list, so a cashier has no overview area left.
+    expect(hrefs("cashier", "overview")).toEqual([]);
     expect(hrefs("cashier", "money")).toEqual(["/debts"]);
     expect(hrefs("cashier", "catalog")).toEqual(["/product-discovery", "/inventory/categories"]);
     expect(hrefs("cashier", "settings")).toEqual(["/settings/sync", "/settings/shortcuts"]);
@@ -106,7 +107,7 @@ describe("activeLocation", () => {
     ["/repairs/42", "repairs", "/repairs"],
     ["/reports/ai-history", "overview", "/reports"],
     ["/reports/history", "daily", "/reports/history"],
-    ["/home", "overview", "/home"],
+    ["/home", "daily", "/home"],
     ["/settings/users", "settings", "/settings/users"],
     ["/settings/profile", "settings", "/settings"],
     ["/settings", "settings", "/settings"],
