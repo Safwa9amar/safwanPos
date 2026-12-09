@@ -1,9 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Banknote, CheckCircle2, Clock, CreditCard, Loader2, Lock } from "lucide-react";
+import { Banknote, CheckCircle2, Clock, CreditCard, Loader2, Lock, TriangleAlert } from "lucide-react";
 
 import { payDues, type MoneyResult } from "@/app/blink-cash/actions";
 import { NeedsInternet } from "@/components/offline/needs-internet";
@@ -24,8 +24,11 @@ import {
   checkPayAmount,
   defaultPayAmount,
   duesPaymentRef,
+  MIN_DUES_PAYMENT,
+  newClientRef,
+  nextAmountInput,
   parseAmount,
-  sanitizeAmountInput,
+  waitingManualRequests,
   type ApiPaymentMethod,
   type DuesOverview,
   type PayFailure,
@@ -61,7 +64,12 @@ export function PayDuesClient() {
   return <NeedsInternet title={t("services.pay.offlineTitle")} body={t("services.pay.offlineBody")} />;
 }
 
-type Kept = { dues: MoneyResult<DuesOverview>; online: ApiPaymentMethod[]; manual: { id: string; label: string }[] | null };
+type Kept = {
+  dues: MoneyResult<DuesOverview>;
+  online: ApiPaymentMethod[];
+  onlineFailed: boolean;
+  manual: { id: string; label: string }[] | null;
+};
 
 function PayDuesLive({ sticky, onSticky }: { sticky: boolean; onSticky: (v: boolean) => void }) {
   const { t } = useTranslation();
@@ -72,17 +80,23 @@ function PayDuesLive({ sticky, onSticky }: { sticky: boolean; onSticky: (v: bool
   const head = <PageHeader title={t("money.pay_title")} backHref="/blink-cash" backLabel={t("money.back_to_cash")} />;
   // The last FRESH answer the form was built on, kept while a payment is in flight and the connection is gone.
   const [kept, setKept] = useState<Kept | null>(null);
-  const fresh = !!dues.data && !dues.fromCache && onlineMethods.data !== null && manualMethods.data !== null;
-  if (fresh && dues.data && onlineMethods.data && (kept?.dues.ok !== true || (kept.dues.ok && kept.dues.data !== dues.data))) {
-    setKept({ dues: { ok: true, data: dues.data }, online: onlineMethods.data, manual: Array.isArray(manualMethods.data) ? manualMethods.data : null });
+  // The online gateways could not be read (a failure is not "none enabled"): the form opens with the manual methods and a retry hint.
+  const onlineFailed = onlineMethods.data === null && !onlineMethods.loading && !!(onlineMethods.error || onlineMethods.notSaved);
+  const onlineList = onlineMethods.data ?? (onlineFailed ? [] : null);
+  const retryOnline = () => void onlineMethods.refresh();
+  const fresh = !!dues.data && !dues.fromCache && onlineList !== null && manualMethods.data !== null;
+  if (fresh && dues.data && onlineList && (kept?.dues.ok !== true || (kept.dues.ok && kept.dues.data !== dues.data) || kept.onlineFailed !== onlineFailed)) {
+    setKept({ dues: { ok: true, data: dues.data }, online: onlineList, onlineFailed, manual: Array.isArray(manualMethods.data) ? manualMethods.data : null });
   }
-  if (sticky && kept) return <PayForm dues={kept.dues} online={kept.online} manual={kept.manual} storeId={storeId} onBusy={onSticky} />;
+  if (sticky && kept) {
+    return <PayForm dues={kept.dues} online={kept.online} onlineFailed={kept.onlineFailed} onRetryOnline={retryOnline} manual={kept.manual} storeId={storeId} onBusy={onSticky} />;
+  }
   const frame = (child: React.ReactNode) => <div className="mx-auto w-full max-w-2xl space-y-6 p-4 md:p-6">{head}{child}</div>;
 
-  if (dues.error && !dues.data) return frame(<LoadError message={dues.error} retryLabel={t("money.retry")} onRetry={() => void dues.refresh()} />);
+  if (dues.error && !dues.data) return frame(<LoadError message={t("money.load_error")} retryLabel={t("money.retry")} onRetry={() => void dues.refresh()} />);
   // A saved copy is not enough to pay against: wait for the current answer.
-  if (!dues.data || dues.fromCache || onlineMethods.data === null || manualMethods.data === null) {
-    if (dues.error) return frame(<LoadError message={dues.error} retryLabel={t("money.retry")} onRetry={() => void dues.refresh()} />);
+  if (!dues.data || dues.fromCache || onlineList === null || manualMethods.data === null) {
+    if (dues.error) return frame(<LoadError message={t("money.load_error")} retryLabel={t("money.retry")} onRetry={() => void dues.refresh()} />);
     return frame(
       <div className="space-y-2 text-center">
         <ServicesLoading />
@@ -91,12 +105,14 @@ function PayDuesLive({ sticky, onSticky }: { sticky: boolean; onSticky: (v: bool
     );
   }
   const manual = Array.isArray(manualMethods.data) ? manualMethods.data : null;
-  return <PayForm dues={{ ok: true, data: dues.data }} online={onlineMethods.data} manual={manual} storeId={storeId} onBusy={onSticky} />;
+  return <PayForm dues={{ ok: true, data: dues.data }} online={onlineList} onlineFailed={onlineFailed} onRetryOnline={retryOnline} manual={manual} storeId={storeId} onBusy={onSticky} />;
 }
 
 function PayForm({
   dues,
   online,
+  onlineFailed,
+  onRetryOnline,
   manual,
   storeId,
   onBusy,
@@ -105,6 +121,9 @@ function PayForm({
   onBusy: (busy: boolean) => void;
   dues: MoneyResult<DuesOverview>;
   online: ApiPaymentMethod[];
+  /** The gateway list could not be read: `online` is empty because of that, not because none is enabled. */
+  onlineFailed: boolean;
+  onRetryOnline: () => void;
   /** Server-configured manual methods; null = the call failed (use the defaults). */
   manual: { id: string; label: string }[] | null;
   storeId: string | null;
@@ -127,6 +146,10 @@ function PayForm({
   const [pin, setPin] = useState("");
   const [failure, setFailure] = useState<PayFailure | null>(null);
   const [done, setDone] = useState<Done | null>(null);
+  // One idempotency key per payment attempt: kept for retries of the SAME amount / method / store, renewed when any of them
+  // changes and after a definitive answer. `inFlight` makes `submit` run once even from a stale closure (Enter + click).
+  const attempt = useRef<{ fingerprint: string; ref: string } | null>(null);
+  const inFlight = useRef(false);
 
   const busy = pending || done !== null;
   useEffect(() => {
@@ -154,7 +177,7 @@ function PayForm({
           backHref="/blink-cash"
           backLabel={t("money.back_to_cash")}
         />
-        <LoadError message={dues.error} retryLabel={t("money.retry")} onRetry={() => router.refresh()} />
+        <LoadError message={t("money.load_error")} retryLabel={t("money.retry")} onRetry={() => router.refresh()} />
       </div>
     );
   }
@@ -215,41 +238,89 @@ function PayForm({
 
   const pinValid = /^\d{4,6}$/.test(pin);
   const canSubmit = check.ok && !!selected && !selectedBelowMin && pinValid && !pending;
+  // Manual requests the owner already sent that Blink finance has not confirmed (the server refuses what would exceed what is left).
+  const waiting = waitingManualRequests(overview?.transactions ?? [], scopedStoreId);
+  const waitingTotal = roundMoney(waiting.reduce((sum, w) => sum + w.amount, 0));
 
   const failureText = (() => {
     if (!failure) return null;
     switch (failure.reason) {
       case "invalid_pin":
-        return t("money.pin_wrong");
+        return failure.attemptsLeft != null ? t("money.pin_wrong_attempts", { count: failure.attemptsLeft }) : t("money.pin_wrong");
       case "pin_locked":
         return t("money.pin_locked", { minutes: failure.minutes ?? 1 });
-      case "exceeds":
-        return t("money.pay_error_exceeds");
-      case "method_unavailable":
-        return t("money.method_unavailable");
+      case "pin_reset_required":
+        return t("money.pin_reset_required");
       case "pin_not_set_up":
         return t("money.pin_not_set");
+      case "exceeds":
+        return t("money.pay_error_exceeds");
+      case "payment_pending": {
+        if (failure.pendingAmount == null) return t("money.pay_error_pending_plain");
+        const pendingText = formatCurrency(failure.pendingAmount);
+        const left = failure.outstanding != null ? roundMoney(failure.outstanding - failure.pendingAmount) : null;
+        return left != null && left > 0
+          ? t("money.pay_error_pending", { pending: pendingText, left: formatCurrency(left) })
+          : t("money.pay_error_pending_all", { pending: pendingText });
+      }
+      case "min_amount":
+        return failure.limit != null
+          ? t("money.pay_error_min_amount", { limit: formatCurrency(failure.limit) })
+          : t("money.pay_error_min_amount_plain");
+      case "online_min_amount":
+        return t("money.online_min_amount", { limit: formatCurrency(failure.limit ?? MIN_DUES_PAYMENT) });
+      case "method_unavailable":
+        return t("money.method_unavailable");
+      case "store_not_found":
+        return t("money.pay_error_store_not_found");
+      case "gateway_error":
+        return t("money.pay_error_gateway");
+      case "client_ref_conflict":
+        return t("money.pay_error_conflict");
+      case "network":
+        return t("money.pay_error_network");
+      case "invalid_input":
+        return t("money.pay_error_invalid");
+      case "forbidden":
+        return t("money.owner_only");
       default:
-        return failure.message ?? t("money.load_error");
+        return t("money.pay_error_generic");
     }
   })();
+  const showForgotPin = failure?.reason === "invalid_pin" || failure?.reason === "pin_locked" || failure?.reason === "pin_reset_required";
 
   const submit = () => {
-    if (!selected || !canSubmit) return;
+    if (inFlight.current || !selected || !canSubmit) return;
+    inFlight.current = true;
     setFailure(null);
+    const fingerprint = `${amount}|${selected.kind}:${selected.id}|${scopedStoreId ?? ""}`;
+    if (attempt.current?.fingerprint !== fingerprint) attempt.current = { fingerprint, ref: newClientRef() };
+    const clientRef = attempt.current.ref;
     startTransition(async () => {
-      const res = await payDues({
-        amount,
-        method: selected.id,
-        pin,
-        storeId: scopedStoreId,
-        locale: language === "ar" || language === "fr" ? language : "en",
-      });
+      let res: Awaited<ReturnType<typeof payDues>>;
+      try {
+        res = await payDues({
+          amount,
+          method: selected.id,
+          pin,
+          storeId: scopedStoreId,
+          clientRef,
+          locale: language === "ar" || language === "fr" ? language : "en",
+        });
+      } catch {
+        // The call itself broke (connection lost mid-request): the payment may have gone through, so the same key is kept.
+        res = { ok: false, reason: "network", retrySafe: true };
+      }
       if (!res.ok) {
         setPin("");
         setFailure(res);
+        // A definite refusal ends this attempt (the next one is a new payment); an unknown outcome retries with the same key.
+        if (!res.retrySafe) attempt.current = null;
+        inFlight.current = false;
         return;
       }
+      // Paid / requested: the attempt is over. `inFlight` stays set so nothing can submit again from this screen.
+      attempt.current = null;
       if (res.kind === "online") {
         // The status page opens the checkout (a user gesture there avoids popup blockers)
         // and polls the payment until the gateway settles it.
@@ -278,6 +349,16 @@ function PayForm({
         backLabel={t("money.back_to_cash")}
       />
 
+      {waiting.length > 0 && (
+        <div className="flex gap-3 rounded-2xl border border-warning/40 bg-warning/10 p-4 text-sm" role="status">
+          <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0 text-warning-foreground dark:text-warning" aria-hidden />
+          <div className="space-y-0.5">
+            <p className="font-semibold">{t("money.pay_waiting_title")}</p>
+            <p className="text-muted-foreground">{t("money.pay_waiting_body", { amount: formatCurrency(waitingTotal) })}</p>
+          </div>
+        </div>
+      )}
+
       {/* Amount */}
       <Card className="space-y-4 p-5">
         <Label htmlFor="pay-amount">{t("money.pay_enter_amount")}</Label>
@@ -286,7 +367,7 @@ function PayForm({
             id="pay-amount"
             inputMode="decimal"
             value={amountStr}
-            onChange={(e) => setAmountStr(sanitizeAmountInput(e.target.value))}
+            onChange={(e) => setAmountStr((prev) => nextAmountInput(prev, e.target.value))}
             maxLength={10}
             placeholder="0"
             dir="ltr"
@@ -331,6 +412,14 @@ function PayForm({
           <h2 className="text-lg font-bold">{t("money.pay_method_title")}</h2>
           <p className="text-sm text-muted-foreground">{t("money.pay_method_subtitle")}</p>
         </div>
+        {onlineFailed && (
+          <div className="flex flex-wrap items-center gap-3 rounded-2xl border bg-muted/40 p-3 text-sm">
+            <p className="min-w-0 flex-1 text-muted-foreground">{t("money.pay_online_failed")}</p>
+            <Button type="button" variant="outline" size="sm" className="rounded-full" onClick={onRetryOnline}>
+              {t("money.retry")}
+            </Button>
+          </div>
+        )}
         {all.length === 0 && (
           <p className="py-4 text-sm text-muted-foreground">{t("money.pay_no_methods")}</p>
         )}
@@ -388,6 +477,11 @@ function PayForm({
           <p className="text-sm text-destructive" role="alert">
             {failureText}
           </p>
+        )}
+        {showForgotPin && (
+          <Button asChild variant="link" className="h-auto p-0 text-sm">
+            <Link href="/settings/profile?forgotPin=1">{t("money.pin_forgot_link")}</Link>
+          </Button>
         )}
         {failure?.reason === "pin_not_set_up" && (
           <Button asChild variant="outline" className="rounded-full">

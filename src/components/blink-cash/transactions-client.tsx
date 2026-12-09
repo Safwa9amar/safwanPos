@@ -39,7 +39,7 @@ export function TransactionsClient() {
         dues.notSaved ? (
           <NotSavedYet onRetry={() => void dues.refresh()} />
         ) : (
-          <LoadError message={dues.error ?? t("money.load_error")} retryLabel={t("money.retry")} onRetry={() => void dues.refresh()} />
+          <LoadError message={t("money.load_error")} retryLabel={t("money.retry")} onRetry={() => void dues.refresh()} />
         )
       ) : (
         <>
@@ -60,6 +60,11 @@ export function TransactionsClient() {
               ))}
             </TabsList>
           </Tabs>
+          {dues.data.paymentsTotal != null && dues.data.paymentsTotal > txs.length && (
+            <p className="text-xs text-muted-foreground" role="note">
+              {t("money.tx_latest_only", { shown: txs.length, total: dues.data.paymentsTotal })}
+            </p>
+          )}
           <Card className="p-2">
             {filtered.length === 0 ? (
               <p className="empty-text py-10 text-center text-sm text-muted-foreground">{t("money.tx_empty")}</p>

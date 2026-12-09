@@ -71,15 +71,16 @@ export function findOperation(data: ApiEarnings | null | undefined, id: string |
 const ONLINE_METHODS = new Set(["edahabia", "cib", "card"]);
 
 /**
- * Dues payments worth a saved status page: paid through an online gateway (the manual ones have no `/payments/<id>`),
+ * `/payments/<id>` ids worth a saved status page: dues paid through an online gateway (the manual ones have no payment),
  * newest first, at most `cap` (each costs one request, and a pending one makes the server look at the provider).
+ * The id is the row's `paymentId`, NOT the dues row id (`GET /payments/{id}` does not know that one); rows without one are skipped.
  */
 export function onlinePaymentIdsToPrefetch(txs: readonly DuesTransaction[], cap = 10): string[] {
   return [...txs]
-    .filter((t) => ONLINE_METHODS.has(t.method))
+    .filter((t) => ONLINE_METHODS.has(t.method) && !!t.paymentId)
     .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt))
     .slice(0, cap)
-    .map((t) => t.id);
+    .map((t) => t.paymentId as string);
 }
 
 export type FlexyRange = "today" | "week" | "all";

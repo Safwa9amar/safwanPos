@@ -16,6 +16,7 @@ import { useDues } from "@/hooks/use-services-data";
 import { useTranslation } from "@/hooks/use-translation";
 import {
   duesStatusTone,
+  pendingOnlinePaymentHref,
   type DuesTransaction,
   type StoreDues,
 } from "@/lib/blink/types/money";
@@ -23,13 +24,17 @@ import { cn } from "@/lib/utils";
 
 import { LoadError, PageHeader, ToneChip, useDateFormat } from "./shared";
 
-export function DuesTxRow({ tx }: { tx: DuesTransaction }) {
+const MASK = "••••••";
+
+/** `hideAmount` = the page's "hide amounts" switch (the row shows a mask instead of the figure). */
+export function DuesTxRow({ tx, hideAmount = false }: { tx: DuesTransaction; hideAmount?: boolean }) {
   const { t } = useTranslation();
   const { formatCurrency } = useCurrency();
   const date = useDateFormat();
   return (
     <Link
-      href={`/blink-cash/dues/${tx.id}`}
+      // A still-pending online payment opens its live status page; everything else opens the detail.
+      href={pendingOnlinePaymentHref(tx) ?? `/blink-cash/dues/${tx.id}`}
       className="flex items-center gap-3 rounded-xl p-3 transition-colors hover:bg-muted/60"
     >
       <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary">
@@ -43,7 +48,7 @@ export function DuesTxRow({ tx }: { tx: DuesTransaction }) {
         <span className="block text-xs text-muted-foreground">{date(tx.createdAt)}</span>
       </span>
       <span className="flex flex-col items-end gap-1">
-        <span className="text-sm font-bold tabular-nums">-{formatCurrency(tx.amount)}</span>
+        <span className="text-sm font-bold tabular-nums">{hideAmount ? MASK : `-${formatCurrency(tx.amount)}`}</span>
         <ToneChip tone={duesStatusTone(tx.status)}>
           {t(`money.status_${tx.status}` as never)}
         </ToneChip>
@@ -52,9 +57,10 @@ export function DuesTxRow({ tx }: { tx: DuesTransaction }) {
   );
 }
 
-function StoreDuesCard({ store, payHref }: { store: StoreDues; payHref: string }) {
+function StoreDuesCard({ store, payHref, hidden }: { store: StoreDues; payHref: string; hidden: boolean }) {
   const { t } = useTranslation();
-  const { formatCurrency } = useCurrency();
+  const { formatCurrency: money } = useCurrency();
+  const formatCurrency = (n: number) => (hidden ? MASK : money(n));
   const [open, setOpen] = useState(false);
 
   return (
@@ -122,7 +128,7 @@ export function BlinkCashPageClient() {
     return (
       <div className="mx-auto w-full max-w-4xl space-y-6 p-4 md:p-6">
         <PageHeader title={t("money.cash_title")} />
-        {dues.notSaved ? <NotSavedYet onRetry={() => void dues.refresh()} /> : <LoadError message={dues.error ?? t("money.load_error")} retryLabel={t("money.retry")} onRetry={() => void dues.refresh()} />}
+        {dues.notSaved ? <NotSavedYet onRetry={() => void dues.refresh()} /> : <LoadError message={t("money.load_error")} retryLabel={t("money.retry")} onRetry={() => void dues.refresh()} />}
       </div>
     );
   }
@@ -147,7 +153,7 @@ export function BlinkCashPageClient() {
           </button>
         </div>
         <p className="mt-2 break-words text-3xl font-extrabold tabular-nums sm:text-4xl">
-          {visible ? formatCurrency(totalDues) : "••••••"}
+          {visible ? formatCurrency(totalDues) : MASK}
         </p>
         {totalDues > 0 ? (
           <OnlineAction messageKey="services.needs.pay">
@@ -191,6 +197,7 @@ export function BlinkCashPageClient() {
                 key={s.storeId}
                 store={s}
                 payHref={`/blink-cash/pay?store=${encodeURIComponent(s.storeId)}`}
+                hidden={!visible}
               />
             ))}
           </div>
@@ -212,7 +219,7 @@ export function BlinkCashPageClient() {
               {t("money.no_transactions")}
             </p>
           ) : (
-            transactions.slice(0, 5).map((tx) => <DuesTxRow key={tx.id} tx={tx} />)
+            transactions.slice(0, 5).map((tx) => <DuesTxRow key={tx.id} tx={tx} hideAmount={!visible} />)
           )}
         </Card>
       </section>

@@ -59,6 +59,8 @@ export function PaymentStatusClient() {
   const loading = !paymentId || snap.loading;
   const loadError = !!snap.error && !snap.data;
   const [timedOut, setTimedOut] = useState(false);
+  // Bumped by "check again" to start a new polling window (the timer stops itself when it ends).
+  const [pollRun, setPollRun] = useState(0);
   const [cancelling, setCancelling] = useState(false);
   const [confirmCancel, setConfirmCancel] = useState(false);
   const [popupBlocked, setPopupBlocked] = useState(false);
@@ -77,25 +79,37 @@ export function PaymentStatusClient() {
   }, []);
 
   const openCheckout = useCallback((url: string) => {
-    const w = window.open(url, "_blank", "noopener,noreferrer");
+    // With the "noopener" feature window.open ALWAYS returns null, so it cannot tell a blocked popup from an opened one.
+    // Open without it (a blocker then returns null) and cut the link to this page by hand.
+    const w = window.open(url, "_blank");
+    if (w) {
+      try {
+        w.opener = null;
+      } catch {
+        // cross-origin access can refuse; the tab is still open
+      }
+    }
     setPopupBlocked(!w);
   }, []);
 
   // Polling window: only while online (offline there is nothing to ask; it starts again, with a fresh look, when the connection returns).
+  // The timer stops for good once the payment is settled or the window ran out ("check again" opens a new one).
+  const settled = !!payment && payment.status !== "pending";
   useEffect(() => {
-    if (!online || !paymentId) return;
+    if (!online || !paymentId || settled) return;
     startedAt.current = Date.now();
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setTimedOut(false);
     const timer = setInterval(() => {
       if (!shouldPoll(statusRef.current, startedAt.current)) {
+        clearInterval(timer);
         if (statusRef.current === "pending" || statusRef.current === undefined) setTimedOut(true);
         return;
       }
       void load();
     }, POLL_MS);
     return () => clearInterval(timer);
-  }, [load, online, paymentId]);
+  }, [load, online, paymentId, settled, pollRun]);
 
   // Back from the bank's page: look again right away (online only).
   useEffect(() => {
@@ -124,8 +138,7 @@ export function PaymentStatusClient() {
   }, [payment, params, openCheckout, router, paymentId, online, snap.fromCache]);
 
   const recheck = () => {
-    startedAt.current = Date.now();
-    setTimedOut(false);
+    setPollRun((n) => n + 1);
     void load();
   };
 

@@ -1,13 +1,14 @@
 "use server";
 
-import { codeOf } from "@/lib/blink/error-code";
+import { codeOf, genericErrorMessage } from "@/lib/blink/error-code";
 import { isRedirectError } from "next/dist/client/components/redirect-error";
 
 import { BlinkApiError, blinkFetch } from "@/lib/blink/client";
 import { AuthError, getPosSession, requireSession } from "@/lib/blink/session";
-import { actionError } from "@/lib/blink/suppliers-api";
 import {
+  MAX_TRANSACTION_AMOUNT,
   classifyPayError,
+  isGatewayMethodId,
   toDuesOverview,
   type ApiDues,
   type ApiPayDuesResponse,
@@ -41,7 +42,10 @@ export async function isOwnerSession(): Promise<boolean> {
 export type MoneyResult<T> = { ok: true; data: T } | { ok: false; error: string; code?: string };
 
 function fail(e: unknown): { ok: false; error: string; code?: string } {
-  return { ok: false, error: actionError(e, FALLBACK), code: codeOf(e) };
+  if (isRedirectError(e)) throw e; // 401 / locked till
+  if (!(e instanceof BlinkApiError)) console.error(e);
+  // Never the server's own text: a generic message by code / status (the screens show their own translated copy).
+  return { ok: false, error: genericErrorMessage(e, FALLBACK), code: codeOf(e) };
 }
 
 export async function getDues(): Promise<MoneyResult<DuesOverview>> {
@@ -54,15 +58,17 @@ export async function getDues(): Promise<MoneyResult<DuesOverview>> {
   }
 }
 
-/** Enabled online gateways. An empty list (or a failure) hides the online choices. */
-export async function getOnlineMethods(): Promise<ApiPaymentMethod[]> {
+/**
+ * Enabled online gateways. An empty list means "none enabled"; a failure is `{ ok: false }` (the caller must not take it for
+ * "none enabled", nor save it as a good snapshot).
+ */
+export async function getOnlineMethods(): Promise<MoneyResult<ApiPaymentMethod[]>> {
   try {
     await requireOwner();
     const res = await blinkFetch<{ methods: ApiPaymentMethod[] }>("/payments/methods");
-    return res.methods ?? [];
+    return { ok: true, data: Array.isArray(res.methods) ? res.methods : [] };
   } catch (e) {
-    actionError(e, FALLBACK); // rethrows redirects
-    return [];
+    return fail(e);
   }
 }
 
@@ -89,7 +95,24 @@ export interface PayDuesInput {
   method: string;
   pin: string;
   storeId?: string | null;
+  /** Idempotency key of this attempt: a repeat with the same value returns the first answer instead of paying twice. */
+  clientRef: string;
   locale?: "ar" | "fr" | "en";
+}
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** Whether the input is something the server could accept (checked here so nothing odd is forwarded). */
+function validPayInput(i: PayDuesInput): boolean {
+  if (!i || typeof i !== "object") return false;
+  const { amount } = i;
+  if (typeof amount !== "number" || !Number.isFinite(amount) || amount <= 0 || amount > MAX_TRANSACTION_AMOUNT) return false;
+  if (Math.abs(amount * 100 - Math.round(amount * 100)) > 1e-6) return false;
+  if (typeof i.method !== "string" || i.method.trim() === "" || i.method.length > 64) return false;
+  if (typeof i.pin !== "string" || !/^\d{4,6}$/.test(i.pin)) return false;
+  if (typeof i.clientRef !== "string" || !UUID.test(i.clientRef)) return false;
+  if (i.storeId != null && (typeof i.storeId !== "string" || !UUID.test(i.storeId))) return false;
+  return true;
 }
 
 export type PayDuesResult =
@@ -108,6 +131,7 @@ export type PayDuesResult =
 
 /** Pay dues. The server verifies the owner PIN, the amount and the method. */
 export async function payDues(input: PayDuesInput): Promise<PayDuesResult> {
+  if (!validPayInput(input)) return { ok: false, reason: "invalid_input" };
   try {
     await requireOwner();
     const res = await blinkFetch<ApiPayDuesResponse>("/merchant/dues/pay", {
@@ -116,17 +140,21 @@ export async function payDues(input: PayDuesInput): Promise<PayDuesResult> {
         amount: input.amount,
         method: input.method,
         pin: input.pin,
+        client_ref: input.clientRef,
         ...(input.locale ? { locale: input.locale } : {}),
         ...(input.storeId ? { store_id: input.storeId } : {}),
       },
     });
-    if (res.checkout) {
-      return {
-        ok: true,
-        kind: "online",
-        paymentId: res.checkout.payment_id,
-        checkoutUrl: res.checkout.checkout_url,
-      };
+    // Decide from the row itself, never from "no checkout": a gateway method needs its checkout, and a manual request
+    // counts only while pending (awaiting finance) or completed. Anything else (cancelled / rejected row) is a failure.
+    if (isGatewayMethodId(input.method)) {
+      if (res.checkout?.checkout_url && res.checkout.payment_id && res.payment.status !== "cancelled" && res.payment.status !== "reversed") {
+        return { ok: true, kind: "online", paymentId: res.checkout.payment_id, checkoutUrl: res.checkout.checkout_url };
+      }
+      return { ok: false, reason: "gateway_error" };
+    }
+    if (isGatewayMethodId(res.payment.method) || (res.payment.status !== "pending" && res.payment.status !== "completed")) {
+      return { ok: false, reason: "gateway_error" };
     }
     return {
       ok: true,
@@ -139,11 +167,9 @@ export async function payDues(input: PayDuesInput): Promise<PayDuesResult> {
     };
   } catch (e) {
     if (isRedirectError(e)) throw e; // 401 / locked till
-    const failure = classifyPayError(e);
-    if (failure.reason === "error" && !failure.message && e instanceof BlinkApiError) {
-      failure.message = e.message;
-    }
-    return { ok: false, ...failure };
+    // A typed reason only: the server's own text is never forwarded (the form translates the reason).
+    if (!(e instanceof BlinkApiError)) console.error(e);
+    return { ok: false, ...classifyPayError(e) };
   }
 }
 

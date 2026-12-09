@@ -16,6 +16,9 @@ import {
   duesStatusTone,
   duesPaymentRef,
   isAwaitingConfirmation,
+  isGatewayMethodId,
+  pendingOnlinePaymentHref,
+  rejectedReasonKey,
 } from "@/lib/blink/types/money";
 import { findDuesTx } from "@/lib/offline/services";
 
@@ -48,6 +51,18 @@ export function DuesDetailClient() {
     );
   }
 
+  const onlineHref = pendingOnlinePaymentHref(tx);
+  const onlineWaiting = tx.status === "pending" && isGatewayMethodId(tx.method);
+  const reasonKey = tx.rejectedReason ? rejectedReasonKey(tx.rejectedReason) : null;
+  const totalLabel =
+    tx.status === "completed"
+      ? "money.detail_total_paid"
+      : tx.status === "cancelled"
+        ? "money.detail_total_cancelled"
+        : tx.status === "reversed"
+          ? "money.detail_total_reversed"
+          : "money.detail_total_pending";
+
   return (
     <div className="mx-auto w-full max-w-2xl space-y-6 p-4 md:p-6">
       <PageHeader
@@ -65,12 +80,22 @@ export function DuesDetailClient() {
         <ToneChip tone={duesStatusTone(tx.status)}>{t(`money.status_${tx.status}` as never)}</ToneChip>
         {/* A pending payment may have been confirmed or rejected since this copy was saved. */}
         <AsOfNote savedAt={dues.savedAt} fromCache={dues.fromCache} kind="status" className="max-w-md text-start" />
-        {isAwaitingConfirmation(tx.status) && (
-          <p className="max-w-md text-sm text-muted-foreground">{t("money.awaiting_note")}</p>
+        {onlineWaiting ? (
+          <>
+            <p className="max-w-md text-sm text-muted-foreground">{t("money.awaiting_online_note")}</p>
+            {onlineHref && (
+              <Button asChild size="sm" className="rounded-full">
+                <Link href={onlineHref}>{t("money.detail_open_payment")}</Link>
+              </Button>
+            )}
+          </>
+        ) : (
+          isAwaitingConfirmation(tx.status) && <p className="max-w-md text-sm text-muted-foreground">{t("money.awaiting_note")}</p>
         )}
         {tx.status === "cancelled" && tx.rejectedReason && (
           <p className="max-w-md text-sm text-destructive">
-            {t("money.rejected_reason", { reason: tx.rejectedReason })}
+            {/* Codes the server writes itself are translated; anything else is the free text Blink finance typed. */}
+            {t("money.rejected_reason", { reason: reasonKey ? t(reasonKey as never) : tx.rejectedReason })}
           </p>
         )}
       </div>
@@ -101,7 +126,7 @@ export function DuesDetailClient() {
         <InfoRow label={t("money.detail_payment_amount")}>{formatCurrency(tx.amount)}</InfoRow>
         <InfoRow label={t("money.detail_fees")}>{formatCurrency(tx.fees)}</InfoRow>
         <div className="my-1 border-t" />
-        <InfoRow label={t("money.detail_total_paid")} strong>
+        <InfoRow label={t(totalLabel as never)} strong>
           {formatCurrency(tx.total)}
         </InfoRow>
       </Card>

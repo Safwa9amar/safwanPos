@@ -1,4 +1,4 @@
-import { codeOf } from "@/lib/blink/error-code";
+import { codeOf, genericErrorMessage } from "@/lib/blink/error-code";
 import "server-only";
 
 import { BlinkApiError } from "@/lib/blink/client";
@@ -15,7 +15,17 @@ export type Failure = {
   retryAfter?: number;
   /** Account deletion refused (409): `dues` | `active_jobs` | `open_orders`. */
   blocked?: string;
+  /** What the server's own text meant, for the answers that carry no `code` (the text itself is never forwarded by `generic` actions). */
+  reason?: "pin_not_set_up" | "no_phone" | "phone_unverified";
 };
+
+/** The codeless 400s the PIN endpoints send, recognised by their text (a wording change falls back to the generic message). */
+function reasonOf(message: string): Failure["reason"] {
+  if (/pin not set up/i.test(message)) return "pin_not_set_up";
+  if (/no phone number/i.test(message)) return "no_phone";
+  if (/not verified on your account|verify your phone number/i.test(message)) return "phone_unverified";
+  return undefined;
+}
 
 /** The account-level endpoints (profile, PIN, deletion) are the signed-in owner's only. */
 export async function requireOwner() {
@@ -26,11 +36,16 @@ export async function requireOwner() {
   return session;
 }
 
-export function failure(e: unknown): Failure {
+/**
+ * `generic`: for the PIN actions, whose screens translate by `code` / `reason` / `status`: the server's text is not forwarded,
+ * a neutral message keyed by code / status is returned instead.
+ */
+export function failure(e: unknown, generic = false): Failure {
   if (e instanceof BlinkApiError) {
     const b = e.body ?? {};
     return {
-      error: e.message,
+      error: generic ? genericErrorMessage(e, "Something went wrong. Please try again.") : e.message,
+      reason: reasonOf(e.message),
       code: codeOf(e),
       status: e.status,
       attemptsLeft: typeof b.attempts_left === "number" ? b.attempts_left : undefined,

@@ -33,7 +33,7 @@ import type { ApiEarnings, DuesOverview, DuesTransaction } from "@/lib/blink/typ
 let n = 0;
 const newDb = () => new PosLocalDb(`services-${++n}`);
 
-const tx = (id: string, method: string, createdAt: string): DuesTransaction => ({ id, amount: 100, fees: 0, total: 100, method, status: "pending", rejectedReason: null, storeId: null, storeName: null, createdAt });
+const tx = (id: string, method: string, createdAt: string, paymentId: string | null = null): DuesTransaction => ({ id, amount: 100, fees: 0, total: 100, method, status: "pending", rejectedReason: null, paymentId, storeId: null, storeName: null, createdAt });
 
 describe("services snapshot keys", () => {
   const day = "2026-12-06";
@@ -102,9 +102,13 @@ describe("lookups in the saved lists", () => {
     expect(findOperation(undefined, "o1")).toBeNull();
   });
   it("prefetches the status page of recent ONLINE payments only, newest first, capped", () => {
-    const txs = [tx("m1", "ccp", "2026-03-01T00:00:00Z"), tx("o1", "edahabia", "2026-01-01T00:00:00Z"), tx("o2", "cib", "2026-02-01T00:00:00Z"), tx("o3", "card", "2026-04-01T00:00:00Z")];
-    expect(onlinePaymentIdsToPrefetch(txs)).toEqual(["o3", "o2", "o1"]);
-    expect(onlinePaymentIdsToPrefetch(txs, 2)).toEqual(["o3", "o2"]);
+    const txs = [tx("m1", "ccp", "2026-03-01T00:00:00Z", "p-m1"), tx("o1", "edahabia", "2026-01-01T00:00:00Z", "p1"), tx("o2", "cib", "2026-02-01T00:00:00Z", "p2"), tx("o3", "card", "2026-04-01T00:00:00Z", "p3")];
+    expect(onlinePaymentIdsToPrefetch(txs)).toEqual(["p3", "p2", "p1"]);
+    expect(onlinePaymentIdsToPrefetch(txs, 2)).toEqual(["p3", "p2"]);
+  });
+  it("uses the payment id (not the dues row id) and skips online rows without one", () => {
+    const txs = [tx("row-a", "card", "2026-04-01T00:00:00Z", "pay-a"), tx("row-b", "cib", "2026-05-01T00:00:00Z", null)];
+    expect(onlinePaymentIdsToPrefetch(txs)).toEqual(["pay-a"]);
   });
 });
 

@@ -13,3 +13,19 @@ export function codeOf(error: unknown): string | undefined {
   if (typeof e.code === "string" && e.code) return e.code;
   return e.status === 0 || e.status === 502 || e.status === 503 || e.status === 504 ? "network" : undefined;
 }
+
+/**
+ * A generic, server-text-free message for a failed Blink call, picked by the API `code` / HTTP status (server actions have no UI
+ * language, so the real text is chosen by the screen from `code`; this is only the neutral fallback that is safe to show).
+ */
+export function genericErrorMessage(error: unknown, fallback: string): string {
+  const code = codeOf(error);
+  if (code === "network") return "Couldn't reach Blink. Check your connection and try again.";
+  if (!error || typeof error !== "object") return fallback;
+  const status = (error as { status?: unknown }).status;
+  if (status === 401 || status === 403) return "You don't have access to this.";
+  if (status === 404) return "Not found.";
+  if (status === 409) return "This changed elsewhere. Reload and try again.";
+  if (status === 429) return "Too many attempts. Try again later.";
+  return fallback;
+}

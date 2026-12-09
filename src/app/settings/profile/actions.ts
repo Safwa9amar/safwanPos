@@ -85,7 +85,7 @@ export async function setupPin(pin: string): Promise<{ ok: true } | Failure> {
     await blinkFetch("/auth/pin/setup", { method: "POST", body: { pin } });
     return { ok: true };
   } catch (e) {
-    return failure(e);
+    return failure(e, true);
   }
 }
 
@@ -97,6 +97,34 @@ export async function changePin(currentPin: string, newPin: string): Promise<{ o
     await blinkFetch("/auth/pin/change", { method: "POST", body: { current_pin: currentPin, new_pin: newPin } });
     return { ok: true };
   } catch (e) {
-    return failure(e);
+    return failure(e, true);
+  }
+}
+
+// ─── Forgot PIN ───────────────────────────────────────────────────────
+// SMS code to the number saved on the account (`/auth/pin/reset/send`), verify it (`/auth/pin/reset/verify`), then `setupPin` with
+// the new PIN within 10 minutes. Failures carry the server's `code` (`phone_unverified`, `pin_reset_locked`, `pin_reset_rate_limited`,
+// `pin_reset_required`) and `retryAfter` seconds; the card translates them.
+
+/** Texts a 6-digit code to the owner's phone (60 s between texts, 5 per hour). */
+export async function sendPinResetCode(): Promise<{ ok: true } | Failure> {
+  try {
+    await requireOwner();
+    await blinkFetch("/auth/pin/reset/send", { method: "POST" });
+    return { ok: true };
+  } catch (e) {
+    return failure(e, true);
+  }
+}
+
+/** Checks the SMS code; 5 wrong codes lock the flow for 15 minutes. */
+export async function verifyPinResetCode(otp: string): Promise<{ ok: true } | Failure> {
+  if (typeof otp !== "string" || !/^\d{6}$/.test(otp)) return { error: "The code must be 6 digits.", code: "invalid" };
+  try {
+    await requireOwner();
+    await blinkFetch("/auth/pin/reset/verify", { method: "POST", body: { otp } });
+    return { ok: true };
+  } catch (e) {
+    return failure(e, true);
   }
 }

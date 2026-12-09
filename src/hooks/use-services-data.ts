@@ -37,8 +37,9 @@ export function usePayment(id: string | null) {
   return useSnapshot<ApiPayment>(id ? paymentKey(id) : null, async () => ensureOk(await getPayment(id!)).data, { minRole: OWNER_ONLY });
 }
 
+/** Enabled online gateways. A failed call throws (so it is never saved as "none enabled"); an empty list is a real answer. */
 export function useOnlineMethods(enabled = true) {
-  return useSnapshot<ApiPaymentMethod[]>(PAY_ONLINE_METHODS_KEY, async () => getOnlineMethods(), { minRole: OWNER_ONLY, enabled });
+  return useSnapshot<ApiPaymentMethod[]>(PAY_ONLINE_METHODS_KEY, async () => ensureOk(await getOnlineMethods()).data, { minRole: OWNER_ONLY, enabled });
 }
 
 /** Manual dues methods; `null` = the server call failed and the page falls back to its defaults. */
