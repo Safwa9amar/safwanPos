@@ -5,7 +5,7 @@
     "pos.subtotal": "Subtotal",
     "pos.total": "Total",
     "pos.scanProductTitle": "Scan or find a product",
-    "pos.quickSellTip": "Type 3 * name to add 3 at once.",
+    "pos.quickSellTip": "Type 3 * name + 10 name2: Tab adds the match, Enter adds all.",
     "pos.quickSellCartsFull": "All carts are in use. Finish or close one to sell this item.",
     "pos.scanProductDescription": "Scan, or type a name, a brand or part of a barcode. Enter adds the first result.",
     "pos.scanPlaceholder": "Scan a barcode or type a product name...",

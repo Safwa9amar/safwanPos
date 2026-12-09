@@ -17,6 +17,7 @@ import {
   keyCommand,
   moveIndex,
   parseQuery,
+  quickBasketOf,
   type PaletteItem,
   type QuickSellProduct,
 } from "@/components/search/palette-model";
@@ -33,6 +34,7 @@ import { useSupportChatPanel } from "@/context/support-chat-context";
 import { useLockTill } from "@/hooks/use-lock-till";
 import type { SearchResponse } from "@/lib/blink/types/search";
 import { navForRole } from "@/lib/nav-model";
+import { addChip, chipsTotal, planEnter, planTab, quickBasketHref, type BasketChip } from "@/lib/quick-basket";
 import { normalizeSearch } from "@/lib/search-normalize";
 import {
   pushRecentPage,
@@ -70,6 +72,9 @@ export function SearchPaletteDialog({ close }: { close: () => void }) {
   const [active, setActive] = useState(0);
   const [peekOpen, setPeekOpen] = useState(false);
   const [loaded, setLoaded] = useState<Loaded | null>(null);
+  // Quick-sell basket: products added with Tab, waiting for Enter to open the sale.
+  const [chips, setChips] = useState<BasketChip[]>([]);
+  const [missing, setMissing] = useState<string[]>([]);
   const { db } = useSync();
   const [recents] = useState(() => ({ pages: readRecentPages(), records: readRecentRecords() }));
 
@@ -160,7 +165,8 @@ export function SearchPaletteDialog({ close }: { close: () => void }) {
   /* ---------------------- debounced server search ----------------------- */
   const parsed = useMemo(() => parseQuery(query), [query]);
   // A quick sell searches the records for its product term ("cannete"), not for "3 * cannete".
-  const searchText = parsed.prefix ? parsed.text : effectiveSearchText(parsed.text, canSell);
+  const searchText = parsed.prefix ? parsed.text : effectiveSearchText(parsed.text, canSell, sellable);
+  const basket = useMemo(() => (canSell && sellable && !parsed.prefix ? quickBasketOf(parsed.text, sellable) : null), [canSell, sellable, parsed.prefix, parsed.text]);
   const searchKey = `${parsed.prefix ?? ""}|${searchText}`;
   const wantsServer = searchText.length >= MIN_CHARS;
 
@@ -209,6 +215,48 @@ export function SearchPaletteDialog({ close }: { close: () => void }) {
     listRef.current?.querySelector<HTMLElement>(`[data-idx="${activeIdx}"]`)?.scrollIntoView({ block: "nearest" });
   }, [activeIdx]);
 
+  /* ------------------------ quick-sell basket (Tab / Enter) ------------------------ */
+  const { formatCurrency } = useCurrency();
+  const highlightedId = activeItem?.section === "sell" ? activeItem.id.slice("sell:".length) : null;
+  // Tab adds an item while a basket is typed and the highlighted row is a quick-sell row (or there is none): else it keeps peeking.
+  const quickAdd = !!basket && (activeItem?.section === "sell" || !items.some((i) => i.section === "sell"));
+
+  const addItem = useCallback(() => {
+    if (!basket || !sellable) return;
+    const plan = planTab(basket, sellable, highlightedId);
+    if (!plan) return;
+    if (plan.kind === "missing") {
+      setMissing([plan.term]);
+      return;
+    }
+    const p = plan.product;
+    setChips((c) => addChip(c, { productId: p.id, name: p.name, quantity: plan.quantity, unitPrice: p.price, unit: p.unit }));
+    setQuery(plan.rest);
+    setMissing([]);
+    setActive(0);
+  }, [basket, sellable, highlightedId]);
+
+  /** Enter: the typed items (best match each) plus the chips go to the till; an item with no match is named and nothing navigates. */
+  const commitBasket = useCallback(
+    (highlight: string | null) => {
+      const plan = basket && sellable ? planEnter(basket, sellable, highlight) : { added: [], missing: [] as string[], rest: "" };
+      if (plan.missing.length > 0) {
+        setMissing(plan.missing);
+        return;
+      }
+      const lines = [
+        ...chips.map((c) => ({ productId: c.productId, quantity: c.quantity })),
+        ...plan.added.map((a) => ({ productId: a.product.id, quantity: a.quantity })),
+      ];
+      const href = quickBasketHref(lines);
+      if (!href) return;
+      close();
+      startNavigationProgress();
+      router.push(href);
+    },
+    [basket, sellable, chips, close, router]
+  );
+
   /* ------------------------------ navigation ---------------------------- */
   const go = useCallback(
     (item: PaletteItem, href: string) => {
@@ -245,6 +293,10 @@ export function SearchPaletteDialog({ close }: { close: () => void }) {
   const run = useCallback(
     (item: PaletteItem | undefined, secondary: boolean) => {
       if (!item) return;
+      if (!secondary && item.section === "sell") {
+        commitBasket(item.id.slice("sell:".length));
+        return;
+      }
       if (secondary) {
         if (item.secondary) go(item, item.secondary.href);
         return;
@@ -276,14 +328,14 @@ export function SearchPaletteDialog({ close }: { close: () => void }) {
       }
       if (item.href) go(item, item.href);
     },
-    [go, close, lock, support, router, toast, tt]
+    [go, close, lock, support, router, toast, tt, commitBasket]
   );
 
   /* ------------------------------- keyboard ----------------------------- */
   const onKeyDown = (e: React.KeyboardEvent) => {
     const el = inputRef.current;
     const caretAtEnd = !el || (el.selectionStart === el.value.length && el.selectionEnd === el.value.length);
-    const cmd = keyCommand(e, { rtl, peekOpen, caretAtEnd, canPeek: !!activeItem?.record });
+    const cmd = keyCommand(e, { rtl, peekOpen, caretAtEnd, canPeek: !!activeItem?.record, quickAdd });
     if (cmd === "none") {
       if (e.key === "Tab") e.preventDefault(); // focus trap: the input is the only tab stop
       return;
@@ -295,7 +347,13 @@ export function SearchPaletteDialog({ close }: { close: () => void }) {
         setActive(moveIndex(activeIdx, items.length, cmd));
         break;
       case "run":
-        run(activeItem, false);
+        // Chips waiting and nothing else typed: Enter opens the sale with them.
+        if (quickAdd) commitBasket(highlightedId);
+        else if (!basket && chips.length > 0 && !parsed.text) commitBasket(null);
+        else run(activeItem, false);
+        break;
+      case "add_item":
+        addItem();
         break;
       case "run_secondary":
         run(activeItem, true);
@@ -355,12 +413,18 @@ export function SearchPaletteDialog({ close }: { close: () => void }) {
             onChange={(e) => {
               setQuery(prefixDef ? `${prefixDef.key}: ${e.target.value}` : e.target.value);
               setActive(0);
+              setMissing([]);
             }}
             onKeyDown={(e) => {
               // Backspace on an empty filtered input drops the prefix chip.
               if (e.key === "Backspace" && prefixDef && !parsed.text) {
                 e.preventDefault();
                 setQuery("");
+              }
+              // Backspace on an empty input takes the last basket chip back out.
+              if (e.key === "Backspace" && !prefixDef && !query && chips.length > 0) {
+                e.preventDefault();
+                setChips((c) => c.slice(0, -1));
               }
             }}
             placeholder={tt("search.placeholder")}
@@ -386,6 +450,47 @@ export function SearchPaletteDialog({ close }: { close: () => void }) {
             {tt("search.esc")}
           </button>
         </div>
+
+        {(chips.length > 0 || missing.length > 0) && (
+          <div className="border-b px-4 py-2">
+            {chips.length > 0 && (
+              <>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {chips.map((c) => (
+                    <span key={c.productId} className="inline-flex max-w-full items-center gap-1 rounded-full bg-accent px-2.5 py-1 text-xs font-semibold text-primary">
+                      <bdi dir="ltr" className="tabular-nums">
+                        {c.quantity} ×
+                      </bdi>
+                      <bdi dir="auto" className="truncate">
+                        {c.name}
+                      </bdi>
+                      <button
+                        type="button"
+                        onClick={() => setChips((all) => all.filter((x) => x.productId !== c.productId))}
+                        aria-label={tt("search.basket_remove", { name: c.name })}
+                        className="rounded-full p-0.5 hover:bg-card"
+                      >
+                        <X className="h-3 w-3" />
+                      </button>
+                    </span>
+                  ))}
+                </div>
+                <p className="pt-1 text-xs text-muted-foreground">
+                  {tt("search.basket_summary", { count: chips.length })}
+                  {" · "}
+                  <bdi dir="ltr" className="font-semibold tabular-nums text-foreground">
+                    {formatCurrency(chipsTotal(chips))}
+                  </bdi>
+                </p>
+              </>
+            )}
+            {missing.length > 0 && (
+              <p role="alert" className="pt-1 text-xs font-medium text-destructive">
+                {tt("search.basket_missing", { terms: missing.join(", ") })}
+              </p>
+            )}
+          </div>
+        )}
 
         <div className="flex min-h-0 flex-1 flex-col md:flex-row">
           {/* results */}
@@ -462,8 +567,9 @@ export function SearchPaletteDialog({ close }: { close: () => void }) {
         <div className="hidden items-center gap-4 border-t px-4 py-2 text-[11px] text-muted-foreground sm:flex">
           <span className="inline-flex items-center gap-1">
             <CornerDownLeft className="h-3 w-3 rtl:-scale-x-100" />
-            {tt(activeItem?.section === "sell" ? "search.hint_sell" : "search.hint_run")}
+            {tt(activeItem?.section === "sell" || (!basket && chips.length > 0 && !parsed.text) ? "search.hint_sell" : "search.hint_run")}
           </span>
+          {quickAdd && <span>{tt("search.hint_tab_add")}</span>}
           {activeItem?.secondary && <span>{tt("search.hint_secondary")}</span>}
           {activeItem?.record && <span>{tt("search.hint_peek")}</span>}
         </div>

@@ -26,7 +26,7 @@ import {
   type SearchKind,
   type SearchResponse,
 } from "@/lib/blink/types/search";
-import { quickSellQuantity, parseQuickSell } from "@/lib/quick-sell";
+import { parseQuickBasket, preferPlainSearch, quickSellQuantity, type QuickBasket } from "@/lib/quick-sell";
 import { normalizeSearch } from "@/lib/search-normalize";
 import { smartFind, type Findable } from "@/lib/smart-find";
 
@@ -73,14 +73,25 @@ const round2 = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100;
 /** The deep link the till turns into a ready-to-confirm sale. */
 export const quickSellHref = (productId: string, quantity: number) => `/pos?sell=${encodeURIComponent(productId)}&qty=${quantity}`;
 
-/** The text the palette searches for: the product term of a quick sell, else the text as typed. */
-export function effectiveSearchText(text: string, quickSellAllowed: boolean): string {
-  return (quickSellAllowed ? parseQuickSell(text)?.term : undefined) ?? text;
+/**
+ * The basket typed in the palette (`3 * coca + 10 chips`, `3 coca 0.5 lentil`), or null for a plain search. The bare form that is really a
+ * product name (`7 up`) stays a plain search when the catalog has such a product.
+ */
+export function quickBasketOf(text: string, products: readonly QuickSellProduct[] | null): QuickBasket | null {
+  const basket = parseQuickBasket(text);
+  if (!basket) return null;
+  if (products && preferPlainSearch(text, products, (p) => p)) return null;
+  return basket;
 }
 
-/** The "Quick sell" rows of a query like `3 * cannete`: up to 5 local products, best first; [] when it is not a quick sell. */
+/** The text the palette searches for: the item being typed of a quick sell, else the text as typed. */
+export function effectiveSearchText(text: string, quickSellAllowed: boolean, products: readonly QuickSellProduct[] | null = null): string {
+  return (quickSellAllowed ? quickBasketOf(text, products)?.current.term : undefined) ?? text;
+}
+
+/** The "Quick sell" rows of the item being typed (`3 * cannete`, or the last of `3 * coca + 10 chips`): up to 5 local products, best first; [] when it is not a quick sell. */
 export function quickSellItems(text: string, products: readonly QuickSellProduct[] | null): PaletteItem[] {
-  const qs = products ? parseQuickSell(text) : null;
+  const qs = products ? quickBasketOf(text, products)?.current : null;
   if (!qs || !products) return [];
   return smartFind(products as QuickSellProduct[], qs.term, (p) => p, QUICK_SELL_LIMIT).map((p) => {
     const quantity = quickSellQuantity(qs.quantity, p.unit);
@@ -260,7 +271,7 @@ export function assembleItems({ query, actions, pages, recentPages, recentRecord
   const seen = new Set<string>();
   // `3 * cannete`: the sellable matches come first, and the rest of the list is about "cannete".
   const sell = parsed.prefix ? [] : quickSellItems(parsed.text, sellable);
-  const text = parsed.prefix ? parsed.text : effectiveSearchText(parsed.text, !!sellable);
+  const text = parsed.prefix ? parsed.text : effectiveSearchText(parsed.text, !!sellable, sellable);
   for (const item of sell) {
     out.push(item);
     seen.add(`product:${item.id.slice("sell:".length)}`);
@@ -299,6 +310,7 @@ export type PaletteCommand =
   | "run"
   | "run_secondary"
   | "peek"
+  | "add_item"
   | "close_peek"
   | "close"
   | "none";
@@ -317,6 +329,8 @@ export interface KeyContext {
   caretAtEnd: boolean;
   /** The active row can be peeked. */
   canPeek: boolean;
+  /** A quick-sell basket is being typed and Tab adds an item to it (instead of peeking). */
+  quickAdd?: boolean;
 }
 
 /** Maps a key press to a palette command (see the spec's keyboard model). */
@@ -332,6 +346,7 @@ export function keyCommand(e: KeyInfo, ctx: KeyContext): PaletteCommand {
       return ctx.peekOpen ? "close_peek" : "close";
     case "Tab":
       if (e.shiftKey) return ctx.peekOpen ? "close_peek" : "none";
+      if (ctx.quickAdd) return "add_item";
       return ctx.canPeek ? "peek" : "none";
     case "ArrowRight":
     case "ArrowLeft": {

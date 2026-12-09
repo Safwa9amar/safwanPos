@@ -7,7 +7,9 @@ import {
   detectIntent,
   filterStatic,
   hitToItem,
+  effectiveSearchText,
   keyCommand,
+  quickBasketOf,
   matchScore,
   moveIndex,
   parseQuery,
@@ -222,5 +224,33 @@ describe("quick sell", () => {
     expect(plain).toEqual([]);
     expect(assembleItems({ ...base, query: "p: 3 * cannete", response: null, sellable: catalog })).toEqual([]);
     expect(assembleItems({ ...base, query: "cannete", response: null, sellable: catalog })).toEqual([]);
+  });
+});
+
+describe("quick sell basket", () => {
+  const product = (id: string, name: string, over: Partial<QuickSellProduct> = {}): QuickSellProduct => ({ id, name, barcodes: [], price: 100, stock: 9, unit: "EACH", ...over });
+  const catalog = [product("c1", "Coca-Cola 1L"), product("h1", "Chips Lays"), product("u7", "7 Up 33cl"), product("l1", "Lentille", { unit: "KG" })];
+
+  it("works on the item being typed (the last one)", () => {
+    expect(quickSellItems("3 * coca + 10 chips", catalog).map((r) => [r.id, r.quickSell?.quantity])).toEqual([["sell:h1", 10]]);
+    expect(quickSellItems("3 coca 0.5 lentil", catalog).map((r) => [r.id, r.quickSell?.quantity])).toEqual([["sell:l1", 0.5]]);
+    expect(quickSellItems("10 chips", catalog)).toHaveLength(1);
+  });
+  it("searches records for the item being typed", () => {
+    expect(effectiveSearchText("3 * coca + 10 chips", true, catalog)).toBe("chips");
+    expect(effectiveSearchText("3 * coca + 10 chips", false, catalog)).toBe("3 * coca + 10 chips");
+  });
+  it("keeps `7 up` a plain search when a product is named so", () => {
+    expect(quickBasketOf("7 up", catalog)).toBeNull();
+    expect(quickSellItems("7 up", catalog)).toEqual([]);
+    expect(quickBasketOf("7 * up", catalog)).not.toBeNull();
+    expect(quickBasketOf("7 coca", catalog)).not.toBeNull();
+  });
+  it("Tab adds an item while a basket is typed, and peeks otherwise", () => {
+    const ctx = { rtl: false, peekOpen: false, caretAtEnd: true, canPeek: true };
+    expect(keyCommand({ key: "Tab" }, { ...ctx, quickAdd: true })).toBe("add_item");
+    expect(keyCommand({ key: "Tab" }, ctx)).toBe("peek");
+    expect(keyCommand({ key: "Tab", shiftKey: true }, { ...ctx, quickAdd: true })).toBe("none");
+    expect(keyCommand({ key: "Enter" }, { ...ctx, quickAdd: true })).toBe("run");
   });
 });
