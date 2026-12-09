@@ -24,7 +24,7 @@ export const USAGE_FEATURES = {
   "product.create": "Product created",
   "product.edit": "Product edited",
   "purchase_order.save": "Purchase order saved",
-  "invoice_scan.use": "Invoice scan used",
+  "purchase.scan_use": "Invoice scan used",
   "supplier.payment": "Supplier payment",
   "expense.add": "Expense added",
   "cash_drawer.open": "Cash drawer opened",

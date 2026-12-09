@@ -92,7 +92,7 @@ export function InvoiceScanDialog({
         setFailure(res);
         return;
       }
-      trackFeature("invoice_scan.use");
+      trackFeature("purchase.scan_use");
       goReview(res.scan.id);
     } catch {
       setFailure({ error: "", code: "network" });
