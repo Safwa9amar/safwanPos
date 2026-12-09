@@ -418,7 +418,8 @@ export function CompleteSaleDialog({ onConfirm, cart, isCompleting, customers, o
                 type={primary ? 'submit' : 'button'}
                 size="lg"
                 variant={primary ? 'default' : 'outline'}
-                className={cn("min-w-0 gap-2", primary && "flex-1 justify-between")}
+                // The main button never shrinks below its label and amount (less side padding so both fit); a very long amount moves it to its own line, full width.
+                className={cn("gap-2", primary ? "min-w-fit flex-1 justify-between px-4" : "min-w-0")}
                 disabled={blocked}
                 onClick={primary ? undefined : () => void confirm(print)}
               >
