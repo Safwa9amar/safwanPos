@@ -252,5 +252,16 @@
     "sync.review.pfield.pack_price": "prix du carton",
     "sync.review.pfield.price_2": "prix demi-gros",
     "sync.review.pfield.price_3": "prix de gros",
-    "sync.review.pfield.pack_barcodes": "codes-barres du carton"
+    "sync.review.pfield.pack_barcodes": "codes-barres du carton",
+    "sync.review.field.nif": "NIF",
+    "sync.review.field.nis": "NIS",
+    "sync.review.field.rc": "RC",
+    "sync.review.field.ai": "AI",
+    "sync.review.op.invoice.create": "Une facture",
+    "sync.review.op.invoice.update": "Une modification de facture",
+    "sync.review.reason.sale_not_found": "la vente n'existe plus",
+    "sync.review.reason.sale_already_invoiced": "cette vente a déjà une facture",
+    "sync.review.reason.invoice_number_taken": "ce numéro de facture est déjà utilisé",
+    "sync.review.reason.invoice_id_taken": "cette facture existe déjà",
+    "sync.review.reason.invoice_not_found": "la facture n'existe plus"
 }

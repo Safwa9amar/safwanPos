@@ -24,6 +24,8 @@ export function buildCustomerFields(data: Omit<z.infer<typeof CustomerSchema>, "
     email: blank(data.email),
     address: blank(data.address),
   };
+  // The legal ids: a caller that does not speak about them (a quick create) leaves them alone on an edit.
+  for (const k of ["nif", "nis", "rc", "ai"] as const) if (data[k] !== undefined) fields[k] = blank(data[k]);
   // undefined → leave the limit alone; null → no limit; number → set (rounded).
   if (data.creditLimit !== undefined) fields.credit_limit = typeof data.creditLimit === "number" ? roundMoney(data.creditLimit) : null;
   return fields;
@@ -37,6 +39,10 @@ export function buildCustomerCreate(id: string, fields: Record<string, Scalar>, 
     phone: fields.phone as string | null,
     email: fields.email as string | null,
     address: fields.address as string | null,
+    nif: (fields.nif as string | null | undefined) ?? null,
+    nis: (fields.nis as string | null | undefined) ?? null,
+    rc: (fields.rc as string | null | undefined) ?? null,
+    ai: (fields.ai as string | null | undefined) ?? null,
     balance: 0,
     credit_limit: (fields.credit_limit as number | null | undefined) ?? null,
     last_reminded_at: null,
@@ -44,7 +50,7 @@ export function buildCustomerCreate(id: string, fields: Record<string, Scalar>, 
     created_at: iso,
     updated_at: iso,
   };
-  return { row, payload: { customer_id: id, name: row.name, phone: row.phone, email: row.email, address: row.address, credit_limit: row.credit_limit } };
+  return { row, payload: { customer_id: id, name: row.name, phone: row.phone, email: row.email, address: row.address, nif: row.nif, nis: row.nis, rc: row.rc, ai: row.ai, credit_limit: row.credit_limit } };
 }
 
 /** Field-by-field edit: only what changed, plus what the till saw (`base`). Null when nothing changed. */

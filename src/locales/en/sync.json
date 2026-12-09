@@ -252,5 +252,16 @@
     "sync.review.pfield.pack_price": "carton price",
     "sync.review.pfield.price_2": "semi-wholesale price",
     "sync.review.pfield.price_3": "wholesale price",
-    "sync.review.pfield.pack_barcodes": "carton barcodes"
+    "sync.review.pfield.pack_barcodes": "carton barcodes",
+    "sync.review.field.nif": "NIF",
+    "sync.review.field.nis": "NIS",
+    "sync.review.field.rc": "RC",
+    "sync.review.field.ai": "AI",
+    "sync.review.op.invoice.create": "An invoice",
+    "sync.review.op.invoice.update": "An invoice change",
+    "sync.review.reason.sale_not_found": "the sale no longer exists",
+    "sync.review.reason.sale_already_invoiced": "this sale already has an invoice",
+    "sync.review.reason.invoice_number_taken": "this invoice number is already used",
+    "sync.review.reason.invoice_id_taken": "this invoice already exists",
+    "sync.review.reason.invoice_not_found": "the invoice no longer exists"
 }

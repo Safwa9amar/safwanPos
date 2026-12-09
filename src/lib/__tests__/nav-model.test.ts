@@ -12,7 +12,7 @@ describe("navForRole", () => {
     expect(ids("owner")).toEqual(["daily", "repairs", "online", "overview", "money", "catalog", "settings"]);
   });
   it("keeps the everyday pages one click away for every role", () => {
-    expect(hrefs("owner", "daily")).toEqual(["/home", "/pos", "/inventory", "/customers", "/suppliers", "/reports/history"]);
+    expect(hrefs("owner", "daily")).toEqual(["/home", "/pos", "/inventory", "/customers", "/suppliers", "/reports/history", "/invoices"]);
     expect(hrefs("cashier", "daily")).toEqual(["/home", "/pos", "/inventory", "/customers", "/suppliers"]);
     expect(navForRole("owner").find((a) => a.id === "daily")?.flat).toBe(true);
   });
@@ -68,7 +68,7 @@ describe("navForRole", () => {
   it("lists every page exactly once", () => {
     const all = navForRole("owner", WITH_REPAIRS, { flexy: true }).flatMap((a) => a.pages.map((p) => p.href));
     expect(new Set(all).size).toBe(all.length);
-    expect(all).toHaveLength(44);
+    expect(all).toHaveLength(45);
   });
   it("shows the Flexy area only when the server has it on, to owner / manager / cashier, right after the everyday list", () => {
     const on = { flexy: true };
@@ -107,6 +107,7 @@ describe("activeLocation", () => {
     ["/repairs/42", "repairs", "/repairs"],
     ["/reports/ai-history", "overview", "/reports"],
     ["/reports/history", "daily", "/reports/history"],
+    ["/invoices", "daily", "/invoices"],
     ["/home", "daily", "/home"],
     ["/settings/users", "settings", "/settings/users"],
     ["/settings/profile", "settings", "/settings"],

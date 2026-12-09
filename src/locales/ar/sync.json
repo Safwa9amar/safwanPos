@@ -252,5 +252,16 @@
     "sync.review.pfield.pack_price": "سعر الكرتونة",
     "sync.review.pfield.price_2": "سعر نصف الجملة",
     "sync.review.pfield.price_3": "سعر الجملة",
-    "sync.review.pfield.pack_barcodes": "باركود الكرتونة"
+    "sync.review.pfield.pack_barcodes": "باركود الكرتونة",
+    "sync.review.field.nif": "NIF",
+    "sync.review.field.nis": "NIS",
+    "sync.review.field.rc": "RC",
+    "sync.review.field.ai": "AI",
+    "sync.review.op.invoice.create": "فاتورة",
+    "sync.review.op.invoice.update": "تعديل فاتورة",
+    "sync.review.reason.sale_not_found": "لم تعد عملية البيع موجودة",
+    "sync.review.reason.sale_already_invoiced": "لهذه العملية فاتورة بالفعل",
+    "sync.review.reason.invoice_number_taken": "رقم الفاتورة مستعمل من قبل",
+    "sync.review.reason.invoice_id_taken": "هذه الفاتورة موجودة بالفعل",
+    "sync.review.reason.invoice_not_found": "لم تعد الفاتورة موجودة"
 }

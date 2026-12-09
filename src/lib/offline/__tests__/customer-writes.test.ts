@@ -31,7 +31,13 @@ describe("customer create / edit", () => {
     expect(row).toMatchObject({ phone: "0661000000", email: null, credit_limit: 500, balance: 0 });
     const [op] = await pendingOps(db);
     expect(op).toMatchObject({ kind: "customer.create", staffId: "staff-a" });
-    expect(op.payload).toEqual({ customer_id: row.id, name: "Amine", phone: "0661000000", email: null, address: null, credit_limit: 500 });
+    expect(op.payload).toEqual({ customer_id: row.id, name: "Amine", phone: "0661000000", email: null, address: null, nif: null, nis: null, rc: null, ai: null, credit_limit: 500 });
+  });
+  it("keeps legal ids typed on the form and leaves them alone when a caller does not speak about them", async () => {
+    await upsertCustomer(ctx(), { id: "c1", name: "Karim", phone: "0550123456", email: "k@x.dz", address: "", nif: "123", rc: "R9", creditLimit: "" });
+    expect((await pendingOps(db))[0].payload).toMatchObject({ changes: { nif: "123", rc: "R9" } });
+    await upsertCustomer(ctx(), { id: "c1", name: "Karim", phone: "0550123456", email: "k@x.dz", address: "", creditLimit: "" });
+    expect((await db.customers.get("c1"))).toMatchObject({ nif: "123", rc: "R9" });
   });
   it("refuses an email another customer already has, and queues nothing", async () => {
     expect(await upsertCustomer(ctx(), { name: "Other", email: "k@x.dz" })).toEqual({ errors: { email: ["sync.money.err.email_taken"] } });

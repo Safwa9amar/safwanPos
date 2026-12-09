@@ -20,7 +20,10 @@ import { useTranslation } from "react-i18next";
 import { useAuth } from "@/context/auth-context";
 import { Separator } from "@/components/ui/separator";
 import { Switch } from "@/components/ui/switch";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { DEFAULT_VAT_RATE } from "@/lib/vat";
+import { DEFAULT_STAMP_RATE } from "@/lib/invoice/stamp-duty";
+import { isValidInvoicePrefix } from "@/lib/invoice/number";
 
 const ProfileSchema = z.object({
     address: z.string().optional(),
@@ -30,12 +33,34 @@ const ProfileSchema = z.object({
     taxId1Value: z.string().optional(),
     taxId2Label: z.string().optional(),
     taxId2Value: z.string().optional(),
+    taxId3Label: z.string().optional(),
+    taxId3Value: z.string().optional(),
+    taxId4Label: z.string().optional(),
+    taxId4Value: z.string().optional(),
+    invoicePrefix: z.string(),
+    stampMode: z.enum(["none", "cash"]),
+    // Typed text, like the VAT rate; checked below only when the stamp is on.
+    stampRate: z.string(),
+    stampMin: z.string(),
+    stampMax: z.string(),
     invoiceTitle: z.string().optional(),
     invoiceFooter: z.string().optional(),
     vatIncluded: z.boolean(),
     // Kept as typed text so an empty box can be told apart from 0; checked below only when VAT is on.
     vatRate: z.string(),
 }).superRefine((v, ctx) => {
+    if (!isValidInvoicePrefix(v.invoicePrefix)) ctx.addIssue({ code: "custom", path: ["invoicePrefix"], message: "settings.invoice.prefixInvalid" });
+    if (v.stampMode === "cash") {
+        const num = (s: string) => Number(s.trim().replace(",", "."));
+        const rate = num(v.stampRate);
+        if (v.stampRate.trim() === "" || !Number.isFinite(rate) || rate < 0 || rate > 100) ctx.addIssue({ code: "custom", path: ["stampRate"], message: "settings.invoice.stampRateInvalid" });
+        const min = v.stampMin.trim() === "" ? 0 : num(v.stampMin);
+        if (!Number.isFinite(min) || min < 0) ctx.addIssue({ code: "custom", path: ["stampMin"], message: "settings.invoice.stampAmountInvalid" });
+        if (v.stampMax.trim() !== "") {
+            const max = num(v.stampMax);
+            if (!Number.isFinite(max) || max < 0) ctx.addIssue({ code: "custom", path: ["stampMax"], message: "settings.invoice.stampAmountInvalid" });
+        }
+    }
     if (!v.vatIncluded) return;
     const n = Number(v.vatRate.replace(",", "."));
     if (v.vatRate.trim() === "" || !Number.isFinite(n) || n < 0 || n > 100 || !/^\d+([.,]\d{1,2})?$/.test(v.vatRate.trim())) {
@@ -53,6 +78,15 @@ const valuesOf = (p: CompanyProfile): FormValues => ({
   taxId1Value: p.taxId1Value ?? "",
   taxId2Label: p.taxId2Label ?? "",
   taxId2Value: p.taxId2Value ?? "",
+  taxId3Label: p.taxId3Label ?? "",
+  taxId3Value: p.taxId3Value ?? "",
+  taxId4Label: p.taxId4Label ?? "",
+  taxId4Value: p.taxId4Value ?? "",
+  invoicePrefix: p.invoicePrefix ?? "",
+  stampMode: p.stampMode === "cash" ? "cash" : "none",
+  stampRate: String(p.stampRate ?? DEFAULT_STAMP_RATE),
+  stampMin: p.stampMin ? String(p.stampMin) : "",
+  stampMax: p.stampMax !== null && p.stampMax !== undefined ? String(p.stampMax) : "",
   invoiceTitle: p.invoiceTitle ?? "",
   invoiceFooter: p.invoiceFooter ?? "",
   vatIncluded: p.vatMode === "included",
@@ -73,6 +107,7 @@ export function InvoiceSettingsForm({ profile: initialProfile }: { profile: Comp
 
   const { formState, register, handleSubmit, reset, watch, setValue } = form;
   const vatIncluded = watch("vatIncluded");
+  const stampMode = watch("stampMode");
 
   // A fresh answer (or the change just saved) arrives after the first render: show it unless the person is typing.
   useEffect(() => {
@@ -86,14 +121,25 @@ export function InvoiceSettingsForm({ profile: initialProfile }: { profile: Comp
         return;
     }
     const rate = Number(data.vatRate.replace(",", "."));
-    const values = { ...data, vatRate: rate };
+    const toNum = (s: string) => Number(s.trim().replace(",", "."));
+    const stampOn = data.stampMode === "cash";
+    const { stampRate, stampMin, stampMax, ...rest } = data;
+    const values = {
+      ...rest,
+      vatRate: rate,
+      invoicePrefix: data.invoicePrefix.trim(),
+      stampMode: data.stampMode,
+      // The rate / limits are kept as they were when the stamp is off (only the mode is sent then).
+      ...(stampOn ? { stampRate: toNum(stampRate), stampMin: stampMin.trim() === "" ? 0 : toNum(stampMin), stampMax: stampMax.trim() === "" ? null : toNum(stampMax) } : {}),
+    };
     const formData = new FormData();
     Object.entries(values).forEach(([key, value]) => {
-      if (value) {
+      if (value !== null && value !== undefined && value !== "" && value !== false) {
         formData.append(key, String(value));
       }
     });
     formData.set("vatIncluded", String(data.vatIncluded));
+    // A stamp ceiling is optional: a missing field means "no ceiling" (the server action sends null).
     // A rate of 0 is a real answer, not "empty".
     if (data.vatIncluded && rate === 0) formData.append("vatRate", "0");
 
@@ -201,6 +247,32 @@ export function InvoiceSettingsForm({ profile: initialProfile }: { profile: Comp
                     <Input {...register("taxId2Value")} placeholder={t('settings.invoice.taxValuePlaceholder')} />
                 </div>
             </div>
+             <div className="grid md:grid-cols-2 gap-4">
+                <div className="space-y-2">
+                    <Label>{t('settings.invoice.taxId3Label')}</Label>
+                    <Input {...register("taxId3Label")} placeholder={t('settings.invoice.taxLabelPlaceholder3')} />
+                </div>
+                <div className="space-y-2">
+                    <Label>{t('settings.invoice.taxId3Value')}</Label>
+                    <Input {...register("taxId3Value")} placeholder={t('settings.invoice.taxValuePlaceholder')} />
+                </div>
+            </div>
+             <div className="grid md:grid-cols-2 gap-4">
+                <div className="space-y-2">
+                    <Label>{t('settings.invoice.taxId4Label')}</Label>
+                    <Input {...register("taxId4Label")} placeholder={t('settings.invoice.taxLabelPlaceholder4')} />
+                </div>
+                <div className="space-y-2">
+                    <Label>{t('settings.invoice.taxId4Value')}</Label>
+                    <Input {...register("taxId4Value")} placeholder={t('settings.invoice.taxValuePlaceholder')} />
+                </div>
+            </div>
+            <div className="space-y-2 max-w-xs">
+                <Label htmlFor="invoicePrefix">{t('settings.invoice.prefix')}</Label>
+                <Input id="invoicePrefix" dir="ltr" maxLength={8} placeholder="FA" {...register("invoicePrefix")} />
+                <p className="text-xs text-muted-foreground">{t('settings.invoice.prefixHelp')}</p>
+                {formState.errors.invoicePrefix && <p className="text-sm text-destructive">{t('settings.invoice.prefixInvalid')}</p>}
+            </div>
         </div>
       </div>
 
@@ -223,6 +295,46 @@ export function InvoiceSettingsForm({ profile: initialProfile }: { profile: Comp
                 </div>
             )}
             <p className="text-sm text-muted-foreground">{t('settings.invoice.vatHelp')}</p>
+        </div>
+      </div>
+
+      <div>
+        <h3 className="text-lg font-medium">{t('settings.invoice.stampTitle')}</h3>
+        <Separator className="my-2" />
+        <div className="space-y-4 mt-4">
+            <div className="space-y-2 max-w-xs">
+                <Label htmlFor="stampMode">{t('settings.invoice.stampMode')}</Label>
+                <Select value={stampMode} onValueChange={(v) => setValue("stampMode", v as "none" | "cash", { shouldDirty: true })}>
+                    <SelectTrigger id="stampMode"><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                        <SelectItem value="none">{t('settings.invoice.stampNone')}</SelectItem>
+                        <SelectItem value="cash">{t('settings.invoice.stampCash')}</SelectItem>
+                    </SelectContent>
+                </Select>
+            </div>
+            {stampMode === "cash" && (
+                <div className="grid md:grid-cols-3 gap-4">
+                    <div className="space-y-2">
+                        <Label htmlFor="stampRate">{t('settings.invoice.stampRate')}</Label>
+                        <div className="flex items-center gap-2">
+                            <Input id="stampRate" type="text" inputMode="decimal" dir="ltr" className="tabular-nums" {...register("stampRate")} />
+                            <span aria-hidden>%</span>
+                        </div>
+                        {formState.errors.stampRate && <p className="text-sm text-destructive">{t('settings.invoice.stampRateInvalid')}</p>}
+                    </div>
+                    <div className="space-y-2">
+                        <Label htmlFor="stampMin">{t('settings.invoice.stampMin')}</Label>
+                        <Input id="stampMin" type="text" inputMode="decimal" dir="ltr" className="tabular-nums" {...register("stampMin")} />
+                        {formState.errors.stampMin && <p className="text-sm text-destructive">{t('settings.invoice.stampAmountInvalid')}</p>}
+                    </div>
+                    <div className="space-y-2">
+                        <Label htmlFor="stampMax">{t('settings.invoice.stampMax')}</Label>
+                        <Input id="stampMax" type="text" inputMode="decimal" dir="ltr" className="tabular-nums" placeholder={t('settings.invoice.stampMaxPlaceholder')} {...register("stampMax")} />
+                        {formState.errors.stampMax && <p className="text-sm text-destructive">{t('settings.invoice.stampAmountInvalid')}</p>}
+                    </div>
+                </div>
+            )}
+            <p className="text-sm text-muted-foreground">{t('settings.invoice.stampHelp')}</p>
         </div>
       </div>
 

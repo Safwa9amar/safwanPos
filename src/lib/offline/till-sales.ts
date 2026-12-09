@@ -48,6 +48,8 @@ export async function pruneSales(db: PosLocalDb, now: Date = new Date()): Promis
     const id = (op.payload as { sale_id?: string } | null)?.sale_id;
     if (id) pendingFor.add(id);
   }
+  // A sale with an invoice keeps its lines here: the invoice is printed from them.
+  for (const inv of await db.invoices.toArray()) pendingFor.add(inv.sale_id);
   const drop = old.filter((id) => !pendingFor.has(id));
   if (drop.length) await db.sales.bulkDelete(drop);
 }

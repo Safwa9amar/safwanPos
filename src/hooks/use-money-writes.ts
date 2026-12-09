@@ -47,6 +47,7 @@ export function useMoneyWrites() {
       };
     return {
       upsertCustomer: run(customer.upsertCustomer),
+      saveCustomerLegalDetails: run(customer.saveCustomerLegalDetails),
       deleteCustomer: run(customer.deleteCustomer),
       addPayment: run(customer.addPayment),
       writeOffDebt: run(customer.writeOffDebt),

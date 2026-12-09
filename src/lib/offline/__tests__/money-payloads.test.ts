@@ -34,7 +34,7 @@ describe("customer create / edit", () => {
     const fields = fieldsOf({ name: " Amine ", phone: "0661000000", email: "", address: "", creditLimit: "500" });
     const { row, payload } = buildCustomerCreate("new-id", fields, at);
     expect(row).toMatchObject({ id: "new-id", name: "Amine", phone: "0661000000", email: null, credit_limit: 500, balance: 0, created_at: at.toISOString() });
-    expect(payload).toEqual({ customer_id: "new-id", name: "Amine", phone: "0661000000", email: null, address: null, credit_limit: 500 });
+    expect(payload).toEqual({ customer_id: "new-id", name: "Amine", phone: "0661000000", email: null, address: null, nif: null, nis: null, rc: null, ai: null, credit_limit: 500 });
   });
   it("an unset credit limit is left alone on an edit, an empty one means no limit", () => {
     expect("credit_limit" in fieldsOf({ name: "A" })).toBe(false);

@@ -138,10 +138,19 @@ const shopProfile = (p: CompanyProfile | null | undefined, name: string | null) 
   taxId1Value: p?.taxId1Value ?? null,
   taxId2Label: p?.taxId2Label ?? null,
   taxId2Value: p?.taxId2Value ?? null,
+  taxId3Label: p?.taxId3Label ?? null,
+  taxId3Value: p?.taxId3Value ?? null,
+  taxId4Label: p?.taxId4Label ?? null,
+  taxId4Value: p?.taxId4Value ?? null,
+  invoicePrefix: p?.invoicePrefix ?? null,
   invoiceTitle: p?.invoiceTitle ?? null,
   invoiceFooter: p?.invoiceFooter ?? null,
   vatMode: p?.vatMode ?? "none",
   vatRate: p?.vatRate ?? null,
+  stampMode: p?.stampMode ?? "none",
+  stampRate: p?.stampRate,
+  stampMin: p?.stampMin,
+  stampMax: p?.stampMax,
 });
 
 /** A sale of this till as a history row (items without their cost; the cancellation as the till recorded it). */

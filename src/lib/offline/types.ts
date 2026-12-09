@@ -173,6 +173,11 @@ export interface LocalCustomer {
   /** The fields from here to `created_at` came with Stage 2: rows pulled earlier lack them (mappers use `?? null`). */
   email?: string | null;
   address?: string | null;
+  /** The buyer's legal ids (NIF, NIS, RC, AI): rows pulled before invoices lack them (read as none). */
+  nif?: string | null;
+  nis?: string | null;
+  rc?: string | null;
+  ai?: string | null;
   balance: number;
   credit_limit: number | null;
   last_reminded_at?: string | null;

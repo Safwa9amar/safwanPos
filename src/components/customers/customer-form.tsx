@@ -20,6 +20,10 @@ const CustomerSchema = z.object({
   phone: z.string().optional(),
   email: z.string().email("Invalid email address").optional().or(z.literal('')),
   address: z.string().optional(),
+  nif: z.string().max(40).optional(),
+  nis: z.string().max(40).optional(),
+  rc: z.string().max(40).optional(),
+  ai: z.string().max(40).optional(),
   // Kept as a string: the field is submitted through `FormData`, and an empty
   // box has to stay empty (meaning "no limit") rather than becoming 0, which
   // would mean "no credit allowed". The server schema does the numeric
@@ -43,6 +47,10 @@ export function CustomerForm({ customer, onFinished }: { customer: Customer | nu
           phone: customer.phone ?? "",
           email: customer.email ?? "",
           address: customer.address ?? "",
+          nif: customer.nif ?? "",
+          nis: customer.nis ?? "",
+          rc: customer.rc ?? "",
+          ai: customer.ai ?? "",
           creditLimit:
             customer.creditLimit === null || customer.creditLimit === undefined
               ? ""
@@ -53,6 +61,10 @@ export function CustomerForm({ customer, onFinished }: { customer: Customer | nu
           phone: "",
           email: "",
           address: "",
+          nif: "",
+          nis: "",
+          rc: "",
+          ai: "",
           creditLimit: "",
         },
   });
@@ -113,6 +125,19 @@ export function CustomerForm({ customer, onFinished }: { customer: Customer | nu
         <Textarea id="address" {...register("address")} />
         {formState.errors.address && <p className="text-sm text-destructive">{formState.errors.address.message}</p>}
       </div>
+      <details className="group rounded-md border px-3 py-2" open={!!(customer?.nif || customer?.nis || customer?.rc || customer?.ai)}>
+        <summary className="cursor-pointer select-none text-sm font-medium">{t("customers.legalDetails")}</summary>
+        <div className="mt-3 space-y-3">
+          <p className="text-xs text-muted-foreground">{t("customers.legalHint")}</p>
+          {(["nif", "nis", "rc", "ai"] as const).map((k) => (
+            <div key={k} className="space-y-1">
+              <Label htmlFor={k}>{t(`customers.${k}`)}</Label>
+              <Input id={k} dir="ltr" maxLength={40} {...register(k)} />
+              {formState.errors[k] && <p className="text-sm text-destructive">{formState.errors[k]?.message}</p>}
+            </div>
+          ))}
+        </div>
+      </details>
       <div className="space-y-2">
         <Label htmlFor="creditLimit">{t("customers.creditLimit")}</Label>
         <Input id="creditLimit" type="number" inputMode="decimal" min="0" step="0.01" placeholder={t("customers.creditLimitPlaceholder")} {...register("creditLimit")} />

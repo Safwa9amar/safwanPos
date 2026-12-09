@@ -18,10 +18,19 @@ export interface SaleHistoryCompanyProfile {
   taxId1Value: string | null;
   taxId2Label: string | null;
   taxId2Value: string | null;
+  taxId3Label?: string | null;
+  taxId3Value?: string | null;
+  taxId4Label?: string | null;
+  taxId4Value?: string | null;
+  invoicePrefix?: string | null;
   invoiceTitle: string | null;
   invoiceFooter: string | null;
   vatMode?: "none" | "included";
   vatRate?: number | null;
+  stampMode?: "none" | "cash";
+  stampRate?: number;
+  stampMin?: number;
+  stampMax?: number | null;
 }
 
 export interface SaleHistoryItem {

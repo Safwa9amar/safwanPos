@@ -78,5 +78,11 @@
     "customers.r.pay.CASH": "Cash",
     "customers.r.pay.CARD": "Card",
     "customers.r.since": "Customer since",
-    "customers.r.editInfo": "Edit details"
+    "customers.r.editInfo": "Edit details",
+    "customers.legalDetails": "Legal details",
+    "customers.nif": "NIF (tax ID)",
+    "customers.nis": "NIS (statistical ID)",
+    "customers.rc": "RC (trade register)",
+    "customers.ai": "AI (article of taxation)",
+    "customers.legalHint": "Printed on invoices when filled in."
 }

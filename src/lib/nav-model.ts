@@ -18,6 +18,7 @@ import {
   HandCoins,
   Keyboard,
   HandHeart,
+  FileText,
   History,
   Landmark,
   LayoutGrid,
@@ -102,6 +103,7 @@ export const NAV_AREAS: NavArea[] = [
       { href: "/customers", labelKey: "sidebar.customers_debts", icon: Users, counter: { key: "customers_owing", tone: "grey" } },
       { href: "/suppliers", labelKey: "sidebar.suppliers_purchases", icon: Truck, also: ["/purchases"] },
       { href: "/reports/history", labelKey: "sidebar.sales_history", icon: History },
+      { href: "/invoices", labelKey: "sidebar.invoices", icon: FileText },
     ],
   },
   {
