@@ -1,6 +1,7 @@
 
 "use client";
 
+import { trackFeature } from "@/lib/usage";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Label } from '@/components/ui/label';
 import { useLanguage } from '@/context/language-context';
@@ -145,7 +146,7 @@ export function SettingsPageClient() {
                                 {t('settings.languageDescription')}
                             </p>
                         </div>
-                        <Select onValueChange={(value) => setLanguage(value as 'en' | 'fr' | 'ar')} defaultValue={language}>
+                        <Select onValueChange={(value) => { trackFeature('language.switch'); setLanguage(value as 'en' | 'fr' | 'ar'); }} defaultValue={language}>
                           <SelectTrigger className="w-full sm:w-[180px]">
                             <SelectValue placeholder={t('settings.selectLanguage')} />
                           </SelectTrigger>

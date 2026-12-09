@@ -7,7 +7,6 @@ export const USAGE_FEATURES = {
   "receipt.print": "Receipt printed",
   "sale.cancel": "Sale cancelled",
   "sale.return": "Return made",
-  "cart.park": "Cart parked",
   "cart.new": "New cart opened",
   "quick_sell.palette": "Quick sell from the search palette",
   "quick_sell.box": "Quick sell from the till box",

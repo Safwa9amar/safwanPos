@@ -1,5 +1,6 @@
 "use client";
 
+import { trackFeature } from "@/lib/usage";
 import { useState, useEffect, useRef } from 'react';
 import type { Product } from "@/types";
 import {
@@ -34,6 +35,7 @@ export function WeightInputDialog({ isOpen, onOpenChange, product, onConfirm }: 
     const [amount, setAmount] = useState('');
     const [isLoading, setIsLoading] = useState(false);
     const inputRef = useRef<HTMLInputElement>(null);
+    const byAmount = useRef(false);
 
     useEffect(() => {
         if (isOpen) {
@@ -54,12 +56,14 @@ export function WeightInputDialog({ isOpen, onOpenChange, product, onConfirm }: 
     const charged = quantity !== null && hasPrice ? amountForQuantity(price, quantity) : null;
 
     const onWeightChange = (raw: string) => {
+        byAmount.current = false;
         setWeight(raw);
         const q = parseWeight(raw);
         setAmount(q !== null && hasPrice ? toFieldText(amountForQuantity(price, q), 2) : '');
     };
 
     const onAmountChange = (raw: string) => {
+        byAmount.current = true;
         setAmount(raw);
         const a = parseAmount(raw);
         const q = a !== null ? quantityForAmount(price, a) : null;
@@ -71,6 +75,7 @@ export function WeightInputDialog({ isOpen, onOpenChange, product, onConfirm }: 
     const handleConfirm = () => {
         if (quantity !== null) {
             setIsLoading(true);
+            trackFeature(byAmount.current ? 'weighed.by_amount' : 'weighed.by_quantity');
             onConfirm(product, quantity);
             setIsLoading(false);
             onOpenChange(false);

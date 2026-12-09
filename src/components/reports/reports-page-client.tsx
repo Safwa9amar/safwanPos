@@ -1,6 +1,7 @@
 
 "use client";
 
+import { trackFeature } from "@/lib/usage";
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
@@ -43,6 +44,7 @@ export function ReportsPageClient() {
             if ('error' in result) {
                 throw new Error(result.error);
             }
+            trackFeature('report.open');
             setReport(result.summary ?? null);
         } catch (error) {
             toast({
