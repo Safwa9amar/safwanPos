@@ -123,6 +123,8 @@ export interface LocalSettings {
   logo: string | null;
   phone: string | null;
   pos_settings: Record<string, unknown>;
+  /** Verifier of the owner till PIN (same format as a staff `pin_verifier`); only ever from the server. Missing on rows pulled earlier = none. */
+  owner_pin_verifier?: string | null;
 }
 
 /** A product as the till keeps it: what selling needs, no cost fields. */

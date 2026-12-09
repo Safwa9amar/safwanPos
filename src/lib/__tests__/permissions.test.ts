@@ -201,7 +201,7 @@ describe("presets", () => {
 describe("who is acting offline and what stays on this PC", () => {
   const base = { id: "u", name: "Owner", phone: null, email: "", avatar: null, posRole: "owner", role: "ADMIN", storeId: "s", tenantId: "s", store: {}, stores: [], staff: null, ownerName: "Owner" } as unknown as AuthUser;
   it("an offline unlock carries the stored overrides of the last sync", () => {
-    const acting = applyActingStaff(base, { id: "st", name: "Sara", role: "cashier", title: "Stock keeper", permissions: { see_costs: true } })!;
+    const acting = applyActingStaff(base, { kind: "staff", staff: { id: "st", name: "Sara", role: "cashier", title: "Stock keeper", permissions: { see_costs: true } } })!;
     expect(acting.posRole).toBe("cashier");
     expect(can(acting, "see_costs")).toBe(true);
     expect(can(acting, "sale_cancel")).toBe(false);
@@ -215,7 +215,7 @@ describe("who is acting offline and what stays on this PC", () => {
     expect(canHoldCosts(null)).toBe(false);
   });
   it("a till row from an older server (no title, no permissions) behaves as the plain role", () => {
-    const acting = applyActingStaff(base, { id: "st", name: "Old", role: "repair" })!;
+    const acting = applyActingStaff(base, { kind: "staff", staff: { id: "st", name: "Old", role: "repair" } })!;
     expect(can(acting, "repairs")).toBe(true);
     expect(can(acting, "till_sell")).toBe(false);
   });

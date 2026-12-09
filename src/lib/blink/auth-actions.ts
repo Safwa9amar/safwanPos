@@ -363,6 +363,25 @@ export async function lockToOwner(
 }
 
 /**
+ * Sets (or, with `pin: null`, removes) the owner till PIN: the PIN that opens the till for the owner with no internet.
+ * Owner only; the Blink account PIN confirms it. The verifier reaches the till through the next sync, never from here.
+ */
+export async function setOwnerTillPin(
+  pin: string | null,
+  accountPin: string
+): Promise<{ ok: true; hasOwnerPin: boolean } | ActionError> {
+  try {
+    const res = await blinkFetch<{ has_owner_pin: boolean }>("/pos/staff/owner-pin", {
+      method: "PUT",
+      body: { pin, account_pin: accountPin },
+    });
+    return { ok: true, hasOwnerPin: res.has_owner_pin };
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+/**
  * Put the till on the PIN screen without signing out. The lock is enforced by
  * blink-server (`/pos/staff/lock-screen` locks the session and drops any
  * unlocked staff member); the `pos_lock` cookie only routes the browser.
