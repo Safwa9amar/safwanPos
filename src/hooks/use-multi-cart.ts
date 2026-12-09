@@ -131,19 +131,37 @@ export const useMultiCart = () => {
     updateCart(activeCartIndex, newItems);
   }, [carts, activeCartIndex, playScanBeep]);
 
+  /** Several products at once into the ACTIVE basket, in ONE state update (a loop of `addItem` would each start from the same stale basket). */
+  const addItems = useCallback((entries: { product: Product; quantity: number }[]) => {
+    if (entries.length === 0) return;
+    const level = carts[activeCartIndex].level ?? 1;
+    let items = [...carts[activeCartIndex].items];
+    for (const { product, quantity } of entries) {
+      const existing = items.find((item) => item.productId === product.id && !item.carton);
+      if (existing) {
+        items = items.map((item) => (item === existing ? { ...item, quantity: Math.round((item.quantity + quantity) * 1000) / 1000 } : item));
+      } else {
+        const line: CartItem = { productId: product.id, name: product.name, price: product.price, quantity, stock: product.stock, unit: product.unit as 'EACH' | 'KG' | 'G' | 'L' | 'ML' };
+        items.push(itemAtLevel(line, product, level));
+      }
+    }
+    playScanBeep();
+    updateCart(activeCartIndex, items);
+  }, [carts, activeCartIndex, playScanBeep, updateCart]);
+
   /**
-   * A quick sale (`/pos?sell=`): `quantity` of a product as the only line of a retail basket, in ONE state update. `fresh` opens a
-   * new basket for it (the active one holds a sale in progress); otherwise the active basket, which is empty, is used.
+   * A quick sale (`/pos?sell=`): the lines as the only lines of a retail basket, in ONE state update. `fresh` opens a
+   * new basket for them (the active one holds a sale in progress); otherwise the active basket, which is empty, is used.
    */
-  const startQuickSale = useCallback((product: Product, quantity: number, fresh: boolean) => {
-    const line: CartItem = { productId: product.id, name: product.name, price: product.price, quantity, stock: product.stock, unit: product.unit as 'EACH' | 'KG' | 'G' | 'L' | 'ML' };
+  const startQuickSale = useCallback((entries: { product: Product; quantity: number }[], fresh: boolean) => {
+    const lines: CartItem[] = entries.map(({ product, quantity }) => ({ productId: product.id, name: product.name, price: product.price, quantity, stock: product.stock, unit: product.unit as 'EACH' | 'KG' | 'G' | 'L' | 'ML' }));
     playScanBeep();
     setState(prev => {
       const base = fresh ? [...prev.carts, createEmptyCart()] : [...prev.carts];
       const index = fresh ? base.length - 1 : prev.activeCartIndex;
       const { level: _old, ...rest } = base[index];
       void _old;
-      base[index] = { ...rest, items: [line], ...calculateCartTotals([line]) };
+      base[index] = { ...rest, items: lines, ...calculateCartTotals(lines) };
       return { ...prev, carts: base, activeCartIndex: index };
     });
   }, [playScanBeep]);
@@ -315,6 +333,7 @@ export const useMultiCart = () => {
       addItem,
       addPack,
       addCarton,
+      addItems,
       startQuickSale,
       setLevel,
       updateQuantity,
@@ -335,6 +354,7 @@ export const useMultiCart = () => {
       addItem,
       addPack,
       addCarton,
+      addItems,
       startQuickSale,
       setLevel,
       updateQuantity,

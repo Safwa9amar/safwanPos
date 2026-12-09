@@ -25,7 +25,9 @@ import { SaleDoneFlash } from './sale-done-flash';
 import { shakeEl } from '@/lib/motion-fx';
 import { DatabaseZap, Loader2, Scan, PackageSearch, Search, X, PlusCircle } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { parseQuickSell, quickSellQuantity, quickSellTarget } from '@/lib/quick-sell';
+import { parseQuickBasket, preferPlainSearch, quickSellQuantity, quickSellTarget } from '@/lib/quick-sell';
+import { parseSellParam, planEnter, planTab } from '@/lib/quick-basket';
+import { looksLikeScan } from '@/lib/scanner-wedge';
 import { Sale, ProductWithCategory } from '@/types';
 import { ProductGrid } from './product-grid';
 import { PackGrid } from './pack-grid';
@@ -168,7 +170,15 @@ export function PosPageClient() {
   const inCarts = useMemo(() => unitsInCarts(cart.carts), [cart.carts]);
 
   // `3 * cannete` in the scan box: 3 of the best match (the term is searched, not the whole text).
-  const quick = useMemo(() => parseQuickSell(barcode), [barcode]);
+  // `3 * coca + 10 chips` / `3 coca 0.5 lentil`: the item being typed is the last one. `7 up` stays a plain search when a product is so named.
+  const basket = useMemo(() => {
+    const b = parseQuickBasket(barcode);
+    return b && !preferPlainSearch(barcode, initialProducts, describe) ? b : null;
+  }, [barcode, initialProducts, describe]);
+  const quick = basket?.current ?? null;
+  // The products as the basket helpers see them (searchable fields + id + unit), each with its till product.
+  const findables = useMemo(() => initialProducts.map((p) => ({ ...describe(p), id: p.id, unit: p.unit, product: p })), [initialProducts, describe]);
+  const lastKeyAt = useRef(0);
   // The list under the scan box while a name (or part of a barcode) is typed.
   const suggestions = useMemo(() => (barcode.trim().length >= 2 ? smartFind(initialProducts, quick?.term ?? barcode, describe, 6) : []), [initialProducts, barcode, quick, describe]);
   const [pick, setPick] = useState(0);
@@ -250,19 +260,18 @@ export function PosPageClient() {
       return;
     }
 
-    // `3 * cannete`: that many of the highlighted match. The cashier is building a basket, so no payment dialog here.
-    const typed = parseQuickSell(scanned);
-    if (typed) {
-      const matches = smartFind(initialProducts, typed.term, describe, 6);
-      const chosen = matches[Math.min(pick, matches.length - 1)];
-      if (chosen) {
-        acceptProduct(chosen, quickSellQuantity(typed.quantity, chosen.unit));
-        setPick(0);
-      } else {
-        toast({ variant: "destructive", sound: "warning", title: t('pos.scanError'), description: t('pos.productNotFound') });
+    // `3 * coca + 10 chips`: every typed item (best match; the highlighted one for the last) goes into the current cart. The cashier is
+    // building a basket, so no payment dialog here. Items with no match stay in the box and are named.
+    if (basket) {
+      const plan = planEnter(basket, findables, suggestions[pickedIndex]?.id);
+      if (plan.added.length > 0) cart.addItems(plan.added.map((a) => ({ product: a.product.product, quantity: a.quantity })));
+      if (plan.missing.length > 0) {
+        setBarcode(plan.rest);
+        toast({ variant: "destructive", sound: "warning", title: t('pos.scanError'), description: t('pos.quickBasketMissing', { terms: plan.missing.join(', ') }) });
         shakeScan();
-        focusBarcode();
       }
+      setPick(0);
+      focusBarcode();
       return;
     }
 
@@ -514,18 +523,26 @@ export function PosPageClient() {
   // holds a sale in progress, at retail price, and the payment dialog opens at once. Cancelling it leaves the line in that cart.
   // (The open-drawer rule is checked when the sale is confirmed, as for any sale.)
   const tillReady = till.ready && !till.loading && !till.dbError && offline.phase !== 'blocked' && !(showReceipt && lastSale);
-  useDeepLink('sell', (id) => {
+  useDeepLink('sell', (sell) => {
     const url = new URL(window.location.href);
     const qtyParam = url.searchParams.get('qty');
     url.searchParams.delete('qty');
     window.history.replaceState(window.history.state, '', url.pathname + url.search + url.hash);
 
-    const product = productsById.get(id);
-    if (!product) {
+    // `<id>:<qty>,<id>:<qty>` or the older `<id>` + `qty`.
+    const wanted = parseSellParam(sell, qtyParam);
+    const found: { product: Product; quantity: number }[] = [];
+    const gone: string[] = [];
+    for (const line of wanted) {
+      const product = productsById.get(line.productId);
+      if (product) found.push({ product, quantity: quickSellQuantity(line.quantity, product.unit) });
+      else gone.push(line.productId);
+    }
+    if (gone.length > 0 || found.length === 0) {
       toast({ variant: 'destructive', sound: 'warning', title: t('pos.scanError'), description: t('pos.productNotFound') });
       shakeScan();
-      return;
     }
+    if (found.length === 0) return;
     if (!canSell) {
       toast({ variant: 'destructive', title: t('pos.saleFailedTitle'), description: user?.posRole === 'repair' ? t('pos.repairCannotSell') : t('pos.noSellPermission') });
       return;
@@ -535,7 +552,7 @@ export function PosPageClient() {
       toast({ variant: 'destructive', sound: 'warning', title: t('pos.quickSellCartsFull') });
       return;
     }
-    cart.startQuickSale(product, quickSellQuantity(Number(qtyParam), product.unit), target === 'new');
+    cart.startQuickSale(found, target === 'new');
     setPayRequest((n) => n + 1);
   }, tillReady);
 
@@ -674,14 +691,30 @@ export function PosPageClient() {
                         </button>
                       </li>
                     ))}
+                    {basket && <li role="presentation" className="px-2.5 pb-1 pt-2 text-xs text-muted-foreground">{t('pos.quickBasketKeys')}</li>}
                   </ul>
                 )}
                 <Input
                   ref={barcodeInputRef}
                   placeholder={t('pos.scanPlaceholder')}
                   value={barcode}
-                  onChange={(e) => { setBarcode(e.target.value); setPick(0); }}
+                  onChange={(e) => { lastKeyAt.current = Date.now(); setBarcode(e.target.value); setPick(0); }}
                   onKeyDown={(e) => {
+                    // Tab adds the highlighted match of the item being typed to the cart and takes it out of the box. A scanner that ends
+                    // a code with Tab is not a person typing: it keeps the old behaviour.
+                    if (e.key === 'Tab' && !e.shiftKey && basket && !looksLikeScan(barcode.trim(), Date.now() - lastKeyAt.current)) {
+                      e.preventDefault();
+                      const plan = planTab(basket, findables, suggestions[pickedIndex]?.id);
+                      if (plan?.kind === 'add') {
+                        acceptProduct(plan.product.product, plan.quantity);
+                        setBarcode(plan.rest);
+                        setPick(0);
+                      } else if (plan) {
+                        toast({ variant: "destructive", sound: "warning", title: t('pos.scanError'), description: t('pos.quickBasketMissing', { terms: plan.term }) });
+                        shakeScan();
+                      }
+                      return;
+                    }
                     if (suggestions.length === 0) return;
                     if (e.key === 'ArrowDown') { e.preventDefault(); setPick((pickedIndex + 1) % suggestions.length); }
                     else if (e.key === 'ArrowUp') { e.preventDefault(); setPick((pickedIndex - 1 + suggestions.length) % suggestions.length); }

@@ -35,3 +35,8 @@ export function wedgeStep(state: WedgeState, e: { key: string; code: string; at:
   const buffer = fast ? state.buffer + digit : digit;
   return { state: buffer.length > WEDGE_MAX ? WEDGE_IDLE : { buffer, lastAt: e.at }, scan: null };
 }
+
+/** A scanner-like burst: one word of 6+ characters typed within a wedge gap of the last key. Tab/Enter after it end a scan, not a basket item. */
+export function looksLikeScan(text: string, msSinceLastKey: number): boolean {
+  return text.length >= WEDGE_MIN && !/\s/.test(text) && msSinceLastKey <= WEDGE_MAX_GAP_MS;
+}
