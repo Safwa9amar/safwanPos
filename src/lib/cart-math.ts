@@ -91,6 +91,30 @@ export function resolveAmountPaid(
 }
 
 /**
+ * How the money handed over for a CREDIT sale is shared out. The sale is paid first (up to its total, so
+ * `salePaid`/`debt` are what `resolveAmountPaid` gives); what is left pays down the customer's old balance
+ * (never more than they owe, never below zero); anything beyond that is change to hand back.
+ */
+export function splitCreditPayment(
+  entered: unknown,
+  saleTotal: number,
+  oldBalance: number
+): { salePaid: number; debt: number; oldDebtPaid: number; change: number } {
+  const total = roundMoney(saleTotal);
+  const handed = toMoney(entered, 0);
+  const salePaid = Math.min(handed, total);
+  const surplus = roundMoney(handed - salePaid);
+  const owed = Math.max(0, roundMoney(oldBalance));
+  const oldDebtPaid = Math.min(surplus, owed);
+  return {
+    salePaid,
+    debt: roundMoney(total - salePaid),
+    oldDebtPaid,
+    change: roundMoney(surplus - oldDebtPaid),
+  };
+}
+
+/**
  * Banknote amounts a cashier is likely to be handed for `total`: the next round figures above it
  * (to the nearest 100, 200, 500, 1000 and 2000), smallest first, at most `max`. The exact amount is
  * not included (the dialog has its own "exact" button).

@@ -5,7 +5,7 @@
 import { ShortcutHint } from '@/components/shell/shortcut-hint';
 import { useRef, useState } from 'react';
 import { useMultiCart } from '@/hooks/use-multi-cart';
-import { cashSuggestions, clampDiscount, resolveAmountPaid } from '@/lib/cart-math';
+import { cashSuggestions, clampDiscount, resolveAmountPaid, splitCreditPayment } from '@/lib/cart-math';
 import { cn } from '@/lib/utils';
 import { roundMoney } from '@/lib/money';
 import { DEFAULT_CREDIT_TERM_DAYS, defaultDueDate, toDateInputValue } from '@/lib/debt-aging';
@@ -35,7 +35,7 @@ type PaymentType = "CASH" | "CARD" | "CREDIT";
 
 interface CompleteSaleDialogProps {
     /** `print`: print the receipt after saving. Resolves `true` when the sale was saved. */
-    onConfirm: (paymentType: PaymentType, customerId?: string, amountPaid?: number, discount?: number, dueDate?: string, print?: boolean) => Promise<boolean | unknown> | void;
+    onConfirm: (paymentType: PaymentType, customerId?: string, amountPaid?: number, discount?: number, dueDate?: string, print?: boolean, oldDebtPaid?: number) => Promise<boolean | unknown> | void;
     cart: ReturnType<typeof useMultiCart>;
     isCompleting: boolean;
     customers: Customer[];
@@ -70,7 +70,10 @@ export function CompleteSaleDialog({ onConfirm, cart, isCompleting, customers, o
   // Same arithmetic the server will apply, so the preview cannot disagree with
   // what is actually recorded.
   const payment = resolveAmountPaid(paymentType, amountPaid, totalAfterDiscount);
-  const changeDue = paymentType === 'CASH' ? payment.change : 0;
+  // A credit sale: what is handed over beyond the sale pays the customer's old balance; past that it is change.
+  const split = splitCreditPayment(amountPaid, totalAfterDiscount, selectedCustomer?.balance ?? 0);
+  const oldDebtPaid = paymentType === 'CREDIT' && selectedCustomer ? split.oldDebtPaid : 0;
+  const changeDue = paymentType === 'CASH' ? payment.change : paymentType === 'CREDIT' && selectedCustomer ? split.change : 0;
   // Cash typed below the total: tell the cashier how much is missing (the sale is still recorded as paid in full).
   const tendered = Number(amountPaid);
   const short = paymentType === 'CASH' && amountPaid !== '' && Number.isFinite(tendered) && tendered < roundMoney(totalAfterDiscount) ? roundMoney(totalAfterDiscount - tendered) : 0;
@@ -87,7 +90,8 @@ export function CompleteSaleDialog({ onConfirm, cart, isCompleting, customers, o
       payment.amountPaid,
       discountValue,
       paymentType === 'CREDIT' && dueDate ? dueDate : undefined,
-      print
+      print,
+      oldDebtPaid
     );
     // Without a receipt the till stays on screen, so the dialog must close itself.
     if (saved === true) {
@@ -127,7 +131,7 @@ export function CompleteSaleDialog({ onConfirm, cart, isCompleting, customers, o
   }
 
   const debt = selectedCustomer ? payment.debt : 0;
-  const newBalance = selectedCustomer ? roundMoney(roundMoney(selectedCustomer.balance) + debt) : 0;
+  const newBalance = selectedCustomer ? roundMoney(roundMoney(selectedCustomer.balance) + debt - oldDebtPaid) : 0;
 
   /*
    * The same ceiling the server enforces, previewed here.
@@ -359,6 +363,12 @@ export function CompleteSaleDialog({ onConfirm, cart, isCompleting, customers, o
                       <span className="text-muted-foreground">{t('customers.debtFromSale')}</span>
                       <span className="tabular-nums text-destructive">+{formatCurrency(debt)}</span>
                     </div>
+                    {oldDebtPaid > 0 && (
+                      <div className="flex justify-between gap-3">
+                        <span className="text-muted-foreground">{t('pos.pay.oldDebtPaid')}</span>
+                        <span className="tabular-nums text-emerald-600 dark:text-emerald-400">-{formatCurrency(oldDebtPaid)}</span>
+                      </div>
+                    )}
                     <div className="flex justify-between gap-3 border-t pt-1.5 text-base font-bold">
                       <span>{t('customers.newBalance')}</span>
                       <span className={cn("tabular-nums", exceedsCreditLimit && 'text-destructive')}>{formatCurrency(newBalance)}</span>
@@ -370,6 +380,12 @@ export function CompleteSaleDialog({ onConfirm, cart, isCompleting, customers, o
                       </div>
                     )}
                   </div>
+                  {changeDue > 0 && (
+                    <div className="flex items-center justify-between gap-3 rounded-xl bg-emerald-500/10 px-4 py-3 text-emerald-700 dark:text-emerald-400" role="status">
+                      <span className="text-sm font-semibold">{t('pos.pay.changeTitle')}</span>
+                      <AnimatedNumber className="whitespace-nowrap text-2xl font-extrabold" value={changeDue} format={formatCurrency} />
+                    </div>
+                  )}
                   {exceedsCreditLimit && creditLimit !== null && (
                     <div className="flex gap-2 rounded-xl border border-destructive/50 bg-destructive/10 p-3 text-sm text-destructive">
                       <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
@@ -411,7 +427,7 @@ export function CompleteSaleDialog({ onConfirm, cart, isCompleting, customers, o
                   <span className="whitespace-nowrap">{t(print ? 'pos.pay.confirmPrint' : 'pos.pay.confirm')}</span>
                 </span>
                 {primary ? (
-                  <span className="shrink-0 whitespace-nowrap tabular-nums opacity-90">{formatCurrency(paymentType === 'CREDIT' ? payment.amountPaid : totalAfterDiscount)}</span>
+                  <span className="shrink-0 whitespace-nowrap tabular-nums opacity-90">{formatCurrency(paymentType === 'CREDIT' ? roundMoney(payment.amountPaid + oldDebtPaid) : totalAfterDiscount)}</span>
                 ) : (
                   <ShortcutHint id={print ? 'pay_confirm_print' : 'pay_confirm'} />
                 )}

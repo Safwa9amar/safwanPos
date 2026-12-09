@@ -147,5 +147,18 @@
     "pos.favorites.full": "يمكنك تثبيت {{max}} منتجا كحد أقصى",
     "pos.favorites.saveFailed": "تعذر حفظ المفضلة",
     "pos.favorites.savedOffline": "تم الحفظ على هذا الجهاز وسيصل إلى باقي الصناديق عند توفر الاتصال بـ Blink",
-    "pos.scale.added": "تمت إضافة {{name}} من الميزان"
+    "pos.scale.added": "تمت إضافة {{name}} من الميزان",
+    "pos.weigh.title": "وزن {{name}}",
+    "pos.weigh.description": "يُباع بالـ{{unit}} بسعر {{price}}. اكتب الكمية أو المبلغ ويُحسب الآخر تلقائيًا.",
+    "pos.weigh.quantity": "الكمية ({{unit}})",
+    "pos.weigh.quantityPlaceholder": "مثال: 0.5",
+    "pos.weigh.amount": "المبلغ",
+    "pos.weigh.amountPlaceholder": "مثال: 100",
+    "pos.weigh.noPrice": "هذا المنتج بلا سعر، لذا يمكن إدخال الكمية فقط.",
+    "pos.weigh.charged": "سيُحسب عليه",
+    "pos.weigh.add": "أضف إلى السلة",
+    "pos.pay.oldDebtPaid": "مدفوع من الدين القديم",
+    "pos.pay.oldDebtNote": "دُفع مع الوصل {{receiptNo}}",
+    "pos.pay.oldDebtFailedTitle": "لم تُسجَّل دفعة الدين",
+    "pos.pay.oldDebtFailedBody": "تم حفظ البيع {{receiptNo}}، لكن مبلغ {{amount}} المدفوع من الدين القديم لم يُسجَّل. أضفه من صفحة الزبون."
 }
