@@ -24,9 +24,11 @@ type ReceiptProps = {
   onDone: () => void;
   /** Print as soon as the receipt appears, if the device is set to (till only). */
   autoPrint?: boolean;
+  /** Old debt the customer paid down with this sale, and what they owe now. */
+  oldDebt?: { paid: number; newBalance: number } | null;
 };
 
-export function Receipt({ sale, onDone, autoPrint = false }: ReceiptProps) {
+export function Receipt({ sale, onDone, autoPrint = false, oldDebt = null }: ReceiptProps) {
   const { t, i18n } = useTranslation("translation");
   const { formatCurrency } = useCurrency();
   const [isExporting, setIsExporting] = useState(false);
@@ -176,6 +178,18 @@ export function Receipt({ sale, onDone, autoPrint = false }: ReceiptProps) {
                         <span>{t('pos.amountPaid')}</span>
                         <span>{formatCurrency(sale.amountPaid)}</span>
                     </div>
+                    {oldDebt && oldDebt.paid > 0 && (
+                      <>
+                        <div className="flex justify-between">
+                          <span>{t('pos.pay.oldDebtPaid')}</span>
+                          <span>{formatCurrency(oldDebt.paid)}</span>
+                        </div>
+                        <div className="flex justify-between font-semibold">
+                          <span>{t('customers.newBalance')}</span>
+                          <span>{formatCurrency(oldDebt.newBalance)}</span>
+                        </div>
+                      </>
+                    )}
                     {Math.abs(balance) >= 0.01 && (
                       <div className="flex justify-between font-semibold text-base mt-2">
                           <span>{t('customers.balance')}</span>

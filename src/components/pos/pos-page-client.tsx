@@ -8,6 +8,7 @@ import { isWeightedUnit } from "@/lib/blink/types/catalog";
 import { useState, useRef, useCallback, useEffect, useMemo } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { unitsInCarts } from '@/lib/cart-math';
+import { roundMoney } from '@/lib/money';
 import { smartFind, smartMatches, type Findable } from '@/lib/smart-find';
 import { cn } from '@/lib/utils';
 import { DEFAULT_LIBRARY_KEY } from '@/lib/offline/stores-snapshots';
@@ -35,6 +36,7 @@ import { WeightInputDialog } from './weight-input-dialog';
 import { useAuth } from '@/context/auth-context';
 import { useDeepLink } from '@/hooks/use-deep-link';
 import { useSync } from '@/context/sync-context';
+import { useMoneyWrites } from '@/hooks/use-money-writes';
 import { useTillData } from '@/hooks/use-till-data';
 import { recordSale } from '@/lib/offline/record-sale';
 import { repriceCart } from '@/lib/reprice-cart';
@@ -59,6 +61,7 @@ type PosProduct = ProductWithCategory & { barcodes?: { code: string }[] };
 export function PosPageClient() {
   const till = useTillData();
   const { db, state: syncState, syncNow, offline, trySync, trying, stillOffline } = useSync();
+  const writes = useMoneyWrites();
   const rescue = useRescue();
   const initialProducts: PosProduct[] = till.products;
   const { categories, customers, packs } = till;
@@ -79,6 +82,7 @@ export function PosPageClient() {
   const [isSearching, setIsSearching] = useState(false);
   const [isCompleting, setIsCompleting] = useState(false);
   const [lastSale, setLastSale] = useState<Sale | null>(null);
+  const [lastOldDebt, setLastOldDebt] = useState<{ paid: number; newBalance: number } | null>(null);
   const [showReceipt, setShowReceipt] = useState(false);
   const barcodeInputRef = useRef<HTMLInputElement>(null);
   // The "sale recorded" moment: set by the pay dialog after the sale is saved, cleared when it has played.
@@ -272,7 +276,7 @@ export function PosPageClient() {
 
 
   /** Records the sale. `print`: show the receipt and print it; otherwise go straight back to selling. Resolves `true` once the sale is saved. */
-  const handleCompleteSale = async (paymentType: "CASH" | "CARD" | "CREDIT", customerId?: string, amountPaid?: number, discount?: number, dueDate?: string, print = true): Promise<boolean | unknown> => {
+  const handleCompleteSale = async (paymentType: "CASH" | "CARD" | "CREDIT", customerId?: string, amountPaid?: number, discount?: number, dueDate?: string, print = true, oldDebtPaid = 0): Promise<boolean | unknown> => {
     if (!user) return toast({ variant: "destructive", title: "Authentication Error" });
 
     // The store asks for an open cash drawer before any sale (Settings > Till): open it first.
@@ -344,7 +348,26 @@ export function PosPageClient() {
       });
       syncNow();
 
+      // A credit sale paid with more than its total: the surplus pays down the old balance. The sale stands
+      // either way; if this fails the cashier is told. Inside `isCompleting`, so a double click cannot repeat it.
+      let paidOnOldDebt: { paid: number; newBalance: number } | null = null;
+      if (paymentType === 'CREDIT' && customerId && oldDebtPaid > 0) {
+        try {
+          // Never more than the customer owes now (the sale itself left no debt).
+          const owed = Math.max(0, (await db.customers.get(customerId))?.balance ?? 0);
+          const paid = Math.min(roundMoney(oldDebtPaid), roundMoney(owed));
+          if (paid > 0) {
+            const res = await writes.addPayment({ customerId, amount: paid, notes: t('pos.pay.oldDebtNote', { receiptNo: result.sale.receiptNo }) });
+            if (res && 'success' in res && res.success) paidOnOldDebt = { paid, newBalance: roundMoney(owed - paid) };
+            else throw new Error('payment_failed');
+          }
+        } catch {
+          toast({ variant: "destructive", sound: 'warning', title: t('pos.pay.oldDebtFailedTitle'), description: t('pos.pay.oldDebtFailedBody', { receiptNo: result.sale.receiptNo, amount: formatCurrency(oldDebtPaid) }) });
+        }
+      }
+
       if (print) {
+        setLastOldDebt(paidOnOldDebt);
         setLastSale(result.sale);
         setShowReceipt(true);
       }
@@ -505,10 +528,11 @@ export function PosPageClient() {
   if (showReceipt && lastSale) {
     return (
       <>
-        <Receipt sale={lastSale} autoPrint onDone={() => {
+        <Receipt sale={lastSale} autoPrint oldDebt={lastOldDebt} onDone={() => {
             setShowReceipt(false);
             display.announceIdle();
             setLastSale(null);
+            setLastOldDebt(null);
             focusBarcode();
         }} />
         {saleDone && <SaleDoneFlash key={saleDone.id} change={saleDone.change} onDone={clearSaleDone} />}

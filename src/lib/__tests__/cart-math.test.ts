@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { calculateCartTotals, cashSuggestions, clampDiscount, lineTotal, resolveAmountPaid, unitsInCarts } from "../cart-math";
+import { calculateCartTotals, cashSuggestions, clampDiscount, lineTotal, resolveAmountPaid, splitCreditPayment, unitsInCarts } from "../cart-math";
 
 describe("calculateCartTotals", () => {
   it("totals a simple basket", () => {
@@ -185,5 +185,34 @@ describe("unitsInCarts", () => {
     ]);
     expect(units.get("m")).toBe(7);
     expect(units.get("b")).toBe(2);
+  });
+});
+
+describe("splitCreditPayment", () => {
+  it("leaves a debt when less than the total is handed over", () => {
+    expect(splitCreditPayment(30, 80, 13700)).toEqual({ salePaid: 30, debt: 50, oldDebtPaid: 0, change: 0 });
+    expect(splitCreditPayment("", 80, 13700)).toEqual({ salePaid: 0, debt: 80, oldDebtPaid: 0, change: 0 });
+  });
+  it("pays the sale, then the old balance, with the surplus", () => {
+    expect(splitCreditPayment(5000, 80, 13700)).toEqual({ salePaid: 80, debt: 0, oldDebtPaid: 4920, change: 0 });
+    expect(splitCreditPayment(80, 80, 13700)).toEqual({ salePaid: 80, debt: 0, oldDebtPaid: 0, change: 0 });
+  });
+  it("caps the old-debt payment at the balance and returns the rest as change", () => {
+    expect(splitCreditPayment(500, 80, 100)).toEqual({ salePaid: 80, debt: 0, oldDebtPaid: 100, change: 320 });
+  });
+  it("never pays down a customer who owes nothing or is in credit", () => {
+    expect(splitCreditPayment(200, 80, 0)).toEqual({ salePaid: 80, debt: 0, oldDebtPaid: 0, change: 120 });
+    expect(splitCreditPayment(200, 80, -50)).toEqual({ salePaid: 80, debt: 0, oldDebtPaid: 0, change: 120 });
+  });
+  it("keeps the sale side identical to resolveAmountPaid", () => {
+    for (const entered of [0, 10, 80, 5000]) {
+      const r = resolveAmountPaid("CREDIT", entered, 80);
+      const s = splitCreditPayment(entered, 80, 13700);
+      expect(s.salePaid).toBe(r.amountPaid);
+      expect(s.debt).toBe(r.debt);
+    }
+  });
+  it("is exact to the cent", () => {
+    expect(splitCreditPayment(100.1, 40.05, 60.05)).toEqual({ salePaid: 40.05, debt: 0, oldDebtPaid: 60.05, change: 0 });
   });
 });
