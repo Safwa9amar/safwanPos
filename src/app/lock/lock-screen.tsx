@@ -1,5 +1,6 @@
 "use client";
 
+import { trackFeature } from "@/lib/usage";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { useLiveQuery } from "dexie-react-hooks";
@@ -149,6 +150,7 @@ export function LockScreen() {
     await setMeta(db, "pinTries", { ...tries, [key]: { count: 0, until: null } });
     if (target.kind === "owner") writeActingOwner(user.storeId);
     else if (row) writeActingStaff(user.storeId, { id: row.id, name: row.name, role: row.role, title: row.title ?? null, permissions: row.permissions ?? null });
+    trackFeature(target.kind === "owner" ? "unlock.offline_owner" : "unlock.offline_staff");
     setLocallyLocked(false);
     // Hard navigation: offline, the till shell is served from the cache by the service worker.
     window.location.assign("/pos");

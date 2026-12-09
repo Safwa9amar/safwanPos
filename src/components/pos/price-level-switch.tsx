@@ -1,5 +1,6 @@
 "use client";
 
+import { trackFeature } from "@/lib/usage";
 import { useTranslation } from "react-i18next";
 
 import { cn } from "@/lib/utils";
@@ -22,7 +23,7 @@ export function PriceLevelSwitch({ level, onChange }: { level: PriceLevel; onCha
           type="button"
           role="radio"
           aria-checked={level === l}
-          onClick={() => level !== l && onChange(l)}
+          onClick={() => { if (level !== l) { trackFeature("price_level.switch"); onChange(l); } }}
           className={cn(
             "whitespace-nowrap px-2.5 py-1.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
             level === l ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-muted"

@@ -1,6 +1,7 @@
 
 "use client";
 
+import { trackFeature } from "@/lib/usage";
 import React, { createContext, useContext, useEffect, useState, ReactNode } from 'react';
 
 export type Theme = 'light' | 'dark';
@@ -62,6 +63,7 @@ export const ThemeProvider = ({ children }: { children: ReactNode }) => {
 
   const handleSetTheme = (newTheme: Theme) => {
     setTheme(newTheme);
+    trackFeature('theme.switch');
     localStorage.setItem('theme', newTheme);
   };
   

@@ -1,5 +1,6 @@
 "use client";
 
+import { trackFeature, type UsageFeature } from "@/lib/usage";
 import { useMemo } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
 
@@ -23,10 +24,10 @@ export function useInvoiceOps() {
   const userName = user?.name ?? null;
   return useMemo(() => {
     if (!db) return null;
-    const run = async (f: () => Promise<InvoiceResult>): Promise<InvoiceOpResult> => {
+    const run = async (f: () => Promise<InvoiceResult>, key?: UsageFeature): Promise<InvoiceOpResult> => {
       try {
         const r = await f();
-        if (r.success) syncNow();
+        if (r.success) { syncNow(); if (key) trackFeature(key); }
         return r;
       } catch (e) {
         if (isOfflineBlocked(e)) return BLOCKED;
@@ -34,7 +35,7 @@ export function useInvoiceOps() {
       }
     };
     return {
-      create: (input: Omit<CreateInvoiceInput, "createdByName">) => run(() => createInvoiceLocal(db, { ...input, createdByName: userName }, { staffId })),
+      create: (input: Omit<CreateInvoiceInput, "createdByName">) => run(() => createInvoiceLocal(db, { ...input, createdByName: userName }, { staffId }), "invoice.create"),
       update: (id: string, input: UpdateInvoiceInput) => run(() => updateInvoiceLocal(db, id, input, { staffId })),
     };
   }, [db, syncNow, staffId, userName]);

@@ -1,6 +1,7 @@
 
 "use client";
 
+import { trackFeature } from "@/lib/usage";
 import { usePermission } from "@/hooks/use-permission";
 import { ShortcutHint, useShortcutText } from "@/components/shell/shortcut-hint";
 import { useShortcut } from "@/hooks/use-shortcuts";
@@ -240,6 +241,7 @@ export function PosPageClient() {
     // The code printed on a carton: one carton of that product, as a line of its own.
     const cartonOwner = productsByPackBarcode.get(scanned);
     if (cartonOwner) {
+      trackFeature('carton.add');
       cart.addCarton(cartonOwner);
       focusBarcode();
       return;
@@ -262,6 +264,7 @@ export function PosPageClient() {
 
     const known = productsByBarcode.get(scanned);
     if (known) {
+      trackFeature('till.scan');
       acceptProduct(known);
       return;
     }
@@ -270,6 +273,7 @@ export function PosPageClient() {
     // building a basket, so no payment dialog here. Items with no match stay in the box and are named.
     if (basket) {
       const plan = planEnter(basket, findables, basketPick);
+      if (plan.added.length > 0) trackFeature('quick_sell.box');
       if (plan.added.length > 0) cart.addItems(plan.added.map((a) => ({ product: a.product.product, quantity: a.quantity })));
       if (plan.missing.length > 0) {
         setBarcode(plan.rest);
@@ -331,6 +335,7 @@ export function PosPageClient() {
 
   /** The carton button of a product tile: one carton, its own line. */
   const handleAddCarton = (product: Product) => {
+    trackFeature('carton.add');
     cart.addCarton(product);
     focusBarcode();
   };
@@ -422,6 +427,7 @@ export function PosPageClient() {
         cashier: { id: user.staff?.id ?? null, name: user.name },
       });
       syncNow();
+      trackFeature(paymentType === 'CASH' ? 'sale.cash' : paymentType === 'CARD' ? 'sale.card' : 'sale.credit');
 
       // A credit sale paid with more than its total: the surplus pays down the old balance. The sale stands
       // either way; if this fails the cashier is told. Inside `isCompleting`, so a double click cannot repeat it.
@@ -432,6 +438,7 @@ export function PosPageClient() {
           const owed = Math.max(0, (await db.customers.get(customerId))?.balance ?? 0);
           const paid = Math.min(roundMoney(oldDebtPaid), roundMoney(owed));
           if (paid > 0) {
+            trackFeature('debt.pay_at_till');
             const res = await writes.addPayment({ customerId, amount: paid, notes: t('pos.pay.oldDebtNote', { receiptNo: result.sale.receiptNo }) });
             if (res && 'success' in res && res.success) paidOnOldDebt = { paid, newBalance: roundMoney(owed - paid) };
             else throw new Error('payment_failed');
@@ -558,6 +565,7 @@ export function PosPageClient() {
       toast({ variant: 'destructive', sound: 'warning', title: t('pos.quickSellCartsFull') });
       return;
     }
+    trackFeature('quick_sell.palette');
     cart.startQuickSale(found, target === 'new');
     setPayRequest((n) => n + 1);
   }, tillReady);
@@ -715,6 +723,7 @@ export function PosPageClient() {
                       e.preventDefault();
                       const plan = planTab(basket, findables, basketPick);
                       if (plan?.kind === 'add') {
+                        trackFeature('quick_sell.box');
                         acceptProduct(plan.product.product, plan.quantity);
                         setBarcode(plan.rest);
                         setPick(0);
@@ -843,7 +852,7 @@ export function PosPageClient() {
                           </Tooltip>
                         ))}
                         {cart.carts.length < 9 && (
-                            <Button variant="outline" size="icon" className="h-8 w-8" onClick={cart.addCart} title={newCartKeys || undefined}>
+                            <Button variant="outline" size="icon" className="h-8 w-8" onClick={() => { trackFeature('cart.new'); cart.addCart(); }} title={newCartKeys || undefined}>
                                 <PlusCircle className="h-4 w-4" />
                             </Button>
                         )}

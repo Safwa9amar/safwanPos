@@ -1,5 +1,6 @@
 "use client";
 
+import { trackFeature } from "@/lib/usage";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Check, Loader2, Minus, PackageX, Plus, Printer, Undo2 } from "lucide-react";
 
@@ -138,6 +139,7 @@ export function ReturnSaleDialog({ sale, onOpenChange, onReturned }: ReturnSaleD
       if (res.code === "already_cancelled" || res.code === "over_return" || res.code === "not_found") onOpenChange(false);
       return;
     }
+    trackFeature("sale.return");
     onReturned(sale, res.sale, res.return);
     setDone({ record: res.return, row: sale });
   };

@@ -1,5 +1,6 @@
 "use client";
 
+import { trackFeature } from "@/lib/usage";
 import { ChevronRight, CornerDownLeft, Loader2, Search as SearchIcon, X } from "lucide-react";
 import { useLiveQuery } from "dexie-react-hooks";
 import { useRouter } from "next/navigation";
@@ -62,6 +63,7 @@ export function SearchPaletteDialog({ close }: { close: () => void }) {
   const { dir } = useLanguage();
   const rtl = dir === "rtl";
   const router = useRouter();
+  useEffect(() => { trackFeature("search.open"); }, []);
   const { toast } = useToast();
   const { user } = useAuth();
   const { lock } = useLockTill();

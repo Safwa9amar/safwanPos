@@ -1,6 +1,7 @@
 
 "use client";
 
+import { trackFeature } from "@/lib/usage";
 import { useState, useMemo, useEffect } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
 import { SaleHistoryRow, type SaleCancelReason, type SaleReturnRecord } from "./sale-history-types";
@@ -214,6 +215,7 @@ export function SalesHistoryClient() {
     const blob = new Blob([`\uFEFF${csv}`], { type: "text/csv;charset=utf-8;" });
     const url = window.URL.createObjectURL(blob);
     const anchor = document.createElement("a");
+    trackFeature("report.export");
     anchor.href = url;
     const from = date?.from ? format(date.from, "yyyy-MM-dd") : "start";
     const to = date?.to ? format(date.to, "yyyy-MM-dd") : "today";

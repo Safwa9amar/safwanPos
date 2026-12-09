@@ -1,5 +1,6 @@
 "use client";
 
+import { trackFeature } from "@/lib/usage";
 import { useCallback } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -43,7 +44,7 @@ export function usePrintInvoice() {
     [t, i18n.language, formatCurrency]
   );
 
-  const print = useCallback((args: InvoicePrintArgs) => printDocument(build(args)), [build]);
+  const print = useCallback((args: InvoicePrintArgs) => { trackFeature("invoice.print"); return printDocument(build(args)); }, [build]);
   const savePdf = useCallback((args: InvoicePrintArgs) => downloadPdf({ ...build(args), filename: `Invoice-${args.invoice.number}.pdf` }), [build]);
   return { print, savePdf };
 }

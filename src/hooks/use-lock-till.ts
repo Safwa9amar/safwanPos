@@ -1,5 +1,6 @@
 "use client";
 
+import { trackFeature } from "@/lib/usage";
 import { useCallback, useTransition } from "react";
 
 import { useAuth } from "@/context/auth-context";
@@ -20,6 +21,7 @@ export function useLockTill(): { lock: () => void; pending: boolean } {
   const [pending, startTransition] = useTransition();
 
   const lock = useCallback(() => {
+    trackFeature("till.lock");
     if (state.connectivity === "online") {
       setLocallyLocked(true);
       startTransition(() => lockTillOnServer());
