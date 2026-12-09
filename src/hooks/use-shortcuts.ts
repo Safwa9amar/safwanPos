@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
-import { SHORTCUTS_EVENT, SHORTCUTS_KEY, comboOf, effectiveShortcuts, parseShortcutOverrides, type ShortcutOverrides } from "@/lib/shortcuts/model";
+import { SHORTCUTS_EVENT, SHORTCUTS_KEY, comboOf, effectiveShortcuts, isPlainCombo, parseShortcutOverrides, type ShortcutOverrides } from "@/lib/shortcuts/model";
 
 function load(): ShortcutOverrides {
   try {
@@ -77,6 +77,19 @@ export function useShortcuts() {
 }
 
 /**
+ * A bare + / − is ordinary typing inside a field. It counts as a shortcut only when the focus is on no field at all, or on an EMPTY
+ * field that opted in with `data-plain-keys` (the till's scan box), and no window (dialog) is open on top.
+ */
+export function plainKeyAllowed(target: EventTarget | null): boolean {
+  if (typeof document !== "undefined" && document.querySelector('[role="dialog"], [role="alertdialog"]')) return false;
+  const el = target as HTMLElement | null;
+  if (!el || typeof el.tagName !== "string") return true;
+  const field = el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.tagName === "SELECT" || el.isContentEditable;
+  if (!field) return true;
+  return el.hasAttribute("data-plain-keys") && (el as HTMLInputElement).value === "";
+}
+
+/**
  * Runs `handler` when the keys bound to action `id` are pressed. Works while a field has the focus
  * (every allowed combo has Ctrl / ⌘ / Alt or is a function key, so it cannot be ordinary typing).
  * The browser's own use of the keys (Ctrl+S, Ctrl+P, F12…) is cancelled.
@@ -92,8 +105,11 @@ export function useShortcut(id: string, handler: () => void, enabled = true) {
   useEffect(() => {
     if (!enabled || !combo) return;
     const onKey = (e: KeyboardEvent) => {
-      if (recording || e.repeat || e.isComposing) return;
+      if (recording || e.isComposing) return;
       if (comboOf(e) !== combo) return;
+      const plain = isPlainCombo(combo);
+      // A bare + / − may be held down to keep counting; every other shortcut fires once per press.
+      if (plain ? !plainKeyAllowed(e.target) : e.repeat) return;
       e.preventDefault();
       e.stopPropagation();
       fn.current();

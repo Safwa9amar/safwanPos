@@ -47,11 +47,26 @@ describe("shortcut combos", () => {
 });
 
 describe("shortcut bindings", () => {
+  it("the bare + and - keys: any layout, only for the actions that allow them", () => {
+    expect(comboOf({ key: "+", code: "Equal", shiftKey: true })).toBe("Plus");
+    expect(comboOf({ key: "+", code: "NumpadAdd" })).toBe("Plus");
+    expect(comboOf({ key: "-", code: "Digit6" })).toBe("Minus"); // AZERTY
+    expect(comboOf({ key: "-", code: "NumpadSubtract" })).toBe("Minus");
+    expect(comboOf({ key: "-", code: "Digit6", altKey: true })).toBe("Alt+6");
+    expect(comboProblem("Plus")).toBe("needs_modifier");
+    expect(comboProblem("Plus", true)).toBeNull();
+    expect(comboProblem("Minus", true)).toBeNull();
+    expect(comboProblem("A", true)).toBe("needs_modifier");
+    expect(parseShortcutOverrides({ till_qty_plus: "Minus", till_pay: "Plus" })).toEqual({ till_qty_plus: "Minus" });
+    expect(comboLabels("Plus", false)).toEqual(["+"]);
+    expect(comboLabels("Minus", true)).toEqual(["−"]);
+  });
+
   it("every default is a usable combo, and no two defaults clash", () => {
     for (const a of SHORTCUT_ACTIONS) {
       // F2 on the purchase order screen is a default that predates the rule (carts only exist on the till).
       // A sidebar link may start without a key ("").
-      if (a.id !== "po_focus_search" && a.combo) expect(comboProblem(a.combo), a.id).toBeNull();
+      if (a.id !== "po_focus_search" && a.combo) expect(comboProblem(a.combo, a.plain), a.id).toBeNull();
       expect(conflictFor(a.id, a.combo, {}), a.id).toBeNull();
     }
     expect(new Set(SHORTCUT_ACTIONS.map((a) => a.id)).size).toBe(SHORTCUT_ACTIONS.length);

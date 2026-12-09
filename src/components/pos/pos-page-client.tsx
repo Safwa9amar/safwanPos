@@ -28,6 +28,7 @@ import { DatabaseZap, Loader2, Scan, PackageSearch, Search, X, PlusCircle } from
 import { useTranslation } from 'react-i18next';
 import { basketTextWithout, parseQuickBasket, preferPlainSearch, quickSellQuantity, quickSellTarget } from '@/lib/quick-sell';
 import { basketMatches, parseSellParam, planEnter, planTab } from '@/lib/quick-basket';
+import { steppedQuantity, targetLine, touchedKey } from '@/lib/cart-step';
 import { looksLikeScan } from '@/lib/scanner-wedge';
 import { Sale, ProductWithCategory } from '@/types';
 import { ProductGrid } from './product-grid';
@@ -44,7 +45,7 @@ import { useMoneyWrites } from '@/hooks/use-money-writes';
 import { useTillData } from '@/hooks/use-till-data';
 import { recordSale } from '@/lib/offline/record-sale';
 import { repriceCart } from '@/lib/reprice-cart';
-import { cartonOf } from '@/lib/carton';
+import { cartonOf, lineKey } from '@/lib/carton';
 import { anyPriceLevels, type PriceLevel } from '@/lib/price-levels';
 import { PriceLevelSwitch } from './price-level-switch';
 import { FavoritesRow } from './favorites-row';
@@ -585,6 +586,27 @@ export function PosPageClient() {
   });
   const newCartKeys = useShortcutText("till_new_cart");
 
+  // + / − (Settings > Keyboard shortcuts): one step on the line last added or increased, else the last line of the cart.
+  const lastLineKey = useRef<string | null>(null);
+  const lineQuantities = useRef<Map<string, number>>(new Map());
+  const activeItems = cart.activeCart.items;
+  useEffect(() => {
+    const now = activeItems.map((i) => ({ key: lineKey(i), quantity: i.quantity }));
+    const touched = touchedKey(lineQuantities.current, now);
+    if (touched) lastLineKey.current = touched;
+    lineQuantities.current = new Map(now.map((l) => [l.key, l.quantity]));
+  }, [activeItems]);
+  const stepLastLine = (dir: 1 | -1) => {
+    const line = targetLine(activeItems, lastLineKey.current, lineKey);
+    if (!line) return;
+    const next = steppedQuantity(line, dir);
+    if (next === null) return;
+    lastLineKey.current = lineKey(line);
+    cart.updateQuantity(lineKey(line), next);
+  };
+  useShortcut("till_qty_plus", () => stepLastLine(1));
+  useShortcut("till_qty_minus", () => stepLastLine(-1));
+
   useShortcut("till_drawer", () => {
     if (!drawer.loaded || drawer.dialog) return;
     drawer.setDialog(drawer.session ? "close" : "open");
@@ -713,6 +735,8 @@ export function PosPageClient() {
                 )}
                 <Input
                   ref={barcodeInputRef}
+                  // Empty box: + / − change the last line instead of being typed (see plainKeyAllowed).
+                  data-plain-keys=""
                   placeholder={t('pos.scanPlaceholder')}
                   value={barcode}
                   onChange={(e) => { lastKeyAt.current = Date.now(); setBarcode(e.target.value); setPick(0); }}
