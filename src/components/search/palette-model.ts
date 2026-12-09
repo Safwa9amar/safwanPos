@@ -26,9 +26,10 @@ import {
   type SearchKind,
   type SearchResponse,
 } from "@/lib/blink/types/search";
-import { parseQuickBasket, preferPlainSearch, quickSellQuantity, type QuickBasket } from "@/lib/quick-sell";
+import { basketMatches, type BasketHighlight } from "@/lib/quick-basket";
+import { parseQuickBasket, preferPlainSearch, type QuickBasket } from "@/lib/quick-sell";
 import { normalizeSearch } from "@/lib/search-normalize";
-import { smartFind, type Findable } from "@/lib/smart-find";
+import type { Findable } from "@/lib/smart-find";
 
 /* ----------------------------------------------------------------- types */
 
@@ -56,7 +57,18 @@ export interface PaletteItem {
   /** Normalised search text (pages and actions only). */
   haystack?: string;
   /** Quick-sell row: what Enter sells (`quantity` x `unitPrice` = `total`), and the stock on hand. */
-  quickSell?: { quantity: number; unitPrice: number; total: number; stock: number; unit: string };
+  quickSell?: {
+    quantity: number;
+    unitPrice: number;
+    total: number;
+    stock: number;
+    unit: string;
+    /** Position of the typed item this row answers, and that item as typed (`3 * coca`). */
+    itemIndex: number;
+    typed: string;
+    /** Several items are typed: the rows are grouped under each item. */
+    multi: boolean;
+  };
 }
 
 /** A till product as the quick sell sees it (read from the local catalog, so it works offline). */
@@ -68,6 +80,7 @@ export interface QuickSellProduct extends Findable {
 }
 
 const QUICK_SELL_LIMIT = 5;
+const QUICK_SELL_EACH = 3;
 const round2 = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100;
 
 /** The deep link the till turns into a ready-to-confirm sale. */
@@ -89,21 +102,32 @@ export function effectiveSearchText(text: string, quickSellAllowed: boolean, pro
   return (quickSellAllowed ? quickBasketOf(text, products)?.current.term : undefined) ?? text;
 }
 
-/** The "Quick sell" rows of the item being typed (`3 * cannete`, or the last of `3 * coca + 10 chips`): up to 5 local products, best first; [] when it is not a quick sell. */
+/** The row id of a quick-sell match: `sell:<item position>:<product id>` (the same product may answer two typed items). */
+export const sellRowId = (itemIndex: number, productId: string) => `sell:${itemIndex}:${productId}`;
+
+/** The typed item and product a quick-sell row stands for; null for any other row. */
+export function sellHighlight(item: Pick<PaletteItem, "id" | "section"> | null | undefined): BasketHighlight | null {
+  if (!item || item.section !== "sell") return null;
+  const m = /^sell:(\d+):(.+)$/.exec(item.id);
+  return m ? { index: Number(m[1]), productId: m[2] } : null;
+}
+
+/**
+ * The "Quick sell" rows of EVERY typed item, in typed order (`3 * coca + 10 chips` lists the cocas, then the chips): up to 5 local
+ * products for a single item, 3 per item for several, best first; [] when it is not a quick sell.
+ */
 export function quickSellItems(text: string, products: readonly QuickSellProduct[] | null): PaletteItem[] {
-  const qs = products ? quickBasketOf(text, products)?.current : null;
-  if (!qs || !products) return [];
-  return smartFind(products as QuickSellProduct[], qs.term, (p) => p, QUICK_SELL_LIMIT).map((p) => {
-    const quantity = quickSellQuantity(qs.quantity, p.unit);
-    return {
-      id: `sell:${p.id}`,
-      section: "sell" as const,
-      icon: ShoppingCart,
-      title: p.name,
-      href: quickSellHref(p.id, quantity),
-      quickSell: { quantity, unitPrice: p.price, total: round2(quantity * p.price), stock: p.stock, unit: p.unit },
-    };
-  });
+  const basket = products ? quickBasketOf(text, products) : null;
+  if (!basket || !products) return [];
+  const multi = basket.items.length > 1;
+  return basketMatches(basket, products, QUICK_SELL_LIMIT, QUICK_SELL_EACH).map(({ index, item, product: p, quantity }) => ({
+    id: sellRowId(index, p.id),
+    section: "sell" as const,
+    icon: ShoppingCart,
+    title: p.name,
+    href: quickSellHref(p.id, quantity),
+    quickSell: { quantity, unitPrice: p.price, total: round2(quantity * p.price), stock: p.stock, unit: p.unit, itemIndex: index, typed: item.raw, multi },
+  }));
 }
 
 /* ---------------------------------------------------------------- kinds */
@@ -274,7 +298,8 @@ export function assembleItems({ query, actions, pages, recentPages, recentRecord
   const text = parsed.prefix ? parsed.text : effectiveSearchText(parsed.text, !!sellable, sellable);
   for (const item of sell) {
     out.push(item);
-    seen.add(`product:${item.id.slice("sell:".length)}`);
+    const h = sellHighlight(item);
+    if (h) seen.add(`product:${h.productId}`);
   }
   const top = response?.top ?? null;
   if (top && !seen.has(`${top.kind}:${top.id}`)) {

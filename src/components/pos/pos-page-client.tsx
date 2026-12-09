@@ -25,8 +25,8 @@ import { SaleDoneFlash } from './sale-done-flash';
 import { shakeEl } from '@/lib/motion-fx';
 import { DatabaseZap, Loader2, Scan, PackageSearch, Search, X, PlusCircle } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { parseQuickBasket, preferPlainSearch, quickSellQuantity, quickSellTarget } from '@/lib/quick-sell';
-import { parseSellParam, planEnter, planTab } from '@/lib/quick-basket';
+import { basketTextWithout, parseQuickBasket, preferPlainSearch, quickSellQuantity, quickSellTarget } from '@/lib/quick-sell';
+import { basketMatches, parseSellParam, planEnter, planTab } from '@/lib/quick-basket';
 import { looksLikeScan } from '@/lib/scanner-wedge';
 import { Sale, ProductWithCategory } from '@/types';
 import { ProductGrid } from './product-grid';
@@ -175,17 +175,23 @@ export function PosPageClient() {
     const b = parseQuickBasket(barcode);
     return b && !preferPlainSearch(barcode, initialProducts, describe) ? b : null;
   }, [barcode, initialProducts, describe]);
-  const quick = basket?.current ?? null;
   // The products as the basket helpers see them (searchable fields + id + unit), each with its till product.
   const findables = useMemo(() => initialProducts.map((p) => ({ ...describe(p), id: p.id, unit: p.unit, product: p })), [initialProducts, describe]);
   const lastKeyAt = useRef(0);
   // The list under the scan box while a name (or part of a barcode) is typed.
-  const suggestions = useMemo(() => (barcode.trim().length >= 2 ? smartFind(initialProducts, quick?.term ?? barcode, describe, 6) : []), [initialProducts, barcode, quick, describe]);
+  // A basket lists the matches of EVERY typed item, in typed order (6 for one item, 3 each for several).
+  const suggestions = useMemo<{ product: (typeof initialProducts)[number]; itemIndex: number; typed: string; quantity?: number }[]>(() => {
+    if (barcode.trim().length < 2) return [];
+    if (basket) return basketMatches(basket, findables, 6, 3).map((m) => ({ product: m.product.product, itemIndex: m.index, typed: m.item.raw, quantity: m.quantity }));
+    return smartFind(initialProducts, barcode, describe, 6).map((product) => ({ product, itemIndex: 0, typed: '' }));
+  }, [initialProducts, barcode, basket, findables, describe]);
   const [pick, setPick] = useState(0);
   const pickedIndex = Math.min(pick, Math.max(suggestions.length - 1, 0));
+  // The highlighted row of a basket: which typed item, which product.
+  const pickedRow = suggestions[pickedIndex];
+  const basketPick = useMemo(() => (basket && pickedRow ? { index: pickedRow.itemIndex, productId: pickedRow.product.id } : null), [basket, pickedRow]);
+  const manyItems = !!basket && basket.items.length > 1;
 
-  /** The quantity a quick sell adds for this product (whole units for a whole-unit product). */
-  const quickQuantity = useCallback((product: Product) => (quick ? quickSellQuantity(quick.quantity, product.unit) : undefined), [quick]);
 
   const acceptProduct = useCallback((product: Product, quantity?: number) => {
     if (quantity !== undefined) {
@@ -263,7 +269,7 @@ export function PosPageClient() {
     // `3 * coca + 10 chips`: every typed item (best match; the highlighted one for the last) goes into the current cart. The cashier is
     // building a basket, so no payment dialog here. Items with no match stay in the box and are named.
     if (basket) {
-      const plan = planEnter(basket, findables, suggestions[pickedIndex]?.id);
+      const plan = planEnter(basket, findables, basketPick);
       if (plan.added.length > 0) cart.addItems(plan.added.map((a) => ({ product: a.product.product, quantity: a.quantity })));
       if (plan.missing.length > 0) {
         setBarcode(plan.rest);
@@ -311,7 +317,7 @@ export function PosPageClient() {
     } finally {
       setIsSearching(false);
     }
-  }, [barcode, user, productsByBarcode, productsByPackBarcode, acceptProduct, toast, t, focusBarcode, shakeScan, syncState.connectivity, syncNow, initialProducts, describe, pick, basket, findables, suggestions, pickedIndex, tillSettings, cart, formatCurrency]);
+  }, [barcode, user, productsByBarcode, productsByPackBarcode, acceptProduct, toast, t, focusBarcode, shakeScan, syncState.connectivity, syncNow, initialProducts, describe, pick, basket, findables, basketPick, tillSettings, cart, formatCurrency]);
 
   const handleAddToCart = (product: Product) => {
     if (!isWeightedUnit(product.unit)) {
@@ -664,14 +670,17 @@ export function PosPageClient() {
               <div className="relative flex gap-2">
                 {suggestions.length > 0 && barcode.trim() !== '' && (
                   <ul id="till-find-results" role="listbox" className="absolute inset-x-0 top-full z-30 mt-2 max-h-[60vh] overflow-y-auto rounded-2xl border bg-popover p-1.5 shadow-xl">
-                    {suggestions.map((product, index) => (
-                      <li key={product.id} role="option" aria-selected={index === pickedIndex}>
+                    {suggestions.map(({ product, itemIndex, typed, quantity }, index) => (
+                      <li key={`${itemIndex}:${product.id}`} role="option" aria-selected={index === pickedIndex}>
+                        {manyItems && suggestions[index - 1]?.itemIndex !== itemIndex && (
+                          <p className="px-2.5 pb-0.5 pt-1.5 text-xs font-semibold text-primary"><bdi dir="auto">{typed}</bdi></p>
+                        )}
                         <button
                           type="button"
                           // Keep the cursor in the scan box: the next scan must land there.
                           onMouseDown={(e) => e.preventDefault()}
                           onMouseEnter={() => setPick(index)}
-                          onClick={() => { acceptProduct(product, quickQuantity(product)); setBarcode(''); setPick(0); focusBarcode(); }}
+                          onClick={() => { acceptProduct(product, quantity); setBarcode(basket ? basketTextWithout(basket, itemIndex) : ''); setPick(0); focusBarcode(); }}
                           className={cn("flex w-full items-center gap-3 rounded-xl px-2.5 py-2 text-start", index === pickedIndex && "bg-accent")}
                         >
                           {product.image ? (
@@ -686,7 +695,7 @@ export function PosPageClient() {
                               {[product.category?.name, product.barcodes?.[0]?.code].filter(Boolean).join(' · ')} · {t('pos.inStock', { count: Math.round((product.stock - (inCarts.get(product.id) ?? 0)) * 1000) / 1000 })}
                             </span>
                           </span>
-                          <span className="shrink-0 whitespace-nowrap font-bold tabular-nums">{quick ? <bdi dir="ltr">{quickQuantity(product)} × {formatCurrency(product.price)}</bdi> : formatCurrency(product.price)}</span>
+                          <span className="shrink-0 whitespace-nowrap font-bold tabular-nums">{quantity !== undefined ? <bdi dir="ltr">{quantity} × {formatCurrency(product.price)}</bdi> : formatCurrency(product.price)}</span>
                           {index === pickedIndex && <kbd className="hidden shrink-0 rounded-md border bg-muted px-1.5 py-0.5 font-sans text-[10px] font-bold text-muted-foreground lg:inline">Enter</kbd>}
                         </button>
                       </li>
@@ -704,7 +713,7 @@ export function PosPageClient() {
                     // a code with Tab is not a person typing: it keeps the old behaviour.
                     if (e.key === 'Tab' && !e.shiftKey && basket && !looksLikeScan(barcode.trim(), Date.now() - lastKeyAt.current)) {
                       e.preventDefault();
-                      const plan = planTab(basket, findables, suggestions[pickedIndex]?.id);
+                      const plan = planTab(basket, findables, basketPick);
                       if (plan?.kind === 'add') {
                         acceptProduct(plan.product.product, plan.quantity);
                         setBarcode(plan.rest);

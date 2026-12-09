@@ -63,14 +63,46 @@ export interface ResolvedItem<P> {
   quantity: number;
 }
 
+/** The row the person points at: which typed item (its position) and which product of its matches. */
+export interface BasketHighlight {
+  index: number;
+  productId: string;
+}
+
+export interface BasketMatch<P> {
+  /** Position of the typed item this row belongs to. */
+  index: number;
+  item: QuickBasketItem;
+  product: P;
+  /** What the row sells (whole units for a whole-unit product). */
+  quantity: number;
+}
+
 /**
- * Which product each typed item means. The last item (the one being typed) uses `highlightedId` when that product matches it,
- * otherwise (and for every other item) the best match.
+ * The rows to show for EVERY typed item, in typed order: one item gets up to `single` matches, several items up to `each` matches each,
+ * best first. An item with no match gives no row (see `missingTerms`).
  */
-export function resolveItems<P extends BasketProduct>(basket: QuickBasket, products: readonly P[], highlightedId?: string | null): ResolvedItem<P>[] {
+export function basketMatches<P extends BasketProduct>(basket: QuickBasket | null, products: readonly P[], single = 5, each = 3): BasketMatch<P>[] {
+  if (!basket) return [];
+  const limit = basket.items.length === 1 ? single : each;
+  return basket.items.flatMap((item, index) =>
+    matchesFor(item, products, limit).map((product) => ({ index, item, product, quantity: quickSellQuantity(item.quantity, product.unit) }))
+  );
+}
+
+/** The typed items that find no product. `skipLast` leaves out the item still being typed. */
+export function missingTerms<P extends BasketProduct>(basket: QuickBasket | null, products: readonly P[], skipLast = false): string[] {
+  if (!basket) return [];
+  const items = skipLast ? basket.items.slice(0, -1) : basket.items;
+  return items.filter((item) => matchesFor(item, products, 1).length === 0).map((item) => item.term);
+}
+
+/** Which product each typed item means: its best match, except the highlighted item, which takes the highlighted product. */
+export function resolveItems<P extends BasketProduct>(basket: QuickBasket, products: readonly P[], highlight?: BasketHighlight | null): ResolvedItem<P>[] {
   return basket.items.map((item, index) => {
     const found = matchesFor(item, products, 5);
-    const picked = index === basket.items.length - 1 && highlightedId ? found.find((p) => p.id === highlightedId) ?? found[0] : found[0];
+    const chosen = highlight && highlight.index === index ? products.find((p) => p.id === highlight.productId) : undefined;
+    const picked = chosen ?? found[0];
     return { index, item, product: picked ?? null, quantity: picked ? quickSellQuantity(item.quantity, picked.unit) : item.quantity };
   });
 }
@@ -80,14 +112,15 @@ export type TabPlan<P> =
   | { kind: "missing"; term: string };
 
 /**
- * Tab: with one item typed, add the highlighted match of it; with several, add the FIRST item's best match and move on. `rest` is the
- * input text left after the item is taken out. Null when there is no item.
+ * Tab: add the highlighted row (its item, its product) and take that item out of the text; with no highlighted row, the FIRST item's
+ * best match. `rest` is the input text left. Null when there is no item.
  */
-export function planTab<P extends BasketProduct>(basket: QuickBasket | null, products: readonly P[], highlightedId?: string | null): TabPlan<P> | null {
+export function planTab<P extends BasketProduct>(basket: QuickBasket | null, products: readonly P[], highlight?: BasketHighlight | null): TabPlan<P> | null {
   if (!basket) return null;
-  const r = resolveItems(basket, products, basket.items.length === 1 ? highlightedId : null)[0];
+  const index = highlight && highlight.index >= 0 && highlight.index < basket.items.length ? highlight.index : 0;
+  const r = resolveItems(basket, products, highlight)[index];
   if (!r.product) return { kind: "missing", term: r.item.term };
-  return { kind: "add", product: r.product, quantity: r.quantity, rest: basketTextWithout(basket, 0) };
+  return { kind: "add", product: r.product, quantity: r.quantity, rest: basketTextWithout(basket, index) };
 }
 
 export interface EnterPlan<P> {
@@ -99,10 +132,10 @@ export interface EnterPlan<P> {
   rest: string;
 }
 
-/** Enter: every typed item by its best match (the last by the highlighted one). */
-export function planEnter<P extends BasketProduct>(basket: QuickBasket | null, products: readonly P[], highlightedId?: string | null): EnterPlan<P> {
+/** Enter: every typed item by its best match (the highlighted item by the highlighted product). */
+export function planEnter<P extends BasketProduct>(basket: QuickBasket | null, products: readonly P[], highlight?: BasketHighlight | null): EnterPlan<P> {
   if (!basket) return { added: [], missing: [], rest: "" };
-  const resolved = resolveItems(basket, products, highlightedId);
+  const resolved = resolveItems(basket, products, highlight);
   const byId = new Map<string, { product: P; quantity: number }>();
   for (const r of resolved) {
     if (!r.product) continue;

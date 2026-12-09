@@ -18,6 +18,7 @@ import {
   moveIndex,
   parseQuery,
   quickBasketOf,
+  sellHighlight,
   type PaletteItem,
   type QuickSellProduct,
 } from "@/components/search/palette-model";
@@ -34,7 +35,7 @@ import { useSupportChatPanel } from "@/context/support-chat-context";
 import { useLockTill } from "@/hooks/use-lock-till";
 import type { SearchResponse } from "@/lib/blink/types/search";
 import { navForRole } from "@/lib/nav-model";
-import { addChip, chipsTotal, planEnter, planTab, quickBasketHref, type BasketChip } from "@/lib/quick-basket";
+import { addChip, chipsTotal, missingTerms, planEnter, planTab, quickBasketHref, type BasketChip, type BasketHighlight } from "@/lib/quick-basket";
 import { normalizeSearch } from "@/lib/search-normalize";
 import {
   pushRecentPage,
@@ -217,13 +218,19 @@ export function SearchPaletteDialog({ close }: { close: () => void }) {
 
   /* ------------------------ quick-sell basket (Tab / Enter) ------------------------ */
   const { formatCurrency } = useCurrency();
-  const highlightedId = activeItem?.section === "sell" ? activeItem.id.slice("sell:".length) : null;
+  // The quick-sell row pointed at: which typed item it answers and which product.
+  const activeId = activeItem?.id;
+  const activeSection = activeItem?.section;
+  const highlight = useMemo(() => sellHighlight(activeId ? { id: activeId, section: activeSection! } : null), [activeId, activeSection]);
+  // Typed items (all but the one still being typed) that find no product: named at once, the others stay sellable.
+  const typedMissing = useMemo(() => (basket && sellable ? missingTerms(basket, sellable, true) : []), [basket, sellable]);
+  const shownMissing = missing.length > 0 ? missing : typedMissing;
   // Tab adds an item while a basket is typed and the highlighted row is a quick-sell row (or there is none): else it keeps peeking.
   const quickAdd = !!basket && (activeItem?.section === "sell" || !items.some((i) => i.section === "sell"));
 
   const addItem = useCallback(() => {
     if (!basket || !sellable) return;
-    const plan = planTab(basket, sellable, highlightedId);
+    const plan = planTab(basket, sellable, highlight);
     if (!plan) return;
     if (plan.kind === "missing") {
       setMissing([plan.term]);
@@ -234,12 +241,12 @@ export function SearchPaletteDialog({ close }: { close: () => void }) {
     setQuery(plan.rest);
     setMissing([]);
     setActive(0);
-  }, [basket, sellable, highlightedId]);
+  }, [basket, sellable, highlight]);
 
   /** Enter: the typed items (best match each) plus the chips go to the till; an item with no match is named and nothing navigates. */
   const commitBasket = useCallback(
-    (highlight: string | null) => {
-      const plan = basket && sellable ? planEnter(basket, sellable, highlight) : { added: [], missing: [] as string[], rest: "" };
+    (picked: BasketHighlight | null) => {
+      const plan = basket && sellable ? planEnter(basket, sellable, picked) : { added: [], missing: [] as string[], rest: "" };
       if (plan.missing.length > 0) {
         setMissing(plan.missing);
         return;
@@ -294,7 +301,7 @@ export function SearchPaletteDialog({ close }: { close: () => void }) {
     (item: PaletteItem | undefined, secondary: boolean) => {
       if (!item) return;
       if (!secondary && item.section === "sell") {
-        commitBasket(item.id.slice("sell:".length));
+        commitBasket(sellHighlight(item));
         return;
       }
       if (secondary) {
@@ -348,7 +355,7 @@ export function SearchPaletteDialog({ close }: { close: () => void }) {
         break;
       case "run":
         // Chips waiting and nothing else typed: Enter opens the sale with them.
-        if (quickAdd) commitBasket(highlightedId);
+        if (quickAdd) commitBasket(highlight);
         else if (!basket && chips.length > 0 && !parsed.text) commitBasket(null);
         else run(activeItem, false);
         break;
@@ -451,7 +458,7 @@ export function SearchPaletteDialog({ close }: { close: () => void }) {
           </button>
         </div>
 
-        {(chips.length > 0 || missing.length > 0) && (
+        {(chips.length > 0 || shownMissing.length > 0) && (
           <div className="border-b px-4 py-2">
             {chips.length > 0 && (
               <>
@@ -484,9 +491,9 @@ export function SearchPaletteDialog({ close }: { close: () => void }) {
                 </p>
               </>
             )}
-            {missing.length > 0 && (
+            {shownMissing.length > 0 && (
               <p role="alert" className="pt-1 text-xs font-medium text-destructive">
-                {tt("search.basket_missing", { terms: missing.join(", ") })}
+                {tt("search.basket_missing", { terms: shownMissing.join(", ") })}
               </p>
             )}
           </div>
@@ -506,6 +513,12 @@ export function SearchPaletteDialog({ close }: { close: () => void }) {
                 {isNewSection(items, idx) && (
                   <p className="px-2.5 pb-1 pt-3 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
                     {tt(`search.groups.${item.section}`)}
+                  </p>
+                )}
+                {item.quickSell?.multi && items[idx - 1]?.quickSell?.itemIndex !== item.quickSell.itemIndex && (
+                  // Several items typed: each group of rows is headed by the item it answers.
+                  <p className="px-2.5 pb-0.5 pt-1.5 text-xs font-semibold text-primary">
+                    <bdi dir="auto">{item.quickSell.typed}</bdi>
                   </p>
                 )}
                 <Row

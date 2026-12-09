@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { addChip, chipsTotal, mergeLines, parseSellParam, planEnter, planTab, quickBasketHref, resolveItems } from "../quick-basket";
+import { addChip, basketMatches, chipsTotal, mergeLines, missingTerms, parseSellParam, planEnter, planTab, quickBasketHref, resolveItems } from "../quick-basket";
 import { parseQuickBasket } from "../quick-sell";
 
 const P = [
@@ -40,10 +40,11 @@ describe("mergeLines / href / deep link", () => {
 });
 
 describe("resolveItems", () => {
-  it("takes the best match, the highlighted one for the last item", () => {
+  it("takes the best match, the highlighted product for the highlighted item", () => {
     const k = bk("3 chips + 2 coca")!;
     expect(resolveItems(k, P).map((r) => r.product?.id)).toEqual(["b-1", "a-1"]);
-    expect(resolveItems(k, P, "a-2").map((r) => r.product?.id)).toEqual(["b-1", "a-2"]);
+    expect(resolveItems(k, P, { index: 1, productId: "a-2" }).map((r) => r.product?.id)).toEqual(["b-1", "a-2"]);
+    expect(resolveItems(bk("2 coca + 3 chips")!, P, { index: 0, productId: "a-2" }).map((r) => r.product?.id)).toEqual(["a-2", "b-1"]);
   });
   it("rounds whole-unit quantities, keeps weights", () => {
     const r = resolveItems(bk("2.5 chips + 0.5 lentille")!, P);
@@ -54,14 +55,42 @@ describe("resolveItems", () => {
   });
 });
 
+describe("basketMatches / missingTerms", () => {
+  it("lists the matches of every typed item, in typed order", () => {
+    const rows = basketMatches(bk("3 coca + 2.5 chips + 0.5 lentille"), P);
+    expect(rows.map((r) => [r.index, r.product.id, r.quantity])).toEqual([[0, "a-1", 3], [0, "a-2", 3], [1, "b-1", 3], [2, "c-1", 0.5]]);
+  });
+  it("one item gets the longer list, several a short one each", () => {
+    const many = Array.from({ length: 8 }, (_, i) => ({ id: `k-${i}`, name: `Coca ${i}`, barcodes: [], unit: "EACH" }));
+    expect(basketMatches(bk("3 coca"), many)).toHaveLength(5);
+    expect(basketMatches(bk("3 coca + 2 coca"), many).map((r) => r.index)).toEqual([0, 0, 0, 1, 1, 1]);
+    expect(basketMatches(null, many)).toEqual([]);
+  });
+  it("an item with no match gives no row and is named", () => {
+    const k = bk("3 coca + 2 zzzz + 1 chips");
+    expect(basketMatches(k, P).map((r) => r.index)).toEqual([0, 0, 2]);
+    expect(missingTerms(k, P)).toEqual(["zzzz"]);
+    expect(missingTerms(bk("3 coca + 2 zzzz"), P, true)).toEqual([]);
+    expect(missingTerms(bk("3 zzzz + 2 coca"), P, true)).toEqual(["zzzz"]);
+  });
+});
+
 describe("planTab", () => {
   it("adds the highlighted match of the single item and empties the input", () => {
-    const plan = planTab(bk("3 coca"), P, "a-2");
+    const plan = planTab(bk("3 coca"), P, { index: 0, productId: "a-2" });
     expect(plan).toMatchObject({ kind: "add", quantity: 3, rest: "" });
     expect(plan && plan.kind === "add" && plan.product.id).toBe("a-2");
   });
-  it("with several items adds the first by best match and keeps the others", () => {
-    const plan = planTab(bk("3 coca + 2 chips"), P, "b-1");
+  it("with several items adds the highlighted row's item and keeps the others", () => {
+    const second = planTab(bk("3 coca + 2 chips"), P, { index: 1, productId: "b-1" });
+    expect(second).toMatchObject({ kind: "add", quantity: 2, rest: "3 coca" });
+    expect(second && second.kind === "add" && second.product.id).toBe("b-1");
+    const first = planTab(bk("3 coca + 2 chips"), P, { index: 0, productId: "a-2" });
+    expect(first).toMatchObject({ kind: "add", quantity: 3, rest: "2 chips" });
+    expect(first && first.kind === "add" && first.product.id).toBe("a-2");
+  });
+  it("with no highlighted row adds the first item by best match", () => {
+    const plan = planTab(bk("3 coca + 2 chips"), P);
     expect(plan).toMatchObject({ kind: "add", rest: "2 chips" });
     expect(plan && plan.kind === "add" && plan.product.id).toBe("a-1");
   });
