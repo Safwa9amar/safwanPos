@@ -1,5 +1,6 @@
 "use client";
 
+import { trackFeature, type UsageFeature } from "@/lib/usage";
 import { useMemo } from "react";
 
 import { useAuth } from "@/context/auth-context";
@@ -29,12 +30,14 @@ export function useMoneyWrites() {
   return useMemo(() => {
     const notReady = { error: t("pos.tillNotReady"), message: t("pos.tillNotReady") };
     const run =
-      <A extends unknown[], R>(fn: (ctx: WriteCtx, ...args: A) => Promise<R>) =>
+      <A extends unknown[], R>(fn: (ctx: WriteCtx, ...args: A) => Promise<R>, key?: (...args: A) => UsageFeature | null) =>
       async (...args: A): Promise<R> => {
         if (!db) return notReady as unknown as R;
         try {
           const out = await fn({ db, staffId, userName, role, t: t as unknown as Translate }, ...args);
           syncNow();
+          const k = key?.(...args);
+          if (k && !(out as { error?: unknown; errors?: unknown } | null)?.error && !(out as { errors?: unknown } | null)?.errors) trackFeature(k);
           return out;
         } catch (e) {
           // Offline past the block limit: `enqueue` refused before anything was saved (one transaction).
@@ -46,15 +49,15 @@ export function useMoneyWrites() {
         }
       };
     return {
-      upsertCustomer: run(customer.upsertCustomer),
+      upsertCustomer: run(customer.upsertCustomer, (v) => (v.id ? null : "customer.create")),
       saveCustomerLegalDetails: run(customer.saveCustomerLegalDetails),
       deleteCustomer: run(customer.deleteCustomer),
-      addPayment: run(customer.addPayment),
+      addPayment: run(customer.addPayment, () => "customer.payment"),
       writeOffDebt: run(customer.writeOffDebt),
       voidPayment: run(customer.voidPayment),
       markCustomerReminded: run(customer.markCustomerReminded),
       keepMine: run(keepMine),
-      upsertExpense: run((ctx, values: Values) => finance.upsertEntry(ctx, "expense", values)),
+      upsertExpense: run((ctx, values: Values) => finance.upsertEntry(ctx, "expense", values), (v) => (v.id ? null : "expense.add")),
       deleteExpense: run((ctx, id: string) => finance.deleteEntry(ctx, "expense", id)),
       upsertExpenseCategory: run((ctx, values: Values) => finance.upsertCategory(ctx, "expense", values)),
       deleteExpenseCategory: run((ctx, id: string) => finance.deleteCategory(ctx, "expense", id)),

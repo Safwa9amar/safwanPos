@@ -1,5 +1,6 @@
 "use client";
 
+import { trackFeature, type UsageFeature } from "@/lib/usage";
 import { useMemo } from "react";
 
 import { useAuth } from "@/context/auth-context";
@@ -26,10 +27,10 @@ export function useCatalogOps() {
   return useMemo(() => {
     if (!db) return null;
     const who = { staffId, role };
-    const run = async <T extends { success?: boolean }>(f: () => Promise<T>): Promise<T | SaveFailure> => {
+    const run = async <T extends { success?: boolean }>(f: () => Promise<T>, key?: UsageFeature): Promise<T | SaveFailure> => {
       try {
         const r = await f();
-        if (r.success) syncNow();
+        if (r.success) { syncNow(); if (key) trackFeature(key); }
         return r;
       } catch (e) {
         if (isOfflineBlocked(e)) return BLOCKED;
@@ -37,8 +38,8 @@ export function useCatalogOps() {
       }
     };
     return {
-      createProduct: (f: ProductForm) => run(() => createProductLocal(db, f, who)),
-      updateProduct: (id: string, f: ProductForm) => run(() => updateProductLocal(db, id, f, who)),
+      createProduct: (f: ProductForm) => run(() => createProductLocal(db, f, who), "product.create"),
+      updateProduct: (id: string, f: ProductForm) => run(() => updateProductLocal(db, id, f, who), "product.edit"),
       deleteProducts: (ids: string[]) => run(() => deleteProductsLocal(db, ids, who)),
       adjustStock: async (id: string, b: AdjustBody): Promise<{ data: { stock: number } } | { error: string }> => {
         try {
