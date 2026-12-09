@@ -84,7 +84,7 @@
   "store.notif.unread_aria": "Notifications, {{count}} non lues",
   "store.open": "Ouvert",
   "store.open_now": "Ouvert",
-  "store.open_sub_forced_closed": "Fermé par vous. Activez pour reprendre votre horaire.",
+  "store.open_sub_forced_closed": "Fermé par vous — votre planning hebdomadaire est en pause.",
   "store.open_sub_forced_open": "Ouvert par votre choix — votre horaire hebdomadaire est en pause.",
   "store.open_sub_no_hours": "Aucun horaire hebdomadaire défini.",
   "store.open_sub_schedule": "Selon votre horaire hebdomadaire",

@@ -9,15 +9,15 @@ import { Switch } from "@/components/ui/switch";
 import { useToast } from "@/hooks/use-toast";
 import { useTranslation } from "@/hooks/use-translation";
 import type { ApiMerchantStore } from "@/lib/blink/types/store";
-import { openSwitchPatch, storeOpenState, todayHoursLabel } from "@/lib/store-hours";
+import { openSwitchPatch, scheduleOpenNow, storeOpenState, todayHoursLabel } from "@/lib/store-hours";
 import { cn } from "@/lib/utils";
 import { notifyStoreChanged } from "./use-polled";
 
 type Tx = (k: string, o?: Record<string, unknown>) => string;
 
 /**
- * The My Stores on/off switch, exactly as the app: off closes the store right now whatever its
- * hours say (manual override); on hands it back to the weekly schedule.
+ * The store's on/off switch. It does what it says right now: a state the weekly hours do not give is forced
+ * (manual override); a state they do give hands the store back to its schedule.
  */
 export function OpenNowCard({
   store,
@@ -59,7 +59,8 @@ export function OpenNowCard({
 
   const onToggle = async (next: boolean) => {
     setPending(true);
-    const res = await updateStore(openSwitchPatch(next));
+    // Outside the schedule this forces the state (opening at night, closing during the day); inside it, the schedule takes over again.
+    const res = await updateStore(openSwitchPatch(next, scheduleOpenNow(store, new Date())));
     setPending(false);
     if ("error" in res) {
       toast({ variant: "destructive", title: tx("store.save_failed"), description: res.error });

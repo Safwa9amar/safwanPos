@@ -4,6 +4,8 @@ import {
   createDefaultHours,
   hoursPatch,
   openSwitchPatch,
+  overridePatch,
+  scheduleOpenNow,
   storeOpenState,
   toWeekHours,
   todayHoursLabel,
@@ -71,6 +73,16 @@ describe("open switch (app semantics)", () => {
   it("off closes now with an override; on hands back to the schedule", () => {
     expect(openSwitchPatch(false)).toEqual({ is_open: false, manual_override: true });
     expect(openSwitchPatch(true)).toEqual({ is_open: true, manual_override: false });
+    // With hours: a state the schedule does not give is forced, a state it gives goes back to the schedule.
+    expect(openSwitchPatch(true, false)).toEqual({ is_open: true, manual_override: true });
+    expect(openSwitchPatch(false, true)).toEqual({ is_open: false, manual_override: true });
+    expect(openSwitchPatch(true, true)).toEqual({ is_open: true, manual_override: false });
+    expect(openSwitchPatch(false, false)).toEqual({ is_open: false, manual_override: false });
+    expect(overridePatch(true, false)).toEqual({ manual_override: true, is_open: false });
+    expect(overridePatch(true, true)).toEqual({ manual_override: true, is_open: true });
+    expect(overridePatch(false, true)).toEqual({ manual_override: false });
+    expect(scheduleOpenNow({ hours: null })).toBeNull();
+    expect(scheduleOpenNow({ hours: {} })).toBeNull();
   });
 });
 

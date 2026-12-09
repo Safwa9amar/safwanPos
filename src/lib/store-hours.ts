@@ -169,11 +169,24 @@ export function todayHoursLabel(hours: ApiWeekHours | null | undefined, now: Dat
 }
 
 /**
- * The My Stores on/off switch, exactly as the app: off closes the store right
- * now whatever the hours say (manual override); on hands it back to the schedule.
+ * The "Open now" switch. It always does what it says: when the wanted state is what the weekly schedule gives right now
+ * (`scheduleOpen`), the store goes back to its schedule; otherwise the state is forced (manual override) until changed again.
+ * `scheduleOpen` null = the store has no hours: the stored flag decides, as before.
  */
-export function openSwitchPatch(nextOpen: boolean): { is_open: boolean; manual_override: boolean } {
-  return nextOpen ? { is_open: true, manual_override: false } : { is_open: false, manual_override: true };
+export function openSwitchPatch(nextOpen: boolean, scheduleOpen: boolean | null = null): { is_open: boolean; manual_override: boolean } {
+  if (scheduleOpen === null) return nextOpen ? { is_open: true, manual_override: false } : { is_open: false, manual_override: true };
+  return { is_open: nextOpen, manual_override: nextOpen !== scheduleOpen };
+}
+
+/** What the weekly schedule alone says right now (any manual override ignored); null when the store has no hours. */
+export function scheduleOpenNow(store: Pick<OpenStateInput, "hours">, now: Date = new Date()): boolean | null {
+  if (!store.hours || Object.keys(store.hours).length === 0) return null;
+  return storeOpenState({ hours: store.hours, is_open: true, manual_override: false }, now).isOpen;
+}
+
+/** The Manual Override card: applied at once. Off hands the store back to its schedule; on forces `forcedOpen`. */
+export function overridePatch(manualOverride: boolean, forcedOpen: boolean): { manual_override: boolean; is_open?: boolean } {
+  return manualOverride ? { manual_override: true, is_open: forcedOpen } : { manual_override: false };
 }
 
 /** Working Hours tab save: the override directly sets the live status, else the schedule decides. */
