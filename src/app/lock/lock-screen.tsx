@@ -23,9 +23,10 @@ import {
   unlockStaff,
   type LockOptions,
 } from "@/lib/blink/auth-actions";
-import { clearActingStaff, writeActingStaff } from "@/lib/offline/acting-staff";
+import { clearActingStaff, writeActingOwner, writeActingStaff } from "@/lib/offline/acting-staff";
 import { getMeta, setMeta } from "@/lib/offline/db";
 import { setLocallyLocked } from "@/lib/offline/local-lock";
+import { offlineOwnerState, ownerCanUnlockOffline } from "@/lib/offline/offline-unlock";
 import { afterWrongPin, lockedForSeconds, verifyPinOffline, PIN_TRIES, type PinTries } from "@/lib/offline/pin";
 import { cn } from "@/lib/utils";
 import { shakeEl } from "@/lib/motion-fx";
@@ -72,6 +73,8 @@ export function LockScreen() {
     };
   }, [online]);
   const shop = useLiveQuery(async () => (db && user ? db.settings.get(user.storeId) : undefined), [db, user?.storeId]);
+  const ownerOffline = offlineOwnerState(shop);
+  const showOwner = online || ownerCanUnlockOffline(shop);
   const options: LockOptions = {
     ownerName: user?.ownerName ?? null,
     storeName: shop?.name ?? user?.store.name ?? "",
@@ -107,30 +110,32 @@ export function LockScreen() {
     setPin((p) => (p.length < MAX_PIN ? p + digit : p));
   };
 
-  /** No internet: check the staff PIN against this PC's copy. The owner cannot unlock offline. */
+  /** No internet: check the PIN against this PC's copy (staff verifier, or the owner till PIN verifier). */
   const unlockOffline = async () => {
-    if (!db || !user || !target || target.kind !== "staff") {
+    if (!db || !user || !target) {
       setPin("");
-      setError("owner_needs_internet");
+      setError("generic");
       return;
     }
+    const key = target.kind === "owner" ? "owner" : target.id;
     const tries = (await getMeta<Record<string, PinTries>>(db, "pinTries")) ?? {};
-    const wait = lockedForSeconds(tries[target.id]);
+    const wait = lockedForSeconds(tries[key]);
     if (wait > 0) {
       setPin("");
       setErrorVars({ minutes: Math.max(1, Math.ceil(wait / 60)) });
       setError("pin_locked");
       return;
     }
-    const row = await db.staff.get(target.id);
-    if (!row?.is_active || !row.pin_verifier) {
+    const row = target.kind === "staff" ? await db.staff.get(target.id) : null;
+    const verifier = target.kind === "owner" ? (await db.settings.get(user.storeId))?.owner_pin_verifier : row?.pin_verifier;
+    if (target.kind === "owner" ? !verifier : !row?.is_active || !verifier) {
       setPin("");
-      setError("staff_needs_internet");
+      setError(target.kind === "owner" ? "owner_needs_internet" : "staff_needs_internet");
       return;
     }
-    if (!(await verifyPinOffline(pin, row.pin_verifier))) {
-      const next = afterWrongPin(tries[target.id] ?? { count: 0, until: null });
-      await setMeta(db, "pinTries", { ...tries, [target.id]: next });
+    if (!(await verifyPinOffline(pin, verifier))) {
+      const next = afterWrongPin(tries[key] ?? { count: 0, until: null });
+      await setMeta(db, "pinTries", { ...tries, [key]: next });
       setPin("");
       if (next.until) {
         setErrorVars({ minutes: 5 });
@@ -141,8 +146,9 @@ export function LockScreen() {
       }
       return;
     }
-    await setMeta(db, "pinTries", { ...tries, [target.id]: { count: 0, until: null } });
-    writeActingStaff(user.storeId, { id: row.id, name: row.name, role: row.role, title: row.title ?? null, permissions: row.permissions ?? null });
+    await setMeta(db, "pinTries", { ...tries, [key]: { count: 0, until: null } });
+    if (target.kind === "owner") writeActingOwner(user.storeId);
+    else if (row) writeActingStaff(user.storeId, { id: row.id, name: row.name, role: row.role, title: row.title ?? null, permissions: row.permissions ?? null });
     setLocallyLocked(false);
     // Hard navigation: offline, the till shell is served from the cache by the service worker.
     window.location.assign("/pos");
@@ -159,13 +165,8 @@ export function LockScreen() {
       try {
         res = target.kind === "owner" ? await lockToOwner(pin) : await unlockStaff(target.id, pin);
       } catch {
-        // The server action itself could not run (the connection dropped): staff fall back to the local check.
-        if (target.kind === "staff") {
-          await unlockOffline();
-        } else {
-          setPin("");
-          setError("owner_needs_internet");
-        }
+        // The server action itself could not run (the connection dropped): fall back to the local check.
+        await unlockOffline();
         return;
       }
       if (!res.ok) {
@@ -175,13 +176,9 @@ export function LockScreen() {
           router.replace("/login");
           return;
         }
-        // blink-server could not be reached (BlinkApiError status 0, code "network"): local check for staff.
+        // blink-server could not be reached (BlinkApiError status 0, code "network"): local check.
         if (res.code === "network") {
-          if (target.kind === "staff") {
-            await unlockOffline();
-          } else {
-            setError("owner_needs_internet");
-          }
+          await unlockOffline();
           return;
         }
         if (res.code === "pin_locked") {
@@ -269,8 +266,12 @@ export function LockScreen() {
           <CardContent className="space-y-3 p-4 pt-2 sm:space-y-4 sm:p-6 sm:pt-0">
             {!target && (
               <div className="space-y-2">
-                {!online && !checking && <p className="px-1 pb-1 text-sm text-muted-foreground">{t("lock.offline_hint")}</p>}
-                {online && (
+                {!online && !checking && (
+                  <p className="px-1 pb-1 text-sm text-muted-foreground">
+                    {t(ownerOffline === "ready" ? "lock.offline_hint" : "lock.offline_hint_no_owner_pin")}
+                  </p>
+                )}
+                {showOwner && (
                 <button
                   type="button"
                   onClick={() => choose({ kind: "owner" })}

@@ -12,6 +12,7 @@ import { useTranslation } from "@/hooks/use-translation";
 import type { StaffMember } from "@/lib/blink/types/settings";
 import { canUseOnlineOnly, connectivityGate } from "@/lib/offline/online-only-controls";
 import { STAFF_SNAP_KEY, staffFromStored, type StoredStaff } from "@/lib/offline/staff-snapshot";
+import { OwnerTillPinCard } from "./owner-till-pin-card";
 import { StaffSheet } from "./staff-sheet";
 import { StaffTable } from "./staff-table";
 
@@ -67,6 +68,7 @@ export function StaffPageClient() {
           <span>{t("settings.users.offlineNote")}</span>
         </p>
       )}
+      <OwnerTillPinCard />
       {staff ? (
         <>
           <p className="text-sm font-semibold text-muted-foreground">{t("staff.page.count", { count: staff.length })}</p>
