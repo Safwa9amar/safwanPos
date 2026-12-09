@@ -78,5 +78,11 @@
     "customers.r.pay.CASH": "Espèces",
     "customers.r.pay.CARD": "Carte",
     "customers.r.since": "Client depuis",
-    "customers.r.editInfo": "Modifier les informations"
+    "customers.r.editInfo": "Modifier les informations",
+    "customers.legalDetails": "Informations fiscales",
+    "customers.nif": "NIF (identifiant fiscal)",
+    "customers.nis": "NIS (identifiant statistique)",
+    "customers.rc": "RC (registre du commerce)",
+    "customers.ai": "AI (article d'imposition)",
+    "customers.legalHint": "Imprimées sur les factures lorsqu'elles sont renseignées."
 }

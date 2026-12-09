@@ -1,3 +1,4 @@
+import { invoiceIssueText, isInvoiceIssue } from "@/lib/offline/invoice-issue-text";
 import { formatSupplierLineVars, isSupplierIssue, supplierIssueText } from "@/lib/offline/supplier-issue-text";
 import { catalogIssueText, formatCatalogLineVars } from "@/lib/offline/catalog-issue-text";
 import { formatLineVars, moneyIssueText, type KeepMine, type LineVars } from "@/lib/offline/money-issue-text";
@@ -31,6 +32,11 @@ const num = (v: unknown) => (typeof v === "number" ? v : Number(v ?? 0));
 const str = (v: unknown) => (typeof v === "string" ? v : "");
 
 export function issueText(issue: { kind: string; details: Record<string, unknown> }): IssueText {
+  // Invoices (a refused invoice.create / invoice.update).
+  if (isInvoiceIssue(issue)) {
+    const invoice = invoiceIssueText(issue);
+    if (invoice) return invoice;
+  }
   // Suppliers and purchases first: a supplier edit conflict and a refused purchase also look like catalog items.
   if (isSupplierIssue(issue)) {
     const supplier = supplierIssueText(issue);

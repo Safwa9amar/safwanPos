@@ -7,7 +7,7 @@ import { roundMoney } from "@/lib/money";
  * through but the server refuses would only come back later as a refused operation. Trimmed first, so a
  * name of spaces is empty. `limits.contract.test.ts` lists them.
  */
-export const MONEY_LIMITS = { name: 190, phone: 40, email: 190, address: 300, notes: 500, reason: 190, description: 500, details: 500, personName: 60, categoryName: 80, amount: 999_999_999 } as const;
+export const MONEY_LIMITS = { name: 190, phone: 40, email: 190, address: 300, legalId: 40, notes: 500, reason: 190, description: 500, details: 500, personName: 60, categoryName: 80, amount: 999_999_999 } as const;
 
 /** A positive amount that still is one at 2 decimals (0.004 would be recorded as 0) and fits the server's ceiling. */
 const amountOf = (positive: string) =>
@@ -44,6 +44,10 @@ export const CustomerSchema = z.object({
   phone: z.string().trim().max(MONEY_LIMITS.phone).optional(),
   email: z.string().trim().email("Invalid email").max(MONEY_LIMITS.email).optional().or(z.literal("")),
   address: z.string().trim().max(MONEY_LIMITS.address).optional(),
+  nif: z.string().trim().max(MONEY_LIMITS.legalId).optional(),
+  nis: z.string().trim().max(MONEY_LIMITS.legalId).optional(),
+  rc: z.string().trim().max(MONEY_LIMITS.legalId).optional(),
+  ai: z.string().trim().max(MONEY_LIMITS.legalId).optional(),
   creditLimit: CreditLimitSchema,
 });
 

@@ -11,6 +11,10 @@ export interface CustomerDto {
   phone: string | null;
   email: string | null;
   address: string | null;
+  nif?: string | null;
+  nis?: string | null;
+  rc?: string | null;
+  ai?: string | null;
   balance: number;
   credit_limit: number | null;
   last_reminded_at: string | null;
@@ -139,6 +143,11 @@ export interface Customer {
   phone: string | null;
   email: string | null;
   address: string | null;
+  /** Legal ids printed on invoices. */
+  nif: string | null;
+  nis: string | null;
+  rc: string | null;
+  ai: string | null;
   balance: number;
   /** null = no limit; 0 = no credit at all. */
   creditLimit: number | null;
@@ -217,6 +226,10 @@ export function toCustomer(c: CustomerDto): Customer {
     phone: c.phone,
     email: c.email,
     address: c.address,
+    nif: c.nif ?? null,
+    nis: c.nis ?? null,
+    rc: c.rc ?? null,
+    ai: c.ai ?? null,
     balance: c.balance,
     creditLimit: c.credit_limit,
     lastRemindedAt: d(c.last_reminded_at),

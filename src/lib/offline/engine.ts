@@ -81,6 +81,7 @@ const pullTables = (db: PosLocalDb): Record<string, Table<any, string>> => ({
   supplier_credits: db.supplier_credits,
   purchase_orders: db.purchase_orders,
   direct_purchases: db.direct_purchases,
+  invoices: db.invoices,
 });
 
 export class SyncEngine {
@@ -248,6 +249,7 @@ export class SyncEngine {
           await this.db.supplier_credits.clear();
           await this.db.purchase_orders.clear();
           await this.db.direct_purchases.clear();
+          await this.db.invoices.clear();
           await this.db.meta.delete("cursor");
           await this.db.meta.delete(COSTS_CURSOR_KEY);
           await this.db.meta.delete(NEEDS_RESYNC);
@@ -356,6 +358,7 @@ export class SyncEngine {
       supplier_credits: touchedOf("supplier_credits"),
       purchase_orders: touchedOf("purchase_orders"),
       direct_purchases: touchedOf("direct_purchases"),
+      invoices: touchedOf("invoices"),
     };
     // Whoever acts without cost access must not get cost rows back from a waiting operation's effect.
     const costs = this.opts.canHoldCosts ? this.opts.canHoldCosts() : true;
