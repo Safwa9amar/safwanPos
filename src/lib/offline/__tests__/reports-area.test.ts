@@ -220,7 +220,7 @@ describe("sales history, offline", () => {
 });
 
 describe("thin pages and strings of the area", () => {
-  const pages = ["/home", "/dashboard", "/stats", "/reports", "/reports/ai-history", "/reports/history", "/strategy", "/zakat"];
+  const pages = ["/home", "/dashboard", "/stats", "/reports", "/reports/ai-history", "/reports/history", "/invoices", "/strategy", "/zakat"];
   it("registers the eight thin pages, cached as documents and warmed", () => {
     for (const p of pages) {
       expect(shellKeyOf(p), p).toBe(p);

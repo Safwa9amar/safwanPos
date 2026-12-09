@@ -41,11 +41,10 @@ export const invoiceBody = (v: InvoiceFormValues) => ({
   tax_id1_value: v.taxId1Value ?? "",
   tax_id2_label: v.taxId2Label ?? "",
   tax_id2_value: v.taxId2Value ?? "",
-  tax_id3_label: v.taxId3Label ?? "",
-  tax_id3_value: v.taxId3Value ?? "",
-  tax_id4_label: v.taxId4Label ?? "",
-  tax_id4_value: v.taxId4Value ?? "",
-  invoice_prefix: v.invoicePrefix ?? "",
+  // The invoice-only fields: a caller that does not speak about them leaves the saved ones alone.
+  ...(v.taxId3Label === undefined && v.taxId3Value === undefined ? {} : { tax_id3_label: v.taxId3Label ?? "", tax_id3_value: v.taxId3Value ?? "" }),
+  ...(v.taxId4Label === undefined && v.taxId4Value === undefined ? {} : { tax_id4_label: v.taxId4Label ?? "", tax_id4_value: v.taxId4Value ?? "" }),
+  ...(v.invoicePrefix === undefined ? {} : { invoice_prefix: v.invoicePrefix }),
   invoice_title: v.invoiceTitle ?? "",
   invoice_footer: v.invoiceFooter ?? "",
   // Left out when the caller does not speak about VAT, so the saved VAT choice is kept.

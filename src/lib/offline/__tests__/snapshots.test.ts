@@ -37,7 +37,7 @@ const at = (iso: string) => () => new Date(iso);
 
 describe("schema", () => {
   it("has the snapshots table, at the current schema version", () => {
-    expect(db.verno).toBe(9);
+    expect(db.verno).toBe(10);
     expect(db.snapshots.schema.primKey.name).toBe("key");
   });
 });

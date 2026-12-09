@@ -14,7 +14,7 @@ import {
 import { CustomerSchema, PaymentSchema, VoidPaymentSchema, WriteOffSchema } from "@/lib/offline/money-schemas";
 import { enqueue } from "@/lib/offline/outbox";
 import type { LocalCustomer } from "@/lib/offline/types";
-import { clockOf, isOwnerLike, type WriteCtx } from "@/lib/offline/write-ctx";
+import { blank, clockOf, isOwnerLike, type WriteCtx } from "@/lib/offline/write-ctx";
 
 /*
  * Every write on the customer screens: saved on this PC and queued in one step (online or offline).
@@ -132,5 +132,17 @@ export async function voidPayment(ctx: WriteCtx, input: { paymentId: string; rea
 export async function markCustomerReminded(ctx: WriteCtx, customerId: string) {
   if (!(await ctx.db.customers.get(customerId))) return { error: ctx.t("sync.money.err.not_found") };
   await queue(ctx, "customer.remind", { customer_id: customerId });
+  return { success: true as const };
+}
+
+/** Saves the address and legal ids typed on an invoice back to the customer (only what changed is sent). */
+export async function saveCustomerLegalDetails(ctx: WriteCtx, customerId: string, values: { address?: string | null; nif?: string | null; nis?: string | null; rc?: string | null; ai?: string | null }) {
+  const current = await ctx.db.customers.get(customerId);
+  if (!current) return { error: ctx.t("sync.money.err.not_found") };
+  const fields: Record<string, string | null> = {};
+  for (const k of ["address", "nif", "nis", "rc", "ai"] as const) if (values[k] !== undefined) fields[k] = blank(values[k]);
+  const edit = buildCustomerUpdate(current, fields);
+  if (!edit) return { success: true as const };
+  await queue(ctx, "customer.update", edit.payload);
   return { success: true as const };
 }

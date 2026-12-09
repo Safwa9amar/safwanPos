@@ -5,7 +5,9 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
 import { Icons } from "../icons";
-import { Printer, CheckCircle, Download } from "lucide-react";
+import { Printer, CheckCircle, Download, FileText } from "lucide-react";
+import { CreateInvoiceDialog } from "@/components/invoices/create-invoice-dialog";
+import { toInvoiceSale } from "@/lib/invoice/sale-source";
 import { useTranslation } from "react-i18next";
 import { Sale } from "@/types";
 import { useCurrency } from "@/hooks/use-currency";
@@ -32,6 +34,7 @@ export function Receipt({ sale, onDone, autoPrint = false, oldDebt = null }: Rec
   const { t, i18n } = useTranslation("translation");
   const { formatCurrency } = useCurrency();
   const [isExporting, setIsExporting] = useState(false);
+  const [invoiceOpen, setInvoiceOpen] = useState(false);
 
   const companyProfile = sale.user?.companyProfile;
   /*
@@ -82,7 +85,9 @@ export function Receipt({ sale, onDone, autoPrint = false, oldDebt = null }: Rec
             <Button onClick={onDone}><CheckCircle className="me-2 h-4 w-4"/> {t('receipt.newSaleButton')}</Button>
             <Button variant="outline" onClick={handlePrint}><Printer className="me-2 h-4 w-4"/> {t('receipt.printButton')}</Button>
             <Button variant="outline" onClick={handleDownloadPdf} disabled={isExporting}><Download className="me-2 h-4 w-4"/> {t('receipt.downloadPdfButton')}</Button>
+            <Button variant="outline" onClick={() => setInvoiceOpen(true)}><FileText className="me-2 h-4 w-4"/> {t('invoices.button')}</Button>
       </div>
+      <CreateInvoiceDialog open={invoiceOpen} onOpenChange={setInvoiceOpen} sale={invoiceOpen ? toInvoiceSale(sale) : null} />
       <div className="receipt-paper max-w-full mx-auto bg-background p-[4mm] rounded-lg shadow-lg" style={{ width: `${paper.widthMm}mm` }}>
          <Card className="shadow-none border-none">
             <CardHeader className="text-center p-4">
