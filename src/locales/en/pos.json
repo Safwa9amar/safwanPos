@@ -147,5 +147,18 @@
     "pos.favorites.full": "You can pin up to {{max}} products",
     "pos.favorites.saveFailed": "Could not save the favourites",
     "pos.favorites.savedOffline": "Saved on this PC, it will reach the other tills when Blink is reachable",
-    "pos.scale.added": "{{name}} added from the scale"
+    "pos.scale.added": "{{name}} added from the scale",
+    "pos.weigh.title": "Weigh {{name}}",
+    "pos.weigh.description": "Sold by {{unit}} at {{price}}. Type the quantity or the amount, the other one follows.",
+    "pos.weigh.quantity": "Quantity ({{unit}})",
+    "pos.weigh.quantityPlaceholder": "e.g., 0.5",
+    "pos.weigh.amount": "Amount",
+    "pos.weigh.amountPlaceholder": "e.g., 100",
+    "pos.weigh.noPrice": "This product has no price, so only the quantity can be entered.",
+    "pos.weigh.charged": "Will be charged",
+    "pos.weigh.add": "Add to cart",
+    "pos.pay.oldDebtPaid": "Paid on old debt",
+    "pos.pay.oldDebtNote": "Paid with receipt {{receiptNo}}",
+    "pos.pay.oldDebtFailedTitle": "Debt payment not recorded",
+    "pos.pay.oldDebtFailedBody": "Sale {{receiptNo}} was saved, but the {{amount}} paid on the old debt was not. Add it from the customer's page."
 }

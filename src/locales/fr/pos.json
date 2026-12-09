@@ -147,5 +147,18 @@
     "pos.favorites.full": "Vous pouvez épingler jusqu'à {{max}} produits",
     "pos.favorites.saveFailed": "Impossible d'enregistrer les favoris",
     "pos.favorites.savedOffline": "Enregistré sur ce PC, il arrivera aux autres caisses quand Blink sera joignable",
-    "pos.scale.added": "{{name}} ajouté depuis la balance"
+    "pos.scale.added": "{{name}} ajouté depuis la balance",
+    "pos.weigh.title": "Peser {{name}}",
+    "pos.weigh.description": "Vendu au {{unit}} à {{price}}. Saisissez la quantité ou le montant, l'autre suit.",
+    "pos.weigh.quantity": "Quantité ({{unit}})",
+    "pos.weigh.quantityPlaceholder": "ex. 0,5",
+    "pos.weigh.amount": "Montant",
+    "pos.weigh.amountPlaceholder": "ex. 100",
+    "pos.weigh.noPrice": "Ce produit n'a pas de prix : seule la quantité peut être saisie.",
+    "pos.weigh.charged": "Sera facturé",
+    "pos.weigh.add": "Ajouter au panier",
+    "pos.pay.oldDebtPaid": "Payé sur l'ancienne dette",
+    "pos.pay.oldDebtNote": "Payé avec le ticket {{receiptNo}}",
+    "pos.pay.oldDebtFailedTitle": "Paiement de la dette non enregistré",
+    "pos.pay.oldDebtFailedBody": "La vente {{receiptNo}} est enregistrée, mais les {{amount}} payés sur l'ancienne dette ne le sont pas. Ajoutez-les depuis la fiche du client."
 }
