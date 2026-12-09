@@ -17,6 +17,14 @@ export type CartItem = {
   listPrice?: number;
   /** How the cashier changed this line's price: a discount off the list price, or a typed new price. Absent = untouched. */
   manual?: "discount" | "override";
+  /**
+   * A whole carton sold as its own line (same productId as the loose-unit line, never merged with it). `qty` = units in one
+   * carton, `price` = the unit price inside the carton (carton price / qty). `quantity` stays in units (cartons x qty), so stock
+   * and the sale work unchanged; `listPrice` + `manual: "override"` make the sale carry the carton price as a typed price.
+   */
+  carton?: { qty: number; price: number };
+  /** The list price level (2 = semi-wholesale, 3 = wholesale) that set `price`. Absent = retail or a hand price. */
+  level?: 2 | 3;
   /** Set on pack lines (productId is `pack:<id>` then): the pack sold whole at its server price. */
   packId?: string;
   packItems?: { productId?: string; name: string; quantity: number; freeQty: number }[];

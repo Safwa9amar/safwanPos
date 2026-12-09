@@ -160,5 +160,16 @@
     "pos.pay.oldDebtPaid": "مدفوع من الدين القديم",
     "pos.pay.oldDebtNote": "دُفع مع الوصل {{receiptNo}}",
     "pos.pay.oldDebtFailedTitle": "لم تُسجَّل دفعة الدين",
-    "pos.pay.oldDebtFailedBody": "تم حفظ البيع {{receiptNo}}، لكن مبلغ {{amount}} المدفوع من الدين القديم لم يُسجَّل. أضفه من صفحة الزبون."
+    "pos.pay.oldDebtFailedBody": "تم حفظ البيع {{receiptNo}}، لكن مبلغ {{amount}} المدفوع من الدين القديم لم يُسجَّل. أضفه من صفحة الزبون.",
+    "pos.carton.badge": "كرتونة × {{n}}",
+    "pos.carton.add": "إضافة كرتونة",
+    "pos.carton.addAria": "إضافة كرتونة من {{name}}",
+    "pos.carton.less": "كرتونة أقل",
+    "pos.carton.more": "كرتونة أكثر",
+    "pos.level.title": "مستوى السعر",
+    "pos.level.retail": "التجزئة",
+    "pos.level.semi": "نصف الجملة",
+    "pos.level.wholesale": "الجملة",
+    "pos.level.badge2": "نصف الجملة",
+    "pos.level.badge3": "الجملة"
 }

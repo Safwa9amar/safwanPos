@@ -160,5 +160,16 @@
     "pos.pay.oldDebtPaid": "Payé sur l'ancienne dette",
     "pos.pay.oldDebtNote": "Payé avec le ticket {{receiptNo}}",
     "pos.pay.oldDebtFailedTitle": "Paiement de la dette non enregistré",
-    "pos.pay.oldDebtFailedBody": "La vente {{receiptNo}} est enregistrée, mais les {{amount}} payés sur l'ancienne dette ne le sont pas. Ajoutez-les depuis la fiche du client."
+    "pos.pay.oldDebtFailedBody": "La vente {{receiptNo}} est enregistrée, mais les {{amount}} payés sur l'ancienne dette ne le sont pas. Ajoutez-les depuis la fiche du client.",
+    "pos.carton.badge": "Carton × {{n}}",
+    "pos.carton.add": "Ajouter un carton",
+    "pos.carton.addAria": "Ajouter un carton de {{name}}",
+    "pos.carton.less": "Un carton de moins",
+    "pos.carton.more": "Un carton de plus",
+    "pos.level.title": "Niveau de prix",
+    "pos.level.retail": "Détail",
+    "pos.level.semi": "Demi-gros",
+    "pos.level.wholesale": "Gros",
+    "pos.level.badge2": "Demi-gros",
+    "pos.level.badge3": "Gros"
 }

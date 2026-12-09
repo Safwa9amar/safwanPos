@@ -7,6 +7,7 @@ import { ProductWithCategory } from "@/types";
 import { ProductCard } from "./product-card";
 import { useEnterOnce } from "@/hooks/use-enter-once";
 import { cn } from "@/lib/utils";
+import { cartonOf } from "@/lib/carton";
 
 interface ProductGridProps {
     products: ProductWithCategory[];
@@ -16,9 +17,11 @@ interface ProductGridProps {
     /** Owner / manager: the star on each tile (undefined = no stars). */
     favoriteIds?: ReadonlySet<string>;
     onTogglePin?: (product: Product) => void;
+    /** Adds one carton of a product that has one (the tile shows the button only for those). */
+    onAddCarton?: (product: Product) => void;
 }
 
-export function ProductGrid({ products, onAddToCart, inCarts, favoriteIds, onTogglePin }: ProductGridProps) {
+export function ProductGrid({ products, onAddToCart, inCarts, favoriteIds, onTogglePin, onAddCarton }: ProductGridProps) {
     const { t } = useTranslation("translation");
     // The first 12 tiles rise in once when the till opens; typing, scanning or filtering never replays it.
     const entering = useEnterOnce(products.length);
@@ -45,6 +48,7 @@ export function ProductGrid({ products, onAddToCart, inCarts, favoriteIds, onTog
                     inCart={inCarts?.get(product.id) ?? 0}
                     onTogglePin={onTogglePin}
                     pinned={favoriteIds?.has(product.id) ?? false}
+                    onAddCarton={onAddCarton && cartonOf(product) ? onAddCarton : undefined}
                 />
             ))}
         </div>

@@ -40,6 +40,9 @@ import { useMoneyWrites } from '@/hooks/use-money-writes';
 import { useTillData } from '@/hooks/use-till-data';
 import { recordSale } from '@/lib/offline/record-sale';
 import { repriceCart } from '@/lib/reprice-cart';
+import { cartonOf } from '@/lib/carton';
+import { anyPriceLevels, type PriceLevel } from '@/lib/price-levels';
+import { PriceLevelSwitch } from './price-level-switch';
 import { FavoritesRow } from './favorites-row';
 import { useSaveTillSettings, useTillSettings } from '@/hooks/use-till-settings';
 import { decodeScaleBarcode, resolveScaleBarcode } from '@/lib/scale-barcode';
@@ -122,6 +125,21 @@ export function PosPageClient() {
     return index;
   }, [initialProducts]);
 
+  /** Carton codes: scanning one sells a whole carton of that product. */
+  const productsByPackBarcode = useMemo(() => {
+    const index = new Map<string, PosProduct>();
+    for (const product of initialProducts) {
+      if (!cartonOf(product)) continue;
+      for (const code of product.packBarcodes ?? []) if (code) index.set(code, product);
+    }
+    return index;
+  }, [initialProducts]);
+  /** The price-level switch shows only when some product of this till has a level 2 / 3 price. */
+  const hasLevels = useMemo(() => anyPriceLevels(initialProducts), [initialProducts]);
+  const productsById = useMemo(() => new Map(initialProducts.map((p) => [p.id, p])), [initialProducts]);
+  const activeLevel: PriceLevel = cart.activeCart.level ?? 1;
+  const changeLevel = useCallback((level: PriceLevel) => cart.setLevel(level, (id) => productsById.get(id)), [cart, productsById]);
+
   // Other names of the same products, from the Blink Library list saved on this PC (when there is one):
   // a product kept under its Arabic name is then also found by its French or English name, and the reverse.
   const libraryRow = useLiveQuery(async () => (db ? ((await db.snapshots.get(DEFAULT_LIBRARY_KEY)) ?? null) : null), [db]);
@@ -191,6 +209,14 @@ export function PosPageClient() {
     // the leading characters of the following scan.
     setBarcode('');
 
+    // The code printed on a carton: one carton of that product, as a line of its own.
+    const cartonOwner = productsByPackBarcode.get(scanned);
+    if (cartonOwner) {
+      cart.addCarton(cartonOwner);
+      focusBarcode();
+      return;
+    }
+
     // A shop scale's label (EAN-13: prefix, item code, weight or price): the product and the amount are in the code.
     const scale = decodeScaleBarcode(scanned, tillSettings);
     if (scale) {
@@ -248,7 +274,7 @@ export function PosPageClient() {
     } finally {
       setIsSearching(false);
     }
-  }, [barcode, user, productsByBarcode, acceptProduct, toast, t, focusBarcode, shakeScan, syncState.connectivity, syncNow, initialProducts, describe, pick, tillSettings, cart, formatCurrency]);
+  }, [barcode, user, productsByBarcode, productsByPackBarcode, acceptProduct, toast, t, focusBarcode, shakeScan, syncState.connectivity, syncNow, initialProducts, describe, pick, tillSettings, cart, formatCurrency]);
 
   const handleAddToCart = (product: Product) => {
     if (!isWeightedUnit(product.unit)) {
@@ -258,6 +284,12 @@ export function PosPageClient() {
         setSelectedProductForWeight(product);
         setIsWeightModalOpen(true);
     }
+  };
+
+  /** The carton button of a product tile: one carton, its own line. */
+  const handleAddCarton = (product: Product) => {
+    cart.addCarton(product);
+    focusBarcode();
   };
 
   const handleWeightSubmit = (product: Product, weight: number) => {
@@ -664,7 +696,7 @@ export function PosPageClient() {
                 <ScrollArea className="h-[60vh] min-h-0 lg:h-auto lg:flex-1">
                     {view === 'packs'
                         ? <PackGrid packs={filteredPacks} onAddToCart={handleAddPack} />
-                        : <ProductGrid products={filteredProducts} onAddToCart={handleAddToCart} inCarts={inCarts} favoriteIds={canPin ? favoriteIds : undefined} onTogglePin={canPin ? handleTogglePin : undefined} />}
+                        : <ProductGrid products={filteredProducts} onAddToCart={handleAddToCart} inCarts={inCarts} favoriteIds={canPin ? favoriteIds : undefined} onTogglePin={canPin ? handleTogglePin : undefined} onAddCarton={handleAddCarton} />}
                 </ScrollArea>
             </CardContent>
         </Card>
@@ -718,6 +750,11 @@ export function PosPageClient() {
                         )}
                       </TooltipProvider>
                     </div>
+                    {hasLevels && (
+                      <div className="mt-2">
+                        <PriceLevelSwitch level={activeLevel} onChange={changeLevel} />
+                      </div>
+                    )}
                 </CardHeader>
                 <CartSummary cart={cart} />
             </Card>

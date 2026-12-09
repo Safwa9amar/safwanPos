@@ -160,5 +160,16 @@
     "pos.pay.oldDebtPaid": "Paid on old debt",
     "pos.pay.oldDebtNote": "Paid with receipt {{receiptNo}}",
     "pos.pay.oldDebtFailedTitle": "Debt payment not recorded",
-    "pos.pay.oldDebtFailedBody": "Sale {{receiptNo}} was saved, but the {{amount}} paid on the old debt was not. Add it from the customer's page."
+    "pos.pay.oldDebtFailedBody": "Sale {{receiptNo}} was saved, but the {{amount}} paid on the old debt was not. Add it from the customer's page.",
+    "pos.carton.badge": "Carton × {{n}}",
+    "pos.carton.add": "Add a carton",
+    "pos.carton.addAria": "Add a carton of {{name}}",
+    "pos.carton.less": "One carton less",
+    "pos.carton.more": "One carton more",
+    "pos.level.title": "Price level",
+    "pos.level.retail": "Retail",
+    "pos.level.semi": "Semi-wholesale",
+    "pos.level.wholesale": "Wholesale",
+    "pos.level.badge2": "Semi-wholesale",
+    "pos.level.badge3": "Wholesale"
 }
