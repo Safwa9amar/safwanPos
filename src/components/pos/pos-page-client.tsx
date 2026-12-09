@@ -311,7 +311,7 @@ export function PosPageClient() {
     } finally {
       setIsSearching(false);
     }
-  }, [barcode, user, productsByBarcode, productsByPackBarcode, acceptProduct, toast, t, focusBarcode, shakeScan, syncState.connectivity, syncNow, initialProducts, describe, pick, tillSettings, cart, formatCurrency]);
+  }, [barcode, user, productsByBarcode, productsByPackBarcode, acceptProduct, toast, t, focusBarcode, shakeScan, syncState.connectivity, syncNow, initialProducts, describe, pick, basket, findables, suggestions, pickedIndex, tillSettings, cart, formatCurrency]);
 
   const handleAddToCart = (product: Product) => {
     if (!isWeightedUnit(product.unit)) {
