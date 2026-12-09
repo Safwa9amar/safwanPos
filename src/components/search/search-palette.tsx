@@ -1,6 +1,7 @@
 "use client";
 
 import { ChevronRight, CornerDownLeft, Loader2, Search as SearchIcon, X } from "lucide-react";
+import { useLiveQuery } from "dexie-react-hooks";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
@@ -11,11 +12,13 @@ import {
   PREFIXES,
   assembleItems,
   detectIntent,
+  effectiveSearchText,
   isNewSection,
   keyCommand,
   moveIndex,
   parseQuery,
   type PaletteItem,
+  type QuickSellProduct,
 } from "@/components/search/palette-model";
 import { RecordPeek } from "@/components/search/record-peek";
 import { actionsForRole } from "@/components/search/search-actions";
@@ -40,6 +43,9 @@ import {
 import { cn } from "@/lib/utils";
 import { clearLocalSession } from "@/lib/offline/session";
 import { useActor } from "@/hooks/use-permission";
+import { useSync } from "@/context/sync-context";
+import { useCurrency } from "@/hooks/use-currency";
+import { can } from "@/lib/permissions";
 
 const DEBOUNCE_MS = 200;
 const MIN_CHARS = 2;
@@ -64,6 +70,7 @@ export function SearchPaletteDialog({ close }: { close: () => void }) {
   const [active, setActive] = useState(0);
   const [peekOpen, setPeekOpen] = useState(false);
   const [loaded, setLoaded] = useState<Loaded | null>(null);
+  const { db } = useSync();
   const [recents] = useState(() => ({ pages: readRecentPages(), records: readRecentRecords() }));
 
   /* -------- static index: pages and actions (instant, client-side) -------- */
@@ -134,16 +141,34 @@ export function SearchPaletteDialog({ close }: { close: () => void }) {
     [recents.records]
   );
 
+  /* ------- quick sell (`3 * cannete`): the local catalog, so it also works offline ------- */
+  const canSell = can(actor, "till_sell");
+  const localProducts = useLiveQuery(async () => (db && canSell ? db.products.toArray() : []), [db, canSell]);
+  const sellable = useMemo<QuickSellProduct[] | null>(() => {
+    if (!canSell || !localProducts) return null;
+    return localProducts.map((p) => ({
+      id: p.id,
+      name: p.title,
+      barcodes: p.barcodes,
+      also: [p.category, p.brand],
+      price: p.price,
+      stock: p.stock,
+      unit: (p.sale_unit || "EACH").toUpperCase(),
+    }));
+  }, [canSell, localProducts]);
+
   /* ---------------------- debounced server search ----------------------- */
   const parsed = useMemo(() => parseQuery(query), [query]);
-  const searchKey = `${parsed.prefix ?? ""}|${parsed.text}`;
-  const wantsServer = parsed.text.length >= MIN_CHARS;
+  // A quick sell searches the records for its product term ("cannete"), not for "3 * cannete".
+  const searchText = parsed.prefix ? parsed.text : effectiveSearchText(parsed.text, canSell);
+  const searchKey = `${parsed.prefix ?? ""}|${searchText}`;
+  const wantsServer = searchText.length >= MIN_CHARS;
 
   useEffect(() => {
     if (!wantsServer) return;
     let live = true;
     const timer = setTimeout(() => {
-      searchAll(parsed.text, parsed.kinds)
+      searchAll(searchText, parsed.kinds)
         .then((data) => live && setLoaded({ key: searchKey, data }))
         .catch(() => live && setLoaded({ key: searchKey, data: null }));
     }, DEBOUNCE_MS);
@@ -158,7 +183,7 @@ export function SearchPaletteDialog({ close }: { close: () => void }) {
   const response = current?.data ?? null;
   const searching = wantsServer && !current;
   const unavailable = !!current && current.data === null;
-  const intent = response?.intent ?? detectIntent(parsed.text);
+  const intent = response?.intent ?? detectIntent(searchText);
 
   const items = useMemo(
     () =>
@@ -169,8 +194,9 @@ export function SearchPaletteDialog({ close }: { close: () => void }) {
         recentPages: recentPageItems,
         recentRecords: recentRecordItems,
         response,
+        sellable,
       }),
-    [query, actions, pages, recentPageItems, recentRecordItems, response]
+    [query, actions, pages, recentPageItems, recentRecordItems, response, sellable]
   );
   const activeIdx = Math.min(active, Math.max(0, items.length - 1));
   const activeItem: PaletteItem | undefined = items[activeIdx];
@@ -367,6 +393,7 @@ export function SearchPaletteDialog({ close }: { close: () => void }) {
             {!parsed.text && (
               <li role="presentation" className="px-2 pb-2 pt-1">
                 <PrefixChips onPick={setPrefix} activeKey={parsed.prefix} tt={tt} />
+                {canSell && <p className="px-0.5 pt-2 text-xs text-muted-foreground">{tt("search.quick_sell_hint")}</p>}
               </li>
             )}
             {items.map((item, idx) => (
@@ -435,7 +462,7 @@ export function SearchPaletteDialog({ close }: { close: () => void }) {
         <div className="hidden items-center gap-4 border-t px-4 py-2 text-[11px] text-muted-foreground sm:flex">
           <span className="inline-flex items-center gap-1">
             <CornerDownLeft className="h-3 w-3 rtl:-scale-x-100" />
-            {tt("search.hint_run")}
+            {tt(activeItem?.section === "sell" ? "search.hint_sell" : "search.hint_run")}
           </span>
           {activeItem?.secondary && <span>{tt("search.hint_secondary")}</span>}
           {activeItem?.record && <span>{tt("search.hint_peek")}</span>}
@@ -521,6 +548,8 @@ function Row({
   language: string;
 }) {
   const Icon = item.icon;
+  const { formatCurrency } = useCurrency();
+  const sell = item.quickSell;
   return (
     <div
       id={`search-item-${idx}`}
@@ -554,10 +583,21 @@ function Row({
             </span>
           )}
         </span>
-        {item.subtitle && (
-          <span className="block truncate text-xs text-muted-foreground" dir="auto">
-            {item.subtitle}
+        {sell ? (
+          <span className="block truncate text-xs text-muted-foreground">
+            {/* Numbers keep their left-to-right order in Arabic: one isolate for the whole sum. */}
+            <bdi dir="ltr" className="font-semibold tabular-nums text-foreground">
+              {sell.quantity} × {formatCurrency(sell.unitPrice)} = {formatCurrency(sell.total)}
+            </bdi>
+            {" · "}
+            {tt("pos.inStock", { count: Math.round(sell.stock * 1000) / 1000 })}
           </span>
+        ) : (
+          item.subtitle && (
+            <span className="block truncate text-xs text-muted-foreground" dir="auto">
+              {item.subtitle}
+            </span>
+          )
         )}
       </span>
 

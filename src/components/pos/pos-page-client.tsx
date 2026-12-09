@@ -25,6 +25,7 @@ import { SaleDoneFlash } from './sale-done-flash';
 import { shakeEl } from '@/lib/motion-fx';
 import { DatabaseZap, Loader2, Scan, PackageSearch, Search, X, PlusCircle } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { parseQuickSell, quickSellQuantity, quickSellTarget } from '@/lib/quick-sell';
 import { Sale, ProductWithCategory } from '@/types';
 import { ProductGrid } from './product-grid';
 import { PackGrid } from './pack-grid';
@@ -89,6 +90,8 @@ export function PosPageClient() {
   const [showReceipt, setShowReceipt] = useState(false);
   const barcodeInputRef = useRef<HTMLInputElement>(null);
   // The "sale recorded" moment: set by the pay dialog after the sale is saved, cleared when it has played.
+  // Raised by the quick-sell deep link to open the payment dialog.
+  const [payRequest, setPayRequest] = useState(0);
   const [saleDone, setSaleDone] = useState<{ id: number; change: number } | null>(null);
   const clearSaleDone = useCallback(() => setSaleDone(null), []);
   const handleSaleRecorded = useCallback((change: number) => setSaleDone((prev) => ({ id: (prev?.id ?? 0) + 1, change })), []);
@@ -164,13 +167,22 @@ export function PosPageClient() {
   // What the carts already hold of each product: the tiles show the stock that is left.
   const inCarts = useMemo(() => unitsInCarts(cart.carts), [cart.carts]);
 
+  // `3 * cannete` in the scan box: 3 of the best match (the term is searched, not the whole text).
+  const quick = useMemo(() => parseQuickSell(barcode), [barcode]);
   // The list under the scan box while a name (or part of a barcode) is typed.
-  const suggestions = useMemo(() => (barcode.trim().length >= 2 ? smartFind(initialProducts, barcode, describe, 6) : []), [initialProducts, barcode, describe]);
+  const suggestions = useMemo(() => (barcode.trim().length >= 2 ? smartFind(initialProducts, quick?.term ?? barcode, describe, 6) : []), [initialProducts, barcode, quick, describe]);
   const [pick, setPick] = useState(0);
   const pickedIndex = Math.min(pick, Math.max(suggestions.length - 1, 0));
 
-  const acceptProduct = useCallback((product: Product) => {
-    if (isWeightedUnit(product.unit)) {
+  /** The quantity a quick sell adds for this product (whole units for a whole-unit product). */
+  const quickQuantity = useCallback((product: Product) => (quick ? quickSellQuantity(quick.quantity, product.unit) : undefined), [quick]);
+
+  const acceptProduct = useCallback((product: Product, quantity?: number) => {
+    if (quantity !== undefined) {
+      // The quantity was typed: no weight dialog, decimals accepted.
+      cart.addItem(product, quantity);
+      focusBarcode();
+    } else if (isWeightedUnit(product.unit)) {
       setSelectedProductForWeight(product);
       setIsWeightModalOpen(true);
     } else {
@@ -235,6 +247,22 @@ export function PosPageClient() {
     const known = productsByBarcode.get(scanned);
     if (known) {
       acceptProduct(known);
+      return;
+    }
+
+    // `3 * cannete`: that many of the highlighted match. The cashier is building a basket, so no payment dialog here.
+    const typed = parseQuickSell(scanned);
+    if (typed) {
+      const matches = smartFind(initialProducts, typed.term, describe, 6);
+      const chosen = matches[Math.min(pick, matches.length - 1)];
+      if (chosen) {
+        acceptProduct(chosen, quickSellQuantity(typed.quantity, chosen.unit));
+        setPick(0);
+      } else {
+        toast({ variant: "destructive", sound: "warning", title: t('pos.scanError'), description: t('pos.productNotFound') });
+        shakeScan();
+        focusBarcode();
+      }
       return;
     }
 
@@ -482,6 +510,35 @@ export function PosPageClient() {
     }
   });
 
+  // Quick sell from the search palette: /pos?sell=<product_id>&qty=<n>. The product goes into a NEW cart when the active one already
+  // holds a sale in progress, at retail price, and the payment dialog opens at once. Cancelling it leaves the line in that cart.
+  // (The open-drawer rule is checked when the sale is confirmed, as for any sale.)
+  const tillReady = till.ready && !till.loading && !till.dbError && offline.phase !== 'blocked' && !(showReceipt && lastSale);
+  useDeepLink('sell', (id) => {
+    const url = new URL(window.location.href);
+    const qtyParam = url.searchParams.get('qty');
+    url.searchParams.delete('qty');
+    window.history.replaceState(window.history.state, '', url.pathname + url.search + url.hash);
+
+    const product = productsById.get(id);
+    if (!product) {
+      toast({ variant: 'destructive', sound: 'warning', title: t('pos.scanError'), description: t('pos.productNotFound') });
+      shakeScan();
+      return;
+    }
+    if (!canSell) {
+      toast({ variant: 'destructive', title: t('pos.saleFailedTitle'), description: user?.posRole === 'repair' ? t('pos.repairCannotSell') : t('pos.noSellPermission') });
+      return;
+    }
+    const target = quickSellTarget(cart.carts, cart.activeCartIndex);
+    if (target === 'full') {
+      toast({ variant: 'destructive', sound: 'warning', title: t('pos.quickSellCartsFull') });
+      return;
+    }
+    cart.startQuickSale(product, quickSellQuantity(Number(qtyParam), product.unit), target === 'new');
+    setPayRequest((n) => n + 1);
+  }, tillReady);
+
   // Settings > Keyboard shortcuts: back to the barcode box, a new cart.
   useShortcut("till_focus_scan", () => {
     barcodeInputRef.current?.focus();
@@ -583,7 +640,7 @@ export function PosPageClient() {
               <CardTitle className="flex flex-wrap items-center gap-2">{t('pos.scanProductTitle')} <ShortcutHint id="till_focus_scan" /></CardTitle>
               <div className="flex flex-wrap items-center gap-2"><CashDrawerChip drawer={drawer} /><OpenDisplayButton onOpen={display.openDisplay} /><TillSalesSheet /></div>
             </div>
-            <CardDescription className="hidden sm:block">{t('pos.scanProductDescription')}</CardDescription>
+            <CardDescription className="hidden sm:block">{t('pos.scanProductDescription')} {t('pos.quickSellTip')}</CardDescription>
           </CardHeader>
           <CardContent className="p-4 pt-0 sm:p-6 sm:pt-0">
             <form onSubmit={(e) => { e.preventDefault(); handleBarcodeScan(); }}>
@@ -597,7 +654,7 @@ export function PosPageClient() {
                           // Keep the cursor in the scan box: the next scan must land there.
                           onMouseDown={(e) => e.preventDefault()}
                           onMouseEnter={() => setPick(index)}
-                          onClick={() => { acceptProduct(product); setBarcode(''); setPick(0); focusBarcode(); }}
+                          onClick={() => { acceptProduct(product, quickQuantity(product)); setBarcode(''); setPick(0); focusBarcode(); }}
                           className={cn("flex w-full items-center gap-3 rounded-xl px-2.5 py-2 text-start", index === pickedIndex && "bg-accent")}
                         >
                           {product.image ? (
@@ -612,7 +669,7 @@ export function PosPageClient() {
                               {[product.category?.name, product.barcodes?.[0]?.code].filter(Boolean).join(' · ')} · {t('pos.inStock', { count: Math.round((product.stock - (inCarts.get(product.id) ?? 0)) * 1000) / 1000 })}
                             </span>
                           </span>
-                          <span className="shrink-0 whitespace-nowrap font-bold tabular-nums">{formatCurrency(product.price)}</span>
+                          <span className="shrink-0 whitespace-nowrap font-bold tabular-nums">{quick ? <bdi dir="ltr">{quickQuantity(product)} × {formatCurrency(product.price)}</bdi> : formatCurrency(product.price)}</span>
                           {index === pickedIndex && <kbd className="hidden shrink-0 rounded-md border bg-muted px-1.5 py-0.5 font-sans text-[10px] font-bold text-muted-foreground lg:inline">Enter</kbd>}
                         </button>
                       </li>
@@ -766,6 +823,7 @@ export function PosPageClient() {
             isCompleting={isCompleting}
             customers={customers}
             onSaleRecorded={handleSaleRecorded}
+            openRequest={payRequest}
             />
         </div>
       </div>

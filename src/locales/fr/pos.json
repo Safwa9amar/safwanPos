@@ -5,6 +5,8 @@
     "pos.subtotal": "Sous-total",
     "pos.total": "Total",
     "pos.scanProductTitle": "Scanner ou chercher un produit",
+    "pos.quickSellTip": "Tapez 3 * nom pour en ajouter 3 d'un coup.",
+    "pos.quickSellCartsFull": "Tous les paniers sont occupés. Terminez ou fermez-en un pour vendre cet article.",
     "pos.scanProductDescription": "Scannez, ou tapez un nom, une marque ou une partie du code-barres. Entrée ajoute le premier résultat.",
     "pos.scanPlaceholder": "Scannez un code-barres ou tapez le nom d'un produit...",
     "pos.addButton": "Ajouter",

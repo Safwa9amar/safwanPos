@@ -11,6 +11,7 @@ import {
   Package,
   PackageCheck,
   ReceiptText,
+  ShoppingCart,
   Truck,
   User,
   Wrench,
@@ -25,11 +26,13 @@ import {
   type SearchKind,
   type SearchResponse,
 } from "@/lib/blink/types/search";
+import { quickSellQuantity, parseQuickSell } from "@/lib/quick-sell";
 import { normalizeSearch } from "@/lib/search-normalize";
+import { smartFind, type Findable } from "@/lib/smart-find";
 
 /* ----------------------------------------------------------------- types */
 
-export type Section = "top" | "recent" | "actions" | "pages" | SearchKind;
+export type Section = "sell" | "top" | "recent" | "actions" | "pages" | SearchKind;
 
 export interface PaletteItem {
   id: string;
@@ -52,6 +55,44 @@ export interface PaletteItem {
   secondary?: { id: HitActionId | string; href: string };
   /** Normalised search text (pages and actions only). */
   haystack?: string;
+  /** Quick-sell row: what Enter sells (`quantity` x `unitPrice` = `total`), and the stock on hand. */
+  quickSell?: { quantity: number; unitPrice: number; total: number; stock: number; unit: string };
+}
+
+/** A till product as the quick sell sees it (read from the local catalog, so it works offline). */
+export interface QuickSellProduct extends Findable {
+  id: string;
+  price: number;
+  stock: number;
+  unit: string;
+}
+
+const QUICK_SELL_LIMIT = 5;
+const round2 = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100;
+
+/** The deep link the till turns into a ready-to-confirm sale. */
+export const quickSellHref = (productId: string, quantity: number) => `/pos?sell=${encodeURIComponent(productId)}&qty=${quantity}`;
+
+/** The text the palette searches for: the product term of a quick sell, else the text as typed. */
+export function effectiveSearchText(text: string, quickSellAllowed: boolean): string {
+  return (quickSellAllowed ? parseQuickSell(text)?.term : undefined) ?? text;
+}
+
+/** The "Quick sell" rows of a query like `3 * cannete`: up to 5 local products, best first; [] when it is not a quick sell. */
+export function quickSellItems(text: string, products: readonly QuickSellProduct[] | null): PaletteItem[] {
+  const qs = products ? parseQuickSell(text) : null;
+  if (!qs || !products) return [];
+  return smartFind(products as QuickSellProduct[], qs.term, (p) => p, QUICK_SELL_LIMIT).map((p) => {
+    const quantity = quickSellQuantity(qs.quantity, p.unit);
+    return {
+      id: `sell:${p.id}`,
+      section: "sell" as const,
+      icon: ShoppingCart,
+      title: p.name,
+      href: quickSellHref(p.id, quantity),
+      quickSell: { quantity, unitPrice: p.price, total: round2(quantity * p.price), stock: p.stock, unit: p.unit },
+    };
+  });
 }
 
 /* ---------------------------------------------------------------- kinds */
@@ -198,10 +239,12 @@ export interface AssembleInput {
   recentRecords: PaletteItem[];
   /** Server response for exactly this query, or null (loading / unavailable). */
   response: SearchResponse | null;
+  /** The local till catalog when this person may sell (quick sell); null/absent = no quick sell. */
+  sellable?: readonly QuickSellProduct[] | null;
 }
 
 /** The flat, ordered list the palette renders and the keyboard walks. */
-export function assembleItems({ query, actions, pages, recentPages, recentRecords, response }: AssembleInput): PaletteItem[] {
+export function assembleItems({ query, actions, pages, recentPages, recentRecords, response, sellable = null }: AssembleInput): PaletteItem[] {
   const parsed = parseQuery(query);
 
   if (!parsed.text) {
@@ -215,14 +258,21 @@ export function assembleItems({ query, actions, pages, recentPages, recentRecord
 
   const out: PaletteItem[] = [];
   const seen = new Set<string>();
+  // `3 * cannete`: the sellable matches come first, and the rest of the list is about "cannete".
+  const sell = parsed.prefix ? [] : quickSellItems(parsed.text, sellable);
+  const text = parsed.prefix ? parsed.text : effectiveSearchText(parsed.text, !!sellable);
+  for (const item of sell) {
+    out.push(item);
+    seen.add(`product:${item.id.slice("sell:".length)}`);
+  }
   const top = response?.top ?? null;
-  if (top) {
+  if (top && !seen.has(`${top.kind}:${top.id}`)) {
     out.push(hitToItem(top, "top"));
     seen.add(`${top.kind}:${top.id}`);
   }
   if (!parsed.prefix) {
-    out.push(...filterStatic(actions, parsed.text, 4));
-    out.push(...filterStatic(pages, parsed.text, 6));
+    out.push(...filterStatic(actions, text, 4));
+    out.push(...filterStatic(pages, text, 6));
   }
   const byKind = new Map(response?.groups.map((g) => [g.kind, g.hits]) ?? []);
   for (const kind of KIND_ORDER) {

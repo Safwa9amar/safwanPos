@@ -5,6 +5,8 @@
     "pos.subtotal": "المجموع الفرعي",
     "pos.total": "المجموع",
     "pos.scanProductTitle": "مسح منتج أو البحث عنه",
+    "pos.quickSellTip": "اكتب 3 * اسم المنتج لإضافة 3 دفعة واحدة.",
+    "pos.quickSellCartsFull": "كل السلات مستعملة. أنهِ سلة أو أغلقها لبيع هذا المنتج.",
     "pos.scanProductDescription": "امسح، أو اكتب الاسم أو العلامة أو جزءا من الباركود. Enter يضيف أول نتيجة.",
     "pos.scanPlaceholder": "امسح الباركود أو اكتب اسم المنتج...",
     "pos.addButton": "إضافة",

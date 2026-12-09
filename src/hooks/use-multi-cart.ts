@@ -131,6 +131,23 @@ export const useMultiCart = () => {
     updateCart(activeCartIndex, newItems);
   }, [carts, activeCartIndex, playScanBeep]);
 
+  /**
+   * A quick sale (`/pos?sell=`): `quantity` of a product as the only line of a retail basket, in ONE state update. `fresh` opens a
+   * new basket for it (the active one holds a sale in progress); otherwise the active basket, which is empty, is used.
+   */
+  const startQuickSale = useCallback((product: Product, quantity: number, fresh: boolean) => {
+    const line: CartItem = { productId: product.id, name: product.name, price: product.price, quantity, stock: product.stock, unit: product.unit as 'EACH' | 'KG' | 'G' | 'L' | 'ML' };
+    playScanBeep();
+    setState(prev => {
+      const base = fresh ? [...prev.carts, createEmptyCart()] : [...prev.carts];
+      const index = fresh ? base.length - 1 : prev.activeCartIndex;
+      const { level: _old, ...rest } = base[index];
+      void _old;
+      base[index] = { ...rest, items: [line], ...calculateCartTotals([line]) };
+      return { ...prev, carts: base, activeCartIndex: index };
+    });
+  }, [playScanBeep]);
+
   /** `cartons` whole cartons of a product, as a line of their own (a second carton scan adds to it, never to the loose-unit line). */
   const addCarton = useCallback((product: Product, cartons = 1) => {
     const fresh = cartonLine(product, cartons);
@@ -298,6 +315,7 @@ export const useMultiCart = () => {
       addItem,
       addPack,
       addCarton,
+      startQuickSale,
       setLevel,
       updateQuantity,
       changeLinePrice,
@@ -317,6 +335,7 @@ export const useMultiCart = () => {
       addItem,
       addPack,
       addCarton,
+      startQuickSale,
       setLevel,
       updateQuantity,
       changeLinePrice,

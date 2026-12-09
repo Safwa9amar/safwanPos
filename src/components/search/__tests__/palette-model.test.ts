@@ -11,7 +11,10 @@ import {
   matchScore,
   moveIndex,
   parseQuery,
+  quickSellHref,
+  quickSellItems,
   secondaryFor,
+  type QuickSellProduct,
   type PaletteItem,
 } from "../palette-model";
 
@@ -159,5 +162,65 @@ describe("moveIndex", () => {
     expect(moveIndex(2, 3, "next")).toBe(0);
     expect(moveIndex(0, 3, "prev")).toBe(2);
     expect(moveIndex(5, 0, "next")).toBe(0);
+  });
+});
+
+describe("quick sell", () => {
+  const product = (over: Partial<QuickSellProduct>): QuickSellProduct => ({ id: "p1", name: "Cannete", barcodes: [], price: 120, stock: 40, unit: "EACH", ...over });
+  const catalog = [
+    product({ id: "p1", name: "Cannete 33cl" }),
+    product({ id: "p2", name: "Cannete 1L", price: 200 }),
+    product({ id: "p3", name: "Eggs tray", price: 25, unit: "EACH" }),
+    product({ id: "p4", name: "Pommes", price: 300, unit: "KG" }),
+  ];
+  const base = { actions: [], pages: [], recentPages: [], recentRecords: [] };
+
+  it("builds rows with quantity, unit price, total, stock and the till deep link", () => {
+    const rows = quickSellItems("3 * cannete", catalog);
+    // Equal matches: the shorter name first.
+    expect(rows.map((r) => r.id)).toEqual(["sell:p2", "sell:p1"]);
+    expect(rows[1]).toMatchObject({ section: "sell", title: "Cannete 33cl", href: "/pos?sell=p1&qty=3", quickSell: { quantity: 3, unitPrice: 120, total: 360, stock: 40 } });
+    expect(rows[0].quickSell?.total).toBe(600);
+  });
+  it("caps at 5 rows", () => {
+    const many = Array.from({ length: 9 }, (_, i) => product({ id: `m${i}`, name: `Cannete ${i}` }));
+    expect(quickSellItems("2*cannete", many)).toHaveLength(5);
+  });
+  it("rounds a decimal quantity of a whole-unit product and keeps it for a weighed one", () => {
+    expect(quickSellItems("2,5 * eggs", catalog)[0].quickSell?.quantity).toBe(3);
+    expect(quickSellItems("0,4 * eggs", catalog)[0].quickSell?.quantity).toBe(1);
+    const kg = quickSellItems("0,5 * pommes", catalog)[0];
+    expect(kg.quickSell).toMatchObject({ quantity: 0.5, total: 150 });
+    expect(kg.href).toBe("/pos?sell=p4&qty=0.5");
+  });
+  it("is empty for text that is not a quick sell or when selling is not allowed", () => {
+    expect(quickSellItems("cannete", catalog)).toEqual([]);
+    expect(quickSellItems("3*cannete", null)).toEqual([]);
+    expect(quickSellItems("3 * zzzzz", catalog)).toEqual([]);
+  });
+  it("encodes the id in the link", () => {
+    expect(quickSellHref("a b", 2)).toBe("/pos?sell=a%20b&qty=2");
+  });
+  it("puts the sell section first, then the top hit without repeating the sold products", () => {
+    const response: SearchResponse = {
+      q: "cannete",
+      intent: "text",
+      top: hit({ id: "p1", title: "Cannete 33cl" }),
+      groups: [{ kind: "product", hits: [hit({ id: "p1", title: "Cannete 33cl" }), hit({ id: "p9", title: "Cannete other" })] }],
+    };
+    const items = assembleItems({ ...base, query: "3 * cannete", response, sellable: catalog });
+    expect(items.map((i) => i.id)).toEqual(["sell:p2", "sell:p1", "product:product:p9"]);
+    expect(items[0].section).toBe("sell");
+  });
+  it("searches pages and actions by the term, not by the whole text", () => {
+    const pages = [stat("pg", "Cannete page")];
+    const items = assembleItems({ ...base, pages, query: "3 * cannete", response: null, sellable: catalog });
+    expect(items.map((i) => i.section)).toEqual(["sell", "sell", "pages"]);
+  });
+  it("changes nothing without permission, for a prefix, or for a plain query", () => {
+    const plain = assembleItems({ ...base, query: "3 * cannete", response: null });
+    expect(plain).toEqual([]);
+    expect(assembleItems({ ...base, query: "p: 3 * cannete", response: null, sellable: catalog })).toEqual([]);
+    expect(assembleItems({ ...base, query: "cannete", response: null, sellable: catalog })).toEqual([]);
   });
 });

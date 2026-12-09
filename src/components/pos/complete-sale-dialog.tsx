@@ -41,14 +41,22 @@ interface CompleteSaleDialogProps {
     customers: Customer[];
     /** Called once the sale is saved (not before), with the change to hand back: it drives the brief "done" moment. */
     onSaleRecorded?: (change: number) => void;
+    /** Raise this counter to open the dialog from outside (the quick sell from the search palette). 0 = never asked. */
+    openRequest?: number;
 }
 
-export function CompleteSaleDialog({ onConfirm, cart, isCompleting, customers, onSaleRecorded }: CompleteSaleDialogProps) {
+export function CompleteSaleDialog({ onConfirm, cart, isCompleting, customers, onSaleRecorded, openRequest = 0 }: CompleteSaleDialogProps) {
   const { t } = useTranslation();
   const { formatCurrency } = useCurrency();
   const activeCart = cart.activeCart;
   
   const [open, setOpen] = useState(false);
+  // An outside request opens it once per count (state adjusted during render, not in an effect).
+  const [seenRequest, setSeenRequest] = useState(openRequest);
+  if (openRequest !== seenRequest) {
+    setSeenRequest(openRequest);
+    if (openRequest > 0 && !open) setOpen(true);
+  }
   // The on-screen number pad (touch tills): drawn beside the fields when open; the keyboard button in the header opens it by hand.
   const mobileOs = useMobileOs();
   const pad = useNumpadSnapshot();
