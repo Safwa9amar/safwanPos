@@ -71,13 +71,16 @@ export function resolveLinePrice(input: { role: TillActor; settings: Pick<TillSe
 
 /** The cart line with this price. `manual: null` goes back to the list price (the fields are removed). */
 export function withLinePrice(item: CartItem, result: Extract<LinePriceResult, { ok: true }>): CartItem {
+  // A hand price replaces a price-level price: the line is the cashier's now (it keeps it when the level changes).
+  const { level, ...rest } = item;
+  void level;
   if (result.manual === null) {
-    const { listPrice, manual, ...rest } = item;
+    const { listPrice, manual, ...plain } = rest;
     void listPrice;
     void manual;
-    return { ...rest, price: roundMoney(item.listPrice ?? item.price) };
+    return { ...plain, price: roundMoney(item.listPrice ?? item.price) };
   }
-  return { ...item, listPrice: item.listPrice ?? item.price, price: result.price, manual: result.manual };
+  return { ...rest, listPrice: item.listPrice ?? item.price, price: result.price, manual: result.manual };
 }
 
 /** True for a line whose price was changed on purpose (and that can show the list price next to the charged one). */

@@ -147,5 +147,16 @@
     "pos.favorites.full": "You can pin up to {{max}} products",
     "pos.favorites.saveFailed": "Could not save the favourites",
     "pos.favorites.savedOffline": "Saved on this PC, it will reach the other tills when Blink is reachable",
-    "pos.scale.added": "{{name}} added from the scale"
+    "pos.scale.added": "{{name}} added from the scale",
+    "pos.carton.badge": "Carton × {{n}}",
+    "pos.carton.add": "Add a carton",
+    "pos.carton.addAria": "Add a carton of {{name}}",
+    "pos.carton.less": "One carton less",
+    "pos.carton.more": "One carton more",
+    "pos.level.title": "Price level",
+    "pos.level.retail": "Retail",
+    "pos.level.semi": "Semi-wholesale",
+    "pos.level.wholesale": "Wholesale",
+    "pos.level.badge2": "Semi-wholesale",
+    "pos.level.badge3": "Wholesale"
 }

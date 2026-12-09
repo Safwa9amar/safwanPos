@@ -144,6 +144,14 @@ export interface LocalProduct {
   photos?: string[];
   brand?: string;
   pos_price?: number | null;
+  /** Carton (pack) of the product: units in one carton and the price of the whole carton. Missing on rows pulled before the update = none. */
+  pack_qty?: number | null;
+  pack_price?: number | null;
+  /** Semi-wholesale (level 2) and wholesale (level 3) till prices. Missing = none. */
+  price_2?: number | null;
+  price_3?: number | null;
+  /** Codes printed on the carton (`barcodes` holds unit codes only). Missing = none. */
+  pack_barcodes?: string[];
   online_price?: number;
   blink_price?: number | null;
   production_date?: string | null;

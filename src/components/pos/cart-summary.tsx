@@ -17,6 +17,7 @@ import { useMotionEnabled } from '@/hooks/use-motion-enabled';
 import { useValueChange } from '@/hooks/use-value-change';
 import { fadeSwapEl } from '@/lib/motion-fx';
 import { useRef } from 'react';
+import { lineKey } from '@/lib/carton';
 
 export function CartSummary({ cart }: { cart: ReturnType<typeof useMultiCart> }) {
   const { t } = useTranslation();
@@ -60,7 +61,7 @@ export function CartSummary({ cart }: { cart: ReturnType<typeof useMultiCart> })
                 <AnimatePresence key={cart.activeCartIndex} initial={false}>
                   {activeCart.items.map((item: CartItemType) => (
                     <motion.div
-                      key={item.productId}
+                      key={lineKey(item)}
                       className="border-b pb-3 pt-3 [&:last-child]:border-transparent"
                       initial={{ height: 0, opacity: 0, paddingTop: 0, paddingBottom: 0, borderBottomWidth: 0, overflow: 'hidden' }}
                       animate={{ height: 'auto', opacity: 1, paddingTop: 12, paddingBottom: 12, borderBottomWidth: 1, transition: enter, transitionEnd: { overflow: 'visible' } }}

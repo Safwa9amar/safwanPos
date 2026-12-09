@@ -147,5 +147,16 @@
     "pos.favorites.full": "يمكنك تثبيت {{max}} منتجا كحد أقصى",
     "pos.favorites.saveFailed": "تعذر حفظ المفضلة",
     "pos.favorites.savedOffline": "تم الحفظ على هذا الجهاز وسيصل إلى باقي الصناديق عند توفر الاتصال بـ Blink",
-    "pos.scale.added": "تمت إضافة {{name}} من الميزان"
+    "pos.scale.added": "تمت إضافة {{name}} من الميزان",
+    "pos.carton.badge": "كرتونة × {{n}}",
+    "pos.carton.add": "إضافة كرتونة",
+    "pos.carton.addAria": "إضافة كرتونة من {{name}}",
+    "pos.carton.less": "كرتونة أقل",
+    "pos.carton.more": "كرتونة أكثر",
+    "pos.level.title": "مستوى السعر",
+    "pos.level.retail": "التجزئة",
+    "pos.level.semi": "نصف الجملة",
+    "pos.level.wholesale": "الجملة",
+    "pos.level.badge2": "نصف الجملة",
+    "pos.level.badge3": "الجملة"
 }

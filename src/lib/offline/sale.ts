@@ -94,6 +94,7 @@ export function buildSale(input: BuildSaleInput): BuiltSale {
   const leaving = new Map<string, number>();
   const take = (productId: string, qty: number) => leaving.set(productId, round3((leaving.get(productId) ?? 0) + qty));
   const soldPastZero: BuiltSale["soldPastZero"] = [];
+  const pastZeroAt = new Map<string, number>();
 
   const lines: WireLine[] = cart.map((item) => {
     if (item.packId) {
@@ -109,8 +110,13 @@ export function buildSale(input: BuildSaleInput): BuiltSale {
       };
     }
     take(item.productId, item.quantity);
-    const after = round3(item.stock - item.quantity);
-    if (after < 0) soldPastZero.push({ title: item.name, stockAfter: after });
+    // A product can sit on two lines (loose units and a carton): what is left counts everything this sale takes of it, once.
+    const after = round3(item.stock - (leaving.get(item.productId) ?? item.quantity));
+    if (after < 0) {
+      const seen = pastZeroAt.get(item.productId);
+      if (seen !== undefined) soldPastZero[seen] = { title: item.name, stockAfter: after };
+      else pastZeroAt.set(item.productId, soldPastZero.push({ title: item.name, stockAfter: after }) - 1);
+    }
     // Only a line whose price was changed on purpose says so (the server then raises no price_differs for it).
     const changed = item.manual !== undefined && item.listPrice !== undefined && round2(item.listPrice) !== item.price;
     return { product_id: item.productId, quantity: item.quantity, price: item.price, title: item.name, ...(changed ? { manual: item.manual, list_price: round2(item.listPrice as number) } : {}) };

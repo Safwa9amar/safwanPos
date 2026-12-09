@@ -25,6 +25,12 @@ export interface ApiProduct {
   barcodes: string[];
   price: number;
   pos_price: number | null;
+  /** Units in one carton / price of the whole carton / semi-wholesale and wholesale till prices / carton codes. Absent on rows pulled before they existed. */
+  pack_qty?: number | null;
+  pack_price?: number | null;
+  price_2?: number | null;
+  price_3?: number | null;
+  pack_barcodes?: string[];
   online_price: number;
   cost_price: number | null;
   stock: number;
@@ -112,6 +118,14 @@ export interface Product {
   /** What Blink customers pay. */
   onlinePrice: number;
   posPrice: number | null;
+  /** Carton: units in one carton and the price of the whole carton (both null = no carton). */
+  packQty?: number | null;
+  packPrice?: number | null;
+  /** Semi-wholesale (level 2) / wholesale (level 3) till prices. */
+  price2?: number | null;
+  price3?: number | null;
+  /** Codes printed on the carton (unit codes stay in `barcodes`). */
+  packBarcodes?: string[];
   /** Hidden (null) from cashiers. */
   costPrice: number | null;
   reviewStatus: ReviewStatus;
@@ -165,6 +179,11 @@ export function toProduct(p: ApiProduct, storeId = ""): ProductWithCategoryAndBa
     userId: storeId,
     onlinePrice: p.online_price,
     posPrice: p.pos_price,
+    packQty: p.pack_qty ?? null,
+    packPrice: p.pack_price ?? null,
+    price2: p.price_2 ?? null,
+    price3: p.price_3 ?? null,
+    packBarcodes: p.pack_barcodes ?? [],
     costPrice: p.cost_price,
     reviewStatus: p.review_status,
     reviewNote: p.review_note,

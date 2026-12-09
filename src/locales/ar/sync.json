@@ -247,5 +247,10 @@
     "sync.apiCall.reason.not_allowed": "لا يمكن إرسال هذا النوع من التعديلات من الصندوق.",
     "sync.apiCall.reason.dependency_failed": "كان يعتمد على تعديل آخر تم رفضه.",
     "sync.apiCall.hidden": "تغيير أجراه المدير في الانتظار.",
-    "sync.apiCall.hiddenRefused": "لم يُقبل تغيير أجراه المدير. يمكن للمدير معرفة السبب."
+    "sync.apiCall.hiddenRefused": "لم يُقبل تغيير أجراه المدير. يمكن للمدير معرفة السبب.",
+    "sync.review.pfield.pack_qty": "عدد الحبات في الكرتونة",
+    "sync.review.pfield.pack_price": "سعر الكرتونة",
+    "sync.review.pfield.price_2": "سعر نصف الجملة",
+    "sync.review.pfield.price_3": "سعر الجملة",
+    "sync.review.pfield.pack_barcodes": "باركود الكرتونة"
 }

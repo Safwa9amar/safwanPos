@@ -4,6 +4,8 @@
 import { useState, useCallback, useMemo, useEffect } from 'react';
 import { calculateCartTotals } from '@/lib/cart-math';
 import { withLinePrice, type LinePriceResult } from '@/lib/line-price';
+import { cartonLine, lineKey } from '@/lib/carton';
+import { applyLevel, itemAtLevel, type PriceLevel } from '@/lib/price-levels';
 import { CartItem } from '@/types';
 import type { Product } from "@/types";
 import type { SellablePack } from "@/lib/blink/types/sales";
@@ -18,6 +20,8 @@ type Cart = {
   subtotal: number;
   totalItems: number;
   totalAmount: number;
+  /** The price level of this basket (2 = semi-wholesale, 3 = wholesale). Absent = retail; an emptied basket is retail again. */
+  level?: PriceLevel;
 };
 
 const createEmptyCart = (): Cart => ({
@@ -105,23 +109,54 @@ export const useMultiCart = () => {
   /** `price` + `manual`: a line added at a price other than the catalogue's (a scale barcode that printed a total). */
   const addItem = useCallback((product: Product, quantity = 1, custom?: { price: number; manual: "override" }) => {
     const activeCartItems = carts[activeCartIndex].items;
-    const existingItem = activeCartItems.find((item) => item.productId === product.id);
+    const level = carts[activeCartIndex].level ?? 1;
+    // The loose-unit line only: a carton of the same product is a line of its own.
+    const existingItem = activeCartItems.find((item) => item.productId === product.id && !item.carton);
 
     let newItems: CartItem[];
     if (existingItem) {
       // The till may sell past zero: no stock cap here. The server warns after the sale.
       const newQuantity = existingItem.quantity + quantity;
       newItems = activeCartItems.map((item) =>
-        item.productId === product.id
+        item === existingItem
           ? { ...item, quantity: newQuantity }
           : item
       );
     } else {
-      newItems = [...activeCartItems, { productId: product.id, name: product.name, price: custom?.price ?? product.price, quantity, stock: product.stock, unit: product.unit as 'EACH' | 'KG' | 'G' | 'L' | 'ML', ...(custom ? { listPrice: product.price, manual: custom.manual } : {}) }];
+      const line: CartItem = { productId: product.id, name: product.name, price: custom?.price ?? product.price, quantity, stock: product.stock, unit: product.unit as 'EACH' | 'KG' | 'G' | 'L' | 'ML', ...(custom ? { listPrice: product.price, manual: custom.manual } : {}) };
+      // A new line follows the basket's price level (a scale label's own price is kept).
+      newItems = [...activeCartItems, custom ? line : itemAtLevel(line, product, level)];
     }
     playScanBeep();
     updateCart(activeCartIndex, newItems);
   }, [carts, activeCartIndex, playScanBeep]);
+
+  /** `cartons` whole cartons of a product, as a line of their own (a second carton scan adds to it, never to the loose-unit line). */
+  const addCarton = useCallback((product: Product, cartons = 1) => {
+    const fresh = cartonLine(product, cartons);
+    if (!fresh) return;
+    const activeCartItems = carts[activeCartIndex].items;
+    const existing = activeCartItems.find((item) => item.productId === product.id && item.carton);
+    const newItems = existing
+      ? activeCartItems.map((item) => (item === existing ? { ...item, quantity: Math.round((item.quantity + fresh.quantity) * 1000) / 1000 } : item))
+      : [...activeCartItems, fresh];
+    playScanBeep();
+    updateCart(activeCartIndex, newItems);
+  }, [carts, activeCartIndex, playScanBeep, updateCart]);
+
+  /** Switches the basket's price level and re-prices its lines (`find` looks a product up by id; hand prices, cartons and packs stay). */
+  const setLevel = useCallback((level: PriceLevel, find: (productId: string) => Parameters<typeof itemAtLevel>[1]) => {
+    setState(prevState => {
+      const index = prevState.activeCartIndex;
+      const cart = prevState.carts[index];
+      const newItems = applyLevel(cart.items, level, find);
+      const newCarts = [...prevState.carts];
+      const { level: _old, ...rest } = cart;
+      void _old;
+      newCarts[index] = { ...rest, ...(level === 1 ? {} : { level }), items: newItems, ...calculateCartTotals(newItems) };
+      return { ...prevState, carts: newCarts };
+    });
+  }, []);
 
   /** A pack is one line at its pack price: `pack:<id>` keys it, `packId` is what the sale sends. */
   const addPack = useCallback((pack: SellablePack) => {
@@ -145,15 +180,16 @@ export const useMultiCart = () => {
     updateCart(activeCartIndex, newItems);
   }, [carts, activeCartIndex, toast, t, playScanBeep, updateCart]);
 
-  const updateQuantity = useCallback((productId: string, quantity: number) => {
+  /** `key` is a line key (`lineKey`): the product id of a loose-unit line, `<id>#carton` of its carton line, `pack:<id>` of a pack. */
+  const updateQuantity = useCallback((key: string, quantity: number) => {
     if (quantity <= 0) playSound('delete');
     setState(prevState => {
       const index = prevState.activeCartIndex;
       const activeCartItems = prevState.carts[index].items;
       const newItems = quantity <= 0
-        ? activeCartItems.filter((item) => item.productId !== productId)
+        ? activeCartItems.filter((item) => lineKey(item) !== key)
         : activeCartItems.map((item) =>
-            item.productId === productId ? { ...item, quantity } : item
+            lineKey(item) === key ? { ...item, quantity } : item
           );
       const newCarts = [...prevState.carts];
       newCarts[index] = { ...newCarts[index], items: newItems, ...calculateCartTotals(newItems) };
@@ -162,22 +198,22 @@ export const useMultiCart = () => {
   }, []);
 
   /** Gives one line a discounted / typed price (or, with `manual: null`, takes the change back). Pack lines are never changed. */
-  const changeLinePrice = useCallback((productId: string, result: Extract<LinePriceResult, { ok: true }>) => {
+  const changeLinePrice = useCallback((key: string, result: Extract<LinePriceResult, { ok: true }>) => {
     setState(prevState => {
       const index = prevState.activeCartIndex;
-      const newItems = prevState.carts[index].items.map((item) => (item.productId === productId && !item.packId ? withLinePrice(item, result) : item));
+      const newItems = prevState.carts[index].items.map((item) => (lineKey(item) === key && !item.packId && !item.carton ? withLinePrice(item, result) : item));
       const newCarts = [...prevState.carts];
       newCarts[index] = { ...newCarts[index], items: newItems, ...calculateCartTotals(newItems) };
       return { ...prevState, carts: newCarts };
     });
   }, []);
 
-  const removeItem = useCallback((productId: string) => {
+  const removeItem = useCallback((key: string) => {
     playSound('delete');
     setState(prevState => {
       const index = prevState.activeCartIndex;
       const newItems = prevState.carts[index].items.filter(
-        (item) => item.productId !== productId
+        (item) => lineKey(item) !== key
       );
       const newCarts = [...prevState.carts];
       newCarts[index] = { ...newCarts[index], items: newItems, ...calculateCartTotals(newItems) };
@@ -261,6 +297,8 @@ export const useMultiCart = () => {
       activeCart,
       addItem,
       addPack,
+      addCarton,
+      setLevel,
       updateQuantity,
       changeLinePrice,
       removeItem,
@@ -278,6 +316,8 @@ export const useMultiCart = () => {
       activeCart,
       addItem,
       addPack,
+      addCarton,
+      setLevel,
       updateQuantity,
       changeLinePrice,
       removeItem,

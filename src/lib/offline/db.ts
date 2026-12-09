@@ -133,6 +133,12 @@ export class PosLocalDb extends Dexie {
     // (no resync needed: snapshots are filled by the pages themselves, online).
     this.version(8).stores({ snapshots: "key, savedAt, bytes" });
 
+    // Cartons and price levels: a multi-entry index on the carton codes (the scan and the duplicate-code check look them up).
+    // Rows pulled before lack the fields (read as none), so ask for a full download (the stored copy stays readable meanwhile).
+    this.version(9)
+      .stores({ products: "id, *barcodes, *pack_barcodes, category" })
+      .upgrade((tx) => tx.table("meta").put({ key: NEEDS_RESYNC, value: true }));
+
     // A newer copy of the app (another tab, after an update) needs to upgrade the database: this old tab must let go
     // and reload into the new code instead of sitting broken. If OUR open is held up by an old tab, say so (it reloads itself).
     this.on("versionchange", () => {

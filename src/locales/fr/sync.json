@@ -247,5 +247,10 @@
     "sync.apiCall.reason.not_allowed": "Ce type de modification ne peut pas être envoyé depuis la caisse.",
     "sync.apiCall.reason.dependency_failed": "Elle dépendait d'une autre modification qui a été refusée.",
     "sync.apiCall.hidden": "Une modification faite par un gérant est en attente.",
-    "sync.apiCall.hiddenRefused": "Une modification faite par un gérant n'a pas été acceptée. Un gérant peut voir pourquoi."
+    "sync.apiCall.hiddenRefused": "Une modification faite par un gérant n'a pas été acceptée. Un gérant peut voir pourquoi.",
+    "sync.review.pfield.pack_qty": "pièces par carton",
+    "sync.review.pfield.pack_price": "prix du carton",
+    "sync.review.pfield.price_2": "prix demi-gros",
+    "sync.review.pfield.price_3": "prix de gros",
+    "sync.review.pfield.pack_barcodes": "codes-barres du carton"
 }

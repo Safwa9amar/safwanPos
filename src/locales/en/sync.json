@@ -247,5 +247,10 @@
     "sync.apiCall.reason.not_allowed": "This kind of change cannot be sent from the till.",
     "sync.apiCall.reason.dependency_failed": "It depended on another change that was refused.",
     "sync.apiCall.hidden": "A change made by a manager is waiting.",
-    "sync.apiCall.hiddenRefused": "A change made by a manager was not accepted. A manager can see why."
+    "sync.apiCall.hiddenRefused": "A change made by a manager was not accepted. A manager can see why.",
+    "sync.review.pfield.pack_qty": "pieces per carton",
+    "sync.review.pfield.pack_price": "carton price",
+    "sync.review.pfield.price_2": "semi-wholesale price",
+    "sync.review.pfield.price_3": "wholesale price",
+    "sync.review.pfield.pack_barcodes": "carton barcodes"
 }
