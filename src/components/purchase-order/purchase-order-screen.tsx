@@ -6,7 +6,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { addLibraryForOrder } from "@/app/suppliers/purchase-order-actions";
 import { failureText } from "@/components/suppliers/failure-text";
-import { useCatalogOps } from "@/hooks/use-catalog-ops";
 import { useSupplierOps } from "@/hooks/use-supplier-ops";
 import { SupplierSheet } from "@/components/suppliers/supplier-sheet";
 import { useToast } from "@/hooks/use-toast";
@@ -32,7 +31,9 @@ import { PoFinder, type FinderItem } from "./po-finder";
 import { PoHeader } from "./po-header";
 import { PoOrderPanel } from "./po-order-panel";
 import { PoPaymentBlock } from "./po-payment-block";
-import { PoQuickCreateSheet, type QuickCreateValues } from "./po-quick-create-sheet";
+import { ProductSheet } from "@/components/inventory/product-sheet";
+import type { CreatedProduct } from "@/components/inventory/product-form";
+import { useInventoryData } from "@/hooks/use-inventory-data";
 import { usePoScan } from "./use-po-scan";
 import { usePurchaseFinder } from "./use-purchase-finder";
 import { usePermission } from "@/hooks/use-permission";
@@ -51,11 +52,11 @@ export function PurchaseOrderScreen({ initialSuppliers, initialSupplierId }: { i
   const { toast } = useToast();
   const router = useRouter();
   const canCreate = usePermission("purchases");
+  const { categories } = useInventoryData();
 
   // The suppliers are this PC's copy, live: one created here (or by a pull) shows up on its own.
   const suppliers = initialSuppliers;
   const ops = useSupplierOps();
-  const catalogOps = useCatalogOps();
   const knownBeforeNew = useRef<Set<string> | null>(null);
   const [supplierId, setSupplierId] = useState(initialSuppliers.some((s) => s.id === initialSupplierId) ? (initialSupplierId as string) : "");
   const [supplierSheet, setSupplierSheet] = useState(false);
@@ -74,7 +75,6 @@ export function PurchaseOrderScreen({ initialSuppliers, initialSupplierId }: { i
   const [source, setSource] = useState<PurchaseSource>("all");
   const [cursor, setCursor] = useState(0);
   const [libraryBusy, setLibraryBusy] = useState(false);
-  const [createBusy, setCreateBusy] = useState(false);
 
   const inputRef = useRef<HTMLInputElement>(null);
   const linesRef = useRef<PoLine[]>([]);
@@ -199,25 +199,10 @@ export function PurchaseOrderScreen({ initialSuppliers, initialSupplierId }: { i
     focusSearch();
   };
 
-  const quickCreate = async (v: QuickCreateValues) => {
-    if (!scanner.createCode) return;
-    setCreateBusy(true);
-    const made = catalogOps
-      ? await catalogOps.createProduct({ name: v.name, barcodes: [scanner.createCode], price: v.price, costPrice: v.cost > 0 ? v.cost : null, stock: 0, minStock: 0, category: "", unit: v.unit, image: "", productionDate: null, expiryDate: null })
-      : null;
-    const r: { product?: PurchaseProduct; error?: string } =
-      made && made.success
-        ? { product: { id: made.id, name: v.name.trim(), image: null, barcode: scanner.createCode, stock: 0, minStock: null, unit: v.unit.toLowerCase(), costPrice: v.cost > 0 ? v.cost : null, posPrice: v.price, lastCost: null, lastBoughtAt: null } }
-        : { error: made ? (made.code === "offline_blocked" ? t("offline.blocked.error") : made.code === "forbidden" ? t("inventory.local.err.forbidden") : made.code === "barcode_taken" ? t("inventory.local.err.barcode_taken", { title: made.detail ?? "" }) : t("po.new.create.failed")) : t("pos.tillNotReady") };
-    setCreateBusy(false);
-    if (!r.product) {
-      toast({ variant: "destructive", title: t("po.new.create.failed"), description: r.error });
-      return;
-    }
-    addProduct({ ...r.product, costPrice: v.cost > 0 ? v.cost : null }, "new");
-    scanner.setCreateCode(null);
-    scanner.setNotice({ tone: "ok", text: t("po.new.create.added", { name: r.product.name }) });
-    focusSearch();
+  // An unknown barcode opens the full add-product sheet; the product it saves goes straight onto the order.
+  const onCreated = (p: CreatedProduct) => {
+    addProduct({ id: p.id, name: p.name, image: p.image, barcode: p.barcode, stock: 0, minStock: null, unit: p.unit.toLowerCase(), costPrice: p.costPrice, posPrice: p.price, lastCost: null, lastBoughtAt: null }, "new");
+    scanner.setNotice({ tone: "ok", text: t("po.new.create.added", { name: p.name }) });
   };
 
   const adjustTouched = (delta: 1 | -1) => {
@@ -412,7 +397,21 @@ export function PurchaseOrderScreen({ initialSuppliers, initialSupplierId }: { i
         />
       </div>
 
-      <PoQuickCreateSheet key={scanner.createCode ?? "none"} code={scanner.createCode} busy={createBusy} onCreate={quickCreate} onClose={() => { scanner.setCreateCode(null); focusSearch(); }} />
+      <ProductSheet
+        key={scanner.createCode ?? "none"}
+        isOpen={!!scanner.createCode}
+        onOpenChange={(open) => {
+          if (!open) {
+            scanner.setCreateCode(null);
+            focusSearch();
+          }
+        }}
+        product={null}
+        categories={categories}
+        scan={scanner.createCode ? { code: scanner.createCode, n: 1 } : null}
+        purchase
+        onCreated={onCreated}
+      />
       <SupplierSheet
         isOpen={supplierSheet}
         onOpenChange={(o) => {

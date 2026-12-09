@@ -386,6 +386,7 @@
     "inventory.add.below": "Vente sous le prix d'achat",
     "inventory.add.decrease": "Diminuer",
     "inventory.add.increase": "Augmenter",
+    "inventory.add.stockFromOrder": "La quantité vient de ce bon de commande.",
     "inventory.add.stockIn": "Compté en {{unit}}",
     "inventory.add.alertAt": "Prévenez-moi à",
     "inventory.add.expiryTitle": "Dates de péremption (facultatif)",

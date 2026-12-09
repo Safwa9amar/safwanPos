@@ -91,9 +91,23 @@ interface ProductFormProps {
     stockVersion?: number;
     /** New product: a barcode scanned on the page before or while this form is open (`n` makes a repeat count). */
     scan?: { code: string; n: number } | null;
+    /** New product opened from a purchase order: no opening stock (the order brings it) and no "save and add another". */
+    purchase?: boolean;
+    /** New product saved on this PC: what a caller needs to use it at once (a purchase order adds it as a line). */
+    onCreated?: (p: CreatedProduct) => void;
 }
 
-export function ProductForm({ product, categories, onFinished, initialData, stockOverride, onAdjust, tab = "details", onTabChange, stockVersion = 0, scan }: ProductFormProps) {
+export interface CreatedProduct {
+  id: string;
+  name: string;
+  barcode: string | null;
+  unit: string;
+  price: number;
+  costPrice: number | null;
+  image: string | null;
+}
+
+export function ProductForm({ product, categories, onFinished, initialData, stockOverride, onAdjust, tab = "details", onTabChange, stockVersion = 0, scan, purchase = false, onCreated }: ProductFormProps) {
   const { t } = useTranslation("translation");
   const { toast } = useToast();
   const ops = useCatalogOps();
@@ -357,7 +371,7 @@ export function ProductForm({ product, categories, onFinished, initialData, stoc
       onlinePrice: data.onlinePrice != null && Number.isFinite(data.onlinePrice) ? data.onlinePrice : undefined,
       // Create only: the buy price and the stock of the opening arrival. An edit never sends them.
       costPrice: product ? null : data.costPrice != null && !Number.isNaN(data.costPrice) ? data.costPrice : null,
-      stock: product ? undefined : data.stock,
+      stock: product ? undefined : purchase ? 0 : data.stock,
       minStock: data.minStock ?? 0,
       category: data.categoryId && data.categoryId !== "__none__" ? data.categoryId : "",
       unit: data.unit,
@@ -369,6 +383,9 @@ export function ProductForm({ product, categories, onFinished, initialData, stoc
     const result: { success?: boolean; errors?: Record<string, string[]>; message?: string } = saved.success ? { success: true } : saveFailure(saved, t as never);
 
     if (result.success) {
+      if (!product && saved.success && onCreated) {
+        onCreated({ id: saved.id, name: input.name.trim(), barcode: input.barcodes[0] ?? null, unit: input.unit, price: input.price, costPrice: input.costPrice, image: input.image || null });
+      }
       toast({
         title: product ? t("inventory.edit.toastUpdated") : t("inventory.edit.toastAdded"),
         description: t("inventory.edit.toastSaved", { name: data.name }),
@@ -764,12 +781,16 @@ export function ProductForm({ product, categories, onFinished, initialData, stoc
             {t("inventory.add.card.stock")}
           </h3>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <div className="space-y-1.5">
-              <Label htmlFor="stock">{t("inventory.form.openingStock")}</Label>
-              <StockStepper id="stock" reg={register("stock")} step={stockStep} onStep={onStep} />
-              <p className="text-xs text-muted-foreground">{t("inventory.add.stockIn", { unit: unitLabel })}</p>
-              {formState.errors.stock && <p className="text-sm text-destructive">{errText(formState.errors.stock.message)}</p>}
-            </div>
+            {purchase ? (
+              <p className="self-center rounded-xl bg-muted px-3 py-2.5 text-xs font-semibold text-muted-foreground">{t("inventory.add.stockFromOrder")}</p>
+            ) : (
+              <div className="space-y-1.5">
+                <Label htmlFor="stock">{t("inventory.form.openingStock")}</Label>
+                <StockStepper id="stock" reg={register("stock")} step={stockStep} onStep={onStep} />
+                <p className="text-xs text-muted-foreground">{t("inventory.add.stockIn", { unit: unitLabel })}</p>
+                {formState.errors.stock && <p className="text-sm text-destructive">{errText(formState.errors.stock.message)}</p>}
+              </div>
+            )}
             <div className="space-y-1.5">
               <Label htmlFor="minStock">{t("inventory.add.alertAt")}</Label>
               <div className="relative">
@@ -809,9 +830,11 @@ export function ProductForm({ product, categories, onFinished, initialData, stoc
               ))}
         </p>
         <div className="flex gap-2">
-          <Button type="button" variant="outline" disabled={busy} onClick={saveAnother}>
-            {t("inventory.add.saveAnother")}
-          </Button>
+          {!purchase && (
+            <Button type="button" variant="outline" disabled={busy} onClick={saveAnother}>
+              {t("inventory.add.saveAnother")}
+            </Button>
+          )}
           <Button type="submit" disabled={busy} onClick={() => { addAnotherRef.current = false; }} className="flex-1">
             {formState.isSubmitting && <Loader2 className="me-2 h-4 w-4 animate-spin" />}
             {submitLabel}

@@ -394,6 +394,7 @@
     "inventory.add.below": "تبيع بأقل من سعر الشراء",
     "inventory.add.decrease": "إنقاص",
     "inventory.add.increase": "زيادة",
+    "inventory.add.stockFromOrder": "الكمية تأتي من طلب الشراء هذا.",
     "inventory.add.stockIn": "بوحدة: {{unit}}",
     "inventory.add.alertAt": "نبهني عند",
     "inventory.add.expiryTitle": "تواريخ الصلاحية (اختياري)",

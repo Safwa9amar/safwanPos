@@ -386,6 +386,7 @@
     "inventory.add.below": "Selling below the buy price",
     "inventory.add.decrease": "Decrease",
     "inventory.add.increase": "Increase",
+    "inventory.add.stockFromOrder": "The quantity comes from this purchase order.",
     "inventory.add.stockIn": "Counted in {{unit}}",
     "inventory.add.alertAt": "Alert me at",
     "inventory.add.expiryTitle": "Expiry dates (optional)",

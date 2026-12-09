@@ -10,7 +10,7 @@ import {
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
-import { ProductForm } from "./product-form";
+import { ProductForm, type CreatedProduct } from "./product-form";
 import { useTranslation } from "@/hooks/use-translation";
 import { ProductWithCategoryAndBarcodes } from "@/types";
 import { AdjustStockDialog } from "./adjust-stock-dialog";
@@ -25,9 +25,12 @@ interface ProductSheetProps {
   initialData?: Partial<ProductWithCategoryAndBarcodes> | null;
   /** A barcode scanned on the page, for a new product. */
   scan?: { code: string; n: number } | null;
+  /** New product opened from a purchase order (see ProductForm). */
+  purchase?: boolean;
+  onCreated?: (p: CreatedProduct) => void;
 }
 
-export function ProductSheet({ isOpen, onOpenChange, product, categories, initialData, scan }: ProductSheetProps) {
+export function ProductSheet({ isOpen, onOpenChange, product, categories, initialData, scan, purchase, onCreated }: ProductSheetProps) {
   const { t } = useTranslation();
   const title = product ? t("inventory.editTitle") : t("inventory.addProduct");
   const description = product ? t("inventory.editDescription") : t("inventory.addDescription");
@@ -75,6 +78,8 @@ export function ProductSheet({ isOpen, onOpenChange, product, categories, initia
             onFinished={() => onOpenChange(false)}
             initialData={initialData}
             scan={scan}
+            purchase={purchase}
+            onCreated={onCreated}
           />
         </SheetContent>
       )}
