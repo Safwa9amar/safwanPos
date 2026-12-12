@@ -31,7 +31,7 @@ const num = (v: unknown) => (typeof v === "number" ? v : Number(v ?? 0));
 const str = (v: unknown) => (typeof v === "string" ? v : "");
 const rec = (v: unknown): Record<string, unknown> => (v && typeof v === "object" ? (v as Record<string, unknown>) : {});
 
-const MONEY_FIELDS = new Set(["pos_price", "online_price", "cost_price"]);
+const MONEY_FIELDS = new Set(["pos_price", "online_price", "cost_price", "pack_price", "price_2", "price_3"]);
 const DATE_FIELDS = new Set(["production_date", "expiry_date"]);
 const OPS = new Set(["product.create", "product.update", "product.delete", "stock.adjust", "category.save", "category.delete"]);
 const REASONS = new Set(["product_not_found", "category_not_found", "pos_role_denied", "barcode_taken", "changed_since", "invalid_payload", "invalid_quantity", "depends_on_rejected", "depends_on_missing", "till_unreadable"]);

@@ -25,6 +25,8 @@ import {
   DAY_ORDER,
   type DayKey,
   hoursPatch,
+  overridePatch,
+  storeOpenState,
   hoursSet,
   sameHours,
   toWeekHours,
@@ -58,14 +60,40 @@ export function HoursTab({
   const [override, setOverride] = useState(store.manual_override);
   // With the override on, this is the forced live status (mirrors is_open).
   const [forcedOpen, setForcedOpen] = useState(store.is_open);
+  // The override is applied at once (see applyOverride); when the store changes elsewhere (the Open now switch), follow it.
+  const [seen, setSeen] = useState({ override: store.manual_override, open: store.is_open });
+  if (seen.override !== store.manual_override || seen.open !== store.is_open) {
+    setSeen({ override: store.manual_override, open: store.is_open });
+    setOverride(store.manual_override);
+    setForcedOpen(store.is_open);
+  }
+  const [applying, setApplying] = useState(false);
   const [info, setInfo] = useState(false);
   const [saving, setSaving] = useState(false);
   const [showErrors, setShowErrors] = useState(false);
 
   const errors = validateHours(hours);
   const errorByDay = new Map(errors.map((e) => [e.day, e.code]));
-  const dirty =
-    !sameHours(hours, initialHours) || override !== store.manual_override || (override && forcedOpen !== store.is_open);
+  // Only the weekly hours wait for "Save changes": the override saves itself.
+  const dirty = !sameHours(hours, initialHours);
+
+  /** Manual override: sent at once (the Save button is far below, under the seven days). Put back if Blink refuses. */
+  const applyOverride = async (nextOverride: boolean, nextOpen: boolean) => {
+    setOverride(nextOverride);
+    setForcedOpen(nextOpen);
+    setApplying(true);
+    const res = await updateStore(overridePatch(nextOverride, nextOpen));
+    setApplying(false);
+    if ("error" in res) {
+      setOverride(store.manual_override);
+      setForcedOpen(store.is_open);
+      toast({ variant: "destructive", title: tx("store.save_failed"), description: res.error });
+      return;
+    }
+    onStore(res.store);
+    notifyStoreChanged();
+    toast({ title: tx("store.saved") });
+  };
 
   const setDay = (day: DayKey, fn: (d: WeekHours[DayKey]) => WeekHours[DayKey]) =>
     setHours((h) => ({ ...h, [day]: fn(h[day]) }));
@@ -116,8 +144,9 @@ export function HoursTab({
             </div>
             <Switch
               checked={override}
-              onCheckedChange={setOverride}
-              disabled={!editable}
+              // Turning it on keeps the store as it is right now, until Open / Closed is chosen.
+              onCheckedChange={(v) => void applyOverride(v, v ? storeOpenState(store).isOpen : forcedOpen)}
+              disabled={!editable || applying}
               aria-label={tx("store.manual_override")}
             />
           </div>
@@ -131,8 +160,8 @@ export function HoursTab({
                     type="button"
                     variant={forcedOpen === v ? "default" : "outline"}
                     className={cn(forcedOpen === v && (v ? "bg-success text-success-foreground hover:bg-success/90" : ""))}
-                    disabled={!editable}
-                    onClick={() => setForcedOpen(v)}
+                    disabled={!editable || applying}
+                    onClick={() => forcedOpen !== v && void applyOverride(true, v)}
                   >
                     {v ? tx("store.open") : tx("store.closed")}
                   </Button>

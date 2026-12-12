@@ -1,5 +1,6 @@
 "use client";
 
+import { trackFeature } from "@/lib/usage";
 import { useSyncExternalStore } from "react";
 
 /** What the rest of the app may know about the pad: is it open, and is it drawn inside a screen's own slot. */
@@ -15,6 +16,7 @@ const listeners = new Set<() => void>();
 
 export function setPadSnapshot(next: PadSnapshot): void {
   if (next.open === snapshot.open && next.inSlot === snapshot.inSlot) return;
+  if (next.open && !snapshot.open) trackFeature("numpad.use");
   snapshot = next.open ? next : CLOSED;
   listeners.forEach((l) => l());
 }

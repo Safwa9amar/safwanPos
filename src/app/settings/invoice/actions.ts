@@ -8,6 +8,7 @@ import { blinkFetch } from "@/lib/blink/client";
 import { apiMessage } from "@/lib/blink/finance";
 import { getSession } from "@/lib/blink/session";
 import type { ApiSettings, CompanyProfile } from "@/lib/blink/types/settings";
+import { parseStampSettings } from "@/lib/invoice/stamp-duty";
 import { DEFAULT_VAT_RATE, parseVatSettings } from "@/lib/vat";
 
 /**
@@ -26,9 +27,15 @@ function toCompanyProfile({ store, settings }: ApiSettings): CompanyProfile {
         taxId1Value: settings.tax_id1_value ?? null,
         taxId2Label: settings.tax_id2_label ?? null,
         taxId2Value: settings.tax_id2_value ?? null,
+        taxId3Label: settings.tax_id3_label ?? null,
+        taxId3Value: settings.tax_id3_value ?? null,
+        taxId4Label: settings.tax_id4_label ?? null,
+        taxId4Value: settings.tax_id4_value ?? null,
+        invoicePrefix: settings.invoice_prefix ?? null,
         invoiceTitle: settings.invoice_title ?? null,
         invoiceFooter: settings.invoice_footer ?? null,
         ...parseVatSettings(settings),
+        ...parseStampSettings(settings),
     };
 }
 
@@ -59,6 +66,15 @@ const ProfileSchema = z.object({
     taxId1Value: z.string().optional(),
     taxId2Label: z.string().optional(),
     taxId2Value: z.string().optional(),
+    taxId3Label: z.string().optional(),
+    taxId3Value: z.string().optional(),
+    taxId4Label: z.string().optional(),
+    taxId4Value: z.string().optional(),
+    invoicePrefix: z.string().regex(/^[A-Za-z0-9-]{1,8}$/).optional().or(z.literal('')),
+    stampMode: z.enum(['none', 'cash']).optional(),
+    stampRate: z.coerce.number().min(0).max(100).optional(),
+    stampMin: z.coerce.number().min(0).optional(),
+    stampMax: z.coerce.number().min(0).optional(),
     invoiceTitle: z.string().optional(),
     invoiceFooter: z.string().optional(),
     vatIncluded: z.string().optional(),
@@ -90,6 +106,16 @@ export async function upsertCompanyProfile(formData: FormData) {
                 tax_id1_value: v.taxId1Value ?? "",
                 tax_id2_label: v.taxId2Label ?? "",
                 tax_id2_value: v.taxId2Value ?? "",
+                tax_id3_label: v.taxId3Label ?? "",
+                tax_id3_value: v.taxId3Value ?? "",
+                tax_id4_label: v.taxId4Label ?? "",
+                tax_id4_value: v.taxId4Value ?? "",
+                invoice_prefix: v.invoicePrefix ?? "",
+                ...(v.stampMode === undefined
+                    ? {}
+                    : v.stampMode === 'none'
+                        ? { stamp_mode: 'none' }
+                        : { stamp_mode: v.stampMode, stamp_rate: v.stampRate ?? 1, stamp_min: v.stampMin ?? 0, stamp_max: v.stampMax ?? null }),
                 invoice_title: v.invoiceTitle ?? "",
                 invoice_footer: v.invoiceFooter ?? "",
                 ...(v.vatIncluded === undefined

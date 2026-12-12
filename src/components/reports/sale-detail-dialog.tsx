@@ -20,7 +20,9 @@ import { Separator } from "../ui/separator";
 import { format } from "date-fns";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableFooter } from "../ui/table";
 import { Badge } from "../ui/badge";
-import { Ban, Download, Loader2, Printer, Undo2 } from "lucide-react";
+import { Ban, Download, FileText, Loader2, Printer, Undo2 } from "lucide-react";
+import { CreateInvoiceDialog } from "@/components/invoices/create-invoice-dialog";
+import { toInvoiceSale } from "@/lib/invoice/sale-source";
 import { ScrollArea } from "../ui/scroll-area";
 import { useState } from "react";
 import { cn } from "@/lib/utils";
@@ -37,6 +39,7 @@ export function SaleDetailDialog({ isOpen, onOpenChange, sale }: SaleDetailDialo
   const { t } = useTranslation();
   const { formatCurrency } = useCurrency();
   const [isExporting, setIsExporting] = useState(false);
+  const [invoiceOpen, setInvoiceOpen] = useState(false);
   const { print, savePdf } = usePrintReceipt();
 
   /** Reprints a past sale with the same receipt the till prints. */
@@ -235,6 +238,10 @@ export function SaleDetailDialog({ isOpen, onOpenChange, sale }: SaleDetailDialo
                 {isExporting ? <Loader2 className="me-2 h-4 w-4 animate-spin" /> : <Download className="me-2 h-4 w-4" />}
                 {t('receipt.downloadPdfButton')}
             </Button>
+            <Button type="button" variant="outline" onClick={() => setInvoiceOpen(true)}>
+                <FileText className="me-2 h-4 w-4" />
+                {t('invoices.button')}
+            </Button>
             <Button type="button" onClick={handlePrint}>
                 <Printer className="me-2 h-4 w-4" />
                 {t('receipt.printButton')}
@@ -242,6 +249,7 @@ export function SaleDetailDialog({ isOpen, onOpenChange, sale }: SaleDetailDialo
           </DialogFooter>
         </DialogContent>
       </Dialog>
+      <CreateInvoiceDialog open={invoiceOpen} onOpenChange={setInvoiceOpen} sale={invoiceOpen ? toInvoiceSale(sale) : null} />
     </>
   );
 }

@@ -5,7 +5,9 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
 import { Icons } from "../icons";
-import { Printer, CheckCircle, Download } from "lucide-react";
+import { Printer, CheckCircle, Download, FileText } from "lucide-react";
+import { CreateInvoiceDialog } from "@/components/invoices/create-invoice-dialog";
+import { toInvoiceSale } from "@/lib/invoice/sale-source";
 import { useTranslation } from "react-i18next";
 import { Sale } from "@/types";
 import { useCurrency } from "@/hooks/use-currency";
@@ -24,12 +26,15 @@ type ReceiptProps = {
   onDone: () => void;
   /** Print as soon as the receipt appears, if the device is set to (till only). */
   autoPrint?: boolean;
+  /** Old debt the customer paid down with this sale, and what they owe now. */
+  oldDebt?: { paid: number; newBalance: number } | null;
 };
 
-export function Receipt({ sale, onDone, autoPrint = false }: ReceiptProps) {
+export function Receipt({ sale, onDone, autoPrint = false, oldDebt = null }: ReceiptProps) {
   const { t, i18n } = useTranslation("translation");
   const { formatCurrency } = useCurrency();
   const [isExporting, setIsExporting] = useState(false);
+  const [invoiceOpen, setInvoiceOpen] = useState(false);
 
   const companyProfile = sale.user?.companyProfile;
   /*
@@ -80,7 +85,9 @@ export function Receipt({ sale, onDone, autoPrint = false }: ReceiptProps) {
             <Button onClick={onDone}><CheckCircle className="me-2 h-4 w-4"/> {t('receipt.newSaleButton')}</Button>
             <Button variant="outline" onClick={handlePrint}><Printer className="me-2 h-4 w-4"/> {t('receipt.printButton')}</Button>
             <Button variant="outline" onClick={handleDownloadPdf} disabled={isExporting}><Download className="me-2 h-4 w-4"/> {t('receipt.downloadPdfButton')}</Button>
+            <Button variant="outline" onClick={() => setInvoiceOpen(true)}><FileText className="me-2 h-4 w-4"/> {t('invoices.button')}</Button>
       </div>
+      <CreateInvoiceDialog open={invoiceOpen} onOpenChange={setInvoiceOpen} sale={invoiceOpen ? toInvoiceSale(sale) : null} />
       <div className="receipt-paper max-w-full mx-auto bg-background p-[4mm] rounded-lg shadow-lg" style={{ width: `${paper.widthMm}mm` }}>
          <Card className="shadow-none border-none">
             <CardHeader className="text-center p-4">
@@ -176,6 +183,18 @@ export function Receipt({ sale, onDone, autoPrint = false }: ReceiptProps) {
                         <span>{t('pos.amountPaid')}</span>
                         <span>{formatCurrency(sale.amountPaid)}</span>
                     </div>
+                    {oldDebt && oldDebt.paid > 0 && (
+                      <>
+                        <div className="flex justify-between">
+                          <span>{t('pos.pay.oldDebtPaid')}</span>
+                          <span>{formatCurrency(oldDebt.paid)}</span>
+                        </div>
+                        <div className="flex justify-between font-semibold">
+                          <span>{t('customers.newBalance')}</span>
+                          <span>{formatCurrency(oldDebt.newBalance)}</span>
+                        </div>
+                      </>
+                    )}
                     {Math.abs(balance) >= 0.01 && (
                       <div className="flex justify-between font-semibold text-base mt-2">
                           <span>{t('customers.balance')}</span>

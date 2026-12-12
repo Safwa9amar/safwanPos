@@ -49,8 +49,15 @@ export function queue(db: PosLocalDb, kind: string, payload: unknown, who: Who, 
   );
 }
 
-const barcodeOwner = async (db: PosLocalDb, codes: string[], exceptId?: string) => (codes.length ? (await db.products.where("barcodes").anyOf(codes).toArray()).find((p) => p.id !== exceptId) : undefined);
-const codesOf = (form: ProductFormValues) => [...new Set(form.barcodes.map((c) => c.trim()).filter(Boolean))];
+/** Another product that owns one of the codes, as a unit code or as a carton code (a code is one thing on this till). */
+const barcodeOwner = async (db: PosLocalDb, codes: string[], exceptId?: string) => {
+  if (!codes.length) return undefined;
+  const units = (await db.products.where("barcodes").anyOf(codes).toArray()).find((p) => p.id !== exceptId);
+  return units ?? (await db.products.where("pack_barcodes").anyOf(codes).toArray()).find((p) => p.id !== exceptId);
+};
+/** The unit codes and the carton codes of a form, together: a carton code may not repeat a unit code of the same product either. */
+const codesOf = (form: ProductFormValues) => [...new Set([...form.barcodes, ...(form.packBarcodes ?? [])].map((c) => c.trim()).filter(Boolean))];
+
 const categoryKnown = async (db: PosLocalDb, name: string) => !name || !!(await db.categories.get(name)) || (await db.products.where("category").equals(name).count()) > 0;
 
 export function createProductLocal(db: PosLocalDb, form: ProductFormValues, who: Who, now: Now = clockNow): Promise<SaveResult> {

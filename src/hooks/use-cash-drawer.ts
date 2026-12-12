@@ -1,5 +1,6 @@
 "use client";
 
+import { trackFeature } from "@/lib/usage";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
 
@@ -109,6 +110,7 @@ export function useCashDrawer() {
         await clearDrawerState(db, deviceId);
         return { ok: false, error: reasonOf(res.error, res.code) };
       }
+      trackFeature("cash_drawer.open");
       return { ok: true, adopted: false };
     },
     [db, deviceId, queueApiCall, author, t, reasonOf]
@@ -191,6 +193,7 @@ export function useCashDrawer() {
         close_note: note ?? null,
       };
       await clearDrawerState(db, deviceId);
+      trackFeature("cash_drawer.close");
       return { ok: true, report: { session, summary, movements: current.movements, till: await tillLabel(db) } };
     },
     [db, deviceId, queueApiCall, author, t, reasonOf]

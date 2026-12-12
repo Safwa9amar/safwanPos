@@ -13,7 +13,7 @@ import React, {
 import { chooseEffectiveUser, preferLocalUser, shouldWriteLastUser, type AuthReason } from "@/lib/blink/auth-state";
 import { logout as logoutAction } from "@/lib/blink/auth-actions";
 import type { AuthUser } from "@/lib/blink/types/core";
-import { applyActingStaff, readActingStaff, ACTING_STAFF_EVENT, type ActingStaff } from "@/lib/offline/acting-staff";
+import { applyActingStaff, readActing, ACTING_STAFF_EVENT, type Acting } from "@/lib/offline/acting-staff";
 import { clearLastUser, readLastUser, writeLastUser } from "@/lib/offline/last-user";
 import { clearLocalSession } from "@/lib/offline/session";
 
@@ -92,9 +92,9 @@ export const AuthProvider = ({
   const authStatus = chosen.user ? "ok" : chosen.status;
   // An offline staff switch (lock screen, no internet) on top of the cached server session.
   // Read after mount: localStorage does not exist during the server render.
-  const [acting, setActing] = useState<ActingStaff | null>(null);
+  const [acting, setActing] = useState<Acting | null>(null);
   useEffect(() => {
-    const read = () => setActing(readActingStaff(user?.storeId));
+    const read = () => setActing(readActing(user?.storeId));
     read();
     window.addEventListener(ACTING_STAFF_EVENT, read);
     return () => window.removeEventListener(ACTING_STAFF_EVENT, read);

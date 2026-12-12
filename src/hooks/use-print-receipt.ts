@@ -1,5 +1,6 @@
 "use client";
 
+import { trackFeature } from "@/lib/usage";
 import { useCallback } from "react";
 import { useTranslation } from "react-i18next";
 import { useCurrency } from "@/hooks/use-currency";
@@ -45,6 +46,7 @@ export function usePrintReceipt() {
     async (sale: ReceiptSale) => {
       const { settings, request } = build(sale);
       await printDocument({ ...request, copies: settings.copies });
+      trackFeature("receipt.print");
     },
     [build]
   );

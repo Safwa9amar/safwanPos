@@ -1,5 +1,6 @@
 "use client";
 
+import { trackFeature, type UsageFeature } from "@/lib/usage";
 import { useMemo } from "react";
 
 import { useAuth } from "@/context/auth-context";
@@ -28,10 +29,10 @@ export function useSupplierOps() {
   return useMemo(() => {
     if (!db) return null;
     const who = { staffId };
-    const run = async <T extends { success: boolean }>(f: () => Promise<T>): Promise<T | typeof BLOCKED> => {
+    const run = async <T extends { success: boolean }>(f: () => Promise<T>, key?: UsageFeature): Promise<T | typeof BLOCKED> => {
       try {
         const r = await f();
-        if (r.success) syncNow();
+        if (r.success) { syncNow(); if (key) trackFeature(key); }
         return r;
       } catch (e) {
         if (isOfflineBlocked(e)) return BLOCKED;
@@ -42,10 +43,10 @@ export function useSupplierOps() {
       createSupplier: (form: Parameters<typeof createSupplierLocal>[1]) => run(() => createSupplierLocal(db, form, who)),
       updateSupplier: (id: string, form: Parameters<typeof updateSupplierLocal>[2]) => run(() => updateSupplierLocal(db, id, form, who)),
       deleteSupplier: (id: string) => run(() => deleteSupplierLocal(db, id, who)),
-      addPayment: (supplierId: string, amount: number, notes: string | null) => run(() => addSupplierPaymentLocal(db, supplierId, amount, notes, who)),
+      addPayment: (supplierId: string, amount: number, notes: string | null) => run(() => addSupplierPaymentLocal(db, supplierId, amount, notes, who), "supplier.payment"),
       updatePayment: (paymentId: string, amount: number, notes: string | null) => run(() => updateSupplierPaymentLocal(db, paymentId, amount, notes, who)),
       deletePayment: (paymentId: string) => run(() => deleteSupplierPaymentLocal(db, paymentId, who)),
-      createPurchaseOrder: (input: Parameters<typeof createPurchaseOrderLocal>[1]) => run(() => createPurchaseOrderLocal(db, input, who)),
+      createPurchaseOrder: (input: Parameters<typeof createPurchaseOrderLocal>[1]) => run(() => createPurchaseOrderLocal(db, input, who), "purchase_order.save"),
       receivePurchaseOrder: (poId: string, lines: Parameters<typeof receivePurchaseOrderLocal>[2]) => run(() => receivePurchaseOrderLocal(db, poId, lines, who)),
       deletePurchaseOrder: (poId: string) => run(() => deletePurchaseOrderLocal(db, poId, who)),
       createDirectPurchase: (input: Parameters<typeof createDirectPurchaseLocal>[1]) => run(() => createDirectPurchaseLocal(db, input, who)),

@@ -207,3 +207,45 @@ describe("buildProductUpdate — per-field comparison", () => {
     expect(r).toMatchObject({ success: true, payload: { changes: { barcodes: ["0012345678905"] }, base: { barcodes: ["012345678905"] } } });
   });
 });
+
+describe("carton and price levels in the payloads", () => {
+  const extra = { packQty: 24, packPrice: 216, price2: 100, price3: 95, packBarcodes: [" 999 ", "999", ""] };
+  it("a create sends only what is set, under the agreed names, and the local row keeps them", () => {
+    const r = buildProductCreate({ form: form({ name: "Rice", barcodes: ["777"], ...extra }), id: "new-id", now, who: owner, barcodeOwner: undefined, categoryKnown: true });
+    if (!r.success) throw new Error("expected success");
+    expect(r.payload).toMatchObject({ pack_qty: 24, pack_price: 216, price_2: 100, price_3: 95, pack_barcodes: ["999"], barcodes: ["777"] });
+    const after = roundTrip(r.effect, r.undo);
+    expect(after.products["new-id"]).toMatchObject({ pack_qty: 24, pack_price: 216, price_2: 100, price_3: 95, pack_barcodes: ["999"] });
+    const bare = buildProductCreate({ form: form({ name: "Rice", barcodes: ["777"], packQty: null, packPrice: null, price2: null, price3: null, packBarcodes: [] }), id: "x", now, who: owner, barcodeOwner: undefined, categoryKnown: true });
+    if (!bare.success) throw new Error("expected success");
+    for (const k of ["pack_qty", "pack_price", "price_2", "price_3", "pack_barcodes"]) expect(k in bare.payload).toBe(false);
+  });
+  it("a create refuses a carton code equal to a unit code of the same product, and one another product owns", () => {
+    expect(buildProductCreate({ form: form({ barcodes: ["777"], packBarcodes: ["777"] }), id: "x", now, who: owner, barcodeOwner: undefined, categoryKnown: true })).toMatchObject({ success: false, code: "barcode_taken", field: "packBarcodes" });
+    expect(buildProductCreate({ form: form({ barcodes: ["777"], packBarcodes: ["111"] }), id: "x", now, who: owner, barcodeOwner: milk, categoryKnown: true })).toMatchObject({ success: false, code: "barcode_taken", field: "packBarcodes", detail: "Milk" });
+  });
+  it("an update carries only the changed ones, base null for what was missing; null clears", () => {
+    const r = buildProductUpdate({ row: milk, form: form({ stock: undefined, onlinePrice: 110, ...extra }), who: owner, now, barcodeOwner: undefined, categoryKnown: true });
+    if (!r.success || !("payload" in r)) throw new Error("expected a change");
+    expect(r.payload).toEqual({
+      product_id: "p1",
+      base: { pack_qty: null, pack_price: null, price_2: null, price_3: null, pack_barcodes: [] },
+      changes: { pack_qty: 24, pack_price: 216, price_2: 100, price_3: 95, pack_barcodes: ["999"] },
+    });
+    // The undo puts back "none" for what the row never had.
+    const after = applyPlan(state(), r.effect).state;
+    expect(after.products.p1).toMatchObject({ pack_qty: 24, price_2: 100, pack_barcodes: ["999"] });
+    expect(applyPlan(after, r.undo).state.products.p1).toMatchObject({ pack_qty: null, price_2: null, pack_barcodes: null, price: 110 });
+    const stored = { ...milk, pack_qty: 24, pack_price: 216, price_2: 100, pack_barcodes: ["999"] };
+    const cleared = buildProductUpdate({ row: stored, form: form({ stock: undefined, onlinePrice: 110, packQty: null, packPrice: null, price2: null, packBarcodes: [] }), who: owner, now, barcodeOwner: undefined, categoryKnown: true });
+    if (!cleared.success || !("payload" in cleared)) throw new Error("expected a change");
+    expect(cleared.payload.changes).toEqual({ pack_qty: null, pack_price: null, price_2: null, pack_barcodes: [] });
+  });
+  it("an update that leaves the fields out (undefined) keeps them, and an unchanged form is a noop", () => {
+    const stored = { ...milk, pack_qty: 24, pack_price: 216 };
+    const r = buildProductUpdate({ row: stored, form: form({ stock: undefined, onlinePrice: 110 }), who: owner, now, barcodeOwner: undefined, categoryKnown: true });
+    expect("noop" in r && r.noop).toBe(true);
+    const same = buildProductUpdate({ row: stored, form: form({ stock: undefined, onlinePrice: 110, packQty: 24, packPrice: 216, price2: null, price3: null, packBarcodes: [] }), who: owner, now, barcodeOwner: undefined, categoryKnown: true });
+    expect("noop" in same && same.noop).toBe(true);
+  });
+});

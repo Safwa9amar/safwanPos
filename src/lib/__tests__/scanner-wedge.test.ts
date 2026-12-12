@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { WEDGE_IDLE, wedgeDigit, wedgeStep, type WedgeState } from "@/lib/scanner-wedge";
+import { WEDGE_IDLE, looksLikeScan, wedgeDigit, wedgeStep, type WedgeState } from "@/lib/scanner-wedge";
 
 /** Feeds keys `gap` ms apart and returns the scans produced. */
 function type(keys: string[], gap = 10, start = 1000) {
@@ -37,5 +37,14 @@ describe("scanner wedge", () => {
     expect(wedgeDigit("&", "Digit1")).toBe("1");
     expect(wedgeDigit("3", "Numpad3")).toBe("3");
     expect(wedgeDigit("a", "KeyA")).toBeNull();
+  });
+});
+
+describe("looksLikeScan", () => {
+  it("is a fast word of 6+ characters", () => {
+    expect(looksLikeScan("6111245000123", 10)).toBe(true);
+    expect(looksLikeScan("6111245000123", 500)).toBe(false);
+    expect(looksLikeScan("3 coca", 10)).toBe(false);
+    expect(looksLikeScan("3*c", 10)).toBe(false);
   });
 });

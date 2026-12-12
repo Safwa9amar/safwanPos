@@ -168,6 +168,8 @@ export const ROUTE_RULES: { path: string; rule: PermRule }[] = [
   { path: "/packs", rule: "online_manage" },
   { path: "/strategy", rule: MONEY_REPORTS },
   { path: "/reports/history", rule: "sales_history" },
+  // Invoices: the same people as the sales history (the till_sell staff make them from the sale; see the dialog).
+  { path: "/invoices", rule: "sales_history" },
   { path: "/reports", rule: "reports" },
   { path: "/stats", rule: "reports" },
   { path: "/customers", rule: "customers" },

@@ -1,5 +1,6 @@
 "use client";
 
+import { trackFeature } from "@/lib/usage";
 import { Check, Languages } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -35,7 +36,7 @@ export function LanguageSwitcher() {
         {OPTIONS.map((o) => (
           <DropdownMenuItem
             key={o.id}
-            onClick={() => setLanguage(o.id)}
+            onClick={() => { trackFeature("language.switch"); setLanguage(o.id); }}
             className="flex items-center justify-between gap-6"
           >
             <span>{o.label}</span>

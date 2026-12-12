@@ -11,6 +11,7 @@ import {
   Package,
   PackageCheck,
   ReceiptText,
+  ShoppingCart,
   Truck,
   User,
   Wrench,
@@ -25,11 +26,14 @@ import {
   type SearchKind,
   type SearchResponse,
 } from "@/lib/blink/types/search";
+import { basketMatches, type BasketHighlight } from "@/lib/quick-basket";
+import { parseQuickBasket, preferPlainSearch, type QuickBasket } from "@/lib/quick-sell";
 import { normalizeSearch } from "@/lib/search-normalize";
+import type { Findable } from "@/lib/smart-find";
 
 /* ----------------------------------------------------------------- types */
 
-export type Section = "top" | "recent" | "actions" | "pages" | SearchKind;
+export type Section = "sell" | "top" | "recent" | "actions" | "pages" | SearchKind;
 
 export interface PaletteItem {
   id: string;
@@ -52,6 +56,78 @@ export interface PaletteItem {
   secondary?: { id: HitActionId | string; href: string };
   /** Normalised search text (pages and actions only). */
   haystack?: string;
+  /** Quick-sell row: what Enter sells (`quantity` x `unitPrice` = `total`), and the stock on hand. */
+  quickSell?: {
+    quantity: number;
+    unitPrice: number;
+    total: number;
+    stock: number;
+    unit: string;
+    /** Position of the typed item this row answers, and that item as typed (`3 * coca`). */
+    itemIndex: number;
+    typed: string;
+    /** Several items are typed: the rows are grouped under each item. */
+    multi: boolean;
+  };
+}
+
+/** A till product as the quick sell sees it (read from the local catalog, so it works offline). */
+export interface QuickSellProduct extends Findable {
+  id: string;
+  price: number;
+  stock: number;
+  unit: string;
+}
+
+const QUICK_SELL_LIMIT = 5;
+const QUICK_SELL_EACH = 3;
+const round2 = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100;
+
+/** The deep link the till turns into a ready-to-confirm sale. */
+export const quickSellHref = (productId: string, quantity: number) => `/pos?sell=${encodeURIComponent(productId)}&qty=${quantity}`;
+
+/**
+ * The basket typed in the palette (`3 * coca + 10 chips`, `3 coca 0.5 lentil`), or null for a plain search. The bare form that is really a
+ * product name (`7 up`) stays a plain search when the catalog has such a product.
+ */
+export function quickBasketOf(text: string, products: readonly QuickSellProduct[] | null): QuickBasket | null {
+  const basket = parseQuickBasket(text);
+  if (!basket) return null;
+  if (products && preferPlainSearch(text, products, (p) => p)) return null;
+  return basket;
+}
+
+/** The text the palette searches for: the item being typed of a quick sell, else the text as typed. */
+export function effectiveSearchText(text: string, quickSellAllowed: boolean, products: readonly QuickSellProduct[] | null = null): string {
+  return (quickSellAllowed ? quickBasketOf(text, products)?.current.term : undefined) ?? text;
+}
+
+/** The row id of a quick-sell match: `sell:<item position>:<product id>` (the same product may answer two typed items). */
+export const sellRowId = (itemIndex: number, productId: string) => `sell:${itemIndex}:${productId}`;
+
+/** The typed item and product a quick-sell row stands for; null for any other row. */
+export function sellHighlight(item: Pick<PaletteItem, "id" | "section"> | null | undefined): BasketHighlight | null {
+  if (!item || item.section !== "sell") return null;
+  const m = /^sell:(\d+):(.+)$/.exec(item.id);
+  return m ? { index: Number(m[1]), productId: m[2] } : null;
+}
+
+/**
+ * The "Quick sell" rows of EVERY typed item, in typed order (`3 * coca + 10 chips` lists the cocas, then the chips): up to 5 local
+ * products for a single item, 3 per item for several, best first; [] when it is not a quick sell.
+ */
+export function quickSellItems(text: string, products: readonly QuickSellProduct[] | null): PaletteItem[] {
+  const basket = products ? quickBasketOf(text, products) : null;
+  if (!basket || !products) return [];
+  const multi = basket.items.length > 1;
+  return basketMatches(basket, products, QUICK_SELL_LIMIT, QUICK_SELL_EACH).map(({ index, item, product: p, quantity }) => ({
+    id: sellRowId(index, p.id),
+    section: "sell" as const,
+    icon: ShoppingCart,
+    title: p.name,
+    href: quickSellHref(p.id, quantity),
+    quickSell: { quantity, unitPrice: p.price, total: round2(quantity * p.price), stock: p.stock, unit: p.unit, itemIndex: index, typed: item.raw, multi },
+  }));
 }
 
 /* ---------------------------------------------------------------- kinds */
@@ -198,10 +274,12 @@ export interface AssembleInput {
   recentRecords: PaletteItem[];
   /** Server response for exactly this query, or null (loading / unavailable). */
   response: SearchResponse | null;
+  /** The local till catalog when this person may sell (quick sell); null/absent = no quick sell. */
+  sellable?: readonly QuickSellProduct[] | null;
 }
 
 /** The flat, ordered list the palette renders and the keyboard walks. */
-export function assembleItems({ query, actions, pages, recentPages, recentRecords, response }: AssembleInput): PaletteItem[] {
+export function assembleItems({ query, actions, pages, recentPages, recentRecords, response, sellable = null }: AssembleInput): PaletteItem[] {
   const parsed = parseQuery(query);
 
   if (!parsed.text) {
@@ -215,14 +293,22 @@ export function assembleItems({ query, actions, pages, recentPages, recentRecord
 
   const out: PaletteItem[] = [];
   const seen = new Set<string>();
+  // `3 * cannete`: the sellable matches come first, and the rest of the list is about "cannete".
+  const sell = parsed.prefix ? [] : quickSellItems(parsed.text, sellable);
+  const text = parsed.prefix ? parsed.text : effectiveSearchText(parsed.text, !!sellable, sellable);
+  for (const item of sell) {
+    out.push(item);
+    const h = sellHighlight(item);
+    if (h) seen.add(`product:${h.productId}`);
+  }
   const top = response?.top ?? null;
-  if (top) {
+  if (top && !seen.has(`${top.kind}:${top.id}`)) {
     out.push(hitToItem(top, "top"));
     seen.add(`${top.kind}:${top.id}`);
   }
   if (!parsed.prefix) {
-    out.push(...filterStatic(actions, parsed.text, 4));
-    out.push(...filterStatic(pages, parsed.text, 6));
+    out.push(...filterStatic(actions, text, 4));
+    out.push(...filterStatic(pages, text, 6));
   }
   const byKind = new Map(response?.groups.map((g) => [g.kind, g.hits]) ?? []);
   for (const kind of KIND_ORDER) {
@@ -249,6 +335,7 @@ export type PaletteCommand =
   | "run"
   | "run_secondary"
   | "peek"
+  | "add_item"
   | "close_peek"
   | "close"
   | "none";
@@ -267,6 +354,8 @@ export interface KeyContext {
   caretAtEnd: boolean;
   /** The active row can be peeked. */
   canPeek: boolean;
+  /** A quick-sell basket is being typed and Tab adds an item to it (instead of peeking). */
+  quickAdd?: boolean;
 }
 
 /** Maps a key press to a palette command (see the spec's keyboard model). */
@@ -282,6 +371,7 @@ export function keyCommand(e: KeyInfo, ctx: KeyContext): PaletteCommand {
       return ctx.peekOpen ? "close_peek" : "close";
     case "Tab":
       if (e.shiftKey) return ctx.peekOpen ? "close_peek" : "none";
+      if (ctx.quickAdd) return "add_item";
       return ctx.canPeek ? "peek" : "none";
     case "ArrowRight":
     case "ArrowLeft": {

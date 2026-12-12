@@ -123,6 +123,8 @@ export interface LocalSettings {
   logo: string | null;
   phone: string | null;
   pos_settings: Record<string, unknown>;
+  /** Verifier of the owner till PIN (same format as a staff `pin_verifier`); only ever from the server. Missing on rows pulled earlier = none. */
+  owner_pin_verifier?: string | null;
 }
 
 /** A product as the till keeps it: what selling needs, no cost fields. */
@@ -144,6 +146,14 @@ export interface LocalProduct {
   photos?: string[];
   brand?: string;
   pos_price?: number | null;
+  /** Carton (pack) of the product: units in one carton and the price of the whole carton. Missing on rows pulled before the update = none. */
+  pack_qty?: number | null;
+  pack_price?: number | null;
+  /** Semi-wholesale (level 2) and wholesale (level 3) till prices. Missing = none. */
+  price_2?: number | null;
+  price_3?: number | null;
+  /** Codes printed on the carton (`barcodes` holds unit codes only). Missing = none. */
+  pack_barcodes?: string[];
   online_price?: number;
   blink_price?: number | null;
   production_date?: string | null;
@@ -163,6 +173,11 @@ export interface LocalCustomer {
   /** The fields from here to `created_at` came with Stage 2: rows pulled earlier lack them (mappers use `?? null`). */
   email?: string | null;
   address?: string | null;
+  /** The buyer's legal ids (NIF, NIS, RC, AI): rows pulled before invoices lack them (read as none). */
+  nif?: string | null;
+  nis?: string | null;
+  rc?: string | null;
+  ai?: string | null;
   balance: number;
   credit_limit: number | null;
   last_reminded_at?: string | null;

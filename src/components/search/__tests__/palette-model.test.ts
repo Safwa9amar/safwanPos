@@ -7,11 +7,17 @@ import {
   detectIntent,
   filterStatic,
   hitToItem,
+  effectiveSearchText,
   keyCommand,
+  quickBasketOf,
   matchScore,
   moveIndex,
   parseQuery,
+  quickSellHref,
+  quickSellItems,
+  sellHighlight,
   secondaryFor,
+  type QuickSellProduct,
   type PaletteItem,
 } from "../palette-model";
 
@@ -159,5 +165,103 @@ describe("moveIndex", () => {
     expect(moveIndex(2, 3, "next")).toBe(0);
     expect(moveIndex(0, 3, "prev")).toBe(2);
     expect(moveIndex(5, 0, "next")).toBe(0);
+  });
+});
+
+describe("quick sell", () => {
+  const product = (over: Partial<QuickSellProduct>): QuickSellProduct => ({ id: "p1", name: "Cannete", barcodes: [], price: 120, stock: 40, unit: "EACH", ...over });
+  const catalog = [
+    product({ id: "p1", name: "Cannete 33cl" }),
+    product({ id: "p2", name: "Cannete 1L", price: 200 }),
+    product({ id: "p3", name: "Eggs tray", price: 25, unit: "EACH" }),
+    product({ id: "p4", name: "Pommes", price: 300, unit: "KG" }),
+  ];
+  const base = { actions: [], pages: [], recentPages: [], recentRecords: [] };
+
+  it("builds rows with quantity, unit price, total, stock and the till deep link", () => {
+    const rows = quickSellItems("3 * cannete", catalog);
+    // Equal matches: the shorter name first.
+    expect(rows.map((r) => r.id)).toEqual(["sell:0:p2", "sell:0:p1"]);
+    expect(rows[1]).toMatchObject({ section: "sell", title: "Cannete 33cl", href: "/pos?sell=p1&qty=3", quickSell: { quantity: 3, unitPrice: 120, total: 360, stock: 40 } });
+    expect(rows[0].quickSell?.total).toBe(600);
+  });
+  it("caps at 5 rows", () => {
+    const many = Array.from({ length: 9 }, (_, i) => product({ id: `m${i}`, name: `Cannete ${i}` }));
+    expect(quickSellItems("2*cannete", many)).toHaveLength(5);
+  });
+  it("rounds a decimal quantity of a whole-unit product and keeps it for a weighed one", () => {
+    expect(quickSellItems("2,5 * eggs", catalog)[0].quickSell?.quantity).toBe(3);
+    expect(quickSellItems("0,4 * eggs", catalog)[0].quickSell?.quantity).toBe(1);
+    const kg = quickSellItems("0,5 * pommes", catalog)[0];
+    expect(kg.quickSell).toMatchObject({ quantity: 0.5, total: 150 });
+    expect(kg.href).toBe("/pos?sell=p4&qty=0.5");
+  });
+  it("is empty for text that is not a quick sell or when selling is not allowed", () => {
+    expect(quickSellItems("cannete", catalog)).toEqual([]);
+    expect(quickSellItems("3*cannete", null)).toEqual([]);
+    expect(quickSellItems("3 * zzzzz", catalog)).toEqual([]);
+  });
+  it("encodes the id in the link", () => {
+    expect(quickSellHref("a b", 2)).toBe("/pos?sell=a%20b&qty=2");
+  });
+  it("puts the sell section first, then the top hit without repeating the sold products", () => {
+    const response: SearchResponse = {
+      q: "cannete",
+      intent: "text",
+      top: hit({ id: "p1", title: "Cannete 33cl" }),
+      groups: [{ kind: "product", hits: [hit({ id: "p1", title: "Cannete 33cl" }), hit({ id: "p9", title: "Cannete other" })] }],
+    };
+    const items = assembleItems({ ...base, query: "3 * cannete", response, sellable: catalog });
+    expect(items.map((i) => i.id)).toEqual(["sell:0:p2", "sell:0:p1", "product:product:p9"]);
+    expect(items[0].section).toBe("sell");
+  });
+  it("searches pages and actions by the term, not by the whole text", () => {
+    const pages = [stat("pg", "Cannete page")];
+    const items = assembleItems({ ...base, pages, query: "3 * cannete", response: null, sellable: catalog });
+    expect(items.map((i) => i.section)).toEqual(["sell", "sell", "pages"]);
+  });
+  it("changes nothing without permission, for a prefix, or for a plain query", () => {
+    const plain = assembleItems({ ...base, query: "3 * cannete", response: null });
+    expect(plain).toEqual([]);
+    expect(assembleItems({ ...base, query: "p: 3 * cannete", response: null, sellable: catalog })).toEqual([]);
+    expect(assembleItems({ ...base, query: "cannete", response: null, sellable: catalog })).toEqual([]);
+  });
+});
+
+describe("quick sell basket", () => {
+  const product = (id: string, name: string, over: Partial<QuickSellProduct> = {}): QuickSellProduct => ({ id, name, barcodes: [], price: 100, stock: 9, unit: "EACH", ...over });
+  const catalog = [product("c1", "Coca-Cola 1L"), product("h1", "Chips Lays"), product("u7", "7 Up 33cl"), product("l1", "Lentille", { unit: "KG" })];
+
+  it("lists the matches of every typed item, in typed order", () => {
+    expect(quickSellItems("3 * coca + 10 chips", catalog).map((r) => [r.id, r.quickSell?.quantity])).toEqual([["sell:0:c1", 3], ["sell:1:h1", 10]]);
+    expect(quickSellItems("3 coca 0.5 lentil", catalog).map((r) => [r.id, r.quickSell?.quantity])).toEqual([["sell:0:c1", 3], ["sell:1:l1", 0.5]]);
+    expect(quickSellItems("3 * coca + 10 chips", catalog).map((r) => [r.quickSell?.typed, r.quickSell?.multi])).toEqual([["3 * coca", true], ["10 chips", true]]);
+    expect(quickSellItems("3 * coca + 2 coca", catalog).map((r) => r.id)).toEqual(["sell:0:c1", "sell:1:c1"]);
+    expect(quickSellItems("3 * zzzz + 10 chips", catalog).map((r) => r.id)).toEqual(["sell:1:h1"]);
+    const one = quickSellItems("10 chips", catalog);
+    expect(one).toHaveLength(1);
+    expect(one[0].quickSell?.multi).toBe(false);
+  });
+  it("reads the typed item and product back from a row", () => {
+    expect(sellHighlight({ id: "sell:2:ab-1.x", section: "sell" })).toEqual({ index: 2, productId: "ab-1.x" });
+    expect(sellHighlight({ id: "product:p1", section: "product" })).toBeNull();
+    expect(sellHighlight(undefined)).toBeNull();
+  });
+  it("searches records for the item being typed", () => {
+    expect(effectiveSearchText("3 * coca + 10 chips", true, catalog)).toBe("chips");
+    expect(effectiveSearchText("3 * coca + 10 chips", false, catalog)).toBe("3 * coca + 10 chips");
+  });
+  it("keeps `7 up` a plain search when a product is named so", () => {
+    expect(quickBasketOf("7 up", catalog)).toBeNull();
+    expect(quickSellItems("7 up", catalog)).toEqual([]);
+    expect(quickBasketOf("7 * up", catalog)).not.toBeNull();
+    expect(quickBasketOf("7 coca", catalog)).not.toBeNull();
+  });
+  it("Tab adds an item while a basket is typed, and peeks otherwise", () => {
+    const ctx = { rtl: false, peekOpen: false, caretAtEnd: true, canPeek: true };
+    expect(keyCommand({ key: "Tab" }, { ...ctx, quickAdd: true })).toBe("add_item");
+    expect(keyCommand({ key: "Tab" }, ctx)).toBe("peek");
+    expect(keyCommand({ key: "Tab", shiftKey: true }, { ...ctx, quickAdd: true })).toBe("none");
+    expect(keyCommand({ key: "Enter" }, { ...ctx, quickAdd: true })).toBe("run");
   });
 });

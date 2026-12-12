@@ -1,5 +1,6 @@
 "use client";
 
+import { trackFeature } from "@/lib/usage";
 import { Camera, FileUp, Loader2, ScanLine, Smartphone } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
@@ -91,6 +92,7 @@ export function InvoiceScanDialog({
         setFailure(res);
         return;
       }
+      trackFeature("purchase.scan_use");
       goReview(res.scan.id);
     } catch {
       setFailure({ error: "", code: "network" });

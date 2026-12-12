@@ -10,6 +10,7 @@ export type ValueKind = MergeKind;
 /** Copies of the server's maps; `same-value.test.ts` pins them. Keep in step. */
 export const PRODUCT_FIELD_KINDS: Record<string, MergeKind> = {
   title: "text", description: "text", brand: "text", category: "text", barcodes: "list", pos_price: "money", online_price: "money", cost_price: "money",
+  pack_qty: "quantity", pack_price: "money", price_2: "money", price_3: "money", pack_barcodes: "list",
   min_stock: "quantity", sale_unit: "text", production_date: "date", expiry_date: "date", is_available: "boolean", image: "text",
 };
 export const SUPPLIER_FIELD_KINDS: Record<string, MergeKind> = {

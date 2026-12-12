@@ -22,6 +22,7 @@ const TILL_KINDS = [
   "product.create", "product.update", "product.delete", "category.save", "category.delete", "stock.adjust",
   "supplier.create", "supplier.update", "supplier.delete", "supplier.payment.create", "supplier.payment.update", "supplier.payment.delete",
   "po.create", "po.receive", "po.delete", "directPurchase.create", "directPurchase.delete",
+  "invoice.create", "invoice.update",
   "sync.ping",
   // The one generic kind of the offline-pages work (api-call.ts): replays a Blink API call.
   "api.call",

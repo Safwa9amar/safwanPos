@@ -8,7 +8,7 @@ import { Card, CardContent, CardFooter, CardHeader } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge";
 import { useCurrency } from "@/hooks/use-currency";
 import { useTranslation } from "react-i18next";
-import { AlertTriangle, Package, ShoppingCart, Star, Weight } from "lucide-react";
+import { AlertTriangle, Boxes, Package, ShoppingCart, Star, Weight } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { getStockLevel } from "@/app/inventory/stock-level";
 import { useValueChange } from "@/hooks/use-value-change";
@@ -22,9 +22,11 @@ interface ProductCardProps {
     /** Owner / manager only: a star on the tile pins it to the favourites row (absent = no star). */
     onTogglePin?: (product: Product) => void;
     pinned?: boolean;
+    /** Given only for a product that has a carton: a small button on the tile adds one carton as its own line. */
+    onAddCarton?: (product: Product) => void;
 }
 
-function ProductCardComponent({ product, onProductSelect, inCart = 0, onTogglePin, pinned = false }: ProductCardProps) {
+function ProductCardComponent({ product, onProductSelect, inCart = 0, onTogglePin, pinned = false, onAddCarton }: ProductCardProps) {
     const { formatCurrency } = useCurrency();
     // The in-cart counter pops when its number changes (the stock figure stays calm).
     const badgeRef = useRef<HTMLDivElement>(null);
@@ -132,6 +134,17 @@ function ProductCardComponent({ product, onProductSelect, inCart = 0, onTogglePi
                 className="absolute start-1.5 top-[5.75rem] z-10 grid h-7 w-7 place-items-center rounded-full bg-background/90 text-muted-foreground shadow hover:text-amber-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
                 <Star className={cn("h-4 w-4", pinned && "fill-amber-400 text-amber-500")} />
+            </button>
+        )}
+        {onAddCarton && (
+            <button
+                type="button"
+                onClick={() => onAddCarton(product)}
+                aria-label={t('pos.carton.addAria', { name: product.name })}
+                title={t('pos.carton.add')}
+                className={cn("absolute top-[5.75rem] z-10 grid h-7 w-7 place-items-center rounded-full bg-background/90 text-muted-foreground shadow hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring", onTogglePin ? "start-10" : "start-1.5")}
+            >
+                <Boxes className="h-4 w-4" />
             </button>
         )}
         </div>

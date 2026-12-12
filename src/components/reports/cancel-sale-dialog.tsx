@@ -1,5 +1,6 @@
 "use client";
 
+import { trackFeature } from "@/lib/usage";
 import { useEffect, useState } from "react";
 import { Ban, Loader2 } from "lucide-react";
 
@@ -73,6 +74,7 @@ export function CancelSaleDialog({ sale, onOpenChange, onCancelled }: CancelSale
         try {
           await cancelSaleLocal(db, { saleId: sale.id, reason, note, by: { staffId: user.staff?.id ?? null, name: user.name ?? "Owner", role: actor } });
           setIsCancelling(false);
+          trackFeature("sale.cancel");
           const result: CancelSaleResult = { receiptNo: sale.receiptNo, restockedItems: itemCount, refundCash: sale.amountPaid, refundCredit: debt };
           onCancelled(sale.id, reason, note.trim(), result);
           toast({
@@ -92,6 +94,7 @@ export function CancelSaleDialog({ sale, onOpenChange, onCancelled }: CancelSale
     const res = await cancelSale(sale.id, reason, note);
     setIsCancelling(false);
     if (res.success) {
+      trackFeature("sale.cancel");
       onCancelled(sale.id, reason, note.trim(), res.result);
       toast({
         title: t("history.cancel.successTitle"),

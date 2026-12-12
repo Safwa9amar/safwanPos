@@ -1,5 +1,6 @@
 "use client";
 
+import { trackFeature } from "@/lib/usage";
 import { useMemo, useState } from "react";
 import { Tag } from "lucide-react";
 import { useTranslation } from "react-i18next";
@@ -47,6 +48,7 @@ export function LinePricePopover({ item, role, settings, onApply }: Props) {
   };
   const apply = () => {
     if (!result || !result.ok) return;
+    if (result.manual) trackFeature(result.manual === "override" ? "line.price_change" : "line.discount");
     onApply(result);
     close(false);
   };

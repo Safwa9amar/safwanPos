@@ -89,7 +89,7 @@
   "store.notif.unread_aria": "الإشعارات، {{count}} غير مقروءة",
   "store.open": "مفتوح",
   "store.open_now": "مفتوح الآن",
-  "store.open_sub_forced_closed": "أغلقته أنت. فعّله للعودة إلى جدولك.",
+  "store.open_sub_forced_closed": "أغلقته أنت — جدولك الأسبوعي متوقف مؤقتًا.",
   "store.open_sub_forced_open": "مفتوح باختيارك — جدولك الأسبوعي متوقف مؤقتًا.",
   "store.open_sub_no_hours": "لم تُحدَّد ساعات العمل بعد.",
   "store.open_sub_schedule": "وفق جدولك الأسبوعي",

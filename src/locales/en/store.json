@@ -84,7 +84,7 @@
   "store.notif.unread_aria": "Notifications, {{count}} unread",
   "store.open": "Open",
   "store.open_now": "Open Now",
-  "store.open_sub_forced_closed": "Closed by you. Turn on to go back to your schedule.",
+  "store.open_sub_forced_closed": "Closed by you — your weekly schedule is paused.",
   "store.open_sub_forced_open": "Open by your choice — your weekly schedule is paused.",
   "store.open_sub_no_hours": "No weekly hours set yet.",
   "store.open_sub_schedule": "Following your weekly schedule",

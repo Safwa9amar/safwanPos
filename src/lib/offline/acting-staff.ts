@@ -3,7 +3,7 @@ import type { AuthUser, LegacyRole, StaffRole } from "@/lib/blink/types/core";
 /**
  * The staff member who unlocked this till WITHOUT internet. The server session still says whoever was
  * unlocked before the connection dropped; this is applied on top until the till re-authenticates online.
- * It only ever names staff: the owner cannot be reached offline (their PIN is not on this PC).
+ * It can also say "the owner unlocked offline" (with the owner till PIN, `owner_pin_verifier`): see `Acting`.
  */
 export interface ActingStaff {
   id: string;
@@ -18,25 +18,44 @@ export interface ActingStaff {
 const KEY = "blink-pos:acting-staff";
 /** Fired on `window` when the acting staff changes, so the auth provider updates without a reload. */
 export const ACTING_STAFF_EVENT = "blink-pos:acting-staff";
+/** An owner session has the legacy role ADMIN (same as `toLegacyRole("owner")` in session.ts, which is server code). */
 const LEGACY: Record<StaffRole, LegacyRole> = { manager: "ADMIN", cashier: "CASHIER", repair: "PHONE_REPAIR" };
 
-export function readActingStaff(storeId: string | null | undefined): ActingStaff | null {
+/** Who unlocked this till without internet: a staff member, or the owner (with the owner till PIN). */
+export type Acting = { kind: "staff"; staff: ActingStaff } | { kind: "owner" };
+
+/**
+ * Reads the marker for this store. Backward compatible: the markers written before the owner could unlock
+ * offline are `{ storeId, staff }` with no `owner` flag and read as staff.
+ */
+export function readActing(storeId: string | null | undefined): Acting | null {
   try {
     if (!storeId || typeof localStorage === "undefined") return null;
-    const raw = JSON.parse(localStorage.getItem(KEY) ?? "null") as { storeId?: string; staff?: ActingStaff } | null;
-    return raw && raw.storeId === storeId && raw.staff?.id ? raw.staff : null;
+    const raw = JSON.parse(localStorage.getItem(KEY) ?? "null") as { storeId?: string; staff?: ActingStaff; owner?: boolean } | null;
+    if (!raw || raw.storeId !== storeId) return null;
+    if (raw.owner === true) return { kind: "owner" };
+    return raw.staff?.id ? { kind: "staff", staff: raw.staff } : null;
   } catch {
     return null;
   }
 }
 
-export function writeActingStaff(storeId: string, staff: ActingStaff): void {
+function store(value: unknown): void {
   try {
-    localStorage.setItem(KEY, JSON.stringify({ storeId, staff }));
+    localStorage.setItem(KEY, JSON.stringify(value));
     if (typeof window !== "undefined") window.dispatchEvent(new Event(ACTING_STAFF_EVENT));
   } catch {
     // Storage blocked: the offline switch cannot be remembered; the caller stays on the PIN screen.
   }
+}
+
+export function writeActingStaff(storeId: string, staff: ActingStaff): void {
+  store({ storeId, staff });
+}
+
+/** The owner unlocked the till offline with the owner till PIN. */
+export function writeActingOwner(storeId: string): void {
+  store({ storeId, owner: true });
 }
 
 export function clearActingStaff(): void {
@@ -48,8 +67,17 @@ export function clearActingStaff(): void {
   }
 }
 
-/** The session as the screens should see it. Returns the same object when nothing changes. */
-export function applyActingStaff(user: AuthUser | null, acting: ActingStaff | null): AuthUser | null {
-  if (!user || !acting || user.staff?.id === acting.id) return user;
-  return { ...user, name: acting.name, posRole: acting.role, role: LEGACY[acting.role], staff: acting };
+/**
+ * The session as the screens should see it. Returns the same object when nothing changes.
+ * Owner acting: a staff session becomes the owner view (no staff, so queued operations carry no staff id).
+ */
+export function applyActingStaff(user: AuthUser | null, acting: Acting | null): AuthUser | null {
+  if (!user || !acting) return user;
+  if (acting.kind === "owner") {
+    if (!user.staff && user.posRole === "owner") return user;
+    return { ...user, name: user.ownerName ?? user.name, posRole: "owner", role: "ADMIN", staff: null };
+  }
+  const staff = acting.staff;
+  if (user.staff?.id === staff.id) return user;
+  return { ...user, name: staff.name, posRole: staff.role, role: LEGACY[staff.role], staff };
 }

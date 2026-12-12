@@ -20,6 +20,7 @@ import type {
   LocalStaff,
   OutboxOp,
 } from "@/lib/offline/types";
+import type { LocalInvoice } from "@/lib/invoice/types";
 import type { SnapshotRow } from "@/lib/offline/snapshot-types";
 import type { LocalDirectPurchase, LocalPurchaseOrder, LocalSupplier, LocalSupplierCredit, LocalSupplierPayment } from "@/lib/offline/supplier-types";
 
@@ -67,6 +68,8 @@ export class PosLocalDb extends Dexie {
   direct_purchases!: Table<LocalDirectPurchase, string>;
   /** Every read page's last answer (see snapshots.ts): `useSnapshot` stores it online and serves it offline. Role-scrubbed. */
   snapshots!: Table<SnapshotRow, string>;
+  /** Invoices (factures): one per sale at most. Pulled rows, plus the ones made on this till that wait to be sent. */
+  invoices!: Table<LocalInvoice, string>;
 
   constructor(readonly storeId: string) {
     super(`blink-pos:${storeId}`);
@@ -133,6 +136,17 @@ export class PosLocalDb extends Dexie {
     // (no resync needed: snapshots are filled by the pages themselves, online).
     this.version(8).stores({ snapshots: "key, savedAt, bytes" });
 
+    // Cartons and price levels: a multi-entry index on the carton codes (the scan and the duplicate-code check look them up).
+    // Rows pulled before lack the fields (read as none), so ask for a full download (the stored copy stays readable meanwhile).
+    this.version(9)
+      .stores({ products: "id, *barcodes, *pack_barcodes, category" })
+      .upgrade((tx) => tx.table("meta").put({ key: NEEDS_RESYNC, value: true }));
+
+    // Invoices (factures). The table starts empty, so ask for a full download (the stored copy stays readable meanwhile), as version 9 does.
+    this.version(10)
+      .stores({ invoices: "id, sale_id, number, issued_at, updated_at" })
+      .upgrade((tx) => tx.table("meta").put({ key: NEEDS_RESYNC, value: true }));
+
     // A newer copy of the app (another tab, after an update) needs to upgrade the database: this old tab must let go
     // and reload into the new code instead of sitting broken. If OUR open is held up by an old tab, say so (it reloads itself).
     this.on("versionchange", () => {
@@ -154,7 +168,7 @@ export function releaseForUpgrade(db: { close(): void }, reload: () => void = ()
   reload();
 }
 
-/** Meta keys: deviceId, seq, cursor, needsResync, lastContactAt, lastSyncAt, limits, device, receiptSeq (this till's receipt counter), costsCursor (pull cursor of the owner/manager cost tables). */
+/** Meta keys: deviceId, seq, cursor, needsResync, lastContactAt, lastSyncAt, limits, device, receiptSeq (this till's receipt counter), invoiceSeq:<year> (this till's invoice counter for that year; only moves forward), costsCursor (pull cursor of the owner/manager cost tables). */
 export async function getMeta<T>(db: PosLocalDb, key: string): Promise<T | undefined> {
   return (await db.meta.get(key))?.value as T | undefined;
 }

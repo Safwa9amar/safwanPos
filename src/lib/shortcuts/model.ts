@@ -14,6 +14,8 @@ export interface ShortcutAction {
   labelKey: string;
   /** The default combo ("" = none). */
   combo: string;
+  /** May be bound to the bare + / − key (`PLAIN_KEYS`). Such a key only fires while nothing is being typed. */
+  plain?: boolean;
 }
 
 /** Shown in this order on the settings screen. */
@@ -79,6 +81,8 @@ export const SHORTCUT_ACTIONS: ShortcutAction[] = [
   { id: "till_new_cart", scope: "till", labelKey: "shortcuts.action.till_new_cart", combo: "Alt+T" },
   { id: "till_search_products", scope: "till", labelKey: "shortcuts.action.till_search_products", combo: "Alt+F" },
   { id: "till_drawer", scope: "till", labelKey: "shortcuts.action.till_drawer", combo: "Alt+R" },
+  { id: "till_qty_plus", scope: "till", labelKey: "shortcuts.action.till_qty_plus", combo: "Plus", plain: true },
+  { id: "till_qty_minus", scope: "till", labelKey: "shortcuts.action.till_qty_minus", combo: "Minus", plain: true },
   { id: "pay_confirm", scope: "pay", labelKey: "shortcuts.action.pay_confirm", combo: "Mod+Enter" },
   { id: "pay_confirm_print", scope: "pay", labelKey: "shortcuts.action.pay_confirm_print", combo: "Mod+P" },
   { id: "pay_cash", scope: "pay", labelKey: "shortcuts.action.pay_cash", combo: "Alt+C" },
@@ -129,8 +133,17 @@ export function mainKey(e: { key: string; code: string }): string | null {
   return e.key;
 }
 
+/** The bare + and − keys (main row or number pad), the only keys usable without Ctrl / Alt, and only by actions marked `plain`. */
+export const PLAIN_KEYS = ["Plus", "Minus"] as const;
+export const isPlainCombo = (combo: string) => (PLAIN_KEYS as readonly string[]).includes(combo);
+
 /** The combo a key press stands for, or null while only modifier keys are down. */
 export function comboOf(e: { key: string; code: string; ctrlKey?: boolean; metaKey?: boolean; altKey?: boolean; shiftKey?: boolean }): string | null {
+  // + and − on their own: wherever the layout puts them (Shift+= on a QWERTY, the 6 key on an AZERTY, the number pad), Shift ignored.
+  if (!e.ctrlKey && !e.metaKey && !e.altKey) {
+    if (e.key === "+" || e.code === "NumpadAdd") return "Plus";
+    if (e.key === "-" || e.code === "NumpadSubtract") return "Minus";
+  }
   const key = mainKey(e);
   if (!key) return null;
   const parts: string[] = [];
@@ -147,7 +160,8 @@ export type ComboProblem = "needs_modifier" | "reserved";
  * Whether a combo may be used as a shortcut. A plain letter, digit or symbol is refused (it would fire
  * while typing, and a barcode scanner "types" digits); so are the keys with a fixed job.
  */
-export function comboProblem(combo: string): ComboProblem | null {
+export function comboProblem(combo: string, plainOk = false): ComboProblem | null {
+  if (isPlainCombo(combo)) return plainOk ? null : "needs_modifier";
   const parts = combo.split("+");
   const key = parts[parts.length - 1];
   const mods = parts.slice(0, -1);
@@ -200,7 +214,7 @@ export function parseShortcutOverrides(raw: unknown): ShortcutOverrides {
   for (const a of SHORTCUT_ACTIONS) {
     const v = (value as Record<string, unknown>)[a.id];
     if (typeof v !== "string" || v === a.combo) continue;
-    if (v === "" || comboProblem(v) === null) out[a.id] = v;
+    if (v === "" || comboProblem(v, a.plain) === null) out[a.id] = v;
   }
   return out;
 }
@@ -208,6 +222,8 @@ export function parseShortcutOverrides(raw: unknown): ShortcutOverrides {
 /** How a combo is shown: one label per key ("Mod" is ⌘ on a Mac, Ctrl elsewhere). */
 export function comboLabels(combo: string, mac: boolean): string[] {
   if (!combo) return [];
+  if (combo === "Plus") return ["+"];
+  if (combo === "Minus") return ["−"];
   return combo.split("+").map((p) => (p === "Mod" ? (mac ? "⌘" : "Ctrl") : p === "Alt" && mac ? "⌥" : p === "Shift" && mac ? "⇧" : p));
 }
 

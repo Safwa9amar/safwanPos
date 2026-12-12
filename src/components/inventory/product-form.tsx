@@ -33,6 +33,9 @@ import { quickPrice, stepsDone, stepStock } from "@/lib/product-add";
 import { ProductAddHeader } from "./product-add-header";
 import { ProductAddSteps } from "./product-add-steps";
 import { ProductAddPrices } from "./product-add-prices";
+import { ProductLevelsPrices } from "./product-levels-prices";
+import { ProductCartonSection } from "./product-carton-section";
+import { validateCarton } from "@/lib/carton";
 import { UnitChips } from "./unit-chips";
 import { StockStepper } from "./stock-stepper";
 import { useSync } from "@/context/sync-context";
@@ -47,6 +50,7 @@ const BARCODE_RE = /^\d{6,14}$/;
 type Lookup = { state: "idle" } | { state: "busy" } | { state: "none" } | { state: "mine"; name: string } | { state: "library"; hit: LibraryHit };
 
 const units = PRODUCT_UNITS;
+const blankToUndefined = (v: unknown) => (v === "" || v == null || Number.isNaN(v) ? undefined : v);
 
 // Main schema for form validation, without costPrice for the product itself
 const ProductSchema = z.object({
@@ -64,7 +68,21 @@ const ProductSchema = z.object({
   onlinePrice: z.preprocess((v) => (v === "" || v == null || Number.isNaN(v) ? undefined : v), z.coerce.number().positive("inventory.edit.err.online").optional()),
   productionDate: z.coerce.date().optional().nullable(),
   expiryDate: z.coerce.date().optional().nullable(),
+  // Price levels (optional, >= 0; 0 or blank = none) and the carton (qty and price are checked together below).
+  price2: z.preprocess(blankToUndefined, z.coerce.number().min(0, "inventory.levels.err").optional()),
+  price3: z.preprocess(blankToUndefined, z.coerce.number().min(0, "inventory.levels.err").optional()),
+  packQty: z.preprocess(blankToUndefined, z.coerce.number().optional()),
+  packPrice: z.preprocess(blankToUndefined, z.coerce.number().optional()),
+  packBarcodes: z.array(z.object({ value: z.string() })).default([]),
 });
+
+/** Carton rules: qty and price together, both above zero, no carton code equal to a unit code of this product. */
+function checkCarton(v: z.infer<typeof ProductSchema>, ctx: z.RefinementCtx) {
+  const err = validateCarton({ qty: v.packQty ?? null, price: v.packPrice ?? null, codes: (v.packBarcodes ?? []).map((r) => r.value), unitCodes: v.barcodes.map((r) => r.value) });
+  if (!err) return;
+  const path = err === "code_is_unit" ? "packBarcodes" : err === "price" || (err === "pair" && v.packQty != null) ? "packPrice" : "packQty";
+  ctx.addIssue({ code: z.ZodIssueCode.custom, path: [path], message: `inventory.carton.err.${err}` });
+}
 
 type ProductFormValues = z.infer<typeof ProductSchema>;
 
@@ -134,6 +152,11 @@ export function ProductForm({ product, categories, onFinished, initialData, stoc
             image: product.image || "",
             productionDate: product.productionDate ? new Date(product.productionDate) : null,
             expiryDate: product.expiryDate ? new Date(product.expiryDate) : null,
+            price2: product.price2 ?? undefined,
+            price3: product.price3 ?? undefined,
+            packQty: product.packQty ?? undefined,
+            packPrice: product.packPrice ?? undefined,
+            packBarcodes: product.packBarcodes?.length ? product.packBarcodes.map((c) => ({ value: c })) : [{ value: "" }],
         }
     }
     if (initialData) { // Creating new product with pre-filled data
@@ -148,6 +171,7 @@ export function ProductForm({ product, categories, onFinished, initialData, stoc
             unit: "EACH" as const,
             productionDate: null,
             expiryDate: null,
+            packBarcodes: [{ value: "" }],
         }
     }
     // Creating a new product from scratch
@@ -162,6 +186,7 @@ export function ProductForm({ product, categories, onFinished, initialData, stoc
         image: "",
         productionDate: null,
         expiryDate: null,
+        packBarcodes: [{ value: "" }],
     }
   }
 
@@ -171,7 +196,7 @@ export function ProductForm({ product, categories, onFinished, initialData, stoc
   );
   // Create only: the buy price of the opening stock. Empty = unknown (no 0 default).
   const form = useForm<ProductFormValues & { costPrice?: number }>({
-    resolver: zodResolver(ProductSchema.extend({ costPrice: costSchema })),
+    resolver: zodResolver(ProductSchema.extend({ costPrice: costSchema }).superRefine(checkCarton)),
     defaultValues: { ...getDefaultValues(), costPrice: undefined },
   });
   
@@ -190,6 +215,7 @@ export function ProductForm({ product, categories, onFinished, initialData, stoc
         unit: "EACH",
         productionDate: null,
         expiryDate: null,
+        packBarcodes: [{ value: "" }],
       })
     }
   }, [initialData, form.reset]);
@@ -200,6 +226,8 @@ export function ProductForm({ product, categories, onFinished, initialData, stoc
   const watchedOnline = watch("onlinePrice");
   const watchedPrice = Number(watch("price")) || 0;
   const watchedCost = watch("costPrice");
+  const watchedSemi = Number(watch("price2")) || 0;
+  const watchedWholesale = Number(watch("price3")) || 0;
   const [onlineTouched, setOnlineTouched] = useState(false);
   // New product: "Save and add another" keeps the sheet open (read by onSubmit), and bumps the key of the uncontrolled date inputs.
   const addAnotherRef = useRef(false);
@@ -326,6 +354,7 @@ export function ProductForm({ product, categories, onFinished, initialData, stoc
       unit: keep.unit,
       productionDate: null,
       expiryDate: null,
+      packBarcodes: [{ value: "" }],
     });
     setOnlineTouched(false);
     setLookup({ state: "idle" });
@@ -378,6 +407,12 @@ export function ProductForm({ product, categories, onFinished, initialData, stoc
       image: data.image ?? "",
       productionDate: day(data.productionDate),
       expiryDate: day(data.expiryDate),
+      // Blank = none (an edit then clears what was stored).
+      packQty: data.packQty != null && data.packQty > 0 ? data.packQty : null,
+      packPrice: data.packPrice != null && data.packPrice > 0 ? roundMoney(data.packPrice) : null,
+      price2: data.price2 != null && data.price2 > 0 ? roundMoney(data.price2) : null,
+      price3: data.price3 != null && data.price3 > 0 ? roundMoney(data.price3) : null,
+      packBarcodes: (data.packBarcodes ?? []).map((b) => b.value.trim()).filter((v) => v !== ""),
     };
     const saved = product ? await ops.updateProduct(product.id, input) : await ops.createProduct(input);
     const result: { success?: boolean; errors?: Record<string, string[]>; message?: string } = saved.success ? { success: true } : saveFailure(saved, t as never);
@@ -625,6 +660,16 @@ export function ProductForm({ product, categories, onFinished, initialData, stoc
               onlinePrice={Number(watchedOnline) || 0}
               cost={marginCost}
             />
+            <div className="-mt-1 rounded-2xl border bg-card px-4 pb-4">
+              <ProductLevelsPrices
+                semiReg={register("price2")}
+                wholesaleReg={register("price3")}
+                errors={formState.errors}
+                tillPrice={watchedPrice}
+                semi={watchedSemi}
+                wholesale={watchedWholesale}
+              />
+            </div>
 
             <section className={cn(card, "space-y-3")} aria-label={t("inventory.edit.infoTitle")}>
               <h3 className={cardTitle + " mb-0"}>{t("inventory.edit.infoTitle")}</h3>
@@ -635,6 +680,8 @@ export function ProductForm({ product, categories, onFinished, initialData, stoc
               </div>
               {barcodeSection}
             </section>
+
+            <ProductCartonSection form={form} defaultOpen={!!(product.packQty && product.packPrice) || !!product.packBarcodes?.length} />
 
             <section className={card} aria-label={t("inventory.online.title")}>
               <div className="flex items-start gap-3">
@@ -773,7 +820,17 @@ export function ProductForm({ product, categories, onFinished, initialData, stoc
             unitLabel={unitLabel}
             onQuick={onQuick}
           />
+          <ProductLevelsPrices
+            semiReg={register("price2")}
+            wholesaleReg={register("price3")}
+            errors={formState.errors}
+            tillPrice={watchedPrice}
+            semi={watchedSemi}
+            wholesale={watchedWholesale}
+          />
         </section>
+
+        <ProductCartonSection form={form} />
 
         <section className={card} aria-label={t("inventory.add.card.stock")}>
           <h3 className={cardTitle}>

@@ -1,5 +1,6 @@
 "use client";
 
+import { trackFeature } from "@/lib/usage";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AlertTriangle, CheckCircle2, DatabaseBackup, Download, FileJson, Loader2, ShieldCheck, Upload } from "lucide-react";
 
@@ -109,6 +110,7 @@ export function BackupClient() {
       const url = URL.createObjectURL(new Blob(chunks, { type: "application/json" }));
       const a = document.createElement("a");
       a.href = url;
+      trackFeature("backup.download");
       a.download = backupFileName(slug, now);
       document.body.appendChild(a);
       a.click();

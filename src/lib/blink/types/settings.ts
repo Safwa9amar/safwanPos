@@ -15,11 +15,23 @@ export interface CompanyProfile {
   taxId1Value: string | null;
   taxId2Label: string | null;
   taxId2Value: string | null;
+  /** Two more legal ids (NIS, RC, AI…) printed on invoices. */
+  taxId3Label?: string | null;
+  taxId3Value?: string | null;
+  taxId4Label?: string | null;
+  taxId4Value?: string | null;
   invoiceTitle: string | null;
   invoiceFooter: string | null;
   /** "included" = shelf prices already contain VAT and documents show the VAT part. */
   vatMode?: "none" | "included";
   vatRate?: number | null;
+  /** Invoice number prefix (default FA). */
+  invoicePrefix?: string | null;
+  /** Stamp duty on cash invoices (see lib/invoice/stamp-duty.ts). */
+  stampMode?: "none" | "cash";
+  stampRate?: number;
+  stampMin?: number;
+  stampMax?: number | null;
 }
 
 export interface ApiSettings {
@@ -31,6 +43,15 @@ export interface ApiSettings {
     tax_id1_value: string;
     tax_id2_label: string;
     tax_id2_value: string;
+    tax_id3_label: string;
+    tax_id3_value: string;
+    tax_id4_label: string;
+    tax_id4_value: string;
+    invoice_prefix: string;
+    stamp_mode: "none" | "cash";
+    stamp_rate: number;
+    stamp_min: number;
+    stamp_max: number | null;
     address: string;
     email: string;
     website: string;

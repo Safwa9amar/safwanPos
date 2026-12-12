@@ -7,7 +7,7 @@ import { useTranslation } from "react-i18next";
 
 import { useAuth } from "@/context/auth-context";
 import { useToast } from "@/hooks/use-toast";
-import { readActingStaff } from "@/lib/offline/acting-staff";
+import { readActing } from "@/lib/offline/acting-staff";
 import { PosLocalDb } from "@/lib/offline/db";
 import { INITIAL_SYNC_STATE, SyncEngine, runLocked, startSyncLoop, type SyncState } from "@/lib/offline/engine";
 import { enqueue as enqueueOp, pendingCount, type EnqueueInput } from "@/lib/offline/outbox";
@@ -176,7 +176,7 @@ export function SyncProvider({ children }: { children: React.ReactNode }) {
   // Back online after someone unlocked the till offline: one PIN, so the server session matches.
   useEffect(() => {
     if (!storeId) return;
-    if (!mustReauthenticate({ connectivity: state.connectivity, sessionStaffId, acting: readActingStaff(storeId) })) return;
+    if (!mustReauthenticate({ connectivity: state.connectivity, sessionStaffId, acting: readActing(storeId) })) return;
     setLocallyLocked(true);
     // The Next router, not a hard navigation: this can fire in the middle of a sale.
     if (window.location.pathname !== "/lock") router.replace("/lock");

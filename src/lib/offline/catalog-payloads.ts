@@ -36,6 +36,7 @@ export const canAdjustStock = (role: Actor) => canSee(role, "perm:stock_adjust")
 const forbidden: SaveFailure = { success: false, code: "forbidden" };
 
 const round3 = (n: number) => Math.round((n + Number.EPSILON) * 1000) / 1000;
+const roundMoney = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100;
 const clean = (codes: string[]) => [...new Set(codes.map((c) => c.trim()).filter(Boolean))];
 const sameName = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
 
@@ -58,6 +59,16 @@ export interface ProductForm {
   image: string;
   productionDate: string | null;
   expiryDate: string | null;
+  /**
+   * Carton and price levels. `undefined` = not part of this save (a create leaves it out, an update keeps what is stored);
+   * `null` / `[]` = cleared.
+   */
+  packQty?: number | null;
+  packPrice?: number | null;
+  price2?: number | null;
+  price3?: number | null;
+  /** Codes printed on the carton (unit codes stay in `barcodes`). */
+  packBarcodes?: string[];
 }
 
 // ─── Payload types (mirror blink-server pos-sync-catalog.ts) ────────────
@@ -76,11 +87,18 @@ export interface ProductCreatePayload {
   image: string;
   production_date: string | null;
   expiry_date: string | null;
+  /** Only present when set (a new product with no carton / levels sends none of them). */
+  pack_qty?: number;
+  pack_price?: number;
+  price_2?: number;
+  price_3?: number;
+  pack_barcodes?: string[];
 }
 /** The editable fields a till may send in `changes` / `base`. Never stock, never a balance. */
 export type ProductFieldValues = Partial<{
   title: string; description: string | null; brand: string; category: string; barcodes: string[]; pos_price: number | null; online_price: number;
   cost_price: number | null; min_stock: number; sale_unit: string; production_date: string | null; expiry_date: string | null; is_available: boolean; image: string;
+  pack_qty: number | null; pack_price: number | null; price_2: number | null; price_3: number | null; pack_barcodes: string[];
 }>;
 export interface ProductUpdatePayload {
   product_id: string;
@@ -119,7 +137,7 @@ export const stockAdjustSchema = z.discriminatedUnion("direction", [
 ]);
 
 /** The editable fields of a local row, as the server compares them (no stock, no costs). */
-export function editableFields(p: LocalProductFull): Required<Omit<ProductFieldValues, "cost_price">> {
+export function editableFields(p: LocalProductFull): Required<Omit<ProductFieldValues, "cost_price" | "pack_qty" | "pack_price" | "price_2" | "price_3" | "pack_barcodes">> {
   return {
     title: p.title, description: p.description ?? null, brand: p.brand ?? "", category: p.category, barcodes: p.barcodes, pos_price: p.pos_price ?? null,
     online_price: p.online_price ?? p.price, min_stock: p.min_stock, sale_unit: p.sale_unit, production_date: p.production_date ?? null,
@@ -128,6 +146,35 @@ export function editableFields(p: LocalProductFull): Required<Omit<ProductFieldV
 }
 
 const toRecord = (o: object) => o as unknown as Record<string, unknown>;
+
+/** The carton and price-level fields of a create: only what is set (the row gets nulls / [] for the rest, the payload leaves them out). */
+function extraOf(form: ProductForm) {
+  const packBarcodes = clean(form.packBarcodes ?? []);
+  const set = (n: number | null | undefined) => (n != null && Number.isFinite(n) && n > 0 ? roundMoney(n) : null);
+  const qty = form.packQty != null && Number.isFinite(form.packQty) && form.packQty > 0 ? round3(form.packQty) : null;
+  const price = set(form.packPrice);
+  const p2 = set(form.price2);
+  const p3 = set(form.price3);
+  return {
+    row: { pack_qty: qty, pack_price: price, price_2: p2, price_3: p3, pack_barcodes: packBarcodes },
+    payload: {
+      ...(qty != null ? { pack_qty: qty } : {}), ...(price != null ? { pack_price: price } : {}),
+      ...(p2 != null ? { price_2: p2 } : {}), ...(p3 != null ? { price_3: p3 } : {}),
+      ...(packBarcodes.length ? { pack_barcodes: packBarcodes } : {}),
+    },
+  };
+}
+
+/** The failure for a code already in use: the field it sits in (a carton code clash shows under the carton codes). */
+function codeTaken(form: ProductForm, owner: LocalProductFull | undefined): SaveFailure | null {
+  const units = new Set(clean(form.barcodes));
+  const packs = clean(form.packBarcodes ?? []);
+  if (packs.some((c) => units.has(c))) return { success: false, code: "barcode_taken", field: "packBarcodes", detail: form.name.trim() };
+  if (!owner) return null;
+  const theirs = new Set([...owner.barcodes, ...(owner.pack_barcodes ?? [])]);
+  const onlyPack = !clean(form.barcodes).some((c) => theirs.has(c)) && packs.some((c) => theirs.has(c));
+  return { success: false, code: "barcode_taken", field: onlyPack ? "packBarcodes" : "barcodes", detail: owner.title };
+}
 
 // ─── Products ───────────────────────────────────────────────────────────
 
@@ -146,7 +193,9 @@ export function buildProductCreate(i: {
   if (!canWriteCatalog(i.who.role)) return forbidden;
   const { form, id } = i;
   const barcodes = clean(form.barcodes);
-  if (i.barcodeOwner) return { success: false, code: "barcode_taken", field: "barcodes", detail: i.barcodeOwner.title };
+  const extra = extraOf(form);
+  const taken = codeTaken(form, i.barcodeOwner);
+  if (taken) return taken;
   const iso = i.now.toISOString();
   const online = form.onlinePrice && form.onlinePrice > 0 ? form.onlinePrice : form.price;
   const cost = form.costPrice && form.costPrice > 0 ? form.costPrice : null;
@@ -157,10 +206,12 @@ export function buildProductCreate(i: {
     description: null, photos: form.image ? [form.image] : [], brand: "", pos_price: form.price, online_price: online, blink_price: online,
     production_date: form.productionDate, expiry_date: form.expiryDate, is_available: true, review_status: "pending", review_note: null,
     suggested_price: null, suggestion_status: null, library_product_id: null, created_at: iso,
+    ...extra.row,
   };
   const payload: ProductCreatePayload = {
     product_id: id, title: row.title, barcodes, pos_price: form.price, online_price: online, ...(cost ? { cost_price: cost } : {}), stock, min_stock: form.minStock,
     category: form.category, sale_unit: unit, image: form.image, production_date: form.productionDate, expiry_date: form.expiryDate,
+    ...extra.payload,
   };
   const costRow: LocalProductCost | null = cost
     ? { id, last_cost: cost, avg_cost: cost, value_at_cost: round3(cost * stock), unknown_qty: 0, next_expiry: form.expiryDate, updated_at: iso }
@@ -192,7 +243,8 @@ export function buildProductUpdate(i: {
   const { row, form } = i;
   if (!row) return { success: false, code: "product_not_found" };
   const barcodes = clean(form.barcodes);
-  if (i.barcodeOwner && i.barcodeOwner.id !== row.id) return { success: false, code: "barcode_taken", field: "barcodes", detail: i.barcodeOwner.title };
+  const taken = codeTaken(form, i.barcodeOwner && i.barcodeOwner.id !== row.id ? i.barcodeOwner : undefined);
+  if (taken) return taken;
 
   const changes: Record<string, unknown> = {};
   const base: Record<string, unknown> = {};
@@ -212,6 +264,13 @@ export function buildProductUpdate(i: {
   diff("image", form.image, row.image);
   diff("production_date", form.productionDate, row.production_date ?? null);
   diff("expiry_date", form.expiryDate, row.expiry_date ?? null);
+  // Carton and levels: undefined = the form did not carry the field (keep what is stored); null / [] = cleared.
+  const orNull = (n: number | null | undefined) => (n != null && Number.isFinite(n) && n > 0 ? roundMoney(n) : null);
+  if (form.packQty !== undefined) diff("pack_qty", form.packQty != null && form.packQty > 0 ? round3(form.packQty) : null, row.pack_qty ?? null);
+  if (form.packPrice !== undefined) diff("pack_price", orNull(form.packPrice), row.pack_price ?? null);
+  if (form.price2 !== undefined) diff("price_2", orNull(form.price2), row.price_2 ?? null);
+  if (form.price3 !== undefined) diff("price_3", orNull(form.price3), row.price_3 ?? null);
+  if (form.packBarcodes !== undefined) diff("pack_barcodes", clean(form.packBarcodes), row.pack_barcodes ?? []);
   if (!Object.keys(changes).length) return { success: true, id: row.id, noop: true };
 
   // What this PC shows meanwhile. An online price is a SUGGESTION until Blink accepts it.
@@ -235,6 +294,7 @@ export function buildProductUpdate(i: {
   }
   if ("production_date" in changes) patch.production_date = form.productionDate;
   if ("expiry_date" in changes) patch.expiry_date = form.expiryDate;
+  for (const f of ["pack_qty", "pack_price", "price_2", "price_3", "pack_barcodes"]) if (f in changes) patch[f] = changes[f];
   const before = Object.fromEntries(Object.keys(patch).map((k) => [k, (toRecord(row)[k] ?? null) as unknown]));
 
   const newCategory = "category" in changes && !!form.category && !i.categoryKnown;

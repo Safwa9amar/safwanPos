@@ -12,6 +12,7 @@ import { getSession, sessionMay } from "@/lib/blink/session";
 import { toReturnedFields, toReturnErrorCode, toSaleReturnRecord, type SaleReturnErrorCode, type SaleReturnPatch } from "@/lib/blink/sale-returns";
 import type { ApiReport, ApiSaleReturn, ApiSalesHistory, ApiSalesHistorySale, SaleCancelReason } from "@/lib/blink/types/reports";
 import { packContentsLabel, toPackContents } from "@/lib/blink/types/sales";
+import { parseStampSettings } from "@/lib/invoice/stamp-duty";
 import { parseVatSettings } from "@/lib/vat";
 
 /** The API's own error code (`network` = Blink was unreachable): lets the offline layer tell an outage from a refusal. */
@@ -85,9 +86,15 @@ export async function getSalesHistory(options: { dateFrom?: Date; dateTo?: Date;
             taxId1Value: settings.tax_id1_value ?? null,
             taxId2Label: settings.tax_id2_label ?? null,
             taxId2Value: settings.tax_id2_value ?? null,
+            taxId3Label: settings.tax_id3_label ?? null,
+            taxId3Value: settings.tax_id3_value ?? null,
+            taxId4Label: settings.tax_id4_label ?? null,
+            taxId4Value: settings.tax_id4_value ?? null,
+            invoicePrefix: settings.invoice_prefix ?? null,
             invoiceTitle: settings.invoice_title ?? null,
             invoiceFooter: settings.invoice_footer ?? null,
             ...parseVatSettings(settings),
+            ...parseStampSettings(settings),
         };
 
         const rows: SaleHistoryRow[] = sales.map((s) => ({

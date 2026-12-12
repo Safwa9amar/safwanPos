@@ -32,6 +32,7 @@ export interface Touched {
   supplier_credits?: TouchedSet;
   purchase_orders?: TouchedSet;
   direct_purchases?: TouchedSet;
+  invoices?: TouchedSet;
   /** false = the acting role cannot hold costs: the cost tables are never (re-)written (default true). */
   costs?: boolean;
 }
@@ -50,9 +51,10 @@ export const EVERYTHING: Touched = {
   supplier_credits: "all",
   purchase_orders: "all",
   direct_purchases: "all",
+  invoices: "all",
 };
 /** The tables a pull tracks for `reapplyPending`. */
-export const TOUCH_TABLES = ["products", "customers", "customerPayments", "expenses", "income", "expenseCategories", "incomeCategories", "categories", "product_costs", "suppliers", "supplier_payments", "supplier_credits", "purchase_orders", "direct_purchases"] as const;
+export const TOUCH_TABLES = ["products", "customers", "customerPayments", "expenses", "income", "expenseCategories", "incomeCategories", "categories", "product_costs", "suppliers", "supplier_payments", "supplier_credits", "purchase_orders", "direct_purchases", "invoices"] as const;
 export type TouchTable = (typeof TOUCH_TABLES)[number];
 
 /** `only` undefined = "no filter" (a write on this till): everything counts as touched. */
@@ -375,10 +377,11 @@ const CATALOG_KINDS = new Set([
   "product.create", "product.update", "product.delete", "category.save", "category.delete", "stock.adjust",
   "supplier.create", "supplier.update", "supplier.delete", "supplier.payment.create", "supplier.payment.update", "supplier.payment.delete",
   "po.create", "po.receive", "po.delete", "directPurchase.create", "directPurchase.delete",
+  "invoice.create", "invoice.update",
 ]);
 export const isCatalogKind = (kind: string): boolean => CATALOG_KINDS.has(kind);
 
-const PLAN_TABLES = ["products", "product_costs", "categories", "stock_batches", "stock_movements", "suppliers", "supplier_payments", "supplier_credits", "purchase_orders", "direct_purchases"] as const;
+const PLAN_TABLES = ["products", "product_costs", "categories", "stock_batches", "stock_movements", "suppliers", "supplier_payments", "supplier_credits", "purchase_orders", "direct_purchases", "invoices"] as const;
 type PlanTable = (typeof PLAN_TABLES)[number];
 const touchTableOf = (t: string): TouchTable | null => ((TOUCH_TABLES as readonly string[]).includes(t) ? (t as TouchTable) : null);
 

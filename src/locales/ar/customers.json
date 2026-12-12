@@ -78,5 +78,11 @@
     "customers.r.pay.CASH": "نقدًا",
     "customers.r.pay.CARD": "بطاقة",
     "customers.r.since": "زبون منذ",
-    "customers.r.editInfo": "تعديل المعلومات"
+    "customers.r.editInfo": "تعديل المعلومات",
+    "customers.legalDetails": "معلومات جبائية",
+    "customers.nif": "NIF (رقم التعريف الجبائي)",
+    "customers.nis": "NIS (رقم التعريف الإحصائي)",
+    "customers.rc": "RC (السجل التجاري)",
+    "customers.ai": "AI (رقم المادة)",
+    "customers.legalHint": "تظهر في الفواتير إذا تم ملؤها."
 }

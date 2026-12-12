@@ -1,6 +1,7 @@
 /** Sales view models + the wire shapes of blink-server `/pos/sales`. */
 import type { CompanyProfile } from "@/lib/blink/types/settings";
 import type { SaleReturnRecord } from "@/components/reports/sale-history-types";
+import { parseStampSettings } from "@/lib/invoice/stamp-duty";
 import { parseVatSettings } from "@/lib/vat";
 
 export type PaymentType = "CASH" | "CARD" | "CREDIT";
@@ -175,9 +176,15 @@ export function toCompanyProfile(store: ApiSaleStore): CompanyProfile {
     taxId1Value: str(s.tax_id1_value),
     taxId2Label: str(s.tax_id2_label),
     taxId2Value: str(s.tax_id2_value),
+    taxId3Label: str(s.tax_id3_label),
+    taxId3Value: str(s.tax_id3_value),
+    taxId4Label: str(s.tax_id4_label),
+    taxId4Value: str(s.tax_id4_value),
+    invoicePrefix: str(s.invoice_prefix),
     invoiceTitle: str(s.invoice_title),
     invoiceFooter: str(s.invoice_footer),
     ...parseVatSettings(s),
+    ...parseStampSettings(s),
   };
 }
 

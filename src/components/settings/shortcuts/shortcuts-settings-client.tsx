@@ -68,7 +68,7 @@ export function ShortcutsSettingsClient() {
       }
       const combo = comboOf(e);
       if (!combo) return; // only Ctrl / Alt / Shift so far
-      const bad = comboProblem(combo);
+      const bad = comboProblem(combo, SHORTCUT_ACTIONS.find((a) => a.id === recordingId)?.plain);
       if (bad) return setProblem(tr(`shortcuts.problem.${bad}`));
       const clash = conflictFor(recordingId, combo, overrides);
       if (clash) return setProblem(tr("shortcuts.problem.conflict", { action: tr(clash.labelKey) }));

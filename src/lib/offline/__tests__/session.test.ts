@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { writeActingStaff, readActingStaff } from "@/lib/offline/acting-staff";
+import { writeActingStaff, readActing } from "@/lib/offline/acting-staff";
 import { isLocallyLocked, setLocallyLocked } from "@/lib/offline/local-lock";
 import { clearLocalSession, refreshShells } from "@/lib/offline/session";
 
@@ -23,7 +23,7 @@ describe("clearLocalSession", () => {
     setLocallyLocked(true);
     await clearLocalSession();
     expect(deleted).toEqual(["page-shells"]);
-    expect(readActingStaff("s1")).toBeNull();
+    expect(readActing("s1")).toBeNull();
     expect(isLocallyLocked()).toBe(false);
   });
 
