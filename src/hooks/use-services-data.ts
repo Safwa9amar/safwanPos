@@ -6,8 +6,10 @@ import { useSearchParams } from "next/navigation";
 import { getManualMethods, getOnlineMethods, getPayment } from "@/app/blink-cash/actions";
 import { getEarnings, type ScopeStore } from "@/app/earnings/actions";
 import { useSnapshot } from "@/hooks/use-snapshot";
+import type { CashWalletOverview } from "@/lib/blink/types/cash-wallet";
 import type { ApiEarnings, ApiPayment, ApiPaymentMethod, DuesOverview, EarningsQuery } from "@/lib/blink/types/money";
 import {
+  CASH_WALLET_KEY,
   DEFAULT_EARNINGS_QUERY,
   DUES_KEY,
   EARNINGS_STORES_KEY,
@@ -21,7 +23,7 @@ import {
   paymentKey,
 } from "@/lib/offline/services";
 import { ensureOk } from "@/lib/offline/snapshots";
-import { loadDues, loadEarnings, loadScopeStores } from "@/lib/offline/services-loaders";
+import { loadCashWallet, loadDues, loadEarnings, loadScopeStores } from "@/lib/offline/services-loaders";
 
 /** The Blink Cash overview (dues, per-store dues, dues payments). Owner only. Shared by Blink Cash, transactions, dues/[id] and pay. */
 export function useDues() {
@@ -30,6 +32,11 @@ export function useDues() {
     // The status page of a recent online payment is saved too (one request each, newest 10).
     prefetch: (d) => onlinePaymentIdsToPrefetch(d.transactions).map((id) => ({ key: paymentKey(id), load: async () => ensureOk(await getPayment(id)).data })),
   });
+}
+
+/** The owner's Blink Cash wallet: balance, first ledger page, withdrawals waiting for an agent. Owner only. */
+export function useCashWallet() {
+  return useSnapshot<CashWalletOverview>(CASH_WALLET_KEY, loadCashWallet, { minRole: OWNER_ONLY });
 }
 
 /** One online payment (`/payments/<id>`); `id` null = the id is not read yet. */

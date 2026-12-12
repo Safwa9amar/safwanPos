@@ -15,6 +15,7 @@ const { calls, stub } = vi.hoisted(() => {
 });
 vi.mock("server-only", () => ({}));
 vi.mock("@/app/blink-cash/actions", () => stub("@/app/blink-cash/actions"));
+vi.mock("@/app/blink-cash/wallet-actions", () => stub("@/app/blink-cash/wallet-actions"));
 vi.mock("@/app/dashboard/actions", () => stub("@/app/dashboard/actions"));
 vi.mock("@/app/earnings/actions", () => stub("@/app/earnings/actions", ["getEarnings"]));
 vi.mock("@/app/flexy/actions", () => stub("@/app/flexy/actions"));
@@ -51,8 +52,8 @@ import { OFFLINE_HOURS_SNAP_KEY } from "@/lib/offline/offline-hours-call";
 import { REPAIRS_LIST_KEY, REPAIRS_MIN_ROLE, REPAIRS_PURCHASES_KEY, repairStatsKey } from "@/lib/offline/repairs-data";
 import { DEFAULT_REPAIR_STATS_RANGE, loadPurchases, loadRepairList, repairStatsBounds } from "@/lib/offline/repairs-loaders";
 import { AI_HISTORY_KEY, DASHBOARD_STORE_KEY, DEFAULT_STATS_RANGE, SALES_LAST30_KEY, STRATEGY_CHAT_KEY, STRATEGY_KEY, TODAY_KEY, TODAY_PROFIT_KEY, ZAKAT_KEY, dashboardKey, salesKey, statsKey } from "@/lib/offline/reports-keys";
-import { DEFAULT_EARNINGS_QUERY, DUES_KEY, EARNINGS_STORES_KEY, FLEXY_OVERVIEW_KEY, FLEXY_TILL_ROLES, FLEXY_WALLET_KEY, OWNER_ONLY, earningsKey, earningsQueryFromSearch, localDay } from "@/lib/offline/services";
-import { loadDues, loadFlexyOverview, loadScopeStores, loadWalletOverview } from "@/lib/offline/services-loaders";
+import { CASH_WALLET_KEY, DEFAULT_EARNINGS_QUERY, DUES_KEY, EARNINGS_STORES_KEY, FLEXY_OVERVIEW_KEY, FLEXY_TILL_ROLES, FLEXY_WALLET_KEY, OWNER_ONLY, earningsKey, earningsQueryFromSearch, localDay } from "@/lib/offline/services";
+import { loadCashWallet, loadDues, loadFlexyOverview, loadScopeStores, loadWalletOverview } from "@/lib/offline/services-loaders";
 import { REVIEW_ISSUES_KEY, loadInvoiceProfile, loadNotificationsPage1, loadOfflineSettings, loadOwnerProfile, loadReviewItems, loadStaff, loadTillSettings } from "@/lib/offline/settings-loaders";
 import { CASH_SESSIONS_KEY, loadCashSessions } from "@/lib/offline/cash-loaders";
 import { TILL_SNAP_KEY } from "@/lib/offline/till-settings-call";
@@ -119,6 +120,9 @@ describe("warm-up keys and data equal the pages' (services)", () => {
     expect(w.get(EARNINGS_STORES_KEY)).toMatchObject({ minRole: OWNER_ONLY, fetch: loadScopeStores });
     expect(w.get(FLEXY_OVERVIEW_KEY)).toMatchObject({ minRole: FLEXY_TILL_ROLES, fetch: loadFlexyOverview });
     expect(w.get(FLEXY_WALLET_KEY)).toMatchObject({ minRole: OWNER_ONLY, fetch: loadWalletOverview });
+    // The Blink Cash wallet is warmed whatever the flexy switch says: online orders credit it too.
+    expect(w.get(CASH_WALLET_KEY)).toMatchObject({ minRole: OWNER_ONLY, fetch: loadCashWallet });
+    expect(w.get(CASH_WALLET_KEY)?.feature).toBeUndefined();
     await w.get(earningsKey(DEFAULT_EARNINGS_QUERY, localDay(now)))!.fetch();
     expect(calls["@/app/earnings/actions:getEarnings"]).toEqual([[DEFAULT_EARNINGS_QUERY]]);
   });

@@ -23,5 +23,9 @@
     "services.dues.notInSaved": "هذه الدفعة ليست في القائمة المحفوظة على هذا الجهاز. اتصل بالانترنيت للبحث عنها.",
     "services.operation.notInSaved": "هذه العملية ليست في القائمة المحفوظة على هذا الجهاز. اتصل بالانترنيت للبحث عنها.",
     "services.flexy.historyFiltersNote": "تُحفظ على هذا الجهاز فقط العروض التي فتحتها من قبل. المرشحات الأخرى تحتاج إلى الانترنيت.",
-    "services.flexy.moreNeedsInternet": "الطلبات التالية تحتاج إلى الانترنيت."
+    "services.flexy.moreNeedsInternet": "الطلبات التالية تحتاج إلى الانترنيت.",
+    "services.needs.withdraw": "السحب يحتاج إلى الإنترنت: تتحقق Blink من رمز PIN وتحجز المبلغ فورًا.",
+    "services.needs.withdrawStatus": "متابعة السحب تحتاج إلى الإنترنت. يبقى الرمز صالحًا للوكيل ما لم تنتهِ صلاحيته.",
+    "services.needs.withdrawCancel": "إلغاء السحب يحتاج إلى الإنترنت.",
+    "services.needs.walletFilter": "هذا الفلتر يحتاج إلى الإنترنت. «الكل» يعرض الحركات المحفوظة على هذا الحاسوب."
 }

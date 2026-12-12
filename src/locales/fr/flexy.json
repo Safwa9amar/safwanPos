@@ -135,5 +135,11 @@
     "flexy.wallet.error.method_unavailable": "Ce moyen de paiement n'est pas disponible.",
     "flexy.wallet.error.online_min_amount": "Ce montant est inférieur au minimum de ce moyen de paiement.",
     "flexy.wallet.error.gateway_error": "Le service de paiement est indisponible. Vous n'avez pas été débité. Réessayez.",
-    "flexy.wallet.error.pos_role_denied": "Seul le propriétaire du magasin peut recharger le portefeuille."
+    "flexy.wallet.error.pos_role_denied": "Seul le propriétaire du magasin peut recharger le portefeuille.",
+    "flexy.wallet.kind.order_earning": "Commande en ligne payée avec Blink Cash",
+    "flexy.wallet.kind.order_payment": "Paiement de commande",
+    "flexy.wallet.kind.opening_balance": "Solde de départ",
+    "flexy.wallet.kind.offer_bonus": "Bonus d'offre",
+    "flexy.wallet.kind.challenge_reward": "Récompense de défi",
+    "flexy.wallet.kind.trip": "Course"
 }

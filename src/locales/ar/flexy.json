@@ -135,5 +135,11 @@
     "flexy.wallet.error.method_unavailable": "وسيلة الدفع هذه غير متاحة.",
     "flexy.wallet.error.online_min_amount": "هذا المبلغ أقل من الحد الأدنى لوسيلة الدفع هذه.",
     "flexy.wallet.error.gateway_error": "خدمة الدفع غير متاحة. لم يتم خصم أي مبلغ. حاول مجددًا.",
-    "flexy.wallet.error.pos_role_denied": "صاحب المتجر فقط يمكنه شحن المحفظة."
+    "flexy.wallet.error.pos_role_denied": "صاحب المتجر فقط يمكنه شحن المحفظة.",
+    "flexy.wallet.kind.order_earning": "طلب عبر الإنترنت مدفوع بـ Blink Cash",
+    "flexy.wallet.kind.order_payment": "دفع طلب",
+    "flexy.wallet.kind.opening_balance": "الرصيد الافتتاحي",
+    "flexy.wallet.kind.offer_bonus": "مكافأة عرض",
+    "flexy.wallet.kind.challenge_reward": "مكافأة تحدٍّ",
+    "flexy.wallet.kind.trip": "رحلة"
 }

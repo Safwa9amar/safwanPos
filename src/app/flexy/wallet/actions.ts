@@ -13,6 +13,7 @@ import type {
   WalletTopupStart,
   WalletTopupStatus,
 } from "@/lib/blink/types/flexy";
+import { balanceOf } from "@/lib/blink/types/cash-wallet";
 import { WALLET_PAGE_SIZE } from "@/lib/flexy-wallet";
 
 /**
@@ -43,14 +44,19 @@ export async function getWalletOverview(): Promise<WalletResult<WalletOverview>>
   try {
     await owner();
     const [balance, entries, options] = await Promise.all([
-      blinkFetch<FlexyBalance>("/pos/flexy/balance"),
+      // The Flexy balance endpoint answers 503 while Flexy itself is switched off; the wallet still exists
+      // (online orders credit it), so its figures then come from the ledger answer.
+      blinkFetch<FlexyBalance>("/pos/flexy/balance").catch((e) => {
+        if (e instanceof BlinkApiError && e.code === "flexy_unavailable") return null;
+        throw e;
+      }),
       blinkFetch<WalletEntriesPage>(`/pos/flexy/wallet/entries?page=1&limit=${WALLET_PAGE_SIZE}`),
       blinkFetch<WalletTopupOptions>("/pos/flexy/wallet/topup-options").catch((e) => {
         if (e instanceof BlinkApiError && e.code === "topup_unavailable") return null;
         throw e;
       }),
     ]);
-    return { ok: true, data: { balance, entries, options } };
+    return { ok: true, data: { balance: balance ?? balanceOf(entries), entries, options } };
   } catch (e) {
     return fail(e);
   }

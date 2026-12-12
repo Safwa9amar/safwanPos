@@ -1,5 +1,5 @@
-import { DEFAULT_EARNINGS_QUERY, DUES_KEY, EARNINGS_STORES_KEY, FLEXY_OVERVIEW_KEY, FLEXY_TILL_ROLES, FLEXY_WALLET_KEY, OWNER_ONLY, earningsKey, localDay } from "@/lib/offline/services";
-import { loadDues, loadEarnings, loadFlexyOverview, loadScopeStores, loadWalletOverview } from "@/lib/offline/services-loaders";
+import { CASH_WALLET_KEY, DEFAULT_EARNINGS_QUERY, DUES_KEY, EARNINGS_STORES_KEY, FLEXY_OVERVIEW_KEY, FLEXY_TILL_ROLES, FLEXY_WALLET_KEY, OWNER_ONLY, earningsKey, localDay } from "@/lib/offline/services";
+import { loadCashWallet, loadDues, loadEarnings, loadFlexyOverview, loadScopeStores, loadWalletOverview } from "@/lib/offline/services-loaders";
 import type { WarmerList } from "@/lib/offline/warm/types";
 
 /**
@@ -11,6 +11,8 @@ import type { WarmerList } from "@/lib/offline/warm/types";
 export const servicesWarmers: WarmerList = (now) => [
   // useDues()
   { key: DUES_KEY, minRole: OWNER_ONLY, fetch: loadDues },
+  // useCashWallet(): the Blink Cash wallet (not behind the flexy feature: online orders credit it too)
+  { key: CASH_WALLET_KEY, minRole: OWNER_ONLY, fetch: loadCashWallet },
   // useEarnings(<the page's default query>): the key carries the day / month / year for the clock-dependent periods
   { key: earningsKey(DEFAULT_EARNINGS_QUERY, localDay(now)), minRole: OWNER_ONLY, fetch: () => loadEarnings(DEFAULT_EARNINGS_QUERY) },
   // useScopeStores()

@@ -153,6 +153,20 @@ export interface WalletEntry {
   memo: string | null;
   created_at: string;
   order: { kind: string; operator: string | null; phone: string | null; voucher_name: string | null } | null;
+  /** The online order behind an `order_earning` line (paid with Blink Cash, credited at delivery). Absent on an older server. */
+  store_order?: { id: string; type: string; store_name: string | null; subtotal: number | null; status: string | null } | null;
+  /** The cash request behind a `withdrawal` / `deposit` / `reversal` line. Absent on an older server. */
+  transaction?: {
+    id: string;
+    type: string;
+    status: string;
+    method: string | null;
+    amount: number;
+    fees: number;
+    total: number;
+    completed_at: string | null;
+    shop_name: string | null;
+  } | null;
 }
 
 export interface WalletEntriesPage {
@@ -161,4 +175,8 @@ export interface WalletEntriesPage {
   page: number;
   limit: number;
   balance: number;
+  /** Reserved by pending withdrawals; `available` = balance - held. Absent on an older server. */
+  held?: number;
+  available?: number;
+  frozen?: boolean;
 }

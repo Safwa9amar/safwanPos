@@ -1,4 +1,5 @@
 import { getDues } from "@/app/blink-cash/actions";
+import { getCashWallet } from "@/app/blink-cash/wallet-actions";
 import { getEarnings, getScopeStores, type ScopeStore } from "@/app/earnings/actions";
 import { getFlexyOverview } from "@/app/flexy/actions";
 import { getWalletOverview } from "@/app/flexy/wallet/actions";
@@ -22,3 +23,4 @@ export async function loadScopeStores(): Promise<ScopeStore[]> {
 
 export const loadFlexyOverview = async () => ensureOk(await getFlexyOverview()).data;
 export const loadWalletOverview = async () => ensureOk(await getWalletOverview()).data;
+export const loadCashWallet = async () => ensureOk(await getCashWallet()).data;

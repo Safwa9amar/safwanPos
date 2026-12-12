@@ -135,5 +135,11 @@
     "flexy.wallet.error.method_unavailable": "This payment method is not available.",
     "flexy.wallet.error.online_min_amount": "This amount is below the minimum for this payment method.",
     "flexy.wallet.error.gateway_error": "The payment service is unavailable. You were not charged. Try again.",
-    "flexy.wallet.error.pos_role_denied": "Only the store owner can top up the wallet."
+    "flexy.wallet.error.pos_role_denied": "Only the store owner can top up the wallet.",
+    "flexy.wallet.kind.order_earning": "Online order paid with Blink Cash",
+    "flexy.wallet.kind.order_payment": "Order payment",
+    "flexy.wallet.kind.opening_balance": "Opening balance",
+    "flexy.wallet.kind.offer_bonus": "Offer bonus",
+    "flexy.wallet.kind.challenge_reward": "Challenge reward",
+    "flexy.wallet.kind.trip": "Trip"
 }

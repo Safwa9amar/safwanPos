@@ -23,5 +23,9 @@
     "services.dues.notInSaved": "Ce paiement n'est pas dans la liste enregistrée sur ce PC. Connectez-vous à internet pour le chercher.",
     "services.operation.notInSaved": "Cette opération n'est pas dans la liste enregistrée sur ce PC. Connectez-vous à internet pour la chercher.",
     "services.flexy.historyFiltersNote": "Seules les vues déjà ouvertes sont enregistrées sur ce PC. Les autres filtres nécessitent internet.",
-    "services.flexy.moreNeedsInternet": "Les commandes suivantes nécessitent internet."
+    "services.flexy.moreNeedsInternet": "Les commandes suivantes nécessitent internet.",
+    "services.needs.withdraw": "Le retrait nécessite Internet : Blink vérifie votre code PIN et met le montant en attente immédiatement.",
+    "services.needs.withdrawStatus": "Le suivi d'un retrait nécessite Internet. Le code reste valable pour l'agent tant qu'il n'a pas expiré.",
+    "services.needs.withdrawCancel": "L'annulation d'un retrait nécessite Internet.",
+    "services.needs.walletFilter": "Ce filtre nécessite Internet. « Tout » affiche les lignes enregistrées sur ce PC."
 }

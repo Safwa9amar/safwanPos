@@ -17,6 +17,8 @@ export const PAY_MANUAL_METHODS_KEY = "services.pay.manual";
 export const EARNINGS_STORES_KEY = "services.earnings.stores";
 export const FLEXY_OVERVIEW_KEY = "services.flexy.overview";
 export const FLEXY_WALLET_KEY = "services.flexy.wallet";
+/** The owner's Blink Cash wallet on the Blink Cash page: balance, first ledger page, waiting withdrawals. */
+export const CASH_WALLET_KEY = "services.cash.wallet";
 
 export const paymentKey = (id: string): string => snapKey("services.payment", id);
 

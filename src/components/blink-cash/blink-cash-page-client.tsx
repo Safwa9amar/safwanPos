@@ -23,6 +23,7 @@ import {
 import { cn } from "@/lib/utils";
 
 import { LoadError, PageHeader, ToneChip, useDateFormat } from "./shared";
+import { WalletSection } from "./wallet-section";
 
 const MASK = "••••••";
 
@@ -128,6 +129,7 @@ export function BlinkCashPageClient() {
     return (
       <div className="mx-auto w-full max-w-4xl space-y-6 p-4 md:p-6">
         <PageHeader title={t("money.cash_title")} />
+        <WalletSection hidden={false} />
         {dues.notSaved ? <NotSavedYet onRetry={() => void dues.refresh()} /> : <LoadError message={t("money.load_error")} retryLabel={t("money.retry")} onRetry={() => void dues.refresh()} />}
       </div>
     );
@@ -139,6 +141,9 @@ export function BlinkCashPageClient() {
     <div className="mx-auto w-full max-w-4xl space-y-6 p-4 md:p-6">
       <PageHeader title={t("money.cash_title")} />
       <SavedDataNote savedAt={dues.savedAt} fromCache={dues.fromCache} />
+
+      {/* The wallet: what online orders, top-ups, Flexy and withdrawals moved. The dues (what the store owes Blink) follow. */}
+      <WalletSection hidden={!visible} />
 
       <Card className="relative overflow-hidden border-0 bg-gradient-to-br from-primary to-primary/80 p-4 text-primary-foreground sm:p-6 shadow-lg">
         <div className="flex items-start justify-between gap-3">

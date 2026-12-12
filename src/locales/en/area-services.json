@@ -23,5 +23,9 @@
     "services.dues.notInSaved": "This payment is not in the list saved on this PC. Connect to the internet to look for it.",
     "services.operation.notInSaved": "This operation is not in the list saved on this PC. Connect to the internet to look for it.",
     "services.flexy.historyFiltersNote": "Only the views you have already opened are saved on this PC. Other filters need the internet.",
-    "services.flexy.moreNeedsInternet": "More orders need the internet."
+    "services.flexy.moreNeedsInternet": "More orders need the internet.",
+    "services.needs.withdraw": "Withdrawing needs the internet: Blink checks your PIN and holds the amount right away.",
+    "services.needs.withdrawStatus": "Following a withdrawal needs the internet. The code still works for the agent while it has not expired.",
+    "services.needs.withdrawCancel": "Cancelling a withdrawal needs the internet.",
+    "services.needs.walletFilter": "This filter needs the internet. \"All\" shows the entries saved on this PC."
 }

@@ -48,8 +48,20 @@ export interface EntryLabel {
 }
 
 /** How a ledger line is described to the merchant. */
-export function entryLabel(e: Pick<WalletEntry, "kind" | "amount" | "memo" | "order">): EntryLabel {
+export function entryLabel(e: Pick<WalletEntry, "kind" | "amount" | "memo" | "order"> & Partial<Pick<WalletEntry, "store_order" | "transaction">>): EntryLabel {
   switch (e.kind) {
+    case "order_earning":
+      return { key: "flexy.wallet.kind.order_earning", note: e.store_order?.store_name ?? null };
+    case "order_payment":
+      return { key: "flexy.wallet.kind.order_payment", note: e.store_order?.store_name ?? null };
+    case "opening_balance":
+      return { key: "flexy.wallet.kind.opening_balance" };
+    case "offer_bonus":
+      return { key: "flexy.wallet.kind.offer_bonus" };
+    case "challenge_reward":
+      return { key: "flexy.wallet.kind.challenge_reward" };
+    case "trip":
+      return { key: "flexy.wallet.kind.trip" };
     case "topup_online":
       return { key: "flexy.wallet.kind.topup_online" };
     case "adjustment":
@@ -62,7 +74,7 @@ export function entryLabel(e: Pick<WalletEntry, "kind" | "amount" | "memo" | "or
     case "deposit":
       return { key: "flexy.wallet.kind.deposit" };
     case "withdrawal":
-      return { key: "flexy.wallet.kind.withdrawal" };
+      return { key: "flexy.wallet.kind.withdrawal", note: e.transaction?.shop_name ?? null };
     case "reversal":
       return { key: "flexy.wallet.kind.reversal", note: e.memo };
     default:
