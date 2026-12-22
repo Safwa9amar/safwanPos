@@ -60,6 +60,8 @@ import { useCustomerDisplayPublisher } from '@/hooks/use-customer-display';
 import { OpenDisplayButton } from '@/components/display/open-display-button';
 import { useMediaQuery } from '@/hooks/use-media-query';
 import { MobileCartBar } from './mobile-cart-bar';
+import { CameraScanButton } from './camera-scan-dialog';
+import { useCanFilm } from '@/hooks/use-can-film';
 import { paidMessageOf } from '@/lib/customer-display';
 import { OfflineBlockedScreen } from '@/components/sync/offline-blocked-screen';
 import { useRescue } from '@/hooks/use-rescue';
@@ -67,6 +69,9 @@ import { isOfflineBlocked } from '@/lib/offline/offline-blocked';
 
 /** A catalogue product as the POS page receives it, with its barcodes. */
 type PosProduct = ProductWithCategory & { barcodes?: { code: string }[] };
+
+/** Below `md`: a phone. */
+const PHONE_QUERY = '(max-width: 767px)';
 
 export function PosPageClient() {
   const till = useTillData();
@@ -101,7 +106,9 @@ export function PosPageClient() {
   // `lg` and up: products and cart side by side. Below: the cart lives in a bar at the bottom of the screen (MobileCartBar).
   const wide = useMediaQuery('(min-width: 1024px)');
   // A phone (below `md`): a simpler till without the customer display, this till's sales, favourites and the category filter.
-  const phone = useMediaQuery('(max-width: 767px)', false);
+  const phone = useMediaQuery(PHONE_QUERY, false);
+  // A phone or tablet that can film: a camera scan button in the scan row.
+  const canFilm = useCanFilm();
   const [saleDone, setSaleDone] = useState<{ id: number; change: number } | null>(null);
   const clearSaleDone = useCallback(() => setSaleDone(null), []);
   const handleSaleRecorded = useCallback((change: number) => setSaleDone((prev) => ({ id: (prev?.id ?? 0) + 1, change })), []);
@@ -115,10 +122,16 @@ export function PosPageClient() {
   const [selectedCategory, setSelectedCategory] = useState('all');
   const [view, setView] = useState<'products' | 'packs'>('products');
 
+  // Back to the scan box after each action, for the next scan. Not on a phone: focusing would open the on-screen
+  // keyboard over the till after every tap.
   const focusBarcode = useCallback(() => {
+    if (window.matchMedia(PHONE_QUERY).matches) return;
     setTimeout(() => {
       barcodeInputRef.current?.focus();
     }, 0);
+  }, []);
+  useEffect(() => {
+    if (!window.matchMedia(PHONE_QUERY).matches) barcodeInputRef.current?.focus();
   }, []);
 
   /**
@@ -237,15 +250,16 @@ export function PosPageClient() {
     else if (result.status === 'queued') toast({ title: t('pos.favorites.savedOffline') });
   }, [tillSettings.favorites, saveTillSettings, toast, t]);
 
-  const handleBarcodeScan = useCallback(async () => {
-    const scanned = barcode.trim();
+  /** `fromCamera`: a code read by the camera scanner. It is only a barcode: the scan box is left alone, and no name search. */
+  const handleBarcodeScan = useCallback(async (fromCamera?: string) => {
+    const scanned = (fromCamera ?? barcode).trim();
     if (!scanned || !user) return;
 
     // Clear immediately so the next scan in a burst starts on an empty field.
     // The input is never disabled: a hardware scanner emits a whole barcode as
     // a keystroke burst, and disabling the field mid-burst silently swallowed
     // the leading characters of the following scan.
-    setBarcode('');
+    if (fromCamera === undefined) setBarcode('');
 
     // The code printed on a carton: one carton of that product, as a line of its own.
     const cartonOwner = productsByPackBarcode.get(scanned);
@@ -280,7 +294,7 @@ export function PosPageClient() {
 
     // `3 * coca + 10 chips`: every typed item (best match; the highlighted one for the last) goes into the current cart. The cashier is
     // building a basket, so no payment dialog here. Items with no match stay in the box and are named.
-    if (basket) {
+    if (basket && fromCamera === undefined) {
       const plan = planEnter(basket, findables, basketPick);
       if (plan.added.length > 0) trackFeature('quick_sell.box');
       if (plan.added.length > 0) cart.addItems(plan.added.map((a) => ({ product: a.product.product, quantity: a.quantity })));
@@ -295,7 +309,7 @@ export function PosPageClient() {
     }
 
     // Not a barcode of the store: a name, a brand or part of a barcode. The highlighted result is added.
-    const found = smartFind(initialProducts, scanned, describe, 6);
+    const found = fromCamera === undefined ? smartFind(initialProducts, scanned, describe, 6) : [];
     if (found.length > 0) {
       acceptProduct(found[Math.min(pick, found.length - 1)]);
       setPick(0);
@@ -849,17 +863,20 @@ export function PosPageClient() {
                     else if (e.key === 'Escape') { e.preventDefault(); setBarcode(''); }
                   }}
                   autoComplete="off"
-                  autoFocus
                   aria-label={t('pos.scanPlaceholder')}
                   role="combobox"
                   aria-expanded={suggestions.length > 0}
                   aria-controls="till-find-results"
                   aria-autocomplete="list"
                 />
+                {canFilm && <CameraScanButton onCode={(code) => { trackFeature('till.camera_scan'); void handleBarcodeScan(code); }} />}
+                {/* On a phone the camera takes this place until something is typed. */}
+                {!(phone && canFilm && !barcode) && (
                 <Button type="submit" disabled={isSearching || !barcode} className="shrink-0 sm:min-w-[100px]" aria-label={phone ? t('pos.addButton') : undefined}>
                   {isSearching ? <Loader2 className="h-4 w-4 animate-spin"/> : <Scan className={phone ? "h-4 w-4" : "me-2 h-4 w-4"} />}
                   {isSearching || phone ? '' : t('pos.addButton')}
                 </Button>
+                )}
               </div>
             </form>
           </CardContent>

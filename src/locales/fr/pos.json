@@ -181,5 +181,15 @@
     "pos.cartLines_one": "{{count}} article",
     "pos.cartLines_other": "{{count}} articles",
     "pos.cartShort": "Panier",
-    "pos.swipeUpForCart": "Touchez ou glissez vers le haut pour voir le panier"
+    "pos.swipeUpForCart": "Touchez ou glissez vers le haut pour voir le panier",
+    "pos.camera.open": "Scanner avec la caméra",
+    "pos.camera.title": "Scan par caméra",
+    "pos.camera.hint": "Pointez la caméra vers un code-barres",
+    "pos.camera.starting": "Démarrage de la caméra…",
+    "pos.camera.denied": "L'accès à la caméra a été refusé. Autorisez-le dans les réglages, puis réessayez.",
+    "pos.camera.unavailable": "Aucune caméra trouvée sur cet appareil.",
+    "pos.camera.error": "La caméra n'a pas pu démarrer. Fermez les autres apps qui l'utilisent, puis réessayez.",
+    "pos.camera.retry": "Réessayer",
+    "pos.camera.scanned": "Scanné : {{code}}",
+    "pos.camera.done": "Terminé"
 }

@@ -12,6 +12,7 @@ export const USAGE_FEATURES = {
   "quick_sell.box": "Quick sell from the till box",
   "search.open": "Search palette opened",
   "till.scan": "Barcode scanned on the till",
+  "till.camera_scan": "Barcode read by the camera on the till",
   "carton.add": "Carton scanned / added",
   "price_level.switch": "Price level switched",
   "weighed.by_amount": "Weighed product sold by amount",

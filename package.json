@@ -38,6 +38,7 @@
     "@radix-ui/react-tooltip": "^1.1.8",
     "@serwist/next": "^9.6.0",
     "@supabase/supabase-js": "^2.109.0",
+    "barcode-detector": "^3.2.6",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "cmdk": "^1.0.0",

@@ -112,6 +112,8 @@ const withSerwist = withSerwistInit({
     { url: "/offline.html", revision: process.env.VERCEL_GIT_COMMIT_SHA ?? randomUUID() },
     // Recorded sound effects (src/lib/sounds.ts): precached so the till still beeps without a connection.
     ...["scan", "cash", "success", "error", "delete", "order", "key"].map((n) => ({ url: `/sounds/${n}.mp3`, revision: "1" })),
+    // Barcode decoder of the till's camera scan where the browser has none (src/lib/barcode-camera.ts): scans offline too.
+    { url: "/vendor/zxing_reader-3.1.9.wasm", revision: "1" },
   ],
 });
 

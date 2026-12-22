@@ -185,5 +185,15 @@
     "pos.cartLines_many": "{{count}} منتجًا",
     "pos.cartLines_other": "{{count}} منتج",
     "pos.cartShort": "السلة",
-    "pos.swipeUpForCart": "المس أو اسحب للأعلى لعرض السلة"
+    "pos.swipeUpForCart": "المس أو اسحب للأعلى لعرض السلة",
+    "pos.camera.open": "المسح بالكاميرا",
+    "pos.camera.title": "المسح بالكاميرا",
+    "pos.camera.hint": "وجّه الكاميرا نحو الباركود",
+    "pos.camera.starting": "جارٍ تشغيل الكاميرا…",
+    "pos.camera.denied": "تم رفض الوصول إلى الكاميرا. اسمح به من الإعدادات ثم أعد المحاولة.",
+    "pos.camera.unavailable": "لم يتم العثور على كاميرا في هذا الجهاز.",
+    "pos.camera.error": "تعذّر تشغيل الكاميرا. أغلق التطبيقات الأخرى التي تستخدمها ثم أعد المحاولة.",
+    "pos.camera.retry": "أعد المحاولة",
+    "pos.camera.scanned": "تم المسح: {{code}}",
+    "pos.camera.done": "تم"
 }

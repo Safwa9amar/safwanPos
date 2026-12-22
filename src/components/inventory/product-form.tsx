@@ -43,6 +43,8 @@ import { canUseOnlineOnly } from "@/lib/offline/online-only-controls";
 import { lookupPurchaseBarcode } from "@/app/suppliers/purchase-order-actions";
 import { addLibraryProduct } from "@/app/product-discovery/actions";
 import type { LibraryHit } from "@/lib/blink/types/purchase-order";
+import { CameraScanButton } from "@/components/pos/camera-scan-dialog";
+import { useCanFilm } from "@/hooks/use-can-film";
 
 /** What a scanner types: 6 to 14 digits. Anything else is not looked up. */
 const BARCODE_RE = /^\d{6,14}$/;
@@ -283,6 +285,24 @@ export function ProductForm({ product, categories, onFinished, initialData, stoc
     setTimeout(() => form.setFocus("price"), 0);
   };
 
+  // Phone / tablet: a camera button on each barcode row.
+  const canFilm = useCanFilm();
+  /** A code read by the camera into a barcode row. The first row of a new product is looked up, as a scan is. */
+  const takeCameraCode = (index: number, code: string) => {
+    if (product || index > 0) {
+      setValue(`barcodes.${index}.value`, code, { shouldValidate: true, shouldDirty: true });
+      return;
+    }
+    if (lookup.state === "library") {
+      setValue("name", "");
+      setValue("image", "");
+    }
+    setValue("barcodes.0.value", code, { shouldValidate: true, shouldDirty: true });
+    lastLooked.current = "";
+    setLookup({ state: "idle" });
+    void lookUpBarcode(code);
+  };
+
   // A scan made on the page (no field focused): it becomes this new product's barcode and is looked up.
   const scanN = scan?.n;
   useEffect(() => {
@@ -496,6 +516,13 @@ export function ProductForm({ product, categories, onFinished, initialData, stoc
                   }}
                 />
               </div>
+              {canFilm && (
+                <CameraScanButton
+                  single
+                  onCode={(code) => takeCameraCode(index, code)}
+                  className={cn(strip && "border-background/30 bg-background/10 text-background hover:bg-background/20 hover:text-background")}
+                />
+              )}
               <Button type="button" variant="ghost" size="icon" className={cn(strip && "hover:bg-background/10")} onClick={() => remove(index)} disabled={fields.length <= 1} aria-label={t("inventory.add.removeBarcode")}>
                   <Trash2 className={cn("h-4 w-4", strip ? "text-background/80" : "text-destructive")}/>
               </Button>

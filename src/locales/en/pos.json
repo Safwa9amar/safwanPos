@@ -181,5 +181,15 @@
     "pos.cartLines_one": "{{count}} item",
     "pos.cartLines_other": "{{count}} items",
     "pos.cartShort": "Cart",
-    "pos.swipeUpForCart": "Tap or swipe up to see the cart"
+    "pos.swipeUpForCart": "Tap or swipe up to see the cart",
+    "pos.camera.open": "Scan with the camera",
+    "pos.camera.title": "Camera scan",
+    "pos.camera.hint": "Point the camera at a barcode",
+    "pos.camera.starting": "Starting the camera…",
+    "pos.camera.denied": "Camera access was refused. Allow it in the settings, then try again.",
+    "pos.camera.unavailable": "No camera found on this device.",
+    "pos.camera.error": "The camera could not start. Close the other apps using it, then try again.",
+    "pos.camera.retry": "Try again",
+    "pos.camera.scanned": "Scanned: {{code}}",
+    "pos.camera.done": "Done"
 }
