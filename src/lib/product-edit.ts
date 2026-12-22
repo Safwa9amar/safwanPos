@@ -1,5 +1,16 @@
 /** Pure presentation decisions for the edit-product sheet (badges, range bar, error → tab). */
 
+import { z } from "zod";
+
+/**
+ * The form's stock rule. A new product's opening stock may not be negative. An edit has no stock field and never
+ * sends stock (it moves through the stock tab), and a product sold below zero (-8) would otherwise fail a check
+ * the person cannot see or fix: Save would do nothing.
+ */
+export function formStockSchema(editing: boolean) {
+  return editing ? z.coerce.number() : z.coerce.number().min(0, "inventory.edit.err.stock");
+}
+
 export type EditTab = "details" | "stock" | "history";
 
 /** Where the allowed range sits on the bar, in % of its width (the rest is the "will be reviewed" margin). */

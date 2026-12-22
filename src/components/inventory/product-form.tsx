@@ -27,7 +27,7 @@ import { ProductEditHeader } from "./product-edit-header";
 import { ProductPricesCard } from "./product-prices-card";
 import { ProductStockPanel } from "./product-stock-panel";
 import { ProductPriceHistory, usePriceHistory } from "./product-price-history";
-import { fieldTab, onlineState, type EditTab } from "@/lib/product-edit";
+import { fieldTab, formStockSchema, onlineState, type EditTab } from "@/lib/product-edit";
 import { cn } from "@/lib/utils";
 import { quickPrice, stepsDone, stepStock } from "@/lib/product-add";
 import { ProductAddHeader } from "./product-add-header";
@@ -61,7 +61,7 @@ const ProductSchema = z.object({
   // Blank rows are ignored; the server needs at least one real barcode (the message is an i18n key, shown through t()).
   barcodes: z.array(z.object({ value: z.string() })).refine((rows) => rows.some((r) => r.value.trim() !== ""), "inventory.barcodeRequired"),
   price: z.coerce.number({ invalid_type_error: "inventory.edit.err.tillRequired" }).positive("inventory.edit.err.tillPositive"),
-  stock: z.coerce.number().min(0, "inventory.edit.err.stock"),
+  stock: formStockSchema(false),
   minStock: z.coerce.number().min(0, "inventory.edit.err.minStock"),
   categoryId: z.string().optional().nullable(),
   unit: z.enum(units),
@@ -198,7 +198,7 @@ export function ProductForm({ product, categories, onFinished, initialData, stoc
   );
   // Create only: the buy price of the opening stock. Empty = unknown (no 0 default).
   const form = useForm<ProductFormValues & { costPrice?: number }>({
-    resolver: zodResolver(ProductSchema.extend({ costPrice: costSchema }).superRefine(checkCarton)),
+    resolver: zodResolver(ProductSchema.extend({ costPrice: costSchema, stock: formStockSchema(!!product) }).superRefine(checkCarton)),
     defaultValues: { ...getDefaultValues(), costPrice: undefined },
   });
   
