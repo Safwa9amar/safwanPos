@@ -7,12 +7,14 @@ import type { Product, Category } from "@/types";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { PlusCircle, Folder, Search, Upload, Download, Trash2, MoreHorizontal } from "lucide-react";
+import { PlusCircle, Folder, Search, Upload, Download, Trash2, MoreHorizontal, Boxes } from "lucide-react";
 import { ProductTable } from "./product-table";
 import { ProductSheet } from "./product-sheet";
 import { useTranslation } from "@/hooks/use-translation";
 import { useRouter } from "next/navigation";
 import { useDeepLink } from "@/hooks/use-deep-link";
+import { usePermission } from "@/hooks/use-permission";
+import { useIsOffline } from "@/hooks/use-is-offline";
 import { CountStockButton } from "@/components/inventory/count/count-stock-button";
 import { useScannerWedge } from "@/hooks/use-scanner-wedge";
 import { useShortcut } from "@/hooks/use-shortcuts";
@@ -66,7 +68,12 @@ export function InventoryPageClient({ initialProducts, categories, showCost }: {
   const { formatCurrency } = useCurrency();
   const router = useRouter();
   const { toast } = useToast();
-  const ops = useCatalogOps();  const [isSheetOpen, setIsSheetOpen] = useState(false);
+  const ops = useCatalogOps();
+  // Bundles are built from products, so they can be started from here (same rule as /packs).
+  // Packs live on blink-server (no offline queue): offline the button waits for the connection.
+  const canManagePacks = usePermission("online_manage");
+  const offline = useIsOffline();
+  const [isSheetOpen, setIsSheetOpen] = useState(false);
   const [editingProduct, setEditingProduct] = useState<ProductWithCategoryAndBarcodes | null>(null);
   
   const [searchTerm, setSearchTerm] = useState('');
@@ -382,6 +389,12 @@ export function InventoryPageClient({ initialProducts, categories, showCost }: {
             <Folder className="me-2 h-4 w-4" />
             {t('inventory.manageCategories')}
           </Button>
+          {canManagePacks && (
+            <Button variant="outline" onClick={() => router.push('/packs?new=1')} disabled={offline || initialProducts.length === 0}>
+              <Boxes className="me-2 h-4 w-4" />
+              {t('packs.create_bundle')}
+            </Button>
+          )}
           <CountStockButton />
           <Button onClick={handleAddProduct}>
             <PlusCircle className="me-2 h-4 w-4" />
