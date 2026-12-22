@@ -74,7 +74,7 @@ export function DashboardPageClient() {
             </p>
           </div>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex w-full items-center gap-2 sm:w-auto">
           <PeriodSelector value={period} onChange={setPeriod} disabled={loading} />
           <Button variant="outline" size="icon" onClick={() => void reload()} disabled={loading} aria-label={tx("dashboard.refresh")}>
             <RefreshCw className={cn("h-4 w-4", loading && "animate-spin")} />
@@ -93,7 +93,8 @@ export function DashboardPageClient() {
           <SavedDataNote savedAt={snap.savedAt} fromCache={snap.fromCache} />
           {snap.error && <p className="rounded-xl bg-destructive/10 p-3 text-sm text-destructive" role="alert">{snap.error}</p>}
           <Tabs value={current} onValueChange={setTab}>
-            <TabsList className="h-auto w-full flex-wrap justify-start">
+            {/* One row that scrolls sideways on a phone, instead of wrapping into a ragged second line. */}
+            <TabsList className="h-auto w-full justify-start overflow-x-auto [scrollbar-width:none] sm:flex-wrap [&::-webkit-scrollbar]:hidden">
               {tabs.map((x) => (
                 <TabsTrigger key={x.key} value={x.key}>
                   {tx(`dashboard.tab.${x.key}`)}

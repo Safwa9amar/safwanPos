@@ -1,4 +1,5 @@
 import tailwindcssAnimate from 'tailwindcss-animate';
+import plugin from 'tailwindcss/plugin';
 import type {Config} from 'tailwindcss';
 
 export default {
@@ -284,5 +285,10 @@ export default {
       },
     },
   },
-  plugins: [tailwindcssAnimate],
+  plugins: [
+    tailwindcssAnimate,
+    // `kbd:` = a device with a mouse or trackpad (so most likely a keyboard). Keyboard-shortcut hints use it instead of
+    // a screen width: a phone or touch tablet never shows them, a narrow desktop window still does.
+    plugin(({ addVariant }) => addVariant('kbd', '@media (hover: hover) and (pointer: fine)')),
+  ],
 } satisfies Config;

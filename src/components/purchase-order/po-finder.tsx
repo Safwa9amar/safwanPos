@@ -120,7 +120,7 @@ export function PoFinder({
             {t("po.new.scanner_ready")}
           </span>
         )}
-        <kbd className="rounded-md border border-b-2 bg-muted px-1.5 text-xs text-muted-foreground">F2</kbd>
+        <kbd className="hidden rounded-md border border-b-2 bg-muted px-1.5 text-xs text-muted-foreground kbd:inline">F2</kbd>
       </div>
 
       {notice && (
@@ -221,12 +221,12 @@ export function PoFinder({
         </section>
       )}
 
-      <div className="mt-4 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
-        <span className="inline-flex items-center gap-1"><ShortcutHint id="po_focus_search" className="!inline-flex" /> {t("po.new.hint.search")}</span>
+      <div className="mt-4 hidden flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground kbd:flex">
+        <span className="inline-flex items-center gap-1"><ShortcutHint id="po_focus_search" /> {t("po.new.hint.search")}</span>
         <span><kbd className="rounded border px-1">↑</kbd><kbd className="rounded border px-1">↓</kbd> {t("po.new.hint.choose")}</span>
         <span><kbd className="rounded border px-1">Enter</kbd> {t("po.new.hint.add")}</span>
         <span><kbd className="rounded border px-1">+</kbd>/<kbd className="rounded border px-1">−</kbd> {t("po.new.hint.qty")}</span>
-        <span className="inline-flex items-center gap-1"><ShortcutHint id="po_save" className="!inline-flex" /> {t("po.new.hint.save")}</span>
+        <span className="inline-flex items-center gap-1"><ShortcutHint id="po_save" /> {t("po.new.hint.save")}</span>
       </div>
     </div>
   );

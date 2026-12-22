@@ -12,6 +12,13 @@ export const POS_LOCK_COOKIE = "pos_lock";
 export const POS_PERM_COOKIE = "pos_perm";
 export const PERM_TTL_S = 120;
 
+/**
+ * Set by `/auth/handoff`, which only the Blink mobile app opens: this browser is the POS screen inside the app
+ * (`useInBlinkApp`). Readable by the page, not a credential.
+ */
+export const POS_EMBED_COOKIE = "pos_embed";
+export const EMBED_MAX_AGE = 60 * 60 * 24 * 365; // 1 y
+
 /** Short-lived bearer of the merchant sign-up (`/pos/auth/onboarding*`). */
 export const POS_ONBOARD_COOKIE = "pos_onboard";
 
@@ -43,6 +50,14 @@ export const lockCookieOptions = {
   secure,
   path: "/",
   maxAge: RT_MAX_AGE,
+};
+
+export const embedCookieOptions = {
+  httpOnly: false,
+  sameSite: "lax" as const,
+  secure,
+  path: "/",
+  maxAge: EMBED_MAX_AGE,
 };
 
 export const onboardCookieOptions = {

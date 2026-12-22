@@ -93,7 +93,7 @@ export function GlobalDashboard() {
           <h2 className="text-lg font-bold">{tx("dashboard.global_title")}</h2>
           {data && <p className="text-sm text-muted-foreground">{tx("dashboard.comparing", { count: data.stores.length })}</p>}
         </div>
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex w-full items-center gap-2 sm:w-auto">
           <PeriodSelector value={period} onChange={changePeriod} disabled={loading} />
           <Button variant="outline" size="icon" onClick={() => void reload()} disabled={loading} aria-label={tx("dashboard.refresh")}>
             <RefreshCw className={cn("h-4 w-4", loading && "animate-spin")} />

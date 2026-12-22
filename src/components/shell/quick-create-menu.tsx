@@ -56,7 +56,7 @@ export function QuickCreateMenu() {
       <PopoverContent align="end" sideOffset={8} className="w-[min(92vw,34rem)] p-0">
         <div className="flex items-center justify-between border-b px-4 py-3">
           <p className="text-sm font-semibold">{tr("shell.quick_create.title")}</p>
-          <ShortcutHint id="quick_create" className="!inline-flex" />
+          <ShortcutHint id="quick_create" />
         </div>
         <div className="grid max-h-[70vh] gap-x-3 gap-y-4 overflow-y-auto p-3 sm:grid-cols-2">
           {sections.map(({ group, actions }) => (

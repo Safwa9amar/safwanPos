@@ -40,8 +40,9 @@ export function MainLayout({ children }: { children: React.ReactNode }) {
           <div className="ms-auto flex shrink-0 items-center justify-end gap-1 sm:gap-2">
             {user && <SyncPill />}
             {user && <QuickCreateMenu />}
-            {user && <SearchTrigger />}
-            {user && <OrdersHeaderLink />}
+            {/* Phones: search lives in the side menu and orders under "Selling on Blink", to keep the header light. */}
+            {user && <div className="hidden md:block"><SearchTrigger /></div>}
+            {user && <div className="hidden md:block"><OrdersHeaderLink /></div>}
             {user && <HeaderInbox />}
             {/* Owner only; below sm it lives in the user menu and the search palette to keep the header inside a 360px screen. */}
             <div className="hidden sm:block"><SupportHeaderButton /></div>

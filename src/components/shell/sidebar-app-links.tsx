@@ -1,5 +1,6 @@
 "use client";
 
+import { useInBlinkApp } from "@/hooks/use-in-blink-app";
 import { useTranslation } from "@/hooks/use-translation";
 import { APP_LINKS } from "@/lib/app-links";
 import { cn } from "@/lib/utils";
@@ -19,9 +20,10 @@ const AppleLogo = () => (
   </svg>
 );
 
-/** "Get the Blink app": the Google Play and App Store badges for the mobile app. */
+/** "Get the Blink app": the Google Play and App Store badges for the mobile app (not shown inside the app). */
 export function SidebarAppLinks() {
   const { t } = useTranslation();
+  const inApp = useInBlinkApp();
   const stores = [
     { href: APP_LINKS.googlePlay, top: t("sidebar.app.getItOn"), name: "Google Play", Logo: GooglePlayLogo },
     { href: APP_LINKS.appStore, top: t("sidebar.app.downloadOn"), name: "App Store", Logo: AppleLogo },
@@ -29,6 +31,7 @@ export function SidebarAppLinks() {
   const badge =
     "flex min-w-0 flex-1 items-center gap-1.5 rounded-[10px] border border-white/25 bg-black px-2 py-1.5 text-white outline-none";
 
+  if (inApp) return null;
   return (
     <div className="flex flex-col gap-1.5">
       <p className="px-1 text-start text-[11px] font-semibold text-muted-foreground">{t("sidebar.getApp")}</p>

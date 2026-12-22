@@ -7,7 +7,7 @@ import { cn } from "@/lib/utils";
 /**
  * The keys of a shortcut, drawn as small key caps next to the button that does the same thing. Shows the
  * user's own keys (Settings > Keyboard shortcuts), nothing when the shortcut is switched off, and nothing on
- * phones and tablets (no keyboard). `tone="onPrimary"` for a coloured button.
+ * touch devices (phones, tablets, the Blink app): only where there is a mouse or trackpad (`kbd:` variant). `tone="onPrimary"` for a coloured button.
  */
 export function ShortcutHint({ id, tone = "default", className }: { id: string; tone?: "default" | "onPrimary"; className?: string }) {
   const { combos } = useShortcuts();
@@ -15,7 +15,7 @@ export function ShortcutHint({ id, tone = "default", className }: { id: string; 
   const combo = combos[id];
   if (!combo) return null;
   return (
-    <span className={cn("hidden shrink-0 items-center gap-0.5 lg:inline-flex", className)} dir="ltr" aria-hidden>
+    <span className={cn("hidden shrink-0 items-center gap-0.5 kbd:inline-flex", className)} dir="ltr" aria-hidden>
       {comboLabels(combo, mac).map((k, i) => (
         <kbd
           key={i}

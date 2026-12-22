@@ -33,7 +33,7 @@ export function NavSearch({ onNavigate }: { areas?: NavArea[]; onNavigate?: () =
     >
       <Search className="h-4 w-4" />
       <span className="flex-1 text-start">{t("search.pill" as never)}</span>
-      <ShortcutHint id="search" className="!inline-flex" />
+      <ShortcutHint id="search" />
     </button>
   );
 }

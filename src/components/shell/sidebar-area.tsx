@@ -49,7 +49,7 @@ export function SidebarLink({ page, active, counts, onNavigate }: { page: NavPag
 function ShortcutKeys({ keys }: { keys: string }) {
   if (!keys) return null;
   return (
-    <kbd className="hidden shrink-0 rounded-md border border-border bg-muted px-1 py-0.5 font-sans text-[9.5px] font-bold leading-none text-muted-foreground lg:inline-block" dir="ltr" aria-hidden>
+    <kbd className="hidden shrink-0 rounded-md border border-border bg-muted px-1 py-0.5 font-sans text-[9.5px] font-bold leading-none text-muted-foreground kbd:inline-block" dir="ltr" aria-hidden>
       {keys}
     </kbd>
   );

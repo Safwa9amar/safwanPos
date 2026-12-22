@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils";
 
 type Tx = (k: string, o?: Record<string, unknown>) => string;
 
-/** Today / this week / this month / this year, as a segmented pill control. */
+/** Today / this week / this month / this year, as a segmented pill control (a 2 × 2 grid on a phone, so every language fits). */
 export function PeriodSelector({
   value,
   onChange,
@@ -19,7 +19,7 @@ export function PeriodSelector({
   const { t } = useTranslation();
   const tx = t as unknown as Tx;
   return (
-    <div role="radiogroup" aria-label={tx("dashboard.period_label")} className="inline-flex flex-wrap gap-1 rounded-full bg-muted p-1">
+    <div role="radiogroup" aria-label={tx("dashboard.period_label")} className="grid flex-1 grid-cols-2 gap-1 rounded-2xl bg-muted p-1 sm:inline-flex sm:flex-none sm:rounded-full">
       {DASH_PERIODS.map((p) => {
         const active = p === value;
         return (
@@ -31,7 +31,7 @@ export function PeriodSelector({
             disabled={disabled}
             onClick={() => onChange(p)}
             className={cn(
-              "rounded-full px-3 py-1.5 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60",
+              "whitespace-nowrap rounded-xl px-3 py-1.5 text-sm font-medium transition-colors sm:rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60",
               active ? "bg-card text-primary shadow-sm" : "text-muted-foreground hover:text-foreground"
             )}
           >

@@ -2,9 +2,11 @@ import { NextRequest, NextResponse } from "next/server";
 
 import {
   POS_AT_COOKIE,
+  POS_EMBED_COOKIE,
   POS_LOCK_COOKIE,
   POS_RT_COOKIE,
   atCookieOptions,
+  embedCookieOptions,
   rtCookieOptions,
 } from "@/lib/blink/cookies";
 import type { PosTokenResponse } from "@/lib/blink/types/core";
@@ -48,5 +50,6 @@ export async function GET(request: NextRequest) {
   response.cookies.set(POS_AT_COOKIE, tokens.access_token, atCookieOptions);
   response.cookies.set(POS_RT_COOKIE, tokens.refresh_token, rtCookieOptions);
   response.cookies.delete(POS_LOCK_COOKIE);
+  response.cookies.set(POS_EMBED_COOKIE, "app", embedCookieOptions);
   return response;
 }

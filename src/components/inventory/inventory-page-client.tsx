@@ -468,7 +468,7 @@ export function InventoryPageClient({ initialProducts, categories, showCost }: {
                 <div className="text-sm text-muted-foreground">
                     {t("inventory.r.showing", { shown: paginatedProducts.length, total: filteredAndSortedProducts.length })}
                 </div>
-                <div className="flex items-center gap-4">
+                <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2">
                     <div className="flex items-center gap-2">
                         <span className="text-sm">{t("inventory.r.rowsPerPage")}</span>
                         <Select value={String(itemsPerPage)} onValueChange={handleItemsPerPageChange}>
@@ -485,8 +485,8 @@ export function InventoryPageClient({ initialProducts, categories, showCost }: {
                     </div>
 
                     {itemsPerPage !== 'all' && totalPages > 1 && (
-                        <Pagination>
-                            <PaginationContent>
+                        <Pagination className="mx-0 w-auto">
+                            <PaginationContent className="flex-wrap">
                                 <PaginationItem>
                                     <PaginationPrevious href="#" onClick={(e) => {e.preventDefault(); handlePageChange(currentPage - 1)}} className={currentPage === 1 ? 'pointer-events-none opacity-50' : ''} />
                                 </PaginationItem>
