@@ -175,5 +175,11 @@
     "pos.level.semi": "Semi-wholesale",
     "pos.level.wholesale": "Wholesale",
     "pos.level.badge2": "Semi-wholesale",
-    "pos.level.badge3": "Wholesale"
+    "pos.level.badge3": "Wholesale",
+    "pos.cartTab": "Cart {{n}}",
+    "pos.openCart": "Open the cart",
+    "pos.cartLines_one": "{{count}} item",
+    "pos.cartLines_other": "{{count}} items",
+    "pos.cartShort": "Cart",
+    "pos.swipeUpForCart": "Tap or swipe up to see the cart"
 }

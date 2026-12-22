@@ -175,5 +175,15 @@
     "pos.level.semi": "نصف الجملة",
     "pos.level.wholesale": "الجملة",
     "pos.level.badge2": "نصف الجملة",
-    "pos.level.badge3": "الجملة"
+    "pos.level.badge3": "الجملة",
+    "pos.cartTab": "سلة {{n}}",
+    "pos.openCart": "فتح السلة",
+    "pos.cartLines_zero": "لا منتجات",
+    "pos.cartLines_one": "منتج واحد",
+    "pos.cartLines_two": "منتجان",
+    "pos.cartLines_few": "{{count}} منتجات",
+    "pos.cartLines_many": "{{count}} منتجًا",
+    "pos.cartLines_other": "{{count}} منتج",
+    "pos.cartShort": "السلة",
+    "pos.swipeUpForCart": "المس أو اسحب للأعلى لعرض السلة"
 }

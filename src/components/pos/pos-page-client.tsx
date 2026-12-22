@@ -58,6 +58,8 @@ import { CashDrawerChip } from './cash-drawer-chip';
 import { useCashDrawer } from '@/hooks/use-cash-drawer';
 import { useCustomerDisplayPublisher } from '@/hooks/use-customer-display';
 import { OpenDisplayButton } from '@/components/display/open-display-button';
+import { useMediaQuery } from '@/hooks/use-media-query';
+import { MobileCartBar } from './mobile-cart-bar';
 import { paidMessageOf } from '@/lib/customer-display';
 import { OfflineBlockedScreen } from '@/components/sync/offline-blocked-screen';
 import { useRescue } from '@/hooks/use-rescue';
@@ -96,6 +98,10 @@ export function PosPageClient() {
   // The "sale recorded" moment: set by the pay dialog after the sale is saved, cleared when it has played.
   // Raised by the quick-sell deep link to open the payment dialog.
   const [payRequest, setPayRequest] = useState(0);
+  // `lg` and up: products and cart side by side. Below: the cart lives in a bar at the bottom of the screen (MobileCartBar).
+  const wide = useMediaQuery('(min-width: 1024px)');
+  // A phone (below `md`): a simpler till without the customer display, this till's sales, favourites and the category filter.
+  const phone = useMediaQuery('(max-width: 767px)', false);
   const [saleDone, setSaleDone] = useState<{ id: number; change: number } | null>(null);
   const clearSaleDone = useCallback(() => setSaleDone(null), []);
   const handleSaleRecorded = useCallback((change: number) => setSaleDone((prev) => ({ id: (prev?.id ?? 0) + 1, change })), []);
@@ -170,6 +176,8 @@ export function PosPageClient() {
   );
   // What the carts already hold of each product: the tiles show the stock that is left.
   const inCarts = useMemo(() => unitsInCarts(cart.carts), [cart.carts]);
+  // Pictures for the thumbnails of the phone's mini-cart (cart lines carry no picture).
+  const imageById = useMemo(() => new Map(initialProducts.flatMap((p) => (p.image ? [[p.id, p.image] as const] : []))), [initialProducts]);
 
   // `3 * cannete` in the scan box: 3 of the best match (the term is searched, not the whole text).
   // `3 * coca + 10 chips` / `3 coca 0.5 lentil`: the item being typed is the last one. `7 up` stays a plain search when a product is so named.
@@ -491,21 +499,24 @@ export function PosPageClient() {
     }
   };
 
+  // A phone has neither the category filter nor the product search (the scan box finds products there): a filter set on
+  // a wider screen must not hide products with no way to clear it.
+  const listSearch = phone ? '' : searchTerm;
   const filteredProducts = useMemo(() => {
     return initialProducts.filter(product => {
-        const matchesCategory = selectedCategory === 'all' || product.categoryId === selectedCategory;
+        const matchesCategory = phone || selectedCategory === 'all' || product.categoryId === selectedCategory;
         // Same matching as the scan box: any language, brand, category, part of a barcode, a wrong letter.
-        return matchesCategory && smartMatches(searchTerm, describe(product));
+        return matchesCategory && smartMatches(listSearch, describe(product));
     })
-  }, [initialProducts, searchTerm, selectedCategory, describe]);
+  }, [initialProducts, listSearch, selectedCategory, describe, phone]);
 
   const filteredPacks = useMemo(() => {
-    const q = searchTerm.trim().toLowerCase();
+    const q = listSearch.trim().toLowerCase();
     if (!q) return packs;
     return packs.filter((pack) =>
       pack.name.toLowerCase().includes(q) || pack.items.some((i) => i.name.toLowerCase().includes(q))
     );
-  }, [packs, searchTerm]);
+  }, [packs, listSearch]);
 
   const handleAddPack = (pack: SellablePack) => {
     cart.addPack(pack);
@@ -682,12 +693,85 @@ export function PosPageClient() {
     );
   }
   
-  // Side by side from `lg`: the cart takes about a third (320–480px). Below that the page scrolls:
-  // products, then the cart, with the pay button kept on screen.
+  // The cart card and the pay dialog, placed in the cart column (wide) or in the bottom bar and its sheet (narrow).
+  const imageOf = (productId: string) => imageById.get(productId);
+  const cartCard = (
+    <Card className="flex h-full flex-col shadow-lg max-lg:border-0 max-lg:shadow-none">
+      <CardHeader className="p-3 sm:p-6">
+        <div className="flex items-center gap-2 flex-wrap">
+          <TooltipProvider>
+            {cart.carts.map((_, index) => (
+              <Tooltip key={index}>
+                <TooltipTrigger asChild>
+                  <Button
+                    variant={cart.activeCartIndex === index ? 'secondary' : 'ghost'}
+                    size="sm"
+                    className="relative pe-2"
+                    onClick={(e) => {
+                      if ((e.target as HTMLElement).closest('.delete-cart-btn')) {
+                        return;
+                      }
+                      cart.switchCart(index);
+                    }}
+                  >
+                    {t('pos.cartTab', { n: index + 1 })}
+                    {cart.carts.length > 1 && (
+                      <div
+                        className="delete-cart-btn absolute -top-1 -end-1 p-0.5 rounded-full bg-muted-foreground/30 hover:bg-destructive"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          cart.removeCart(index);
+                        }}
+                      >
+                        <X className="h-3 w-3 text-background" />
+                      </div>
+                    )}
+                  </Button>
+                </TooltipTrigger>
+                {index < 9 && (
+                  <TooltipContent>
+                    <p>Shortcut: F{index + 1}</p>
+                  </TooltipContent>
+                )}
+              </Tooltip>
+            ))}
+            {cart.carts.length < 9 && (
+                <Button variant="outline" size="icon" className="h-8 w-8" onClick={() => { trackFeature('cart.new'); cart.addCart(); }} title={newCartKeys || undefined}>
+                    <PlusCircle className="h-4 w-4" />
+                </Button>
+            )}
+          </TooltipProvider>
+        </div>
+        {hasLevels && (
+          <div className="mt-2">
+            <PriceLevelSwitch level={activeLevel} onChange={changeLevel} />
+          </div>
+        )}
+      </CardHeader>
+      <CartSummary cart={cart} />
+    </Card>
+  );
+  const payDialog = (
+    <CompleteSaleDialog
+      onConfirm={handleCompleteSale}
+      cart={cart}
+      isCompleting={isCompleting}
+      customers={customers}
+      onSaleRecorded={handleSaleRecorded}
+      openRequest={payRequest}
+      hideTrigger={!wide}
+    />
+  );
+
+  // Side by side from `lg`: the cart takes about a third (320–480px). Below that the page scrolls through the
+  // products, and the cart is a bar stuck to the bottom of the screen that opens it in a sheet (MobileCartBar).
   return (
+    <>
     <div className="grid gap-3 p-3 sm:gap-4 sm:p-4 lg:h-[calc(100vh-64px)] lg:max-h-full lg:grid-cols-[minmax(0,1fr)_clamp(320px,34%,480px)] lg:overflow-hidden">
       <div className="flex min-w-0 flex-col gap-3 sm:gap-4 lg:overflow-hidden">
         <Card>
+          {/* On a phone the scan box stands alone: no title or tip, and the drawer chip moves into its row. */}
+          {!phone && (
           <CardHeader className="p-4 pb-3 sm:p-6 sm:pb-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <CardTitle className="flex flex-wrap items-center gap-2">{t('pos.scanProductTitle')} <ShortcutHint id="till_focus_scan" /></CardTitle>
@@ -695,9 +779,11 @@ export function PosPageClient() {
             </div>
             <CardDescription className="hidden sm:block">{t('pos.scanProductDescription')} {t('pos.quickSellTip')}</CardDescription>
           </CardHeader>
-          <CardContent className="p-4 pt-0 sm:p-6 sm:pt-0">
+          )}
+          <CardContent className={phone ? "p-2" : "p-4 pt-0 sm:p-6 sm:pt-0"}>
             <form onSubmit={(e) => { e.preventDefault(); handleBarcodeScan(); }}>
               <div className="relative flex gap-2">
+                {phone && <CashDrawerChip drawer={drawer} />}
                 {suggestions.length > 0 && barcode.trim() !== '' && (
                   <ul id="till-find-results" role="listbox" className="absolute inset-x-0 top-full z-30 mt-2 max-h-[60vh] overflow-y-auto rounded-2xl border bg-popover p-1.5 shadow-xl">
                     {suggestions.map(({ product, itemIndex, typed, quantity }, index) => (
@@ -726,7 +812,7 @@ export function PosPageClient() {
                             </span>
                           </span>
                           <span className="shrink-0 whitespace-nowrap font-bold tabular-nums">{quantity !== undefined ? <bdi dir="ltr">{quantity} × {formatCurrency(product.price)}</bdi> : formatCurrency(product.price)}</span>
-                          {index === pickedIndex && <kbd className="hidden shrink-0 rounded-md border bg-muted px-1.5 py-0.5 font-sans text-[10px] font-bold text-muted-foreground lg:inline">Enter</kbd>}
+                          {index === pickedIndex && <kbd className="hidden shrink-0 rounded-md border bg-muted px-1.5 py-0.5 font-sans text-[10px] font-bold text-muted-foreground kbd:inline">Enter</kbd>}
                         </button>
                       </li>
                     ))}
@@ -770,9 +856,9 @@ export function PosPageClient() {
                   aria-controls="till-find-results"
                   aria-autocomplete="list"
                 />
-                <Button type="submit" disabled={isSearching || !barcode} className="shrink-0 sm:min-w-[100px]">
-                  {isSearching ? <Loader2 className="h-4 w-4 animate-spin"/> : <Scan className="me-2 h-4 w-4" />}
-                  {isSearching ? '' : t('pos.addButton')}
+                <Button type="submit" disabled={isSearching || !barcode} className="shrink-0 sm:min-w-[100px]" aria-label={phone ? t('pos.addButton') : undefined}>
+                  {isSearching ? <Loader2 className="h-4 w-4 animate-spin"/> : <Scan className={phone ? "h-4 w-4" : "me-2 h-4 w-4"} />}
+                  {isSearching || phone ? '' : t('pos.addButton')}
                 </Button>
               </div>
             </form>
@@ -780,6 +866,27 @@ export function PosPageClient() {
         </Card>
         
         <Card className="flex min-h-[420px] flex-grow flex-col overflow-hidden lg:min-h-0">
+            {phone ? (
+            <CardHeader className="p-2 pb-0">
+                <div className="flex gap-2" role="tablist">
+                    {(['products', 'packs'] as const).map((tab) => (
+                        <button
+                            key={tab}
+                            type="button"
+                            role="tab"
+                            aria-selected={view === tab}
+                            onClick={() => setView(tab)}
+                            className={cn(
+                                "h-8 rounded-full border px-3.5 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                                view === tab ? "border-primary bg-primary text-primary-foreground" : "bg-background text-muted-foreground active:bg-accent"
+                            )}
+                        >
+                            {tab === 'packs' ? `${t('pos.packsTitle')} (${packs.length})` : t('pos.productsTitle')}
+                        </button>
+                    ))}
+                </div>
+            </CardHeader>
+            ) : (
             <CardHeader className="p-4 pb-2 sm:p-6 sm:pb-2">
                 <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
                     <CardTitle className="flex items-center gap-2">
@@ -807,7 +914,7 @@ export function PosPageClient() {
                                 onChange={(e) => setSearchTerm(e.target.value)}
                             />
                         </div>
-                        {view === 'products' && (
+                        {view === 'products' && !phone && (
                         <Select value={selectedCategory} onValueChange={setSelectedCategory}>
                             <SelectTrigger className="w-auto min-w-[130px] max-w-[180px] flex-1">
                                 <SelectValue placeholder={t('pos.allCategories')} />
@@ -823,85 +930,24 @@ export function PosPageClient() {
                     </div>
                 </div>
             </CardHeader>
+            )}
             <CardContent className="flex flex-grow flex-col overflow-hidden p-2">
-                {view === 'products' && <FavoritesRow products={favoriteProducts} onAdd={handleAddToCart} />}
-                <ScrollArea className="h-[60vh] min-h-0 lg:h-auto lg:flex-1">
+                {view === 'products' && !phone && <FavoritesRow products={favoriteProducts} onAdd={handleAddToCart} />}
+                <ScrollArea className={cn("min-h-0 lg:h-auto lg:flex-1", phone && "[&>[data-radix-scroll-area-viewport]>div]:!block")}>
                     {view === 'packs'
                         ? <PackGrid packs={filteredPacks} onAddToCart={handleAddPack} />
-                        : <ProductGrid products={filteredProducts} onAddToCart={handleAddToCart} inCarts={inCarts} favoriteIds={canPin ? favoriteIds : undefined} onTogglePin={canPin ? handleTogglePin : undefined} onAddCarton={handleAddCarton} />}
+                        : <ProductGrid products={filteredProducts} onAddToCart={handleAddToCart} inCarts={inCarts} favoriteIds={canPin && !phone ? favoriteIds : undefined} onTogglePin={canPin && !phone ? handleTogglePin : undefined} onAddCarton={handleAddCarton} layout={phone ? 'list' : 'grid'} />}
                 </ScrollArea>
             </CardContent>
         </Card>
       </div>
 
-      <div className="flex min-w-0 flex-col gap-3 sm:gap-4 lg:h-full lg:max-h-full">
-        <div className="h-[55vh] min-h-[320px] lg:h-auto lg:min-h-0 lg:flex-grow">
-           <Card className="flex flex-col h-full shadow-lg">
-                <CardHeader>
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <TooltipProvider>
-                        {cart.carts.map((_, index) => (
-                          <Tooltip key={index}>
-                            <TooltipTrigger asChild>
-                              <Button
-                                variant={cart.activeCartIndex === index ? 'secondary' : 'ghost'}
-                                size="sm"
-                                className="relative pe-2"
-                                onClick={(e) => {
-                                  if ((e.target as HTMLElement).closest('.delete-cart-btn')) {
-                                    return;
-                                  }
-                                  cart.switchCart(index);
-                                }}
-                              >
-                                Cart {index + 1}
-                                {cart.carts.length > 1 && (
-                                  <div
-                                    className="delete-cart-btn absolute -top-1 -end-1 p-0.5 rounded-full bg-muted-foreground/30 hover:bg-destructive"
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      cart.removeCart(index);
-                                    }}
-                                  >
-                                    <X className="h-3 w-3 text-background" />
-                                  </div>
-                                )}
-                              </Button>
-                            </TooltipTrigger>
-                            {index < 9 && (
-                              <TooltipContent>
-                                <p>Shortcut: F{index + 1}</p>
-                              </TooltipContent>
-                            )}
-                          </Tooltip>
-                        ))}
-                        {cart.carts.length < 9 && (
-                            <Button variant="outline" size="icon" className="h-8 w-8" onClick={() => { trackFeature('cart.new'); cart.addCart(); }} title={newCartKeys || undefined}>
-                                <PlusCircle className="h-4 w-4" />
-                            </Button>
-                        )}
-                      </TooltipProvider>
-                    </div>
-                    {hasLevels && (
-                      <div className="mt-2">
-                        <PriceLevelSwitch level={activeLevel} onChange={changeLevel} />
-                      </div>
-                    )}
-                </CardHeader>
-                <CartSummary cart={cart} />
-            </Card>
+      {wide && (
+        <div className="flex min-w-0 flex-col gap-3 sm:gap-4 lg:h-full lg:max-h-full">
+          <div className="lg:h-auto lg:min-h-0 lg:flex-grow">{cartCard}</div>
+          {payDialog}
         </div>
-        <div className="sticky bottom-2 z-10 lg:static">
-          <CompleteSaleDialog 
-            onConfirm={handleCompleteSale} 
-            cart={cart} 
-            isCompleting={isCompleting}
-            customers={customers}
-            onSaleRecorded={handleSaleRecorded}
-            openRequest={payRequest}
-            />
-        </div>
-      </div>
+      )}
       <WeightInputDialog 
         isOpen={isWeightModalOpen}
         onOpenChange={onWeightModalClose}
@@ -910,5 +956,9 @@ export function PosPageClient() {
       />
       {saleDone && <SaleDoneFlash key={saleDone.id} change={saleDone.change} onDone={clearSaleDone} />}
     </div>
+    {!wide && (
+      <MobileCartBar cart={cart} cartCard={cartCard} payDialog={payDialog} onPay={() => setPayRequest((n) => n + 1)} busy={isCompleting} imageOf={imageOf} />
+    )}
+    </>
   );
 }

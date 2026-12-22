@@ -175,5 +175,11 @@
     "pos.level.semi": "Demi-gros",
     "pos.level.wholesale": "Gros",
     "pos.level.badge2": "Demi-gros",
-    "pos.level.badge3": "Gros"
+    "pos.level.badge3": "Gros",
+    "pos.cartTab": "Panier {{n}}",
+    "pos.openCart": "Ouvrir le panier",
+    "pos.cartLines_one": "{{count}} article",
+    "pos.cartLines_other": "{{count}} articles",
+    "pos.cartShort": "Panier",
+    "pos.swipeUpForCart": "Touchez ou glissez vers le haut pour voir le panier"
 }

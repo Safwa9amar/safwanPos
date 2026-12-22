@@ -43,9 +43,11 @@ interface CompleteSaleDialogProps {
     onSaleRecorded?: (change: number) => void;
     /** Raise this counter to open the dialog from outside (the quick sell from the search palette). 0 = never asked. */
     openRequest?: number;
+    /** No button of its own: something else opens it through `openRequest` (the phone's mini-cart). */
+    hideTrigger?: boolean;
 }
 
-export function CompleteSaleDialog({ onConfirm, cart, isCompleting, customers, onSaleRecorded, openRequest = 0 }: CompleteSaleDialogProps) {
+export function CompleteSaleDialog({ onConfirm, cart, isCompleting, customers, onSaleRecorded, openRequest = 0, hideTrigger = false }: CompleteSaleDialogProps) {
   const { t } = useTranslation();
   const { formatCurrency } = useCurrency();
   const activeCart = cart.activeCart;
@@ -180,6 +182,7 @@ export function CompleteSaleDialog({ onConfirm, cart, isCompleting, customers, o
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
+      {!hideTrigger && (
       <DialogTrigger asChild>
         <Button className="w-full shadow-lg lg:shadow-none" size="lg" disabled={activeCart.items.length === 0 || isCompleting}>
           <CreditCard className="me-2 h-5 w-5" />
@@ -187,6 +190,7 @@ export function CompleteSaleDialog({ onConfirm, cart, isCompleting, customers, o
           <ShortcutHint id="till_pay" tone="onPrimary" className="ms-2" />
         </Button>
       </DialogTrigger>
+      )}
       <DialogContent className={cn("gap-0 p-0", pad.inSlot ? "sm:max-w-3xl" : "sm:max-w-lg")}>
         <form onSubmit={handleConfirm} className="flex max-h-[min(90dvh,calc(var(--vvh,100dvh)-1rem))] flex-col">
         <DialogHeader className="px-5 pb-3 pt-5 sm:px-6">

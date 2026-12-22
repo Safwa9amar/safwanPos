@@ -5,6 +5,7 @@ import { PackageSearch } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { ProductWithCategory } from "@/types";
 import { ProductCard } from "./product-card";
+import { ProductRow } from "./product-row";
 import { useEnterOnce } from "@/hooks/use-enter-once";
 import { cn } from "@/lib/utils";
 import { cartonOf } from "@/lib/carton";
@@ -19,9 +20,11 @@ interface ProductGridProps {
     onTogglePin?: (product: Product) => void;
     /** Adds one carton of a product that has one (the tile shows the button only for those). */
     onAddCarton?: (product: Product) => void;
+    /** `list`: one row per product (the till on a phone); no stars there. */
+    layout?: "grid" | "list";
 }
 
-export function ProductGrid({ products, onAddToCart, inCarts, favoriteIds, onTogglePin, onAddCarton }: ProductGridProps) {
+export function ProductGrid({ products, onAddToCart, inCarts, favoriteIds, onTogglePin, onAddCarton, layout = "grid" }: ProductGridProps) {
     const { t } = useTranslation("translation");
     // The first 12 tiles rise in once when the till opens; typing, scanning or filtering never replays it.
     const entering = useEnterOnce(products.length);
@@ -34,6 +37,22 @@ export function ProductGrid({ products, onAddToCart, inCarts, favoriteIds, onTog
                 <PackageSearch className="h-10 w-10" />
                 <p className="font-medium">{t('pos.noProductsFound')}</p>
                 <p className="text-sm">{t('pos.noProductsFoundHint')}</p>
+            </div>
+        );
+    }
+
+    if (layout === "list") {
+        return (
+            <div className={cn("flex flex-col gap-0.5 p-1", entering && "tile-enter")}>
+                {products.map(product => (
+                    <ProductRow
+                        key={product.id}
+                        product={product}
+                        onProductSelect={onAddToCart}
+                        inCart={inCarts?.get(product.id) ?? 0}
+                        onAddCarton={onAddCarton && cartonOf(product) ? onAddCarton : undefined}
+                    />
+                ))}
             </div>
         );
     }
