@@ -32,7 +32,8 @@ export default {
         brand: 'var(--shadow-brand)',
       },
       colors: {
-        background: 'var(--background)',
+        // Through the raw HSL so `bg-background/10`, `text-background/70`… exist (a plain var() gets no opacity variants).
+        background: 'hsl(var(--background-hsl) / <alpha-value>)',
         foreground: 'hsl(var(--foreground))',
         card: {
           DEFAULT: 'hsl(var(--card))',
